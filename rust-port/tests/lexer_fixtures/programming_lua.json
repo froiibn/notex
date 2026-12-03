@@ -1,0 +1,46 @@
+{
+  "source": "LexLua.cxx",
+  "module": "lua_lexer",
+  "adapter": "lua_lexer.cxx",
+  "symbols": [
+    "lmLua"
+  ],
+  "cases": [
+    {
+      "name": "lua",
+      "keywords": [
+        "if then else end do repeat until function local return goto for while",
+        "print table.insert math",
+        "string.sub string.byte",
+        "io.write coroutine.resume",
+        "user.fn",
+        "user2",
+        "user3",
+        "user4"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "1"
+        }
+      ],
+      "texts": [
+        "#!/usr/bin/lua\nlocal x = 0x1.fp+2 + 1e-3\nfunction f()\n print(\"text\")\nend\n",
+        ":: label :: goto label\n:: if :: goto end\n::étiquette:: goto étiquette\n",
+        "--[=[ long\ncomment ]=]\n[==[literal\ntext]==]suffix\n--- docs\n-- continued\nx=1\n",
+        "local x = \"a\\z  \n\t b\"\nlocal y = 'a\\'b'\n\"escape\\\r\nnext\"\n",
+        "table.insert(x) table.unknown string.sub(a) user.fn() user.fn.end\n",
+        "{( )} if x then\nrepeat\nx=x+1\nuntil x\nend\n",
+        "",
+        "--",
+        "[=[unclosed",
+        "\"unfinished\n",
+        "é 한 🐈\n"
+      ]
+    }
+  ]
+}

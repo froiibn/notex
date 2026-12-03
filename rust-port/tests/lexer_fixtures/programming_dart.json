@@ -1,0 +1,35 @@
+{
+  "source": "LexDart.cxx",
+  "module": "dart_lexer",
+  "adapter": "dart_lexer.cxx",
+  "symbols": [
+    "lmDart"
+  ],
+  "cases": [
+    {
+      "name": "dart",
+      "keywords": [
+        "import part class extends void var",
+        "override",
+        "async await",
+        "String Object int"
+      ],
+      "property_variants": [
+        {
+          "fold": "0"
+        },
+        {
+          "fold": "1"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "#!/bin/dart\nimport 'dart:io';\nimport 'dart:math';\npart 'other.dart';\n@override\nclass Demo extends Object {\n  String name='hello';\n  void run({int count: 2}) {\n    print(\"$name ${count + 1}\");\n  }\n}\n",
+        "// line\n/// documentation\n/** doc /* nested */ comment */\nvar raw = r'raw\\n $raw';\nvar triple = r\"\"\"raw\ntriple\"\"\";\nvar text = \"\"\"multiline\n${foo({'key': \"nested ${1 + 2}\"})}\n\"\"\";\n",
+        "var escapes = \"\\n \\xAF \\u0041 \\u{1F600} \\u{bad} \\uZZZZ\";\nvar sym = #foo.bar;\nvar op = #[];\nvar x = .5e-3 + 0xFF + 1..toString();\nvar map = {name: 1, other: 2};\n@prefix.metadata(foo: 1)\n\"unterminated\n",
+        "var text=\"韓国語 $name $bad$ ${\n {1: 2}\n}\";\r\n// comment\r\n// another\r\n"
+      ]
+    }
+  ]
+}

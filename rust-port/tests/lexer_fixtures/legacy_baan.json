@@ -1,0 +1,48 @@
+{
+  "source": "LexBaan.cxx",
+  "module": "baan_lexer",
+  "generator": "baan_lexer.rs",
+  "symbols": [
+    "lmBaan"
+  ],
+  "cases": [
+    {
+      "name": "baan",
+      "keywords": [
+        "domain function table extern long double boolean string for update if else endif on case endcase repeat until select selectdo selecteos selectempty selecterror endselect while endwhile endfor",
+        "sum count message",
+        "str~ing.*",
+        "before.program: after.program:",
+        "declaration: functions:",
+        "predef",
+        "attr",
+        "enum",
+        "extra"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1",
+          "fold.baan.syntax.based": "1",
+          "fold.baan.keywords.based": "1",
+          "fold.baan.sections": "1",
+          "fold.baan.inner.level": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.baan.styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "0"
+        }
+      ],
+      "texts": [
+        "declaration:\n table ttccom100\n long x\nbefore.program:\n if x then\n message(\"hello\")\n else\n select tccom100.field\n selectdo\n endselect\n endif\nafter.program:\n while x\n endwhile\nfunctions:\nfunction test()\n {x=123}\n",
+        "| first\n| second\n#define TEST 1\n#ifdef TEST\n#include \"object\"\n#endif\ndomain domain.name value\nfunction my.func()\nx = tccom100._index1 + 0xff + e-10\n",
+        "dllusage\ntext\nenddllusage\nfunctionusage\nmore\nendfunctionusage\n\"unclosed\n"
+      ]
+    }
+  ]
+}

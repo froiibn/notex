@@ -1,0 +1,72 @@
+{
+  "source": "LexBash.cxx",
+  "module": "bash_lexer",
+  "adapter": "bash_lexer.cxx",
+  "symbols": [
+    "lmBash"
+  ],
+  "cases": [
+    {
+      "name": "bash",
+      "keywords": [
+        "alias bg bind break builtin case cd command compgen complete continue declare dirs disown do done echo elif else enable esac eval exec exit export false fc fg fi for function getopts hash help history if in jobs kill let local logout mapfile popd printf pushd pwd read readonly return select set shift shopt source test then time times trap true type typeset ulimit umask unalias unset until wait while"
+      ],
+      "properties": {
+        "fold": "1",
+        "fold.comment": "1"
+      },
+      "property_variants": [
+        {
+          "fold.compact": "0"
+        },
+        {
+          "lexer.bash.styling.inside.string": "1"
+        },
+        {
+          "lexer.bash.styling.inside.backticks": "1"
+        },
+        {
+          "lexer.bash.styling.inside.parameter": "1"
+        },
+        {
+          "lexer.bash.styling.inside.heredoc": "1"
+        },
+        {
+          "lexer.bash.command.substitution": "1"
+        },
+        {
+          "lexer.bash.command.substitution": "2"
+        },
+        {
+          "lexer.bash.nested.backticks": "0"
+        },
+        {
+          "lexer.bash.special.parameter": "*@#?-$!%^"
+        },
+        {
+          "lexer.bash.styling.inside.string": "1",
+          "lexer.bash.styling.inside.backticks": "1",
+          "lexer.bash.styling.inside.parameter": "1",
+          "lexer.bash.styling.inside.heredoc": "1",
+          "lexer.bash.command.substitution": "2"
+        }
+      ],
+      "texts": [
+        "#!/bin/bash\n# first\n# second\nfor name in foo bar; do\n if test -n \"$name\"; then echo \"${name:-$(pwd)}\"; fi\ndone\n",
+        "a=$((16#FF + 2#101))\n(( x=1; y<<=2; z=$[3+4] ))\n[[ $x -eq 1 && -f path ]] && echo yes\n[ -n \"$x\" ]\n",
+        "cat <<-EOF\n\t$HOME $(echo hi) `date`\n\tEOF\ncat <<'LITERAL'\n$not_expanded\nLITERAL\n",
+        "cat <<\"E\\\"OF\"\nquoted\nE\"OF\necho <<< \"here string\"\n",
+        "echo `echo \\`inner\\``\necho $'escaped\\n' $\"localized $HOME\" ${arr[$i]}\nvar=foo\\ bar\necho \\\n continued\n",
+        "echo zsh(#q) option-- \nfor ((i=0;i<3;i++)); do echo $i; done\n",
+        "a=64#_@\nb=2#29\nc=123abc\n",
+        "",
+        "cat <<EOF\nunterminated\n",
+        "cat <<\"missing\nnext\n",
+        "echo \"a\u0000$name\"\ncat <<EOF\npre\u0000$HOME\nEOF\n",
+        "echo ${a:-\u0000x} $((2#102))\n",
+        "cat <<\"\"\n\n",
+        "echo `\\\\\\`x`\n"
+      ]
+    }
+  ]
+}

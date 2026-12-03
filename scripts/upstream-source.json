@@ -1,0 +1,7 @@
+{
+  "Repository": "https://github.com/notepad-plus-plus/notepad-plus-plus",
+  "Revision": "d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e",
+  "ArchiveUrl": "https://codeload.github.com/notepad-plus-plus/notepad-plus-plus/zip/d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e",
+  "ArchiveSHA256": "405bf4335019a1bbfc2006acce9578f95b3abc3a419ad08ff87fc8c8c8389361",
+  "Directories": ["PowerEditor", "scintilla", "lexilla", "boostregex"]
+}

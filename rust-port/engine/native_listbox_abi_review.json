@@ -1,0 +1,111 @@
+{
+  "scope": "Exact remaining native functions after six ListBox Rust controller generators; body changes invalidate review. Unmodified scintilla source remains upstream reference only.",
+  "entries": [
+    {
+      "signature": "void *PtrFromLParam(Scintilla::sptr_t lParam) noexcept",
+      "normalized_body": "return reinterpret_cast<void *>(lParam);",
+      "reason": "Pointer-width ABI cast only.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "std::unique_ptr<ListBox> ListBox::Allocate()",
+      "normalized_body": "return std::make_unique<ListBoxX>();",
+      "reason": "Native C++ allocation and virtual object ownership; constructor defaults are Rust.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::SetAverageCharWidth(int width)",
+      "normalized_body": "aveCharWidth = width;",
+      "reason": "Typed payload setter including original signed-to-unsigned conversion.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::SetVisibleRows(int rows)",
+      "normalized_body": "desiredVisibleRows = rows;",
+      "reason": "Typed payload setter only.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "int ListBoxX::GetVisibleRows() const",
+      "normalized_body": "return desiredVisibleRows;",
+      "reason": "Typed payload getter only.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "HWND ListBoxX::GetHWND() const noexcept",
+      "normalized_body": "return HwndFromWindowID(GetID());",
+      "reason": "Native HWND projection through Window ABI only.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::Append(char *, int)",
+      "normalized_body": "PLATFORM_ASSERT(false);",
+      "reason": "Unreachable obsolete API default assertion; no item parsing or append is implemented here.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "int ListBoxX::Length()",
+      "normalized_body": "return lti.Count();",
+      "reason": "Native vector size projection; no policy.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "int ListBoxX::GetSelection()",
+      "normalized_body": "return ListBox_GetCurSel(lb);",
+      "reason": "Single Win32 LB_GETCURSEL request only.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "int ListBoxX::Find(const char *)",
+      "normalized_body": "return LB_ERR;",
+      "reason": "Unused obsolete API default LB_ERR; no native search remains.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "std::string ListBoxX::GetValue(int n)",
+      "normalized_body": "const ListItemData item = lti.Get(n); return item.text;",
+      "reason": "Native std::string allocation from Rust-bounded item lookup; no selection policy.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::RegisterImage(int type, const char *xpm_data)",
+      "normalized_body": "XPM xpmImage(xpm_data); images.AddImage(type, std::make_unique<RGBAImage>(xpmImage));",
+      "reason": "C++ XPM/RGBA image object allocation/ownership forwarding to existing ported components.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::RegisterRGBAImage(int type, int width, int height, const unsigned char *pixelsImage)",
+      "normalized_body": "images.AddImage(type, std::make_unique<RGBAImage>(width, height, 1.0f, pixelsImage));",
+      "reason": "C++ RGBA object allocation/ownership forwarding to existing component.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::ClearRegisteredImages()",
+      "normalized_body": "images.Clear();",
+      "reason": "Component storage release forwarding only.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::SetDelegate(IListBoxDelegate *lbDelegate)",
+      "normalized_body": "delegate = lbDelegate;",
+      "reason": "Native delegate pointer setter only.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    },
+    {
+      "signature": "void ListBoxX::AdjustWindowRect(PRectangle *rc, UINT dpiAdjust) const noexcept",
+      "normalized_body": "RECT rcw = RectFromPRectangle(*rc); AdjustWindowRectForDpi(&rcw, frameStyle, dpiAdjust); *rc = PRectangleFromRECT(rcw);",
+      "reason": "POD RECT conversion, one Win32 DPI adjust request and reverse POD conversion.",
+      "status": "reviewed native ABI / resource forwarding; not a Rust algorithm"
+    }
+  ],
+  "storage_only_classes": [
+    "LineToItem::Clear/Count/AllocItem/SetWords: original std::vector allocation and pointer lifetime preserved; LineToItem::Get policy is Rust.",
+    "ListBox base default constructor/destructor: C++ virtual ABI and native subobject lifetime."
+  ],
+  "guarded_undefined_original_cases": [
+    "AppendListItem signed numeric overflow uses deterministic wrapping; parity corpus avoids overflow.",
+    "ResizeToCursor std::clamp inverted bounds violate original precondition; original GNU/MSVC release behavior guarded separately.",
+    "CentreItem zero item-height division and invalid/out-of-range float casts use deterministic guards.",
+    "GetClientExtent failing Win32 GetWindowRect originally reads indeterminate RECT; now zero-initialized ABI buffer."
+  ]
+}

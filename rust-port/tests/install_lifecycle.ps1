@@ -1,0 +1,268 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [string] $PortableArchive,
+    [string] $SetupScript,
+    [string] $PreviousArchive,
+    [switch] $SkipLaunch,
+    [string] $InterruptedInstall
+)
+
+$ErrorActionPreference = 'Stop'
+if (!$SetupScript) { $SetupScript = Join-Path $PSScriptRoot '../install-notex.ps1' }
+$PortableArchive = (Get-Item -LiteralPath $PortableArchive).FullName
+$SetupScript = (Get-Item -LiteralPath $SetupScript).FullName
+. $SetupScript -PortableArchive $PortableArchive
+$volatile = [Microsoft.Win32.RegistryOptions]::Volatile
+$registryAccess = [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree
+$user = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Registry64')
+
+if ($InterruptedInstall) {
+    # Stop this dedicated child after the executable is replaced and while
+    # the old manifest still identifies the rollback generation.
+    $test = [IO.File]::ReadAllText($InterruptedInstall) | ConvertFrom-Json
+    $registry = $user.OpenSubKey($test.Registry, $true)
+    if ($null -eq $registry) { throw 'Interrupted-install registry fixture is missing.' }
+    $copy = (Get-Command Copy-NotexAtomic -CommandType Function).ScriptBlock
+    function Copy-NotexAtomic([string] $Source, [string] $Destination, [bool] $Replace) {
+        & $copy $Source $Destination $Replace
+        if ($Destination -eq (Join-Path $test.Directory 'notex.exe')) {
+            Stop-Process -Id $PID -Force
+        }
+    }
+    Install-NotexPackage $PortableArchive $test.Directory $registry $test.Shortcut $volatile
+    throw 'The test process did not stop after executable replacement.'
+}
+
+function Assert-True([bool] $Condition, [string] $Reason) {
+    if (!$Condition) { throw $Reason }
+}
+
+function Assert-Rejected([scriptblock] $Action, [string] $Reason) {
+    $failure = $null
+    try { $null = & $Action } catch { $failure = $_ }
+    if ($null -eq $failure) { throw "Expected rejection matching $Reason." }
+    if ($failure.ToString() -notmatch $Reason) { throw $failure }
+}
+
+function Get-RegisteredValue([string] $Value, [string] $Subkey = 'notex') {
+    $key = $registry.OpenSubKey($Subkey)
+    if ($null -eq $key) { return $null }
+    try { $key.GetValue($Value) } finally { $key.Dispose() }
+}
+
+function Set-RegisteredValue([string] $Subkey, [string] $Name, [string] $Value) {
+    $key = $registry.CreateSubKey($Subkey, $registryAccess, $volatile)
+    try { $key.SetValue($Name, $Value) } finally { $key.Dispose() }
+}
+
+function Start-InstalledNotex([string] $Binary) {
+    $arguments = @(
+        '--multi-instance', '--no-session', '--profile', ('"' + $profile + '"'),
+        '--', ('"' + $document + '"')
+    )
+    $start = @{ FilePath = $Binary; ArgumentList = $arguments; WorkingDirectory = $root }
+    $p = Start-Process @start -WindowStyle Minimized -PassThru
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    do {
+        Start-Sleep -Milliseconds 100
+        $p.Refresh()
+    } while (!$p.HasExited -and $p.MainWindowTitle -notlike '*install-test-document.txt*' -and
+        [DateTime]::UtcNow -lt $deadline)
+    if ($p.HasExited -or $p.MainWindowTitle -notlike '*install-test-document.txt*') {
+        if (!$p.HasExited) { $p.Kill(); $p.WaitForExit() }
+        $p.Dispose()
+        throw 'The installed executable did not open the test document.'
+    }
+    $p
+}
+
+function Stop-InstalledNotex($Process) {
+    try {
+        Assert-True ($Process.CloseMainWindow() -and $Process.WaitForExit(15000) -and
+            $Process.ExitCode -eq 0) 'Installed notex did not exit normally.'
+    } finally {
+        if (!$Process.HasExited) { $Process.Kill(); $Process.WaitForExit() }
+        $Process.Dispose()
+    }
+}
+
+function New-UpgradeFixture([string] $Original, [string] $Destination) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+
+public static class NotexTestPeVersion
+{
+    public static void Advance(string path)
+    {
+        byte[] bytes = File.ReadAllBytes(path);
+        int resource = -1;
+        for (int i = 0; i <= bytes.Length - 52; i++)
+        {
+            if (bytes[i] != 0xbd || bytes[i + 1] != 0x04 ||
+                bytes[i + 2] != 0xef || bytes[i + 3] != 0xfe ||
+                BitConverter.ToUInt32(bytes, i + 4) != 0x00010000 ||
+                BitConverter.ToUInt32(bytes, i + 32) != 0x00040004 ||
+                BitConverter.ToUInt32(bytes, i + 36) != 1)
+                continue;
+            if (resource != -1)
+                throw new InvalidDataException("Multiple matching fixed version resources.");
+            resource = i;
+        }
+        if (resource == -1)
+            throw new InvalidDataException("No notex fixed version resource.");
+        foreach (int offset in new[] { 12, 20 })
+        {
+            uint version = BitConverter.ToUInt32(bytes, resource + offset);
+            if ((version >> 16) == UInt16.MaxValue)
+                throw new InvalidDataException("Build number cannot be increased.");
+            Buffer.BlockCopy(BitConverter.GetBytes(version + 0x10000), 0, bytes, resource + offset, 4);
+        }
+        File.WriteAllBytes(path, bytes);
+    }
+}
+'@
+    $stage = Join-Path $root 'retagged'
+    $null = [IO.Directory]::CreateDirectory($stage)
+    Expand-NotexPackage $Original $stage
+    $binary = Join-Path $stage 'notex.exe'
+    $prior = Get-NotexExecutable $binary
+    [NotexTestPeVersion]::Advance($binary)
+    $new = Get-NotexExecutable $binary
+    Assert-True ([version]$new.Version -gt [version]$prior.Version) 'Retagged PE version did not increase.'
+    $newZip = [IO.Compression.ZipFile]::Open($Destination, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $null = $newZip.CreateEntry('notex.portable')
+        foreach ($name in $packageFiles.Keys) {
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($newZip, (Join-Path $stage $name), $name)
+        }
+    } finally { $newZip.Dispose() }
+    $new
+}
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('notex-install-test-' + [Guid]::NewGuid().ToString('N'))
+$null = [IO.Directory]::CreateDirectory($root)
+$directory = Join-Path $root ('notex install ' + [char]0xd55c)
+$shortcut = Join-Path $root 'Start Menu/notex.lnk'
+$profile = Join-Path $root 'separate profile'
+$document = Join-Path $root 'install-test-document.txt'
+$binary = Join-Path $directory 'notex.exe'
+$manifestPath = Join-Path $directory $manifestName
+$pendingPath = Join-Path $directory $pendingName
+$registryPath = 'Software\notex-install-test-' + [Guid]::NewGuid().ToString('N')
+$registry = $user.CreateSubKey($registryPath, $registryAccess, $volatile)
+$process = $null
+
+try {
+    $null = [IO.Directory]::CreateDirectory($profile)
+    [IO.File]::WriteAllText((Join-Path $profile 'settings.json'), 'private settings')
+    [IO.File]::WriteAllText($document, 'the original document must survive')
+    $initialArchive = if ($PreviousArchive) { $PreviousArchive } else { $PortableArchive }
+    $initial = Install-NotexPackage $initialArchive $directory $registry $shortcut $volatile
+    Assert-True ($initial.Architecture -ceq 'x64' -and $initial.Product -ceq 'notex') 'Expected the x64 notex package.'
+    Assert-True ((Get-NotexHash $binary) -ceq $initial.Files.'notex.exe') 'Fresh install executable hash differs.'
+    Assert-True ((Get-RegisteredValue 'NotexInstallId') -ceq $initial.Id) 'Uninstall registration identity differs.'
+    Assert-True ((Get-RegisteredValue 'DisplayVersion') -ceq $initial.Version) 'Uninstall registration version differs.'
+    Assert-True ((Get-RegisteredValue 'UninstallString').Contains($directory)) 'Uninstall command points to a different directory.'
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+    Assert-True ($link.TargetPath -eq $binary -and $link.WorkingDirectory -eq $directory) 'Shortcut does not target notex.'
+    $shortcutHash = Get-NotexHash $shortcut
+    $pluginFolder = Join-Path $directory 'plugins/Config'
+    $null = [IO.Directory]::CreateDirectory($pluginFolder)
+    $pluginData = Join-Path $pluginFolder 'private.xml'
+    [IO.File]::WriteAllText($pluginData, 'private plugin configuration')
+
+    if (!$SkipLaunch) {
+        $process = Start-InstalledNotex $binary
+        Assert-Rejected { Install-NotexPackage $PortableArchive $directory $registry $shortcut $volatile } 'release any file locks'
+        Assert-Rejected { Remove-NotexInstall $directory $registry $shortcut $registry } 'release any file locks'
+        Assert-True ((Get-NotexHash $binary) -ceq $initial.Files.'notex.exe') 'Running executable changed.'
+        $closing = $process
+        $process = $null
+        Stop-InstalledNotex $closing
+        'PASS real x64 launch, update and uninstall refused while running, clean shutdown'
+    }
+
+    $current = Install-NotexPackage $PortableArchive $directory $registry $shortcut $volatile
+    Assert-True ($current.Id -ceq $initial.Id -and (Get-NotexHash $binary) -ceq $current.Files.'notex.exe') 'Update changed install ID or wrote incorrect bytes.'
+    if ($PreviousArchive) {
+        Assert-True ($current.Files.'notex.exe' -cne $initial.Files.'notex.exe') 'Previous release has the same executable bytes as the current archive.'
+    }
+    Assert-True ((Get-NotexHash $shortcut) -ceq $shortcutHash) 'Update unexpectedly replaced the existing shortcut.'
+    $reinstalled = Install-NotexPackage $PortableArchive $directory $registry $shortcut $volatile
+    Assert-True ($reinstalled.Id -ceq $current.Id -and $reinstalled.Files.'notex.exe' -ceq $current.Files.'notex.exe') 'Reinstall changed the installed generation.'
+    'PASS fresh install, in-place update, same package reinstall, shortcut and manifest'
+
+    $upgrade = Join-Path $root 'next version.zip'
+    $version = New-UpgradeFixture $PortableArchive $upgrade
+    $fixture = Join-Path $root 'interrupted.json'
+    [IO.File]::WriteAllText($fixture, (@{ Directory = $directory; Registry = $registryPath; Shortcut = $shortcut } | ConvertTo-Json))
+    $before = Get-NotexHash $manifestPath
+    $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $child = @('-File', $PSCommandPath, '-PortableArchive', $upgrade, '-SetupScript', $SetupScript,
+        '-InterruptedInstall', $fixture)
+    & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass @child
+    Assert-True ($LASTEXITCODE -ne 0 -and (Test-Path -LiteralPath $pendingPath)) 'Upgrade was not interrupted during its transaction.'
+    Assert-True ((Get-NotexHash $manifestPath) -ceq $before -and
+        (Get-NotexHash $binary) -cne $current.Files.'notex.exe') 'Interrupted update did not leave the expected partial state.'
+    Repair-NotexPending $directory
+    Assert-True ((Get-NotexHash $binary) -ceq $current.Files.'notex.exe' -and
+        (Get-NotexHash $manifestPath) -ceq $before -and !(Test-Path -LiteralPath $pendingPath)) 'Interrupted update rollback did not restore the last valid generation.'
+    'PASS abrupt process stop, previous executable and manifest recovered on restart'
+
+    $new = Install-NotexPackage $upgrade $directory $registry $shortcut $volatile
+    Assert-True ($new.Version -ceq $version.Version -and $new.Id -ceq $current.Id -and
+        (Get-RegisteredValue 'DisplayVersion') -ceq $new.Version) 'Newer package did not update the executable and registration version.'
+    Assert-Rejected { Install-NotexPackage $PortableArchive $directory $registry $shortcut $volatile } 'same or a newer version'
+    Assert-True ((Get-NotexHash $binary) -ceq $new.Files.'notex.exe') 'Downgrade changed the executable.'
+    'PASS higher-version upgrade and downgrade refusal'
+
+    if (!$SkipLaunch) {
+        $updated = Start-InstalledNotex $binary
+        Stop-InstalledNotex $updated
+    }
+    $appKey = 'Software\Classes\Applications\notex.exe'
+    $appCommand = "$appKey\shell\open\command"
+    $verbCommand = 'Software\Classes\*\shell\notex.Edit\command'
+    $owner = '"' + $binary + '" -- "%1"'
+    $foreign = '"C:\Other notex\notex.exe" -- "%1"'
+    Set-RegisteredValue $appKey 'FriendlyAppName' 'notex'
+    Set-RegisteredValue "$appKey\SupportedTypes" '.txt' ''
+    Set-RegisteredValue "$appKey\SupportedTypes" '.own' 'keep'
+    Set-RegisteredValue $appCommand '' $owner
+    Set-RegisteredValue $verbCommand '' $foreign
+    [IO.File]::AppendAllText((Join-Path $directory 'README.md'), 'private user changes')
+    $heldShortcut = [IO.File]::Open($shortcut, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try {
+        $failed = $false
+        try { Remove-NotexInstall $directory $registry $shortcut $registry }
+        catch [IO.IOException] { $failed = $true }
+        Assert-True ($failed -and (Test-Path -LiteralPath $manifestPath) -and
+            $new.Id -ceq (Get-RegisteredValue 'NotexInstallId')) 'Partially interrupted removal lost ownership state.'
+    } finally { $heldShortcut.Dispose() }
+    Remove-NotexInstall $directory $registry $shortcut $registry
+    Remove-NotexInstall $directory $registry $shortcut $registry
+    Assert-True (!(Test-Path -LiteralPath $binary) -and !(Test-Path -LiteralPath $manifestPath) -and
+        !(Test-Path -LiteralPath $shortcut) -and $null -eq (Get-RegisteredValue 'DisplayName')) 'Owned notex executable, manifest, shortcut or registry entry remains.'
+    Assert-True ($null -eq (Get-RegisteredValue '' $appCommand) -and $foreign -ceq (Get-RegisteredValue '' $verbCommand) -and
+        'keep' -ceq (Get-RegisteredValue '.own' "$appKey\SupportedTypes")) 'Owned shell registration was retained or foreign registration changed.'
+    Assert-True ([IO.File]::ReadAllText($document) -ceq 'the original document must survive' -and
+        [IO.File]::ReadAllText($pluginData) -ceq 'private plugin configuration' -and
+        [IO.File]::ReadAllText((Join-Path $profile 'settings.json')) -ceq 'private settings' -and
+        [IO.File]::ReadAllText((Join-Path $directory 'README.md')).EndsWith('private user changes')) 'Uninstall removed user-owned data.'
+    'PASS removal retry after lock release, repeat removal, shell ownership, documents, profile and plugins preserved'
+} finally {
+    if ($null -ne $process) {
+        if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
+        $process.Dispose()
+    }
+    $registry.Dispose()
+    try { $user.DeleteSubKeyTree($registryPath, $false) } finally { $user.Dispose() }
+    $verified = (Get-Item -LiteralPath $root).FullName
+    if ($verified -ceq $root -and [IO.Path]::GetFileName($root) -cmatch '^notex-install-test-[a-f0-9]{32}$' -and
+        [IO.Path]::GetDirectoryName($root) -eq [IO.Path]::GetTempPath().TrimEnd('\')) {
+        Remove-Item -LiteralPath $verified -Recurse -Force
+    }
+}

@@ -1,0 +1,42 @@
+{
+  "source": "LexNsis.cxx",
+  "module": "nsis_lexer",
+  "adapter": "nsis_lexer.cxx",
+  "symbols": [
+    "lmNsis"
+  ],
+  "cases": [
+    {
+      "name": "nsis",
+      "keywords": [
+        "Name OutFile InstallDir DetailPrint SetOutPath File MessageBox StrCpy",
+        "$INSTDIR $0 $1 $R0",
+        "label:",
+        "custom"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "nsis.ignorecase": "0",
+          "nsis.uservars": "0"
+        },
+        {
+          "fold": "1",
+          "nsis.ignorecase": "1",
+          "nsis.uservars": "1",
+          "fold.at.else": "1"
+        },
+        {
+          "fold": "1",
+          "nsis.foldutilcmd": "0"
+        }
+      ],
+      "texts": [
+        "Name \"App\"\nOutFile app.exe\nSection \"Main\"\n SetOutPath \"$INSTDIR\\bin\"\n DetailPrint '${VALUE} $MYVAR $\\n'\nSectionEnd\nFunction test\n!ifdef TEST\n MessageBox MB_OK \"hello $$ $0\"\n!else\n custom 123\n!endif\nFunctionEnd\n",
+        "/* block\n comment */\n; line \\\n continued\n# comment\nSectionGroup g\nPageEx instfiles\nPageExEnd\nSectionGroupEnd\n!macro MAC x\n!macroend\n",
+        "name `quoted $INSTDIR`\r\nfunction foo\r\nfunctionend\r\n",
+        "DetailPrint \"n=$x\\n ${z} $$\"\n123\u0000x $n\u0000x\n"
+      ]
+    }
+  ]
+}

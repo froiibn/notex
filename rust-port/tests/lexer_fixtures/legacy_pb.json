@@ -1,0 +1,27 @@
+{
+  "source": "LexPB.cxx",
+  "module": "pb_lexer",
+  "adapter": "pb_lexer.cxx",
+  "symbols": [
+    "lmPB"
+  ],
+  "cases": [
+    {
+      "name": "powerbasic",
+      "keywords": [
+        "asm rem function sub static callback macro print if then end"
+      ],
+      "properties": {
+        "fold": "1"
+      },
+      "texts": [
+        "FUNCTION test\r\n print \"Hello\"\r\nEND FUNCTION\nSTATIC SUB Foo\rEND SUB\nCALLBACK FUNCTION WindowProc\nMACRO multi\n #IF foo\nEND MACRO\nMACRO single = x + y\nMACRO \"x\" ' comment = ignored\n",
+        "'comment\nREM comment\nASM mov eax, ebx\n!inline asm\n$constant %foo &HFF &B10 &O77 .5 123abc\n#IF 1\nprint foo$ bar% + \\~ . !\n",
+        "",
+        "unfinished$",
+        "\"unclosed\nstring",
+        "é 한 🐈\n"
+      ]
+    }
+  ]
+}

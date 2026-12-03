@@ -1,0 +1,10 @@
+using namespace Scintilla;using Scintilla::Internal::PRectangle;using Scintilla::Internal::XYPOSITION;using Scintilla::Internal::ColourRGBA;
+struct Event{int operation=0;ptrdiff_t first=0,second=0;PRectangle rect{};double real=0;std::string text{};};
+struct Trace{std::vector<Event>events;int fail=-1,calls=0;void Add(Event event){events.push_back(std::move(event));if(calls++==fail)throw std::runtime_error("native block caret binding");}};
+struct MockDocument{Trace *trace;explicit MockDocument(Trace&t):trace(&t){}ptrdiff_t MovePositionOutsideChar(ptrdiff_t position,int direction)const{trace->Add({1,position,direction});return position%3==0?position+direction:position;}};
+struct EditModel{MockDocument *pdoc;};struct Font{int identity=0;};
+struct ViewStyle{struct Style{ColourRGBA back;std::shared_ptr<Font>font=std::make_shared<Font>();};std::vector<Style>styles=std::vector<Style>(64);double maxAscent=12.25;ViewStyle(){for(size_t i=0;i<styles.size();++i){styles[i].back=ColourRGBA(static_cast<int>(0x51234500+i));styles[i].font->identity=static_cast<int>(i);}}};
+struct LineLayout{Trace *trace;std::array<char,65>chars{};std::array<unsigned char,65>styles{};std::array<double,65>positions{};int numCharsInLine=32;double wrapIndent=5.75;explicit LineLayout(Trace&t):trace(&t){for(size_t i=0;i<chars.size();++i){chars[i]=static_cast<char>('a'+i%26);styles[i]=i%4;positions[i]=i*5.25;}}int LineStart(int subline)const{trace->Add({2,subline});return std::min(subline*16,32);}double GetWidth(ptrdiff_t end,ptrdiff_t start)const{trace->Add({3,end,start});return positions[std::clamp<ptrdiff_t>(end,0,64)]-positions[std::clamp<ptrdiff_t>(start,0,64)];}};
+struct Surface{Trace *trace;explicit Surface(Trace&t):trace(&t){}void DrawTextClipped(PRectangle rect,const Font*font,double y,std::string_view text,ColourRGBA back,ColourRGBA fore){trace->Add({4,back.AsInteger(),fore.AsInteger(),rect,y,std::string(text)});trace->events.back().text+=std::to_string(font->identity);}};
+struct Scene{Trace trace;MockDocument document;EditModel model;ViewStyle style;LineLayout line;Surface surface;Scene():document(trace),model{&document},line(trace),surface(trace){}}
+;

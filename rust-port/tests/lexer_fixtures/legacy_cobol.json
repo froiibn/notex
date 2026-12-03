@@ -1,0 +1,38 @@
+{
+  "source": "LexCOBOL.cxx",
+  "module": "cobol_lexer",
+  "adapter": "cobol_lexer.cxx",
+  "symbols": [
+    "lmCOBOL"
+  ],
+  "cases": [
+    {
+      "name": "COBOL",
+      "keywords": [
+        "identification division environment data procedure section declaratives end program-id",
+        "display perform move stop run",
+        "extended"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "0"
+        }
+      ],
+      "texts": [
+        "IDENTIFICATION DIVISION.\nPROGRAM-ID. sample.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 item PIC 9V99.\nPROCEDURE DIVISION.\n DISPLAY \"hello\".\n STOP RUN.\n",
+        "DECLARATIVES.\r\nfoo SECTION.\r\n END DECLARATIVES.\r\nNEXT SECTION.\n",
+        "      * fixed comment\n      / slash comment\n*free comment\n**doc\n/* doc\n?preproc\\\r\n continued\n",
+        "  123v99 123-abc V99 9v1 123ABC $var\nMOVE 'unterminated\n to x\nDISPLAY \"line\rnext\n",
+        "a*>inline\n",
+        "",
+        "identifier",
+        "한 é 🐈\n"
+      ]
+    }
+  ]
+}

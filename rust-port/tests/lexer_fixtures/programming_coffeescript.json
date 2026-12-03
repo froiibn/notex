@@ -1,0 +1,52 @@
+{
+  "source": "LexCoffeeScript.cxx",
+  "module": "coffeescript_lexer",
+  "adapter": "coffeescript_lexer.cxx",
+  "symbols": [
+    "lmCoffeeScript"
+  ],
+  "cases": [
+    {
+      "name": "coffeescript",
+      "keywords": [
+        "if then else class extends return for while is and or yes no",
+        "print console",
+        "",
+        "Object Array String"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.compact": "0",
+          "fold.coffeescript.comment": "0"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "0",
+          "fold.coffeescript.comment": "1"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "1",
+          "fold.coffeescript.comment": "0"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "1",
+          "fold.coffeescript.comment": "1"
+        }
+      ],
+      "texts": [
+        "class Thing extends Object\n  run: ->\n    if yes\n      print @property\n    else\n      return no\n",
+        "x = \"outer #{foo({x: 'quoted'})} done\"\n\"#{\"#{\"#{a}\"}\"}\"\n",
+        "a = /regex\\/escape/g\nb++ / divisor\nreturn /name/i\nx = /// foo # inline\n bar ///\n",
+        "### block\ncomment ###\n  # group one\n  # group two\n  body\n",
+        "a = 1..3\nb = ...args\n@foo = 0xFE\n",
+        "",
+        "é 한 🐈\n",
+        "\"unfinished\n",
+        "### no close"
+      ]
+    }
+  ]
+}

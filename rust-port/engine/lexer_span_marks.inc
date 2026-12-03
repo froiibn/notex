@@ -1,0 +1,2 @@
+struct Context{const SearchResultMarkings*markings;std::exception_ptr failure;}context{markings,{}};
+const auto callback=+[](void*opaque,unsigned int op,ptrdiff_t a,ptrdiff_t,NotexLexerSpanFrame*,ptrdiff_t*out)noexcept{auto&c=*static_cast<Context*>(opaque);try{switch(op){case 20:*out=c.markings->_length;break;case 21:*out=static_cast<ptrdiff_t>(c.markings->_markings[a]._segmentPostions.size());break;default:return false;}return true;}catch(...){c.failure=std::current_exception();return false;}};

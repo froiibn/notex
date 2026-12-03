@@ -1,0 +1,71 @@
+{
+  "source": "LexMatlab.cxx",
+  "module": "matlab_lexer",
+  "adapter": "matlab_lexer.cxx",
+  "symbols": [
+    "lmMatlab",
+    "lmOctave"
+  ],
+  "cases": [
+    {
+      "name": "matlab",
+      "keywords": [
+        "function if else for while try do parfor classdef spmd end endif until"
+      ],
+      "property_variants": [
+        {
+          "fold": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0"
+        }
+      ],
+      "texts": [
+        "function y = test(x)\narguments\n x double\nend\ny = x(1:end) + 1.2e-3;\nend\n",
+        "classdef Example\nproperties\nvalue\nend\nmethods\nfunction x = get(self)\nx = self.value;\nend\nend\nend\n",
+        "%{\nblock\n %{\nnested\n %}\n%}\nvalue = 'one''two'; a' a.' [1 2]'\n",
+        "!command\n1.*2 1./2 .\\3 .^2 ... continuation\n\"double \\\" quote\"\n# octave comment\n#{\n#}\n",
+        "",
+        "identifier",
+        "é 한 🐈\r\n"
+      ]
+    },
+    {
+      "name": "octave",
+      "keywords": [
+        "function if else for while try do parfor classdef spmd end endif until"
+      ],
+      "property_variants": [
+        {
+          "fold": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0"
+        }
+      ],
+      "texts": [
+        "function y = test(x)\narguments\n x double\nend\ny = x(1:end) + 1.2e-3;\nend\n",
+        "classdef Example\nproperties\nvalue\nend\nmethods\nfunction x = get(self)\nx = self.value;\nend\nend\nend\n",
+        "%{\nblock\n %{\nnested\n %}\n%}\nvalue = 'one''two'; a' a.' [1 2]'\n",
+        "!command\n1.*2 1./2 .\\3 .^2 ... continuation\n\"double \\\" quote\"\n# octave comment\n#{\n#}\n",
+        "",
+        "identifier",
+        "é 한 🐈\r\n"
+      ]
+    }
+  ]
+}

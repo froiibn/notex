@@ -1,0 +1,41 @@
+{
+  "source": "LexHollywood.cxx",
+  "module": "hollywood_lexer",
+  "generator": "hollywood_lexer.rs",
+  "symbols": [
+    "lmHollywood"
+  ],
+  "cases": [
+    {
+      "name": "hollywood",
+      "keywords": [
+        "function endfunction local if then",
+        "print common",
+        "pdf.OpenDocument common",
+        "method common"
+      ],
+      "property_variants": [
+        {
+          "fold": "0"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "1"
+        }
+      ],
+      "texts": [
+        "Function test()\n Local x = .123 + 0xAF + $FE\n Print(\"Hello\")\nEndFunction\n",
+        "/* block \"*/\" still comment */\n[[block \"]]\" still string ]]\r\n;comment\rnext\n",
+        "pdf.OpenDocument common method #constant @include TRUE 12.34.5 foo! bar$\n",
+        "\"escaped \\\" quote\"\nfunction\nendfunction\n",
+        "",
+        "Identifier",
+        "é 한 🐈\n"
+      ]
+    }
+  ]
+}

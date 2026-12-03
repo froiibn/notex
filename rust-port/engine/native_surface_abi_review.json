@@ -1,0 +1,464 @@
+{
+  "schema_version": 1,
+  "review_status": "reviewed; product batch21 acceptance pending",
+  "effective_product_out": "rust-port/target/release/build/notex-34de45285011876f/out",
+  "effective_additional_pass": "scintilla_windows_d2d_global_sources::postprocess (validated standalone; parent integration pending)",
+  "reviewed_files": [
+    "scintilla/win32/SurfaceGDI.cxx",
+    "scintilla/win32/SurfaceD2D.cxx",
+    "scintilla/win32/PlatWin.h",
+    "scintilla/win32/ListBox.cxx",
+    "scintilla/win32/WinTypes.h"
+  ],
+  "remaining_project_algorithm_count_after_global_pass": 0,
+  "native_boundaries": [
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "FontGDI(HFONT",
+      "original_line": 97,
+      "original_body_sha256": "9f359478f206aa2ffa635b7323c60bac525d08987de08fef755e7c4964ccfaac",
+      "approved_boundary_reason": "Typed HFONT/std::unique_ptr ownership or scalar metadata; font configuration/clone guards already invoke Rust policy."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "explicit FontGDI(const FontParameters",
+      "original_line": 100,
+      "original_body_sha256": "204071635410ac2ed49e4a700ce8ee7526fd511479f1426e026143e1d11db521",
+      "approved_boundary_reason": "Typed HFONT/std::unique_ptr ownership or scalar metadata; font configuration/clone guards already invoke Rust policy."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "[[nodiscard]] std::unique_ptr<FontWin> Duplicate()",
+      "original_line": 122,
+      "original_body_sha256": "ed55b179fbe02b4e89805004c113f30c396a13526ecb9180d4ad076ef08a53aa",
+      "approved_boundary_reason": "Typed HFONT/std::unique_ptr ownership or scalar metadata; font configuration/clone guards already invoke Rust policy."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "[[nodiscard]] CharacterSet GetCharacterSet()",
+      "original_line": 126,
+      "original_body_sha256": "516bf8c05c834a230fe3805152b4db2737c8802d91afc403cccae4ded99c21c4",
+      "approved_boundary_reason": "Typed HFONT/std::unique_ptr ownership or scalar metadata; font configuration/clone guards already invoke Rust policy."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "std::shared_ptr<Font> FontGDI_Allocate(",
+      "original_line": 882,
+      "original_body_sha256": "973a8780c7b338a4df59f664b854a6228ade97c2ed5907dfd4dab0d902cf8f97",
+      "approved_boundary_reason": "Typed HFONT/std::unique_ptr ownership or scalar metadata; font configuration/clone guards already invoke Rust policy."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "std::unique_ptr<Surface> SurfaceGDI_Allocate()",
+      "original_line": 886,
+      "original_body_sha256": "3e49a340f0d077888bf7bdfc028a7e886135901d438b162c9d9cc0dca266aa9b",
+      "approved_boundary_reason": "Typed HFONT/std::unique_ptr ownership or scalar metadata; font configuration/clone guards already invoke Rust policy."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "SurfaceGDI::~SurfaceGDI()",
+      "original_line": 232,
+      "original_body_sha256": "92ca953c61304b2fe66fe4233736521032a4f89c381fbd0d1951fd77fc43ff89",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "void SurfaceGDI::Release()",
+      "original_line": 267,
+      "original_body_sha256": "f97e36947380266434333bc60e8862a2005da36e4cac9576507bae2506e408b0",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "std::unique_ptr<Surface> SurfaceGDI::AllocatePixMap(",
+      "original_line": 300,
+      "original_body_sha256": "9c22d54de68922e722b4ffb2273fb69adf254157902a754d64bf0328052226c2",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "void SurfaceGDI::SetMode(",
+      "original_line": 304,
+      "original_body_sha256": "86ce673c06eddb7952a8b0517fbdc1fe13a843bb0c2f7532c71d8c1390cbe39f",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "int SurfaceGDI::LogPixelsY()",
+      "original_line": 354,
+      "original_body_sha256": "478a79b5aa95ec7f2e900273644841101b29e617f8e94056056c3ff0f15cf268",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "DIBSection::DIBSection(",
+      "original_line": 471,
+      "original_body_sha256": "b5c6c274209075a87bad13d6f308d884ac44e24fef6de5d2a669ce47bea3bc11",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "[[nodiscard]] DWORD *Pixels()",
+      "original_line": 452,
+      "original_body_sha256": "38ca4a25932c16be2de69f4bd4a4d8d630865900154a125566dd1dea8457b2fd",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "[[nodiscard]] unsigned char *Bytes()",
+      "original_line": 455,
+      "original_body_sha256": "eb26fb7c87ffff9baa2131bb22b675a59d2005fd06417f2bf946b908c45a6b28",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "[[nodiscard]] HDC DC()",
+      "original_line": 458,
+      "original_body_sha256": "06798e060ff95e267538aa1b5f139f84ddfa3ff1c49e3fb17123ce86185dfa77",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceGDI.cxx",
+      "signature": "void SurfaceGDI::FlushDrawing()",
+      "original_line": 875,
+      "original_body_sha256": "3d7aa5a2032a3d115e249ee6119e6f4f8072b5a5a85b54a64960551ddce6267d",
+      "approved_boundary_reason": "Typed GDI resource lifetime, Rust-controller forwarding, direct scalar/pointer access, or empty virtual ABI hook; no remaining application decision/iteration."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "FontDirectWrite(const FontDirectWrite",
+      "original_line": 225,
+      "original_body_sha256": "c2828d207dbf76ebb180ed8b09f5b98be900679caa45dca4e1fe33a076e261a2",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "[[nodiscard]] std::unique_ptr<FontWin> Duplicate()",
+      "original_line": 269,
+      "original_body_sha256": "06b35d8293f06bb541b45fbaee4a3bba8a0ac728652e3a742fa5a339f61f3ee0",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "[[nodiscard]] CharacterSet GetCharacterSet()",
+      "original_line": 273,
+      "original_body_sha256": "516bf8c05c834a230fe3805152b4db2737c8802d91afc403cccae4ded99c21c4",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "SurfaceD2D::~SurfaceD2D()",
+      "original_line": 433,
+      "original_body_sha256": "98458cfdb70efe4d655d88d7d398d49d7bdc1a4791323ae0378fedb2a84820a0",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "void SurfaceD2D::Release()",
+      "original_line": 452,
+      "original_body_sha256": "5afe23fcea99aa00a8468f273da9689ec8313efcc158ec3f416ac9dcfc573fc7",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "std::unique_ptr<Surface> SurfaceD2D::AllocatePixMap(",
+      "original_line": 485,
+      "original_body_sha256": "6ddbc22d90efd5905ae1724c1e11faa9fb4591f89c50784d0480bbb9f4124c78",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "void SurfaceD2D::SetMode(",
+      "original_line": 491,
+      "original_body_sha256": "74a1b62341ac00cd33abad58a7e302cb9a253d46716733ce48abb5ec5c7c4439",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "HRESULT SurfaceD2D::GetBitmap(",
+      "original_line": 495,
+      "original_body_sha256": "a6097d9eacfcc0aa4802185deb81e34972583f8385f183047c0f7b598b0dbca3",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "int SurfaceD2D::LogPixelsY()",
+      "original_line": 527,
+      "original_body_sha256": "aea0cb3aa6af961250c22135dd467e48b62285c35866a0961c8c9bc25dcc2aa1",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "std::unique_ptr<IScreenLineLayout> SurfaceD2D::Layout(",
+      "original_line": 1306,
+      "original_body_sha256": "ff28cece9e3f02a212184ca0f14a68e4cacca43fbaeddea2334244843239dfbc",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "void SurfaceD2D::FlushCachedState()",
+      "original_line": 1596,
+      "original_body_sha256": "255a27ce82d5e31e163d54fe42c1f8f65f3b39783c8ea964ef0828e3c3913bf9",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "void SurfaceD2D::SetRenderingParams(",
+      "original_line": 1605,
+      "original_body_sha256": "654640d427e7dacd24674dbd4579379231974ce7eaab14eeccf81bfb0c61a312",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/SurfaceD2D.cxx",
+      "signature": "HRESULT CreateDCRenderTarget(",
+      "original_line": 1686,
+      "original_body_sha256": "787dc10127e1eb2b27ea10464c6d548856e32412c6d944cd733bd3e648a4ae20",
+      "approved_boundary_reason": "COM/shared/unique ownership, exact field copy, getter, debug-contract check, or one typed COM call. Constructor/format/geometry/text/layout/factory decisions and loops are Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "constexpr RECT RectFromPRectangle(",
+      "original_line": 27,
+      "original_body_sha256": "4f89368cc0ead38b0f89055100847d9b607d4aaf850f72cadf9442fc0024f195",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "constexpr PRectangle PRectangleFromRECT(",
+      "original_line": 33,
+      "original_body_sha256": "03bf5da641f4664720d74193a404009f1602ba6ed4681183a45eeea06f2938fc",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "constexpr POINT POINTFromPoint(",
+      "original_line": 37,
+      "original_body_sha256": "e295446ed45c3f90e17c1378b5dc313b9ee4ec32c5fcbfdd3bc3d181c81b106a",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "constexpr Point PointFromPOINT(",
+      "original_line": 41,
+      "original_body_sha256": "791eea77339f94c43ed18118b015149a69e2c4f36597db06dfb012e3546904a3",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "constexpr HWND HwndFromWindowID(",
+      "original_line": 51,
+      "original_body_sha256": "304c5a599db21a0e2bd665196e072059d2a75061ac12c42d0a8013071433a6a4",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "inline HWND HwndFromWindow(",
+      "original_line": 55,
+      "original_body_sha256": "49e967a60a12dc924124ca3912e878195ed15383c1f45522a4142911d95d3b02",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "explicit Painter(HWND",
+      "original_line": 81,
+      "original_body_sha256": "b50ab40310ec3c97c58dd0f96091bbbc5da1e98a9d02825b1c0ca51d72f7c83f",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "~Painter()",
+      "original_line": 89,
+      "original_body_sha256": "26a0dd7eb7de3160ab877a37cddc3fcc9df288e5b79854c6b34d30c9b46838cf",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "[[nodiscard]] std::wstring_view AsView()",
+      "original_line": 158,
+      "original_body_sha256": "336014f7f2364e0629ba54db8be35ff2adda39ed3aa0cfa837981d0d06c0baf8",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/PlatWin.h",
+      "signature": "[[nodiscard]] HDC DC()",
+      "original_line": 184,
+      "original_body_sha256": "ee268f326aa617b8e09d52c9e3b18a7b3a02b9f4541b522067113e377cb398f6",
+      "approved_boundary_reason": "Win32 RECT/POINT/HWND field marshaling and constexpr casts, BeginPaint/EndPaint resource lifetime, or direct buffer view/SDK handle access. Arithmetic SizeOfRect/wheel/buffer/decode policy already Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void *PtrFromLParam(",
+      "original_line": 77,
+      "original_body_sha256": "5af1712ca1647a585ea893e3f7a7f324ba96b90b7a3b77f673c3052468c7cb7a",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void Clear() noexcept",
+      "original_line": 99,
+      "original_body_sha256": "47e65bac9cca919dba6422e684a88f379235f719363c14387a245cb561b01afa",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "[[nodiscard]] int Count()",
+      "original_line": 111,
+      "original_body_sha256": "3ea54eb413d041e7705fa52355095558fc738ae1f315229359d8142afbe8ba18",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void AllocItem(",
+      "original_line": 115,
+      "original_body_sha256": "fe7c2a81101107bd61aac4733fd8aa0a0c60105438400d30dfbf252de94e7e14",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "char *SetWords(",
+      "original_line": 120,
+      "original_body_sha256": "35aa5e3a7057fbc9e08ace0c7e1fc2c1e1627c0365128f77b94f8434e6cd8b9b",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "std::unique_ptr<ListBox> ListBox::Allocate()",
+      "original_line": 248,
+      "original_body_sha256": "53d061d3cedf1cf41defbca2f64952d2a860f924b3a017c522bcfab132567b73",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::SetAverageCharWidth(",
+      "original_line": 297,
+      "original_body_sha256": "0908d84a902e64e5335bd339dbe4cd1fcb2b808c60032b59f5ec3e6389cf3941",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::SetVisibleRows(",
+      "original_line": 301,
+      "original_body_sha256": "9f161aa2621fa0952ae6da6394a059d691bd8e2ad67540f89e3f4a526eb7e8d6",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "int ListBoxX::GetVisibleRows()",
+      "original_line": 305,
+      "original_body_sha256": "5a0b5b101cef2e2916001c125e0acee1ea85f793b3c36b8fd22a33c09d500eda",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "HWND ListBoxX::GetHWND()",
+      "original_line": 309,
+      "original_body_sha256": "467eebeae27fa757364733cf6103428c9a230e6b93ab55d11ea62bb5fd2e1c51",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::Append(",
+      "original_line": 368,
+      "original_body_sha256": "ca273c0b717a4712c90ff343901fe28c03f7076214c00295330d640415d7b03c",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "int ListBoxX::Length()",
+      "original_line": 373,
+      "original_body_sha256": "9feed0aeeeb85d87e34dc1033c9ebb31020db6887189913abdd0fc319f3278c3",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "int ListBoxX::GetSelection()",
+      "original_line": 388,
+      "original_body_sha256": "58257b6cb3b05b5a6362623ac3ea6ec92a60ad5fe856bb2e1bd8cb9b3d3ec306",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "int ListBoxX::Find(",
+      "original_line": 393,
+      "original_body_sha256": "ef657b008ce7d8f21f7d3268a795294bb8522abc6922a05d377e6e9665694d57",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "std::string ListBoxX::GetValue(",
+      "original_line": 397,
+      "original_body_sha256": "0c723f316bdf1108e4d6451b1734c7cdd8445b1b821c94cfd635e927df26e945",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::RegisterImage(",
+      "original_line": 402,
+      "original_body_sha256": "42de6ff5684fe85dce730188d37d9be765ab9b82fa9c01139ed791e0e7e91810",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::RegisterRGBAImage(",
+      "original_line": 407,
+      "original_body_sha256": "1c9b7d9d9497d0f24942cad339c93154fe090d0c526311a7e61135da33f20036",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::ClearRegisteredImages()",
+      "original_line": 411,
+      "original_body_sha256": "96cf550e59f22792b6ecd0a915ea55c30589230744f7284cf00a60978aa9490a",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::SetDelegate(",
+      "original_line": 507,
+      "original_body_sha256": "6161682bf70e7aaac534db8532f16e389d02ec51ef656f830298640eeca955e0",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/ListBox.cxx",
+      "signature": "void ListBoxX::AdjustWindowRect(",
+      "original_line": 552,
+      "original_body_sha256": "e2a17c6be9f2db17d18d78ff1f944c5a418c122588e9dbe71630ac576d338c1c",
+      "approved_boundary_reason": "Stable native container/string payload ownership, typed image/XPM constructor invoking migrated engine, direct getter/setter, deprecated ABI no-op/constant response, or DPI SDK forwarding with RECT marshaling. All menu/window/items/drawing/lifecycle decisions remain delegated to Rust."
+    },
+    {
+      "original_file": "scintilla/win32/WinTypes.h",
+      "signature": "inline void ReleaseUnknown(",
+      "original_line": 18,
+      "original_body_sha256": "2c7597964ba38a6b8c1e6b7d6213f6053df584ab3e202c001c8d6321d34e19fa",
+      "approved_boundary_reason": "Explicit native COM/HMODULE ownership guard and noexcept exception boundary, or typed GetProcAddress function-pointer binding using memcpy; not classified as migrated Rust code."
+    },
+    {
+      "original_file": "scintilla/win32/WinTypes.h",
+      "signature": "void operator()(T *pUnknown)",
+      "original_line": 32,
+      "original_body_sha256": "4fe55bca362acb2a126e77c078efa4671018d2b7beaa17710a2f815c4fa634f6",
+      "approved_boundary_reason": "Explicit native COM/HMODULE ownership guard and noexcept exception boundary, or typed GetProcAddress function-pointer binding using memcpy; not classified as migrated Rust code."
+    },
+    {
+      "original_file": "scintilla/win32/WinTypes.h",
+      "signature": "inline T DLLFunction(",
+      "original_line": 44,
+      "original_body_sha256": "3dd8f82d15389137463daea7aeba7fca6c8367949b4e34a15534eee903b30d25",
+      "approved_boundary_reason": "Explicit native COM/HMODULE ownership guard and noexcept exception boundary, or typed GetProcAddress function-pointer binding using memcpy; not classified as migrated Rust code."
+    },
+    {
+      "original_file": "scintilla/win32/WinTypes.h",
+      "signature": "inline void ReleaseLibrary(",
+      "original_line": 55,
+      "original_body_sha256": "af4783814294a3590e6861bb3b91c1d1aa9952cb5a9761fcd280f482eebb6dfc",
+      "approved_boundary_reason": "Explicit native COM/HMODULE ownership guard and noexcept exception boundary, or typed GetProcAddress function-pointer binding using memcpy; not classified as migrated Rust code."
+    }
+  ],
+  "additional_notes": [
+    "Windows std::lround/std::floor CRT conversion bindings retain native domain/errno/fenv behavior.",
+    "constexpr helper original branches execute only during constant evaluation; runtime policies are Rust.",
+    "D2D GetFontCollection raw reference ownership preserves existing source behavior; original does not Release per-character collection refs.",
+    "Malformed UTF8 mapping and layout iteration add bounds/progress guards where pristine source assumes valid input.",
+    "No claim that item10 is complete: UndoHistory and other parent-owned residual groups remain."
+  ]
+}

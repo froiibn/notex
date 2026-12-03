@@ -1,0 +1,81 @@
+{
+  "source": "LexOScript.cxx",
+  "module": "oscript_lexer",
+  "adapter": "oscript_lexer.cxx",
+  "symbols": [
+    "lmOScript"
+  ],
+  "cases": [
+    {
+      "name": "oscript",
+      "keywords": [
+        "if else for switch function while repeat end until return",
+        "true false undefined",
+        "and or not",
+        "integer string object",
+        "echo abs length",
+        "system string math"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        }
+      ],
+      "texts": [
+        "function run(arg)\r\n if true\n  system.echo(\"a\"\"b\") // comment\r end\nend\n",
+        "label: $global = $$thread + -.2E3\nobject.field object.method() echo() foo()\ntrue and false; unknown.member\n",
+        "#ifdef DOC\ndocumentation\n #endif tail\n#ifdef X\n#endif\n",
+        "/* multi\ncomment */\n// first\n// second\n\n",
+        "'a''b' \"c\"\"d\"\n'unclosed\nnext\n",
+        "",
+        "é 한 🐈\n",
+        "#ifdef doc\nunfinished"
+      ]
+    }
+  ]
+}

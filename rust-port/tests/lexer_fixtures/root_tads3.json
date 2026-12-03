@@ -1,0 +1,30 @@
+{
+  "source": "LexTADS3.cxx",
+  "module": "tads3_lexer",
+  "adapter": "tads3_lexer.cxx",
+  "symbols": [
+    "lmTADS3"
+  ],
+  "cases": [
+    {
+      "name": "tads3",
+      "keywords": [
+        "if else local return nil true is not in function",
+        "UserA",
+        "UserB",
+        "UserC"
+      ],
+      "texts": [
+        "#include <adv3.h>\nobj: Thing 'name' \"description\";\n",
+        "main() { local x = 0xFF + 1.2e-3; if (x is in [1,2]) return nil; }\n",
+        "\"<b key='value'>Hello {the actor/his} <.p> << f(1) >>.</b>\"\n",
+        "/* comment\nsecond */ // line\\\ncontinued\n\"text\\\"x\"\n",
+        "obj: Thing { a = [1, 2] b = \"<< x ? 'yes' : 'no' >>\" }\n",
+        "\"<tag attr=\\\"<<value>>\\\">text</tag>\"\n",
+        "",
+        "\"unterminated",
+        "한글 UserA UserB UserC\n"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "source": "LexLaTeX.cxx",
+  "module": "latex_lexer",
+  "adapter": "latex_lexer.cxx",
+  "symbols": [
+    "lmLatex"
+  ],
+  "cases": [
+    {
+      "name": "latex",
+      "keywords": [],
+      "texts": [
+        "\\section{One}\n\\begin{document}\nText $a+b$ and \\(x\\)\\%\n\\end{document}\n",
+        "\\begin{align*}\na&=b \\\\\n\\end{align*}\n$$x$$\n",
+        "\\begin{comment}\nignored \\text\n\\end{comment}\n\\begin{verbatim}\nraw $text$\n\\end{verbatim}\n",
+        "\\documentclass[12pt]{book}\n\\verb|a&b| \\section*{x}\n\\begin{bad-}\n",
+        "\\chapter{One}\n\\section{Two}\n\\begin{itemize}\n\\item text\n\\end{itemize}\n\\chapter{Other}\n",
+        "",
+        "\\",
+        "한글 🐈 $x$\n"
+      ]
+    }
+  ]
+}

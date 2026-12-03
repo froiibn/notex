@@ -1,0 +1,3392 @@
+[
+  {
+    "tag": "Global",
+    "title": "General",
+    "fields": [
+      {
+        "id": 6124,
+        "controls": [
+          "IDC_COMBO_LOCALIZATION"
+        ],
+        "label": "Language",
+        "target": "locale.json",
+        "path": "",
+        "kind": "locale",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "default": "english"
+      },
+      {
+        "id": 6122,
+        "controls": [
+          "IDC_CHECK_HIDEMENUBAR"
+        ],
+        "label": "Hide menu bar",
+        "target": "editor",
+        "path": "/bars/hide_menu",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6132,
+        "controls": [
+          "IDC_CHECK_HIDERIGHTSHORTCUTSOFMENUBAR"
+        ],
+        "label": "Hide right menu shortcuts",
+        "target": "extra",
+        "path": "/hide_menu_shortcuts",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6134,
+        "controls": [
+          "IDC_CHECK_HIDESTATUSBAR"
+        ],
+        "label": "Hide status bar",
+        "target": "editor",
+        "path": "/bars/hide_status",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7169,
+        "controls": [
+          "IDC_COMBO_DIALOG_FONT_NAME"
+        ],
+        "label": "Dialog font (next dialog)",
+        "target": "extra",
+        "path": "/dialog_font",
+        "kind": "text",
+        "min": 0,
+        "max": 128,
+        "invert": false
+      },
+      {
+        "id": 7167,
+        "controls": [
+          "IDC_COMBO_DIALOG_FONT_SIZE"
+        ],
+        "label": "Dialog font size",
+        "target": "extra",
+        "path": "/dialog_font_size",
+        "kind": "number",
+        "min": 5,
+        "max": 32,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Toolbar",
+    "title": "Toolbar",
+    "fields": [
+      {
+        "id": 6102,
+        "controls": [
+          "IDC_CHECK_HIDE"
+        ],
+        "label": "Hide toolbar",
+        "target": "editor",
+        "path": "/bars/hide_toolbar",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6103,
+        "controls": [
+          "IDC_RADIO_SMALLICON",
+          "IDC_RADIO_BIGICON",
+          "IDC_RADIO_SMALLICON2",
+          "IDC_RADIO_BIGICON2",
+          "IDC_RADIO_STANDARD"
+        ],
+        "label": "Toolbar icons",
+        "target": "editor",
+        "path": "/toolbar_icons",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Fluent small",
+            "value": "small"
+          },
+          {
+            "label": "Fluent large",
+            "value": "large"
+          },
+          {
+            "label": "Filled Fluent small",
+            "value": "small2"
+          },
+          {
+            "label": "Filled Fluent large",
+            "value": "large2"
+          },
+          {
+            "label": "Standard",
+            "value": "standard"
+          }
+        ]
+      },
+      {
+        "id": 6012,
+        "controls": [
+          "IDC_RADIO_COMPLETE",
+          "IDC_RADIO_PARTIAL"
+        ],
+        "label": "Monochrome toolbar colour",
+        "target": "extra",
+        "path": "/toolbar_monochrome",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6015,
+        "controls": [
+          "IDC_RADIO_DEFAULTCOLOR",
+          "IDC_RADIO_RED",
+          "IDC_RADIO_GREEN",
+          "IDC_RADIO_BLUE",
+          "IDC_RADIO_PURPLE",
+          "IDC_RADIO_CYAN",
+          "IDC_RADIO_OLIVE",
+          "IDC_RADIO_YELLOW",
+          "IDC_RADIO_ACCENTCOLOR",
+          "IDC_RADIO_CUSTOMCOLOR"
+        ],
+        "label": "Toolbar colour",
+        "target": "extra",
+        "path": "/toolbar_colour",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Default",
+            "value": 0
+          },
+          {
+            "label": "Red",
+            "value": 1
+          },
+          {
+            "label": "Green",
+            "value": 2
+          },
+          {
+            "label": "Blue",
+            "value": 3
+          },
+          {
+            "label": "Purple",
+            "value": 4
+          },
+          {
+            "label": "Cyan",
+            "value": 5
+          },
+          {
+            "label": "Olive",
+            "value": 6
+          },
+          {
+            "label": "Yellow",
+            "value": 7
+          },
+          {
+            "label": "Windows accent",
+            "value": 8
+          },
+          {
+            "label": "Custom",
+            "value": 9
+          }
+        ]
+      },
+      {
+        "id": 6024,
+        "controls": [
+          "IDC_RADIO_CUSTOMCOLOR"
+        ],
+        "label": "Custom toolbar RGB colour",
+        "target": "extra",
+        "path": "/toolbar_custom_colour",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Tabbar",
+    "title": "Tab Bar",
+    "fields": [
+      {
+        "id": 6118,
+        "controls": [
+          "IDC_CHECK_TAB_HIDE"
+        ],
+        "label": "Hide tab bars",
+        "target": "editor",
+        "path": "/hide_tab_bars",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6120,
+        "controls": [
+          "IDC_CHECK_TAB_VERTICAL"
+        ],
+        "label": "Vertical tabs",
+        "target": "editor",
+        "path": "/tab_vertical",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6119,
+        "controls": [
+          "IDC_CHECK_TAB_MULTILINE"
+        ],
+        "label": "Multiple tab rows",
+        "target": "editor",
+        "path": "/tab_multiline",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6108,
+        "controls": [
+          "IDC_CHECK_LOCK"
+        ],
+        "label": "Lock tab drag and drop",
+        "target": "editor",
+        "path": "/drag_tabs",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": true
+      },
+      {
+        "id": 6113,
+        "controls": [
+          "IDC_CHECK_DBCLICK2CLOSE"
+        ],
+        "label": "Double click closes document",
+        "target": "editor",
+        "path": "/double_click_closes_tab",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6121,
+        "controls": [
+          "IDC_CHECK_TAB_LAST_EXIT"
+        ],
+        "label": "Exit after closing last tab",
+        "target": "editor",
+        "path": "/quit_on_empty",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6112,
+        "controls": [
+          "IDC_CHECK_ENABLETABCLOSE"
+        ],
+        "label": "Show close buttons",
+        "target": "editor",
+        "path": "/tab_buttons/close",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6115,
+        "controls": [
+          "IDC_CHECK_ENABLETABPIN"
+        ],
+        "label": "Enable tab pinning",
+        "target": "editor",
+        "path": "/tab_buttons/pin",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6135,
+        "controls": [
+          "IDC_CHECK_SHOWONLYPINNEDBUTTON"
+        ],
+        "label": "Show only pinned buttons",
+        "target": "editor",
+        "path": "/tab_buttons/pinned_only",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6111,
+        "controls": [
+          "IDC_CHECK_INACTTABDRAWBUTTON"
+        ],
+        "label": "Buttons on inactive tabs",
+        "target": "editor",
+        "path": "/tab_buttons/inactive",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6137,
+        "controls": [
+          "IDC_EDIT_TABCOMPACTLABELLEN"
+        ],
+        "label": "Maximum tab label length (0 = unlimited)",
+        "target": "editor",
+        "path": "/tab_label_limit",
+        "kind": "number",
+        "min": 0,
+        "max": 257,
+        "invert": false
+      },
+      {
+        "id": 6107,
+        "controls": [
+          "IDC_CHECK_REDUCE"
+        ],
+        "label": "Compact tabs",
+        "target": "extra",
+        "path": "/tab_reduce",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6128,
+        "controls": [
+          "IDC_CHECK_TAB_ALTICONS"
+        ],
+        "label": "Alternate tab icons",
+        "target": "extra",
+        "path": "/tab_alternate_icons",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6109,
+        "controls": [
+          "IDC_CHECK_DRAWINACTIVE"
+        ],
+        "label": "Inactive tab colours",
+        "target": "extra",
+        "path": "/tab_inactive_colour",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6110,
+        "controls": [
+          "IDC_CHECK_ORANGE"
+        ],
+        "label": "Active tab colour bar",
+        "target": "extra",
+        "path": "/tab_active_bar",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Scintillas",
+    "title": "Editing 1",
+    "fields": [
+      {
+        "id": 6656,
+        "controls": [
+          "IDC_CARETLINEFRAME_WIDTH_SLIDER"
+        ],
+        "label": "Current-line frame width",
+        "target": "editor",
+        "path": "/view_options/current_line_frame_width",
+        "kind": "number",
+        "min": 1,
+        "max": 6,
+        "invert": false
+      },
+      {
+        "id": 6220,
+        "controls": [
+          "IDC_CARETBLINKRATE_SLIDER"
+        ],
+        "label": "Caret blink period in milliseconds (0 = off)",
+        "target": "editor",
+        "path": "/view_options/caret_period",
+        "kind": "number",
+        "min": 0,
+        "max": 2000,
+        "invert": false
+      },
+      {
+        "id": 6652,
+        "controls": [
+          "IDC_RADIO_CLM_NONE",
+          "IDC_RADIO_CLM_HILITE",
+          "IDC_RADIO_CLM_FRAME"
+        ],
+        "label": "Current-line indicator",
+        "target": "editor",
+        "path": "/view_options/current_line",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Off",
+            "value": "off"
+          },
+          {
+            "label": "Highlight",
+            "value": "highlight"
+          },
+          {
+            "label": "Frame",
+            "value": "frame"
+          }
+        ]
+      },
+      {
+        "id": 6218,
+        "controls": [
+          "IDC_WIDTH_COMBO"
+        ],
+        "label": "Caret style",
+        "target": "editor",
+        "path": "/view_options/caret_width",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Invisible",
+            "value": 0
+          },
+          {
+            "label": "1 pixel",
+            "value": 1
+          },
+          {
+            "label": "2 pixels",
+            "value": 2
+          },
+          {
+            "label": "3 pixels",
+            "value": 3
+          },
+          {
+            "label": "Block",
+            "value": 4
+          },
+          {
+            "label": "Block after",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "id": 6228,
+        "controls": [
+          "IDC_RADIO_LWDEF",
+          "IDC_RADIO_LWALIGN",
+          "IDC_RADIO_LWINDENT"
+        ],
+        "label": "Wrapped-line indentation",
+        "target": "editor",
+        "path": "/view_options/wrap_indent",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Fixed",
+            "value": "fixed"
+          },
+          {
+            "label": "Aligned",
+            "value": "aligned"
+          },
+          {
+            "label": "Indented",
+            "value": "indented"
+          }
+        ]
+      },
+      {
+        "id": 6215,
+        "controls": [
+          "IDC_CHECK_SMOOTHFONT"
+        ],
+        "label": "Smooth font",
+        "target": "editor",
+        "path": "/view_options/smooth_font",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6245,
+        "controls": [
+          "IDC_CHECK_VIRTUALSPACE"
+        ],
+        "label": "Virtual space",
+        "target": "editor",
+        "path": "/view_options/virtual_space",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6239,
+        "controls": [
+          "IDC_CHECK_RIGHTCLICKKEEPSSELECTION"
+        ],
+        "label": "Keep selection on right-click",
+        "target": "editor",
+        "path": "/view_options/keep_selection_on_right_click",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6214,
+        "controls": [
+          "IDC_CHECK_LINECUTCOPYWITHOUTSELECTION"
+        ],
+        "label": "Copy/cut whole line without selection",
+        "target": "editor",
+        "path": "/view_options/line_copy_cut",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6236,
+        "controls": [
+          "IDC_CHECK_SCROLLBEYONDLASTLINE"
+        ],
+        "label": "Scroll beyond last line",
+        "target": "editor",
+        "path": "/view_options/scroll_beyond_last_line",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6266,
+        "controls": [
+          "IDC_CHECK_DISABLESELECTEDTEXTDRAGDROP"
+        ],
+        "label": "Disable selection drag and drop",
+        "target": "editor",
+        "path": "/view_options/drag_selection",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": true
+      },
+      {
+        "id": 6246,
+        "controls": [
+          "IDC_CHECK_FOLDINGTOGGLE"
+        ],
+        "label": "Toggle current-level folding commands",
+        "target": "extra",
+        "path": "/fold_toggle",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6225,
+        "controls": [
+          "IDC_CHECK_SELECTEDTEXTSINGLECOLOR"
+        ],
+        "label": "Custom selected-text foreground",
+        "target": "extra",
+        "path": "/selection_single_foreground",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6234,
+        "controls": [
+          "IDC_CHECK_DISABLEADVANCEDSCROLL"
+        ],
+        "label": "Disable advanced touchpad scrolling",
+        "target": "extra",
+        "path": "/disable_advanced_scrolling",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Scintillas2",
+    "title": "Editing 2",
+    "fields": [
+      {
+        "id": 6522,
+        "controls": [
+          "IDC_CHECK_MULTISELECTION"
+        ],
+        "label": "Multiple selections",
+        "target": "editor",
+        "path": "/view_options/multi_selection",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6523,
+        "controls": [
+          "IDC_CHECK_COLUMN2MULTIEDITING"
+        ],
+        "label": "Column selection to multiple carets",
+        "target": "editor",
+        "path": "/view_options/column_to_multi",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6248,
+        "controls": [
+          "IDC_RADIO_ROUNDCORNER_CRLF",
+          "IDC_RADIO_PLAINTEXT_CRLF",
+          "IDC_CHECK_WITHCUSTOMCOLOR_CRLF",
+          "IDC_BUTTON_LAUNCHSTYLECONF_CRLF"
+        ],
+        "label": "EOL appearance",
+        "target": "editor",
+        "path": "/view_options/eol_appearance",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Plain",
+            "value": "plain"
+          },
+          {
+            "label": "Rounded",
+            "value": "rounded"
+          },
+          {
+            "label": "Plain custom colour",
+            "value": "plain_custom"
+          },
+          {
+            "label": "Rounded custom colour",
+            "value": "rounded_custom"
+          }
+        ]
+      },
+      {
+        "id": 6254,
+        "controls": [
+          "IDC_RADIO_NPC_ABBREVIATION",
+          "IDC_RADIO_NPC_CODEPOINT"
+        ],
+        "label": "Nonprinting characters: show codepoints",
+        "target": "extra",
+        "path": "/nonprinting_codepoint",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6256,
+        "controls": [
+          "IDC_CHECK_NPC_COLOR"
+        ],
+        "label": "Custom nonprinting colour",
+        "target": "extra",
+        "path": "/nonprinting_custom_colour",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6258,
+        "controls": [
+          "IDC_CHECK_NPC_INCLUDECCUNIEOL"
+        ],
+        "label": "Apply nonprinting appearance to controls and Unicode EOL",
+        "target": "extra",
+        "path": "/nonprinting_include_controls",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6259,
+        "controls": [
+          "IDC_CHECK_NPC_NOINPUTC0"
+        ],
+        "label": "Prevent typing control characters",
+        "target": "extra",
+        "path": "/prevent_control_input",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6253,
+        "controls": [
+          "IDC_BUTTON_NPC_NOTE"
+        ],
+        "label": "Nonprinting character information",
+        "target": "help",
+        "path": "/nonprinting",
+        "kind": "help",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6257,
+        "controls": [
+          "IDC_BUTTON_NPC_LAUNCHSTYLECONF"
+        ],
+        "label": "Apply Preferences and open Style Configurator…",
+        "target": "special",
+        "path": "/open_style_configurator",
+        "kind": "style_configurator",
+        "min": 0,
+        "max": 0,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "DarkMode",
+    "title": "Dark Mode",
+    "fields": [
+      {
+        "id": 7131,
+        "controls": [
+          "IDC_RADIO_DARKMODE_LIGHTMODE",
+          "IDC_RADIO_DARKMODE_DARKMODE",
+          "IDC_RADIO_DARKMODE_FOLLOWWINDOWS"
+        ],
+        "label": "Appearance",
+        "target": "editor",
+        "path": "/appearance",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "label": "Dark",
+            "value": "dark"
+          },
+          {
+            "label": "Follow Windows",
+            "value": "follow_windows"
+          }
+        ]
+      },
+      {
+        "id": 7102,
+        "controls": [
+          "IDC_RADIO_DARKMODE_BLACK",
+          "IDC_RADIO_DARKMODE_RED",
+          "IDC_RADIO_DARKMODE_GREEN",
+          "IDC_RADIO_DARKMODE_BLUE",
+          "IDC_RADIO_DARKMODE_PURPLE",
+          "IDC_RADIO_DARKMODE_CYAN",
+          "IDC_RADIO_DARKMODE_OLIVE",
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Dark colour tone",
+        "target": "extra",
+        "path": "/dark_tone",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Black",
+            "value": 0
+          },
+          {
+            "label": "Red",
+            "value": 1
+          },
+          {
+            "label": "Green",
+            "value": 2
+          },
+          {
+            "label": "Blue",
+            "value": 3
+          },
+          {
+            "label": "Purple",
+            "value": 4
+          },
+          {
+            "label": "Cyan",
+            "value": 5
+          },
+          {
+            "label": "Olive",
+            "value": 6
+          },
+          {
+            "label": "Custom",
+            "value": 32
+          }
+        ]
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Background RGB",
+        "target": "extra",
+        "path": "/dark_colours/0",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Softer background RGB",
+        "target": "extra",
+        "path": "/dark_colours/1",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Hot background RGB",
+        "target": "extra",
+        "path": "/dark_colours/2",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Pure background RGB",
+        "target": "extra",
+        "path": "/dark_colours/3",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Error background RGB",
+        "target": "extra",
+        "path": "/dark_colours/4",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Text RGB",
+        "target": "extra",
+        "path": "/dark_colours/5",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Darker text RGB",
+        "target": "extra",
+        "path": "/dark_colours/6",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Disabled text RGB",
+        "target": "extra",
+        "path": "/dark_colours/7",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Link text RGB",
+        "target": "extra",
+        "path": "/dark_colours/8",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Edge RGB",
+        "target": "extra",
+        "path": "/dark_colours/9",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Hot edge RGB",
+        "target": "extra",
+        "path": "/dark_colours/10",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7115,
+        "controls": [
+          "IDC_RADIO_DARKMODE_CUSTOMIZED"
+        ],
+        "label": "Disabled edge RGB",
+        "target": "extra",
+        "path": "/dark_colours/11",
+        "kind": "colour",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7130,
+        "controls": [
+          "IDD_CUSTOMIZED_RESET_BUTTON"
+        ],
+        "label": "Reset custom dark colours",
+        "target": "special",
+        "path": "/reset_dark_colours",
+        "kind": "reset_dark",
+        "min": 0,
+        "max": 0,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "MarginsBorderEdge",
+    "title": "Margins/Border/Edge",
+    "fields": [
+      {
+        "id": 6202,
+        "controls": [
+          "IDC_RADIO_SIMPLE",
+          "IDC_RADIO_ARROW",
+          "IDC_RADIO_CIRCLE",
+          "IDC_RADIO_BOX",
+          "IDC_RADIO_FOLDMARGENONE"
+        ],
+        "label": "Fold markers",
+        "target": "editor",
+        "path": "/view_options/fold_markers",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Simple",
+            "value": "simple"
+          },
+          {
+            "label": "Arrow",
+            "value": "arrow"
+          },
+          {
+            "label": "Circle",
+            "value": "circle"
+          },
+          {
+            "label": "Box",
+            "value": "box"
+          },
+          {
+            "label": "None",
+            "value": "none"
+          }
+        ]
+      },
+      {
+        "id": 6233,
+        "controls": [
+          "IDC_BORDERWIDTH_SLIDER"
+        ],
+        "label": "Editor border width",
+        "target": "extra",
+        "path": "/border_width",
+        "kind": "number",
+        "min": 0,
+        "max": 30,
+        "invert": false
+      },
+      {
+        "id": 6235,
+        "controls": [
+          "IDC_CHECK_NOEDGE"
+        ],
+        "label": "No editor border",
+        "target": "editor",
+        "path": "/view_options/border_edge",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": true
+      },
+      {
+        "id": 6238,
+        "controls": [
+          "IDC_COLUMNPOS_EDIT"
+        ],
+        "label": "Vertical edge columns (space-separated)",
+        "target": "edge-settings.json",
+        "path": "/columns",
+        "kind": "columns",
+        "min": 0,
+        "max": 2048,
+        "invert": false
+      },
+      {
+        "id": 6213,
+        "controls": [
+          "IDC_CHECK_EDGEBGMODE"
+        ],
+        "label": "Vertical edge background",
+        "target": "edge-settings.json",
+        "path": "/background",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6223,
+        "controls": [
+          "IDC_CHECK_CHANGHISTORYMARGIN",
+          "IDC_CHECK_CHANGHISTORYINDICATOR"
+        ],
+        "label": "Change history",
+        "target": "editor",
+        "path": "/change_history",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Off",
+            "value": "Off"
+          },
+          {
+            "label": "Margin",
+            "value": "Margin"
+          },
+          {
+            "label": "Indicators",
+            "value": "Indicators"
+          },
+          {
+            "label": "Both",
+            "value": "Both"
+          }
+        ]
+      },
+      {
+        "id": 6206,
+        "controls": [
+          "IDC_CHECK_LINENUMBERMARGE"
+        ],
+        "label": "Show line numbers",
+        "target": "editor",
+        "path": "/view_options/show_line_numbers",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6292,
+        "controls": [
+          "IDC_RADIO_DYNAMIC",
+          "IDC_RADIO_CONSTANT"
+        ],
+        "label": "Constant line-number width",
+        "target": "editor",
+        "path": "/constant_line_number_width",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6207,
+        "controls": [
+          "IDC_CHECK_BOOKMARKMARGE"
+        ],
+        "label": "Bookmark margin",
+        "target": "editor",
+        "path": "/view_options/show_bookmark_margin",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6240,
+        "controls": [
+          "IDC_PADDINGLEFT_SLIDER"
+        ],
+        "label": "Left text padding",
+        "target": "editor",
+        "path": "/view_options/text_padding/left",
+        "kind": "number",
+        "min": 0,
+        "max": 30,
+        "invert": false
+      },
+      {
+        "id": 6241,
+        "controls": [
+          "IDC_PADDINGRIGHT_SLIDER"
+        ],
+        "label": "Right text padding",
+        "target": "editor",
+        "path": "/view_options/text_padding/right",
+        "kind": "number",
+        "min": 0,
+        "max": 30,
+        "invert": false
+      },
+      {
+        "id": 6224,
+        "controls": [
+          "IDC_DISTRACTIONFREE_SLIDER"
+        ],
+        "label": "Distraction-free width divisor",
+        "target": "editor",
+        "path": "/view_options/text_padding/distraction_divisor",
+        "kind": "number",
+        "min": 3,
+        "max": 9,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "NewDoc",
+    "title": "New Document",
+    "fields": [
+      {
+        "id": 6402,
+        "controls": [
+          "IDC_RADIO_F_WIN",
+          "IDC_RADIO_F_UNIX",
+          "IDC_RADIO_F_MAC"
+        ],
+        "label": "Default line ending",
+        "target": "editor",
+        "path": "/new_document/newline",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Windows CR LF",
+            "value": "cr_lf"
+          },
+          {
+            "label": "Unix LF",
+            "value": "lf"
+          },
+          {
+            "label": "Mac CR",
+            "value": "cr"
+          }
+        ]
+      },
+      {
+        "id": 6406,
+        "controls": [
+          "IDC_RADIO_ANSI",
+          "IDC_RADIO_UTF8_NO_BOM",
+          "IDC_RADIO_UTF8",
+          "IDC_RADIO_UTF16BIG",
+          "IDC_RADIO_UTF16SMALL",
+          "IDC_RADIO_OTHERCP",
+          "IDC_COMBO_OTHERCP"
+        ],
+        "label": "Default encoding",
+        "target": "special",
+        "path": "/encoding",
+        "kind": "encoding",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6412,
+        "controls": [
+          "IDC_COMBO_DEFAULTLANG"
+        ],
+        "label": "Default language",
+        "target": "special",
+        "path": "/language",
+        "kind": "language",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6420,
+        "controls": [
+          "IDC_CHECK_OPENANSIASUTF8"
+        ],
+        "label": "Open ASCII as UTF-8",
+        "target": "editor",
+        "path": "/new_document/open_ascii_as_ansi",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": true
+      },
+      {
+        "id": 6432,
+        "controls": [
+          "IDC_CHECK_ADDNEWDOCONSTARTUP"
+        ],
+        "label": "Add a new document at startup",
+        "target": "editor",
+        "path": "/new_document/add_document_on_startup",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6433,
+        "controls": [
+          "IDC_CHECK_USECONTENTASTABNAME"
+        ],
+        "label": "First line as untitled tab name",
+        "target": "editor",
+        "path": "/new_document/use_first_line_as_name",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "DefaultDir",
+    "title": "Default Directory",
+    "fields": [
+      {
+        "id": 6414,
+        "controls": [
+          "IDC_OPENSAVEDIR_FOLLOWCURRENT_RADIO",
+          "IDC_OPENSAVEDIR_REMEMBERLAST_RADIO",
+          "IDC_OPENSAVEDIR_ALWAYSON_RADIO"
+        ],
+        "label": "Open/save starting directory",
+        "target": "file-dialog-settings.json",
+        "path": "/policy",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Follow current document",
+            "value": "follow_current"
+          },
+          {
+            "label": "Remember last",
+            "value": "remember_last"
+          },
+          {
+            "label": "Fixed directory",
+            "value": "fixed"
+          }
+        ]
+      },
+      {
+        "id": 6417,
+        "controls": [
+          "IDC_OPENSAVEDIR_ALWAYSON_EDIT",
+          "IDD_OPENSAVEDIR_ALWAYSON_BROWSE_BUTTON"
+        ],
+        "label": "Fixed directory",
+        "target": "file-dialog-settings.json",
+        "path": "/fixed",
+        "kind": "path",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6431,
+        "controls": [
+          "IDC_OPENSAVEDIR_CHECK_DROPFOLDEROPENFILES"
+        ],
+        "label": "Open files when a folder is dropped",
+        "target": "editor",
+        "path": "/drop_folder_open_files",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "RecentFilesHistory",
+    "title": "Recent Files History",
+    "fields": [
+      {
+        "id": 6305,
+        "controls": [
+          "IDC_CHECK_DONTCHECKHISTORY"
+        ],
+        "label": "Do not check history files at launch",
+        "target": "extra",
+        "path": "/check_recent_files",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": true
+      },
+      {
+        "id": 6461,
+        "controls": [
+          "IDC_EDIT_MAXNBFILEVAL"
+        ],
+        "label": "Maximum recent files (0 = disabled)",
+        "target": "recent.json",
+        "path": "/limit",
+        "kind": "number",
+        "min": 0,
+        "max": 30,
+        "invert": false
+      },
+      {
+        "id": 6424,
+        "controls": [
+          "IDC_CHECK_INSUBMENU"
+        ],
+        "label": "Recent files in submenu",
+        "target": "extra",
+        "path": "/recent_in_submenu",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6425,
+        "controls": [
+          "IDC_RADIO_ONLYFILENAME",
+          "IDC_RADIO_FULLFILENAMEPATH",
+          "IDC_RADIO_CUSTOMIZELENTH",
+          "IDC_EDIT_CUSTOMIZELENGTHVAL"
+        ],
+        "label": "Recent filename display length (-1 full path, 0 filename)",
+        "target": "recent.json",
+        "path": "/display_length",
+        "kind": "number",
+        "min": -1,
+        "max": 259,
+        "invert": false,
+        "default": -1
+      }
+    ]
+  },
+  {
+    "tag": "FileAssoc",
+    "title": "File Association",
+    "fields": [
+      {
+        "id": 4001,
+        "controls": [
+          "IDC_REGEXT_LANG_LIST",
+          "IDC_REGEXT_LANGEXT_LIST",
+          "IDC_CUSTOMEXT_EDIT",
+          "IDC_ADDFROMLANGEXT_BUTTON",
+          "IDC_REMOVEEXT_BUTTON",
+          "IDC_REGEXT_REGISTEREDEXTS_LIST"
+        ],
+        "label": "Registered extensions (space-separated, per user)",
+        "target": "extra",
+        "path": "/registered_extensions",
+        "kind": "text",
+        "min": 0,
+        "max": 2048,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Language",
+    "title": "Language",
+    "fields": [
+      {
+        "id": 6507,
+        "controls": [
+          "IDC_CHECK_LANGMENUCOMPACT"
+        ],
+        "label": "Compact language menu",
+        "target": "editor",
+        "path": "/language_menu/compact",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6501,
+        "controls": [
+          "IDC_LIST_ENABLEDLANG",
+          "IDC_BUTTON_REMOVE",
+          "IDC_BUTTON_RESTORE",
+          "IDC_LIST_DISABLEDLANG"
+        ],
+        "label": "Languages visible in the language menu",
+        "target": "special",
+        "path": "/language_menu",
+        "kind": "languages",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6335,
+        "controls": [
+          "IDC_CHECK_BACKSLASHISESCAPECHARACTERFORSQL"
+        ],
+        "label": "Backslash escapes in SQL",
+        "target": "editor",
+        "path": "/sql_backslash_escapes",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Indentation",
+    "title": "Indentation",
+    "fields": [
+      {
+        "id": 6509,
+        "controls": [
+          "IDC_LIST_TABSETTNG",
+          "IDC_CHECK_DEFAULTTABVALUE"
+        ],
+        "label": "Per-language indentation",
+        "target": "special",
+        "path": "/indentation",
+        "kind": "indentation",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6513,
+        "controls": [
+          "IDC_EDIT_TABSIZEVAL"
+        ],
+        "label": "Default tab width",
+        "target": "editor",
+        "path": "/tab_width",
+        "kind": "number",
+        "min": 1,
+        "max": 32,
+        "invert": false
+      },
+      {
+        "id": 6311,
+        "controls": [
+          "IDC_RADIO_USINGTAB",
+          "IDC_RADIO_REPLACEBYSPACE"
+        ],
+        "label": "Insert spaces",
+        "target": "editor",
+        "path": "/insert_spaces",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6512,
+        "controls": [
+          "IDC_CHECK_BACKSPACEUNINDENT"
+        ],
+        "label": "Backspace unindents",
+        "target": "editor",
+        "path": "/backspace_unindent",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7162,
+        "controls": [
+          "IDC_RADIO_AUTOINDENT_NONE",
+          "IDC_RADIO_AUTOINDENT_BASIC",
+          "IDC_RADIO_AUTOINDENT_ADVANCED"
+        ],
+        "label": "Auto indentation",
+        "target": "editor",
+        "path": "/indent_mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "None",
+            "value": "None"
+          },
+          {
+            "label": "Basic",
+            "value": "Basic"
+          },
+          {
+            "label": "Advanced",
+            "value": "Advanced"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "tag": "Highlighting",
+    "title": "Highlighting",
+    "fields": [
+      {
+        "id": 6352,
+        "controls": [
+          "IDC_CHECK_MARKALLCASESENSITIVE"
+        ],
+        "label": "Mark All: match case",
+        "target": "extra",
+        "path": "/mark_match_case",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6353,
+        "controls": [
+          "IDC_CHECK_MARKALLWHOLEWORDONLY"
+        ],
+        "label": "Mark All: whole words",
+        "target": "extra",
+        "path": "/mark_whole_word",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6327,
+        "controls": [
+          "IDC_CHECK_ENABLTAGSMATCHHILITE"
+        ],
+        "label": "Match HTML/XML tags",
+        "target": "extra",
+        "path": "/tag_highlight",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6328,
+        "controls": [
+          "IDC_CHECK_ENABLTAGATTRHILITE"
+        ],
+        "label": "Highlight tag attributes",
+        "target": "extra",
+        "path": "/tag_attributes",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6330,
+        "controls": [
+          "IDC_CHECK_HIGHLITENONEHTMLZONE"
+        ],
+        "label": "Highlight non-HTML zones",
+        "target": "extra",
+        "path": "/tag_non_html",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6326,
+        "controls": [
+          "IDC_CHECK_ENABLSMARTHILITE"
+        ],
+        "label": "Smart highlighting",
+        "target": "extra",
+        "path": "/smart_highlight",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6340,
+        "controls": [
+          "IDC_CHECK_SMARTHILITEANOTHERRVIEW"
+        ],
+        "label": "Smart highlighting in both views",
+        "target": "extra",
+        "path": "/smart_another_view",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6332,
+        "controls": [
+          "IDC_CHECK_SMARTHILITECASESENSITIVE"
+        ],
+        "label": "Smart highlight: match case",
+        "target": "extra",
+        "path": "/smart_match_case",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6338,
+        "controls": [
+          "IDC_CHECK_SMARTHILITEWHOLEWORDONLY"
+        ],
+        "label": "Smart highlight: whole words",
+        "target": "extra",
+        "path": "/smart_whole_word",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6339,
+        "controls": [
+          "IDC_CHECK_SMARTHILITEUSEFINDSETTINGS"
+        ],
+        "label": "Smart highlight uses Find flags",
+        "target": "extra",
+        "path": "/smart_find_settings",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Print",
+    "title": "Print",
+    "fields": [
+      {
+        "id": 6601,
+        "controls": [
+          "IDC_CHECK_PRINTLINENUM"
+        ],
+        "label": "Print line numbers",
+        "target": "extra",
+        "path": "/print/line_numbers",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6616,
+        "controls": [
+          "IDC_CHECK_PRINTFORMFEED"
+        ],
+        "label": "Formfeed starts a new page",
+        "target": "extra",
+        "path": "/print/form_feed",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6603,
+        "controls": [
+          "IDC_RADIO_WYSIWYG",
+          "IDC_RADIO_INVERT",
+          "IDC_RADIO_BW",
+          "IDC_RADIO_NOBG"
+        ],
+        "label": "Print colours",
+        "target": "extra",
+        "path": "/print/colour_mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "WYSIWYG",
+            "value": 0
+          },
+          {
+            "label": "Invert lightness",
+            "value": 1
+          },
+          {
+            "label": "Black on white",
+            "value": 2
+          },
+          {
+            "label": "Colour on white",
+            "value": 3
+          },
+          {
+            "label": "Default background on white",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "id": 6608,
+        "controls": [
+          "IDC_EDIT_ML"
+        ],
+        "label": "Left print margin (millimetres)",
+        "target": "extra",
+        "path": "/print/margins/0",
+        "kind": "number",
+        "min": 0,
+        "max": 500,
+        "invert": false
+      },
+      {
+        "id": 6609,
+        "controls": [
+          "IDC_EDIT_MT"
+        ],
+        "label": "Top print margin (millimetres)",
+        "target": "extra",
+        "path": "/print/margins/1",
+        "kind": "number",
+        "min": 0,
+        "max": 500,
+        "invert": false
+      },
+      {
+        "id": 6610,
+        "controls": [
+          "IDC_EDIT_MR"
+        ],
+        "label": "Right print margin (millimetres)",
+        "target": "extra",
+        "path": "/print/margins/2",
+        "kind": "number",
+        "min": 0,
+        "max": 500,
+        "invert": false
+      },
+      {
+        "id": 6611,
+        "controls": [
+          "IDC_EDIT_MB"
+        ],
+        "label": "Bottom print margin (millimetres)",
+        "target": "extra",
+        "path": "/print/margins/3",
+        "kind": "number",
+        "min": 0,
+        "max": 500,
+        "invert": false
+      },
+      {
+        "id": 6701,
+        "controls": [
+          "IDC_EDIT_HLEFT"
+        ],
+        "label": "Header left ($(FULL_CURRENT_PATH), $(CURRENT_PRINTING_PAGE), $(LONG_DATE), $(TIME))",
+        "target": "extra",
+        "path": "/print/header/0",
+        "kind": "text",
+        "min": 0,
+        "max": 1024,
+        "invert": false
+      },
+      {
+        "id": 6702,
+        "controls": [
+          "IDC_EDIT_HMIDDLE"
+        ],
+        "label": "Header middle ($(FULL_CURRENT_PATH), $(CURRENT_PRINTING_PAGE), $(LONG_DATE), $(TIME))",
+        "target": "extra",
+        "path": "/print/header/1",
+        "kind": "text",
+        "min": 0,
+        "max": 1024,
+        "invert": false
+      },
+      {
+        "id": 6703,
+        "controls": [
+          "IDC_EDIT_HRIGHT"
+        ],
+        "label": "Header right ($(FULL_CURRENT_PATH), $(CURRENT_PRINTING_PAGE), $(LONG_DATE), $(TIME))",
+        "target": "extra",
+        "path": "/print/header/2",
+        "kind": "text",
+        "min": 0,
+        "max": 1024,
+        "invert": false
+      },
+      {
+        "id": 6704,
+        "controls": [
+          "IDC_COMBO_HFONTNAME"
+        ],
+        "label": "Header font",
+        "target": "extra",
+        "path": "/print/header_font",
+        "kind": "text",
+        "min": 0,
+        "max": 128,
+        "invert": false
+      },
+      {
+        "id": 6705,
+        "controls": [
+          "IDC_COMBO_HFONTSIZE"
+        ],
+        "label": "Header font size",
+        "target": "extra",
+        "path": "/print/header_size",
+        "kind": "number",
+        "min": 6,
+        "max": 72,
+        "invert": false
+      },
+      {
+        "id": 6706,
+        "controls": [
+          "IDC_CHECK_HBOLD"
+        ],
+        "label": "Header bold",
+        "target": "extra",
+        "path": "/print/header_bold",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6707,
+        "controls": [
+          "IDC_CHECK_HITALIC"
+        ],
+        "label": "Header italic",
+        "target": "extra",
+        "path": "/print/header_italic",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6712,
+        "controls": [
+          "IDC_EDIT_FLEFT"
+        ],
+        "label": "Footer left ($(FULL_CURRENT_PATH), $(CURRENT_PRINTING_PAGE), $(LONG_DATE), $(TIME))",
+        "target": "extra",
+        "path": "/print/footer/0",
+        "kind": "text",
+        "min": 0,
+        "max": 1024,
+        "invert": false
+      },
+      {
+        "id": 6713,
+        "controls": [
+          "IDC_EDIT_FMIDDLE"
+        ],
+        "label": "Footer middle ($(FULL_CURRENT_PATH), $(CURRENT_PRINTING_PAGE), $(LONG_DATE), $(TIME))",
+        "target": "extra",
+        "path": "/print/footer/1",
+        "kind": "text",
+        "min": 0,
+        "max": 1024,
+        "invert": false
+      },
+      {
+        "id": 6714,
+        "controls": [
+          "IDC_EDIT_FRIGHT"
+        ],
+        "label": "Footer right ($(FULL_CURRENT_PATH), $(CURRENT_PRINTING_PAGE), $(LONG_DATE), $(TIME))",
+        "target": "extra",
+        "path": "/print/footer/2",
+        "kind": "text",
+        "min": 0,
+        "max": 1024,
+        "invert": false
+      },
+      {
+        "id": 6715,
+        "controls": [
+          "IDC_COMBO_FFONTNAME"
+        ],
+        "label": "Footer font",
+        "target": "extra",
+        "path": "/print/footer_font",
+        "kind": "text",
+        "min": 0,
+        "max": 128,
+        "invert": false
+      },
+      {
+        "id": 6716,
+        "controls": [
+          "IDC_COMBO_FFONTSIZE"
+        ],
+        "label": "Footer font size",
+        "target": "extra",
+        "path": "/print/footer_size",
+        "kind": "number",
+        "min": 6,
+        "max": 72,
+        "invert": false
+      },
+      {
+        "id": 6717,
+        "controls": [
+          "IDC_CHECK_FBOLD"
+        ],
+        "label": "Footer bold",
+        "target": "extra",
+        "path": "/print/footer_bold",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6718,
+        "controls": [
+          "IDC_CHECK_FITALIC"
+        ],
+        "label": "Footer italic",
+        "target": "extra",
+        "path": "/print/footer_italic",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6724,
+        "controls": [
+          "IDC_COMBO_VARLIST",
+          "IDC_BUTTON_ADDVAR",
+          "IDC_EDIT_VIEWPANEL"
+        ],
+        "label": "Print variables and preview",
+        "target": "help",
+        "path": "/print_variables",
+        "kind": "help",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Searching",
+    "title": "Searching",
+    "fields": [
+      {
+        "id": 6913,
+        "controls": [
+          "IDC_CHECK_FILL_DIR_FIELD_FROM_ACTIVE_DOC"
+        ],
+        "label": "Find in Files follows active directory",
+        "target": "extra",
+        "path": "/search_fill_directory",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6908,
+        "controls": [
+          "IDC_CHECK_FILL_FIND_FIELD_WITH_SELECTED"
+        ],
+        "label": "Fill Find with selection",
+        "target": "extra",
+        "path": "/search_fill_selection",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6909,
+        "controls": [
+          "IDC_CHECK_FILL_FIND_FIELD_SELECT_CARET"
+        ],
+        "label": "Use word under caret",
+        "target": "extra",
+        "path": "/search_fill_word",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6902,
+        "controls": [
+          "IDC_CHECK_MONOSPACEDFONT_FINDDLG"
+        ],
+        "label": "Monospaced Find dialog",
+        "target": "extra",
+        "path": "/search_monospace",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6903,
+        "controls": [
+          "IDC_CHECK_FINDDLG_ALWAYS_VISIBLE"
+        ],
+        "label": "Keep Find dialog open after results",
+        "target": "extra",
+        "path": "/search_remains_open",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6906,
+        "controls": [
+          "IDC_CHECK_SHOWONCEPERFOUNDLINE"
+        ],
+        "label": "One result entry per found line",
+        "target": "finder-settings.json",
+        "path": "/one_result_per_line",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6917,
+        "controls": [
+          "IDC_CHECK_FIF_IGNOREOPENEDFILES"
+        ],
+        "label": "Prefer disk contents over open buffers",
+        "target": "finder-settings.json",
+        "path": "/find_saved_only",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6911,
+        "controls": [
+          "IDC_INSELECTION_THRESHOLD_EDIT"
+        ],
+        "label": "Automatic In Selection threshold (0 = off)",
+        "target": "extra",
+        "path": "/selection_threshold",
+        "kind": "number",
+        "min": 0,
+        "max": 1024,
+        "invert": false
+      },
+      {
+        "id": 6915,
+        "controls": [
+          "IDC_FILLFINDWHAT_THRESHOLD_EDIT"
+        ],
+        "label": "Maximum selected characters to fill Find",
+        "target": "extra",
+        "path": "/search_fill_limit",
+        "kind": "number",
+        "min": 1,
+        "max": 16383,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Backup",
+    "title": "Backup",
+    "fields": [
+      {
+        "id": 6309,
+        "controls": [
+          "IDC_CHECK_REMEMBERSESSION"
+        ],
+        "label": "Remember current session",
+        "target": "recovery",
+        "path": "/remember_session",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6818,
+        "controls": [
+          "IDC_BACKUPDIR_RESTORESESSION_CHECK"
+        ],
+        "label": "Enable snapshot backups",
+        "target": "recovery",
+        "path": "/snapshot",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6825,
+        "controls": [
+          "IDC_CHECK_KEEPABSENTFILESINSESSION"
+        ],
+        "label": "Keep inaccessible session files",
+        "target": "recovery",
+        "path": "/keep_unavailable",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6820,
+        "controls": [
+          "IDC_BACKUPDIR_RESTORESESSION_EDIT"
+        ],
+        "label": "Snapshot interval seconds",
+        "target": "recovery",
+        "path": "/interval_seconds",
+        "kind": "number",
+        "min": 1,
+        "max": 2147483,
+        "invert": false
+      },
+      {
+        "id": 6315,
+        "controls": [
+          "IDC_RADIO_BKNONE",
+          "IDC_RADIO_BKSIMPLE",
+          "IDC_RADIO_BKVERBOSE"
+        ],
+        "label": "Backup mode",
+        "target": "recovery",
+        "path": "/backup_mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Simple",
+            "value": "simple"
+          },
+          {
+            "label": "Verbose",
+            "value": "verbose"
+          }
+        ]
+      },
+      {
+        "id": 6804,
+        "controls": [
+          "IDC_BACKUPDIR_CHECK",
+          "IDC_BACKUPDIR_EDIT",
+          "IDD_BACKUPDIR_BROWSE_BUTTON"
+        ],
+        "label": "Custom backup directory (empty = document folder)",
+        "target": "special",
+        "path": "/backup_directory",
+        "kind": "directory",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6823,
+        "controls": [
+          "IDD_BACKUPDIR_RESTORESESSION_PATH_EDIT"
+        ],
+        "label": "Snapshot backup directory",
+        "target": "help",
+        "path": "/snapshot_directory",
+        "kind": "help",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "AutoCompletion",
+    "title": "Auto-Completion",
+    "fields": [
+      {
+        "id": 6808,
+        "controls": [
+          "IDD_AUTOC_ENABLECHECK"
+        ],
+        "label": "Automatic completion",
+        "target": "editor",
+        "path": "/automatic_completion",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6809,
+        "controls": [
+          "IDD_AUTOC_FUNCRADIO",
+          "IDD_AUTOC_WORDRADIO",
+          "IDD_AUTOC_BOTHRADIO"
+        ],
+        "label": "Completion source",
+        "target": "editor",
+        "path": "/completion/mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Language",
+            "value": "Language"
+          },
+          {
+            "label": "Document",
+            "value": "Document"
+          },
+          {
+            "label": "Combined",
+            "value": "Combined"
+          }
+        ]
+      },
+      {
+        "id": 6872,
+        "controls": [
+          "IDD_AUTOC_BRIEF_CHECK"
+        ],
+        "label": "Brief completion entries",
+        "target": "editor",
+        "path": "/completion/brief",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6815,
+        "controls": [
+          "IDD_FUNC_CHECK"
+        ],
+        "label": "Function parameter hints",
+        "target": "editor",
+        "path": "/completion/call_tips",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6870,
+        "controls": [
+          "IDD_AUTOC_USETAB"
+        ],
+        "label": "Accept completion with Tab",
+        "target": "editor",
+        "path": "/completion/accept_tab",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6871,
+        "controls": [
+          "IDD_AUTOC_USEENTER"
+        ],
+        "label": "Accept completion with Enter",
+        "target": "editor",
+        "path": "/completion/accept_enter",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6824,
+        "controls": [
+          "IDD_AUTOC_IGNORENUMBERS"
+        ],
+        "label": "Ignore numeric words",
+        "target": "editor",
+        "path": "/completion/ignore_numbers",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6873,
+        "controls": [
+          "IDC_AUTOC_CHAR_SLIDER"
+        ],
+        "label": "Completion trigger length",
+        "target": "editor",
+        "path": "/completion/trigger_chars",
+        "kind": "number",
+        "min": 1,
+        "max": 9,
+        "invert": false
+      },
+      {
+        "id": 6852,
+        "controls": [
+          "IDD_AUTOCPARENTHESES_CHECK"
+        ],
+        "label": "Pair parentheses",
+        "target": "editor",
+        "path": "/pairs/parentheses",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6853,
+        "controls": [
+          "IDD_AUTOCBRACKET_CHECK"
+        ],
+        "label": "Pair brackets",
+        "target": "editor",
+        "path": "/pairs/brackets",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6854,
+        "controls": [
+          "IDD_AUTOCCURLYBRACKET_CHECK"
+        ],
+        "label": "Pair braces",
+        "target": "editor",
+        "path": "/pairs/braces",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6855,
+        "controls": [
+          "IDD_AUTOC_DOUBLEQUOTESCHECK"
+        ],
+        "label": "Pair double quotes",
+        "target": "editor",
+        "path": "/pairs/double_quotes",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6856,
+        "controls": [
+          "IDD_AUTOC_QUOTESCHECK"
+        ],
+        "label": "Pair single quotes",
+        "target": "editor",
+        "path": "/pairs/single_quotes",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6857,
+        "controls": [
+          "IDD_AUTOCTAG_CHECK"
+        ],
+        "label": "Close HTML/XML tags",
+        "target": "editor",
+        "path": "/pairs/tags",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6861,
+        "controls": [
+          "IDC_MACHEDPAIROPEN_EDIT1",
+          "IDC_MACHEDPAIRCLOSE_EDIT1"
+        ],
+        "label": "Custom pair 1",
+        "target": "editor",
+        "path": "/pairs/custom/0",
+        "kind": "pair",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6864,
+        "controls": [
+          "IDC_MACHEDPAIROPEN_EDIT2",
+          "IDC_MACHEDPAIRCLOSE_EDIT2"
+        ],
+        "label": "Custom pair 2",
+        "target": "editor",
+        "path": "/pairs/custom/1",
+        "kind": "pair",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6867,
+        "controls": [
+          "IDC_MACHEDPAIROPEN_EDIT3",
+          "IDC_MACHEDPAIRCLOSE_EDIT3"
+        ],
+        "label": "Custom pair 3",
+        "target": "editor",
+        "path": "/pairs/custom/2",
+        "kind": "pair",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "MultiInstance",
+    "title": "Multi-Instance & Date",
+    "fields": [
+      {
+        "id": 6154,
+        "controls": [
+          "IDC_MONOINST_RADIO",
+          "IDC_MULTIINST_RADIO",
+          "IDC_SESSIONININST_RADIO"
+        ],
+        "label": "Window instance policy",
+        "target": "extra",
+        "path": "/instance_mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Single instance",
+            "value": 0
+          },
+          {
+            "label": "New instance for sessions",
+            "value": 1
+          },
+          {
+            "label": "Always new instance",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": 6175,
+        "controls": [
+          "IDD_DATETIMEFORMAT_REVERSEORDER_CHECK"
+        ],
+        "label": "Date before time",
+        "target": "date-time.json",
+        "path": "/date_first",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6173,
+        "controls": [
+          "IDC_DATETIMEFORMAT_EDIT"
+        ],
+        "label": "Custom Windows date/time format",
+        "target": "date-time.json",
+        "path": "/format",
+        "kind": "text",
+        "min": 0,
+        "max": 128,
+        "invert": false
+      },
+      {
+        "id": 6183,
+        "controls": [
+          "IDC_CHECK_CLIPBOARDHISTORY"
+        ],
+        "label": "Keep Clipboard History without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/0",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6184,
+        "controls": [
+          "IDC_CHECK_DOCLIST"
+        ],
+        "label": "Keep Document List without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/1",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6185,
+        "controls": [
+          "IDC_CHECK_CHARPANEL"
+        ],
+        "label": "Keep Character Panel without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/2",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6186,
+        "controls": [
+          "IDC_CHECK_FILEBROWSER"
+        ],
+        "label": "Keep Folder as Workspace without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/3",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6187,
+        "controls": [
+          "IDC_CHECK_PROJECTPANEL"
+        ],
+        "label": "Keep Project Panels without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/4",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6188,
+        "controls": [
+          "IDC_CHECK_DOCMAP"
+        ],
+        "label": "Keep Document Map without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/5",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6189,
+        "controls": [
+          "IDC_CHECK_FUNCLIST"
+        ],
+        "label": "Keep Function List without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/6",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6190,
+        "controls": [
+          "IDC_CHECK_PLUGINPANEL"
+        ],
+        "label": "Keep Plugin Panels without session",
+        "target": "extra",
+        "path": "/keep_panels_without_session/7",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Delimiter",
+    "title": "Delimiter",
+    "fields": [
+      {
+        "id": 6162,
+        "controls": [
+          "IDC_RADIO_WORDCHAR_DEFAULT",
+          "IDC_RADIO_WORDCHAR_CUSTOM"
+        ],
+        "label": "Add custom word characters",
+        "target": "extra",
+        "path": "/custom_word_characters",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6164,
+        "controls": [
+          "IDC_WORDCHAR_CUSTOM_EDIT"
+        ],
+        "label": "Additional word characters",
+        "target": "extra",
+        "path": "/word_characters",
+        "kind": "text",
+        "min": 0,
+        "max": 512,
+        "invert": false
+      },
+      {
+        "id": 6253,
+        "controls": [
+          "IDC_EDIT_OPENDELIMITER"
+        ],
+        "label": "Selection opening delimiter",
+        "target": "extra",
+        "path": "/delimiter_open",
+        "kind": "text",
+        "min": 0,
+        "max": 2,
+        "invert": false
+      },
+      {
+        "id": 6254,
+        "controls": [
+          "IDC_EDIT_CLOSEDELIMITER"
+        ],
+        "label": "Selection closing delimiter",
+        "target": "extra",
+        "path": "/delimiter_close",
+        "kind": "text",
+        "min": 0,
+        "max": 2,
+        "invert": false
+      },
+      {
+        "id": 6256,
+        "controls": [
+          "IDD_SEVERALLINEMODEON_CHECK"
+        ],
+        "label": "Delimiter selection across lines",
+        "target": "extra",
+        "path": "/delimiter_multiline",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Performance",
+    "title": "Performance",
+    "fields": [
+      {
+        "id": 7143,
+        "controls": [
+          "IDC_CHECK_PERFORMANCE_ENABLE"
+        ],
+        "label": "Enable large-file restrictions",
+        "target": "editor",
+        "path": "/large_files/enabled",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7145,
+        "controls": [
+          "IDC_EDIT_PERFORMANCE_FILESIZE"
+        ],
+        "label": "Large-file threshold MiB",
+        "target": "editor",
+        "path": "/large_files/threshold_mib",
+        "kind": "number",
+        "min": 1,
+        "max": 4096,
+        "invert": false
+      },
+      {
+        "id": 7150,
+        "controls": [
+          "IDC_CHECK_PERFORMANCE_DEACTIVATEWORDWRAP"
+        ],
+        "label": "Disable wrap for large files",
+        "target": "editor",
+        "path": "/large_files/deactivate_word_wrap",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7148,
+        "controls": [
+          "IDC_CHECK_PERFORMANCE_ALLOWAUTOCOMPLETION"
+        ],
+        "label": "Allow completion for large files",
+        "target": "editor",
+        "path": "/large_files/allow_auto_completion",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7151,
+        "controls": [
+          "IDC_CHECK_PERFORMANCE_ALLOWCLICKABLELINK"
+        ],
+        "label": "Allow clickable links for large files",
+        "target": "editor",
+        "path": "/large_files/allow_clickable_links",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7149,
+        "controls": [
+          "IDC_CHECK_PERFORMANCE_ALLOWSMARTHILITE"
+        ],
+        "label": "Allow smart highlights for large files",
+        "target": "extra",
+        "path": "/large_allow_smart",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7147,
+        "controls": [
+          "IDC_CHECK_PERFORMANCE_ALLOWBRACEMATCH"
+        ],
+        "label": "Allow brace matching for large files",
+        "target": "extra",
+        "path": "/large_allow_braces",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 7152,
+        "controls": [
+          "IDC_CHECK_PERFORMANCE_SUPPRESS2GBWARNING"
+        ],
+        "label": "Suppress 2 GiB opening warning",
+        "target": "extra",
+        "path": "/suppress_large_warning",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "Cloud",
+    "title": "Cloud & Link",
+    "fields": [
+      {
+        "id": 6263,
+        "controls": [
+          "IDC_NOCLOUD_RADIO",
+          "IDC_WITHCLOUD_RADIO",
+          "IDC_CLOUDPATH_EDIT",
+          "IDD_CLOUDPATH_BROWSE_BUTTON"
+        ],
+        "label": "Cloud settings directory (empty = local profile)",
+        "target": "extra",
+        "path": "/cloud_directory",
+        "kind": "text",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6319,
+        "controls": [
+          "IDC_CHECK_CLICKABLELINK_ENABLE",
+          "IDC_CHECK_CLICKABLELINK_NOUNDERLINE",
+          "IDC_CHECK_CLICKABLELINK_FULLBOXMODE"
+        ],
+        "label": "Clickable links",
+        "target": "editor",
+        "path": "/url_mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Off",
+            "value": "Off"
+          },
+          {
+            "label": "No Underline",
+            "value": "NoUnderline"
+          },
+          {
+            "label": "Underline",
+            "value": "Underline"
+          },
+          {
+            "label": "No Underline Box",
+            "value": "NoUnderlineBox"
+          },
+          {
+            "label": "Underline Box",
+            "value": "UnderlineBox"
+          }
+        ]
+      },
+      {
+        "id": 6265,
+        "controls": [
+          "IDC_URISCHEMES_EDIT"
+        ],
+        "label": "Additional URI schemes",
+        "target": "url-schemes.txt",
+        "path": "",
+        "kind": "text",
+        "min": 0,
+        "max": 2048,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "SearchEngine",
+    "title": "Search Engine",
+    "fields": [
+      {
+        "id": 6272,
+        "controls": [
+          "IDC_SEARCHENGINE_DUCKDUCKGO_RADIO",
+          "IDC_SEARCHENGINE_GOOGLE_RADIO",
+          "IDC_SEARCHENGINE_YAHOO_RADIO",
+          "IDC_SEARCHENGINE_STACKOVERFLOW_RADIO",
+          "IDC_SEARCHENGINE_CUSTOM_RADIO"
+        ],
+        "label": "Search provider",
+        "target": "internet-search.json",
+        "path": "/choice",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "DuckDuckGo",
+            "value": 1
+          },
+          {
+            "label": "Google",
+            "value": 2
+          },
+          {
+            "label": "Yahoo!",
+            "value": 4
+          },
+          {
+            "label": "Stack Overflow",
+            "value": 5
+          },
+          {
+            "label": "Custom URL",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "id": 6277,
+        "controls": [
+          "IDC_SEARCHENGINE_EDIT"
+        ],
+        "label": "Custom search URL ($(CURRENT_WORD))",
+        "target": "internet-search.json",
+        "path": "/custom",
+        "kind": "text",
+        "min": 0,
+        "max": 2048,
+        "invert": false
+      }
+    ]
+  },
+  {
+    "tag": "MISC",
+    "title": "Miscellaneous",
+    "fields": [
+      {
+        "id": 6347,
+        "controls": [
+          "IDC_COMBO_FILEUPDATECHOICE"
+        ],
+        "label": "File update scope",
+        "target": "editor",
+        "path": "/external_reload/scope",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Disabled",
+            "value": "disabled"
+          },
+          {
+            "label": "Current",
+            "value": "current"
+          },
+          {
+            "label": "All",
+            "value": "all"
+          }
+        ]
+      },
+      {
+        "id": 6313,
+        "controls": [
+          "IDC_CHECK_UPDATESILENTLY"
+        ],
+        "label": "Reload external changes silently",
+        "target": "editor",
+        "path": "/external_reload/automatic",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6325,
+        "controls": [
+          "IDC_CHECK_UPDATEGOTOEOF"
+        ],
+        "label": "Scroll to end after reload",
+        "target": "editor",
+        "path": "/external_reload/go_to_end",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6114,
+        "controls": [
+          "IDC_CHECK_ENABLEDOCSWITCHER"
+        ],
+        "label": "Document switcher",
+        "target": "extra",
+        "path": "/document_switcher",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6117,
+        "controls": [
+          "IDC_CHECK_STYLEMRU"
+        ],
+        "label": "Switcher uses most recent order",
+        "target": "extra",
+        "path": "/switcher_mru",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6345,
+        "controls": [
+          "IDC_CHECK_ENABLEDOCPEEKER"
+        ],
+        "label": "Peek on tab",
+        "target": "extra",
+        "path": "/peek_tabs",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6346,
+        "controls": [
+          "IDC_CHECK_ENABLEDOCPEEKONMAP"
+        ],
+        "label": "Peek on document map",
+        "target": "extra",
+        "path": "/peek_document_map",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6307,
+        "controls": [
+          "IDC_COMBO_SYSTRAY_ACTION_CHOICE"
+        ],
+        "label": "System tray",
+        "target": "editor",
+        "path": "/tray_mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Minimize",
+            "value": "minimize"
+          },
+          {
+            "label": "Close",
+            "value": "close"
+          },
+          {
+            "label": "Minimize And Close",
+            "value": "minimize_and_close"
+          }
+        ]
+      },
+      {
+        "id": 6362,
+        "controls": [
+          "IDC_COMBO_SC_TECHNOLOGY_CHOICE"
+        ],
+        "label": "Rendering technology",
+        "target": "extra",
+        "path": "/rendering_technology",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "GDI",
+            "value": 0
+          },
+          {
+            "label": "DirectWrite",
+            "value": 1
+          },
+          {
+            "label": "DirectWrite retained",
+            "value": 2
+          },
+          {
+            "label": "DirectWrite DC",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "id": 6364,
+        "controls": [
+          "IDC_COMBO_AUTOUPDATE"
+        ],
+        "label": "Auto-updater mode (requires configured official server)",
+        "target": "extra",
+        "path": "/update_mode",
+        "kind": "choice",
+        "min": 0,
+        "max": 32767,
+        "invert": false,
+        "choices": [
+          {
+            "label": "Disabled",
+            "value": 0
+          },
+          {
+            "label": "At startup",
+            "value": 1
+          },
+          {
+            "label": "At exit",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": 6360,
+        "controls": [
+          "IDC_CHECK_MUTE_SOUNDS"
+        ],
+        "label": "Mute sounds",
+        "target": "extra",
+        "path": "/mute_sounds",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6334,
+        "controls": [
+          "IDC_CHECK_DETECTENCODING"
+        ],
+        "label": "Detect character encoding",
+        "target": "editor",
+        "path": "/detect_encoding",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6331,
+        "controls": [
+          "IDC_CHECK_SHORTTITLE"
+        ],
+        "label": "Filename-only title bar",
+        "target": "extra",
+        "path": "/short_title",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6361,
+        "controls": [
+          "IDC_CHECK_SAVEALLCONFIRM"
+        ],
+        "label": "Confirm Save All",
+        "target": "editor",
+        "path": "/save_all_confirm",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6366,
+        "controls": [
+          "IDC_CHECK_ALOOWSIMLINKFAW"
+        ],
+        "label": "Allow workspace symlinks",
+        "target": "extra",
+        "path": "/workspace_symlinks",
+        "kind": "bool",
+        "min": 0,
+        "max": 32767,
+        "invert": false
+      },
+      {
+        "id": 6336,
+        "controls": [
+          "IDC_EDIT_WORKSPACEFILEEXT"
+        ],
+        "label": "Workspace extension",
+        "target": "extra",
+        "path": "/workspace_extension",
+        "kind": "text",
+        "min": 0,
+        "max": 25,
+        "invert": false
+      },
+      {
+        "id": 6321,
+        "controls": [
+          "IDC_EDIT_SESSIONFILEEXT"
+        ],
+        "label": "Session file extension",
+        "target": "recovery",
+        "path": "/session_extension",
+        "kind": "optional",
+        "min": 0,
+        "max": 64,
+        "invert": false
+      }
+    ]
+  }
+]

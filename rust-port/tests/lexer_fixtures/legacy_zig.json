@@ -1,0 +1,36 @@
+{
+  "source": "LexZig.cxx",
+  "module": "zig_lexer",
+  "generator": "zig_lexer.rs",
+  "symbols": [
+    "lmZig"
+  ],
+  "cases": [
+    {
+      "name": "zig",
+      "keywords": [
+        "fn const var pub return if else comptime",
+        "true false null",
+        "undefined",
+        "u8 i32 usize bool"
+      ],
+      "property_variants": [
+        {
+          "fold": "0"
+        },
+        {
+          "fold": "1"
+        }
+      ],
+      "texts": [
+        "//! top\n/// docs\n//// regular\nfn main() void {\n const x: u8 = 0xff;\n @import(\"std\");\n}\n",
+        "const quoted = @\"name\";\r\nconst text = \"\\x21 \\u1234 \\u{1f408} \\u{123456789}\";\nconst character = 'x';\n",
+        "\\\\multiline\n\\\\continues\n// one\n// two\nfn Korean_한() void {}\n",
+        "1.2e-4 1..2 0xFF 0b0101 _foo @foo 'unterminated\n\"unterminated\n",
+        "",
+        "fn",
+        "\\\\tail"
+      ]
+    }
+  ]
+}

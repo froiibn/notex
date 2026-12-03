@@ -1,0 +1,5 @@
+ struct Context{UndoActions&actions;std::exception_ptr failure;}context{const_cast<UndoActions&>(*this)};
+ const auto callback=+[](void*opaque,unsigned operation,NotexUndoRemainingValue*value)noexcept{auto&state=*static_cast<Context*>(opaque);auto&actions=state.actions;auto&v=*value;
+  try{switch(operation){case 0:actions.types.erase(actions.types.begin()+v.a,actions.types.end());break;case 1:assert(actions.types.size()==static_cast<size_t>(v.a));break;case 2:actions.positions.Truncate(v.a);break;case 3:actions.lengths.Truncate(v.a);break;case 4:actions.types.emplace_back();break;case 5:actions.positions.PushBack();break;case 6:actions.lengths.PushBack();break;case 7:actions.types.clear();break;case 8:actions.positions.Clear();break;case 9:actions.lengths.Clear();break;case 10:actions.types[v.a].at=static_cast<ActionType>(v.b);actions.types[v.a].mayCoalesce=v.e!=0;break;case 11:actions.positions.SetValueAt(v.a,v.c);break;case 12:actions.lengths.SetValueAt(v.a,v.d);break;case 13:v.a=actions.types[v.a].mayCoalesce;break;case 14:v.a=actions.lengths.ValueAt(v.a);break;}return true;}catch(...){state.failure=std::current_exception();return false;}
+ };
+

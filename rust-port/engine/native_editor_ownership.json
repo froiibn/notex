@@ -1,0 +1,835 @@
+{
+  "scope": "Native editor/platform migration coordination; not completion percentages",
+  "updated": "2026-11-24",
+  "rules": [
+    "Do not edit scintilla/ or lexilla/. Modify generated owned copies only.",
+    "Only the assigned owner edits a method until explicit handoff.",
+    "Root owns shared main/engine/build integration and full Cargo/GUI validation.",
+    "All ready or wired files frozen during parent full builds."
+  ],
+  "groups": {
+    "/root": [
+      "Editor constructor/lifecycle and owned Windows render/lifecycle"
+    ],
+    "/root/encoding_native": [
+      "Remaining Editor scalar/result/hover/margin/cursor policies after Windows leaf/inventory; exclude GetTextRange"
+    ],
+    "/root/regex_native": [
+      "All Editor Notify* controllers and CheckModificationForWrap/ContainerNeedsUpdate",
+      "Then Windows ListBox.cxx policy/parser/drawing/geometry/window dispatch and relevant header helpers"
+    ],
+    "/root/lexilla_remaining": [
+      "Remaining Editor viewport/caret/geometry/style/annotation/surface helpers",
+      "Then SurfaceGDI/SurfaceD2D/PlatWin drawing/font policies"
+    ]
+  },
+  "editor_methods": [
+    {
+      "owner": "/root",
+      "name": "Editor",
+      "signature": "Editor::Editor() : durationWrapOneByte(wrapOneByteExpected, wrapOneByteMinimum, wrapOneByteMaximum)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root",
+      "name": "~Editor",
+      "signature": "Editor::~Editor()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root",
+      "name": "Finalise",
+      "signature": "void Editor::Finalise()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root",
+      "name": "SetRepresentations",
+      "signature": "void Editor::SetRepresentations()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root",
+      "name": "DropGraphics",
+      "signature": "void Editor::DropGraphics() noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "HasMarginWindow",
+      "signature": "bool Editor::HasMarginWindow() const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "GetClientRectangle",
+      "signature": "PRectangle Editor::GetClientRectangle() const",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "GetClientDrawingRectangle",
+      "signature": "PRectangle Editor::GetClientDrawingRectangle()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "LocationFromPosition",
+      "signature": "Point Editor::LocationFromPosition(SelectionPosition pos, PointEnd pe)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "LocationFromPosition",
+      "signature": "Point Editor::LocationFromPosition(Sci::Position pos, PointEnd pe)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "XFromPosition",
+      "signature": "int Editor::XFromPosition(SelectionPosition sp)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "SPositionFromLocation",
+      "signature": "SelectionPosition Editor::SPositionFromLocation(Point pt, bool canReturnInvalid, bool charPosition, bool virtualSpace)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "PositionFromLocation",
+      "signature": "Sci::Position Editor::PositionFromLocation(Point pt, bool canReturnInvalid, bool charPosition)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "SPositionFromLineX",
+      "signature": "SelectionPosition Editor::SPositionFromLineX(Sci::Line lineDoc, int x)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "PositionFromLineX",
+      "signature": "Sci::Position Editor::PositionFromLineX(Sci::Line lineDoc, int x)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "LineFromLocation",
+      "signature": "Sci::Line Editor::LineFromLocation(Point pt) const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "DiscardOverdraw",
+      "signature": "void Editor::DiscardOverdraw()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "InvalidateRange",
+      "signature": "void Editor::InvalidateRange(ForwardRange range)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "CurrentPosition",
+      "signature": "Sci::Position Editor::CurrentPosition() const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SelectionEmpty",
+      "signature": "bool Editor::SelectionEmpty() const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SelectionStart",
+      "signature": "SelectionPosition Editor::SelectionStart() noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SelectionEnd",
+      "signature": "SelectionPosition Editor::SelectionEnd() noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "InvalidateWholeSelection",
+      "signature": "void Editor::InvalidateWholeSelection()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SetSelection",
+      "signature": "void Editor::SetSelection(Sci::Position currentPos_, Sci::Position anchor_)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SetEmptySelection",
+      "signature": "void Editor::SetEmptySelection(Sci::Position currentPos_)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "MovePositionOutsideChar",
+      "signature": "Sci::Position Editor::MovePositionOutsideChar(Sci::Position pos, Sci::Position moveDir, bool checkLineEnd) const",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "MovedCaret",
+      "signature": "void Editor::MovedCaret(SelectionPosition newPos, SelectionPosition previousPos, bool ensureVisible, CaretPolicies policies)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "MovePositionTo",
+      "signature": "void Editor::MovePositionTo(Sci::Position newPos, Selection::SelTypes selt, bool ensureVisible)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "MovePositionSoVisible",
+      "signature": "SelectionPosition Editor::MovePositionSoVisible(Sci::Position pos, int moveDir)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "PointMainCaret",
+      "signature": "Point Editor::PointMainCaret()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "ScrollText",
+      "signature": "void Editor::ScrollText(Sci::Line /* linesToMove */)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "MoveSelectedLinesUp",
+      "signature": "void Editor::MoveSelectedLinesUp()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "MoveSelectedLinesDown",
+      "signature": "void Editor::MoveSelectedLinesDown()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "MoveCaretInsideView",
+      "signature": "void Editor::MoveCaretInsideView(bool ensureVisible)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "DisplayFromPosition",
+      "signature": "Sci::Line Editor::DisplayFromPosition(Sci::Position pos)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "XYScrollToMakeVisible",
+      "signature": "Editor::XYScrollPosition Editor::XYScrollToMakeVisible(const SelectionRange &range, const XYScrollOptions options, CaretPolicies policies)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "SetXYScroll",
+      "signature": "void Editor::SetXYScroll(XYScrollPosition newXY)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "ScrollRange",
+      "signature": "void Editor::ScrollRange(SelectionRange range)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "EnsureCaretVisible",
+      "signature": "void Editor::EnsureCaretVisible(bool useMargin, bool vert, bool horiz)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "ShowCaretAtCurrentPosition",
+      "signature": "void Editor::ShowCaretAtCurrentPosition()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "DropCaret",
+      "signature": "void Editor::DropCaret()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "CaretSetPeriod",
+      "signature": "void Editor::CaretSetPeriod(int period)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "InvalidateCaret",
+      "signature": "void Editor::InvalidateCaret()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyCaretMove",
+      "signature": "void Editor::NotifyCaretMove()",
+      "status": "reviewed passive native ABI; exact body guarded by native_editor_abi_review.json"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "UpdateSystemCaret",
+      "signature": "void Editor::UpdateSystemCaret()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "ReconfigureScrollBars",
+      "signature": "void Editor::ReconfigureScrollBars()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "SetScrollBars",
+      "signature": "void Editor::SetScrollBars()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "AddChar",
+      "signature": "void Editor::AddChar(char ch)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "InsertPaste",
+      "signature": "void Editor::InsertPaste(const char *text, Sci::Position len)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "InsertPasteShape",
+      "signature": "void Editor::InsertPasteShape(const char *text, Sci::Position len, PasteShape shape)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "ClearDocumentStyle",
+      "signature": "void Editor::ClearDocumentStyle()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "PasteRectangular",
+      "signature": "void Editor::PasteRectangular(SelectionPosition pos, const char *ptr, Sci::Position len)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyFocus",
+      "signature": "void Editor::NotifyFocus(bool focus)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SetCtrlID",
+      "signature": "void Editor::SetCtrlID(int identifier)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyStyleToNeeded",
+      "signature": "void Editor::NotifyStyleToNeeded(Sci::Position endStyleNeeded)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyStyleNeeded",
+      "signature": "void Editor::NotifyStyleNeeded(Document *, void *, Sci::Position endStyleNeeded)",
+      "status": "reviewed passive native ABI; exact body guarded by native_editor_abi_review.json"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyErrorOccurred",
+      "signature": "void Editor::NotifyErrorOccurred(Document *, void *, Status status)",
+      "status": "reviewed passive native ABI; exact body guarded by native_editor_abi_review.json"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyGroupCompleted",
+      "signature": "void Editor::NotifyGroupCompleted(Document *, void *) noexcept",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyChar",
+      "signature": "void Editor::NotifyChar(int ch, CharacterSource charSource)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifySavePoint",
+      "signature": "void Editor::NotifySavePoint(bool isSavePoint)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyModifyAttempt",
+      "signature": "void Editor::NotifyModifyAttempt()",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyDoubleClick",
+      "signature": "void Editor::NotifyDoubleClick(Point pt, KeyMod modifiers)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyHotSpotDoubleClicked",
+      "signature": "void Editor::NotifyHotSpotDoubleClicked(Sci::Position position, KeyMod modifiers)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyHotSpotClicked",
+      "signature": "void Editor::NotifyHotSpotClicked(Sci::Position position, KeyMod modifiers)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyHotSpotReleaseClick",
+      "signature": "void Editor::NotifyHotSpotReleaseClick(Sci::Position position, KeyMod modifiers)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyUpdateUI",
+      "signature": "bool Editor::NotifyUpdateUI()",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyPainted",
+      "signature": "void Editor::NotifyPainted()",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyIndicatorClick",
+      "signature": "void Editor::NotifyIndicatorClick(bool click, Sci::Position position, KeyMod modifiers)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyMarginClick",
+      "signature": "bool Editor::NotifyMarginClick(Point pt, KeyMod modifiers)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyMarginRightClick",
+      "signature": "bool Editor::NotifyMarginRightClick(Point pt, KeyMod modifiers)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyNeedShown",
+      "signature": "void Editor::NotifyNeedShown(Sci::Position pos, Sci::Position len)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyDwelling",
+      "signature": "void Editor::NotifyDwelling(Point pt, bool state)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyZoom",
+      "signature": "void Editor::NotifyZoom()",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyModifyAttempt",
+      "signature": "void Editor::NotifyModifyAttempt(Document *, void *)",
+      "status": "reviewed passive native ABI; exact body guarded by native_editor_abi_review.json"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifySavePoint",
+      "signature": "void Editor::NotifySavePoint(Document *, void *, bool atSavePoint)",
+      "status": "reviewed passive native ABI; exact body guarded by native_editor_abi_review.json"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "CheckModificationForWrap",
+      "signature": "void Editor::CheckModificationForWrap(DocModification mh)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyModified",
+      "signature": "void Editor::NotifyModified(Document *, DocModification mh, void *)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyDeleted",
+      "signature": "void Editor::NotifyDeleted(Document *, void *) noexcept",
+      "status": "reviewed passive native ABI; exact body guarded by native_editor_abi_review.json"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NotifyMacroRecord",
+      "signature": "void Editor::NotifyMacroRecord(Message iMessage, uptr_t wParam, sptr_t lParam)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "ContainerNeedsUpdate",
+      "signature": "void Editor::ContainerNeedsUpdate(Update flags) noexcept",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "CancelModes",
+      "signature": "void Editor::CancelModes()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "PositionUpOrDown",
+      "signature": "SelectionPosition Editor::PositionUpOrDown(SelectionPosition spStart, int direction, int lastX)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "RangeDisplayLine",
+      "signature": "Range Editor::RangeDisplayLine(Sci::Line lineVisible)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "StartEndDisplayLine",
+      "signature": "Sci::Position Editor::StartEndDisplayLine(Sci::Position pos, bool start)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "KeyDefault",
+      "signature": "int Editor::KeyDefault(Keys, KeyMod)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "CaseFolderForEncoding",
+      "signature": "std::unique_ptr<CaseFolder> Editor::CaseFolderForEncoding()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SearchAnchor",
+      "signature": "void Editor::SearchAnchor() noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "DisplayCursor",
+      "signature": "void Editor::DisplayCursor(Window::Cursor c)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "StartDrag",
+      "signature": "void Editor::StartDrag()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "DropAt",
+      "signature": "void Editor::DropAt(SelectionPosition position, const char *value, size_t lengthValue, bool moving, bool rectangular)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "DropAt",
+      "signature": "void Editor::DropAt(SelectionPosition position, const char *value, bool moving, bool rectangular)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "PointInSelMargin",
+      "signature": "bool Editor::PointInSelMargin(Point pt) const",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "GetMarginCursor",
+      "signature": "Window::Cursor Editor::GetMarginCursor(Point pt) const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "DropSelection",
+      "signature": "void Editor::DropSelection(size_t part)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "PositionIsHotspot",
+      "signature": "bool Editor::PositionIsHotspot(Sci::Position position) const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "PointIsHotspot",
+      "signature": "bool Editor::PointIsHotspot(Point pt)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SetHoverIndicatorPosition",
+      "signature": "void Editor::SetHoverIndicatorPosition(Sci::Position position)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SetHoverIndicatorPoint",
+      "signature": "void Editor::SetHoverIndicatorPoint(Point pt)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "ClearHotSpotRange",
+      "signature": "void Editor::ClearHotSpotRange()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "SetHotSpotRange",
+      "signature": "void Editor::SetHotSpotRange(Point pt)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "FineTickerRunning",
+      "signature": "bool Editor::FineTickerRunning(TickReason)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "FineTickerStart",
+      "signature": "void Editor::FineTickerStart(TickReason, int, int)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "FineTickerCancel",
+      "signature": "void Editor::FineTickerCancel(TickReason)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "UpdateBaseElements",
+      "signature": "void Editor::UpdateBaseElements()",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "QueueIdleWork",
+      "signature": "void Editor::QueueIdleWork(WorkItems items, Sci::Position upTo)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "SupportsFeature",
+      "signature": "int Editor::SupportsFeature(Supports feature)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "SetDocPointer",
+      "signature": "void Editor::SetDocPointer(Document *document)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "ExpandLine",
+      "signature": "Sci::Line Editor::ExpandLine(Sci::Line line)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "SetFoldExpanded",
+      "signature": "void Editor::SetFoldExpanded(Sci::Line lineDoc, bool expanded)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "FoldLine",
+      "signature": "void Editor::FoldLine(Sci::Line line, FoldAction action)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "FoldExpand",
+      "signature": "void Editor::FoldExpand(Sci::Line line, FoldAction action, FoldLevel level)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "ContractedFoldNext",
+      "signature": "Sci::Line Editor::ContractedFoldNext(Sci::Line lineStart) const noexcept",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "EnsureLineVisible",
+      "signature": "void Editor::EnsureLineVisible(Sci::Line lineDoc, bool enforcePolicy)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "FoldAll",
+      "signature": "void Editor::FoldAll(FoldAction action)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "FoldChanged",
+      "signature": "void Editor::FoldChanged(Sci::Line line, FoldLevel levelNow, FoldLevel levelPrev)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "NeedShown",
+      "signature": "void Editor::NeedShown(Sci::Position pos, Sci::Position len)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "IsUnicodeMode",
+      "signature": "bool Editor::IsUnicodeMode() const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "CodePage",
+      "signature": "int Editor::CodePage() const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "CreateMeasurementSurface",
+      "signature": "std::unique_ptr<Surface> Editor::CreateMeasurementSurface() const",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "CreateDrawingSurface",
+      "signature": "std::unique_ptr<Surface> Editor::CreateDrawingSurface(SurfaceID sid, std::optional<Scintilla::Technology> technologyOpt) const",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/lexilla_remaining",
+      "name": "WrapCount",
+      "signature": "Sci::Line Editor::WrapCount(Sci::Line line)",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "AddStyledText",
+      "signature": "void Editor::AddStyledText(const char *buffer, Sci::Position appendLength)",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "GetStyledText",
+      "signature": "Sci::Position Editor::GetStyledText(char *buffer, Sci::Position cpMin, Sci::Position cpMax) const noexcept",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/regex_native",
+      "name": "GetTextRange",
+      "signature": "Sci::Position Editor::GetTextRange(char *buffer, Sci::Position cpMin, Sci::Position cpMax) const",
+      "status": "ready, independently validated; pending wiring"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "ValidMargin",
+      "signature": "bool Editor::ValidMargin(uptr_t wParam) const noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "StringResult",
+      "signature": "sptr_t Editor::StringResult(sptr_t lParam, const char *val) noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "BytesResult",
+      "signature": "sptr_t Editor::BytesResult(sptr_t lParam, const unsigned char *val, size_t len) noexcept",
+      "status": "reserved; algorithm or ABI review"
+    },
+    {
+      "owner": "/root/encoding_native",
+      "name": "BytesResult",
+      "signature": "sptr_t Editor::BytesResult(Scintilla::sptr_t lParam, std::string_view sv) noexcept",
+      "status": "reserved; algorithm or ABI review"
+    }
+  ],
+  "additional_root_lifecycle": [
+    "Timer::Timer",
+    "Idler::Idler",
+    "Editor.h::CaretPolicySlop constructors",
+    "Editor.h::VisiblePolicySlop constructor"
+  ],
+  "notification_signatures": [
+    "void Editor::NotifyCaretMove()",
+    "void Editor::NotifyFocus(bool focus)",
+    "void Editor::NotifyStyleToNeeded(Sci::Position endStyleNeeded)",
+    "void Editor::NotifyStyleNeeded(Document *, void *, Sci::Position endStyleNeeded)",
+    "void Editor::NotifyErrorOccurred(Document *, void *, Status status)",
+    "void Editor::NotifyGroupCompleted(Document *, void *) noexcept",
+    "void Editor::NotifyChar(int ch, CharacterSource charSource)",
+    "void Editor::NotifySavePoint(bool isSavePoint)",
+    "void Editor::NotifyModifyAttempt()",
+    "void Editor::NotifyDoubleClick(Point pt, KeyMod modifiers)",
+    "void Editor::NotifyHotSpotDoubleClicked(Sci::Position position, KeyMod modifiers)",
+    "void Editor::NotifyHotSpotClicked(Sci::Position position, KeyMod modifiers)",
+    "void Editor::NotifyHotSpotReleaseClick(Sci::Position position, KeyMod modifiers)",
+    "bool Editor::NotifyUpdateUI()",
+    "void Editor::NotifyPainted()",
+    "void Editor::NotifyIndicatorClick(bool click, Sci::Position position, KeyMod modifiers)",
+    "bool Editor::NotifyMarginClick(Point pt, KeyMod modifiers)",
+    "bool Editor::NotifyMarginRightClick(Point pt, KeyMod modifiers)",
+    "void Editor::NotifyNeedShown(Sci::Position pos, Sci::Position len)",
+    "void Editor::NotifyDwelling(Point pt, bool state)",
+    "void Editor::NotifyZoom()",
+    "void Editor::NotifyModifyAttempt(Document *, void *)",
+    "void Editor::NotifySavePoint(Document *, void *, bool atSavePoint)",
+    "void Editor::CheckModificationForWrap(DocModification mh)",
+    "void Editor::NotifyModified(Document *, DocModification mh, void *)",
+    "void Editor::NotifyDeleted(Document *, void *) noexcept",
+    "void Editor::NotifyMacroRecord(Message iMessage, uptr_t wParam, sptr_t lParam)",
+    "void Editor::ContainerNeedsUpdate(Update flags) noexcept"
+  ],
+  "native_abi_review_required": [
+    "Passive accessors/default no-op/forwarding methods may remain only after explicit review; do not count them as Rust algorithm ports."
+  ]
+}

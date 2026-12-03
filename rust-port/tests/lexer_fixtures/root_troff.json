@@ -1,0 +1,31 @@
+{
+  "source": "LexTroff.cxx",
+  "module": "troff_lexer",
+  "adapter": "troff_lexer.cxx",
+  "symbols": [
+    "lmTroff"
+  ],
+  "cases": [
+    {
+      "name": "troff",
+      "keywords": [
+        "TH SH PP tm if ie el de am ig nr",
+        "if ie while",
+        "el",
+        "ig",
+        "de am"
+      ],
+      "texts": [
+        ".TH NAME 1\n.SH DESCRIPTION\n.PP\nText \\fBbold\\fP and \\n[reg].\n",
+        ".de macro END\ntext \\*[str]\n.END\n.ig STOP\nignored\n.STOP\n",
+        ".if !1 .tm yes\n.ie 'a'b' \\{\\\n.tm text\n.\\}\n.el .tm other\n",
+        ".tm 1.2i 3p \\s(+12 \\h'1m' \\C'glyph'\n",
+        "text \\*[nested\\n[reg]] \\?raw\\? \\#comment\ncontinued\n",
+        ".macro \"quoted \\fBword\\fP\" 42\n",
+        "",
+        "\\",
+        "한글 🐈\n"
+      ]
+    }
+  ]
+}

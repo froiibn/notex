@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html><body>
+<script type="module">
+const Client = /[\]\/a-z]+/gim;
+const ratio = 1 / 2;
+const text = `first ${name + `nested ${Client.test('name') ? 'yes' : 'no'}`}
+escaped \${ notInterpolation } \` and ${{a: true, b: {c: 2}}.b.c}`;
+const dollar = $name;
+const 한글 = obj.#identifier;
+/** doc */ /* block
+  comment */ // line comment
+const continued = "one \
+two";
+const unterminated = "line
+function marks() { return /foo\/bar/uy; }
+<!-- legacy client comment
+--> legacy end
+</script>
+<script language="VBScript">
+Dim customVB: customVB = 2.3
+Rem comment
+REM comment with quote "'"
+value = "quote" : value = "missing end
+' another comment
+</script>
+<script language="Python">
+class Cat:
+    def render(value):
+        CustomPython = 0.5
+        alpha = """first
+second"""
+        beta = '''one
+two'''
+        return "quote \"" + 'escaped \''
+    # comment with ) } ':' and "'"
+</script>
+<script runat="server" language="javascript">
+function Server() { return `before ${`inner ${1 + 2}`} and ${{alpha: 2}.alpha}`; }
+</script>
+<%@ language="VBScript" %>
+<% Dim customVB: customVB = "server" %>
+<%@ language="JavaScript" %>
+<% function Server() { return `server ${2}`; } %>
+</body></html>

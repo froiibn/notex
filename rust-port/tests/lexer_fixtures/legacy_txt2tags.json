@@ -1,0 +1,19 @@
+{
+  "source": "LexTxt2tags.cxx",
+  "module": "txt2tags_lexer",
+  "adapter": "txt2tags_lexer.cxx",
+  "symbols": [
+    "lmTxt2tags"
+  ],
+  "cases": [
+    {
+      "name": "txt2tags",
+      "keywords": [],
+      "properties": {},
+      "texts": [
+        "title\n\n= Heading =\n== Sub ==\n++++ Numbered\n\n- list\n1. ordered\n: def\n+ list\n\n--------------------\n**bold** //italic// __under__ --strike--\n``code`` |table| [link](url) [ref][target]\n%!encoding: utf-8\n%!preproc: test\n%!postproc: test\n% comment\n\n```\ncode\n```\n\"\"\" quote\n",
+        "a\r\n\r\n--------------------\r\n\\**escaped**\rnext\n"
+      ]
+    }
+  ]
+}

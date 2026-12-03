@@ -1,0 +1,34 @@
+{
+  "source": "LexErlang.cxx",
+  "module": "erlang_lexer",
+  "adapter": "erlang_lexer.cxx",
+  "symbols": [
+    "lmErlang"
+  ],
+  "cases": [
+    {
+      "name": "erlang",
+      "keywords": [
+        "case of end fun if query receive after true false",
+        "length erlang:length abs",
+        "-define -ifdef -endif -include",
+        "-module -export -record",
+        "@doc @author",
+        "@link"
+      ],
+      "properties": {
+        "fold": "1"
+      },
+      "texts": [
+        "",
+        "\n",
+        "-module(demo).\n-export([main/1]).\nmain(X) ->\n case X of\n  1 -> erlang:length([a,b]);\n  _ -> fun(Y) -> Y + 1 end\n end.\n",
+        "% one\n%% @doc function\n%%% @author module {@link target}\n%{\n% folded\n%}\n",
+        "A = 16#face, B=2#1011, C=36#xyz, Bad=1#2, F=1.5e+2, E=2E3.\n?MACRO ?'quoted macro' #record #'quoted record'\nnode@host 'node@host' 'quoted atom' module:'fun'()\n",
+        "receive\n {Tag, Value} -> Value\nafter 10 -> ok\nend.\n\"text \\\" escaped\" $a $\\n .\\ .^ .'\n",
+        "-define(X, 1).\n-unknown(foo).\nif X > 0 -> ok; true -> error end.\n_ABC abc: bad abc@a@b 3e+1 3e- 2#bad\n",
+        "%% @doc unfinished\r\n%%% {@link value}\r\n%\u97d3\u56fd\u8a9e\n"
+      ]
+    }
+  ]
+}

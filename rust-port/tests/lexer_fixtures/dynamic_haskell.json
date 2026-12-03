@@ -1,0 +1,106 @@
+{
+  "source": "LexHaskell.cxx",
+  "module": "haskell_lexer",
+  "adapter": "haskell_lexer.cxx",
+  "symbols": [
+    "lmHaskell",
+    "lmLiterateHaskell"
+  ],
+  "cases": [
+    {
+      "name": "haskell",
+      "keywords": [
+        "case class data default deriving do else if import in infix infixl infixr instance let module newtype of then type where foreign",
+        "ccall stdcall unsafe safe export import dynamic wrapper",
+        ".. : :: = \\ | <- -> @ ~ =>"
+      ],
+      "properties": {
+        "fold": "1",
+        "fold.haskell.imports": "1"
+      },
+      "property_variants": [
+        {
+          "lexer.haskell.allow.hash": "0"
+        },
+        {
+          "lexer.haskell.allow.quotes": "0"
+        },
+        {
+          "lexer.haskell.allow.questionmark": "1"
+        },
+        {
+          "lexer.haskell.import.safe": "0"
+        },
+        {
+          "lexer.haskell.cpp": "0"
+        },
+        {
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold.compact": "1"
+        },
+        {
+          "fold.haskell.imports": "0"
+        }
+      ],
+      "texts": [
+        "module Main where\nimport safe qualified Data.List as L\nimport Data.Map hiding (map)\nmain = print $ L.map (+1) [1..5]\n",
+        "{-# LANGUAGE TemplateHaskell #-}\n-- comment\nf x = x + 2\n{- one {- two {- three -} -} -}\n",
+        "type family F a\nforeign import ccall unsafe \"fn\" f :: Int -> IO ()\nletValue = 0xABC + 0o77 + 1.5e-4##\n",
+        "#define VALUE 3 \\\n + 4\nx = \"one\\\n  \\two\"\n",
+        "name = 'Name\nt = ''Type\npromoted = '[Int, Bool]\nops = '(:+:)\nimplicit = ?value\nprimitive = x###\n",
+        "unicode \u03bb \u03a9 \u2082 \u2295 = 1\nx = \"unterminated\ny = 'a'\n",
+        "",
+        "---> operator\n{- unfinished",
+        "main = print \"a\u0000b\"\n{- a\u0000b -}\n",
+        "{-# OPTIONS -- x\u0000y\n #-}\n"
+      ]
+    },
+    {
+      "name": "literatehaskell",
+      "keywords": [
+        "case class data default deriving do else if import in infix infixl infixr instance let module newtype of then type where foreign",
+        "ccall stdcall unsafe safe export import dynamic wrapper",
+        ".. : :: = \\ | <- -> @ ~ =>"
+      ],
+      "properties": {
+        "fold": "1",
+        "fold.haskell.imports": "1"
+      },
+      "property_variants": [
+        {
+          "lexer.haskell.allow.hash": "0"
+        },
+        {
+          "lexer.haskell.allow.quotes": "0"
+        },
+        {
+          "lexer.haskell.allow.questionmark": "1"
+        },
+        {
+          "lexer.haskell.import.safe": "0"
+        },
+        {
+          "lexer.haskell.cpp": "0"
+        },
+        {
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold.compact": "1"
+        },
+        {
+          "fold.haskell.imports": "0"
+        }
+      ],
+      "texts": [
+        "A literate program\n> module Main where\n> x = 1\n prose\n\\begin{code}\nmain = print x\n\\end{code}\nmore prose\n",
+        "  \\begin{code}   \nx = {- nested -} 3\n\\end{code} ignored text\n> y = x + 1\n",
+        "\\begin{code} wrong\nnot code\n> {- comment\n> end -}\n",
+        "",
+        "> main = \"unterminated\n"
+      ]
+    }
+  ]
+}

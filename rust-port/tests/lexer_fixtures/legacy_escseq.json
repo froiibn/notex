@@ -1,0 +1,30 @@
+{
+  "source": "LexEscSeq.cxx",
+  "module": "escseq_lexer",
+  "generator": "escseq_lexer.rs",
+  "symbols": [
+    "lmEscSeq"
+  ],
+  "cases": [
+    {
+      "name": "escseq",
+      "keywords": [],
+      "property_variants": [
+        {
+          "lexer.escseq.colour.text": "0"
+        },
+        {
+          "lexer.escseq.colour.text": "1"
+        }
+      ],
+      "texts": [
+        "plain\n\u001b[31mred\u001b[0m default\r\n\u001b[1;34;47mbright\u001b[Ktail\n",
+        "\u001b[90mbright\u001b[22mnormal\u001b[107mbackground\n\u001b[9999mx\u001b[2Junknown\n",
+        "\u001b[31",
+        "\u001b[0m",
+        "",
+        "\u001b[31m한글 🐈\rline\u001b[32mgreen\u0000\u001b[33mnot parsed\n"
+      ]
+    }
+  ]
+}

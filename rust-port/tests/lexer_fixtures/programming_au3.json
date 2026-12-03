@@ -1,0 +1,96 @@
+{
+  "source": "LexAU3.cxx",
+  "module": "au3_lexer",
+  "adapter": "au3_lexer.cxx",
+  "symbols": [
+    "lmAU3"
+  ],
+  "cases": [
+    {
+      "name": "au3",
+      "keywords": [
+        "func endfunc if then elseif else endif return do until switch case endswitch select endselect and true",
+        "consolewrite send sleep",
+        "@crlf",
+        "{enter} {up} {f1}",
+        "#include #preproc",
+        "#special",
+        "expansion",
+        "_function"
+      ],
+      "property_variants": [
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold.comment": "2",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "2",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold.comment": "2",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "2",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "#include <Array.au3>\n#region Demo\nFunc Demo($value)\n If $value > 0 Then\n  ConsoleWrite(@CRLF)\n ElseIf $value = 0 Then\n  Return\n Else\n  $object.Method(1)\n EndIf\nEndFunc\n#endregion\n",
+        "; one\n; two\n#cs\ncomment words\n#ce ; end comment\n#comments-start\nFunc Ignored()\nEndFunc\n#comments-end\n",
+        "Send(\"^{ENTER}{UP 5}{a down}{bad option}{F1}{ENTER}\")\n$s = 'text {not finished'\n$v = 0xFACE + 12.5e3 + 1.2.3 + .25\n$object.method $variable.2 .method\n",
+        "If ready _\n And valid Then\n Do\n  Sleep(10)\n Until done\nEndIf\nSwitch $x\n Case 1\n Case 2\nEndSwitch\nSelect\n Case true\nEndSelect\n",
+        "#special custom ; comment\n#preproc\n#preproc\nexpansion\n_Function($x)\n",
+        "#cs",
+        "#comments-start\r\ncomment\r\n#ce\r\n;韓国語\n"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,214 @@
+{
+  "source": "LexVerilog.cxx",
+  "module": "verilog_lexer",
+  "adapter": "verilog_lexer.cxx",
+  "symbols": [
+    "lmVerilog"
+  ],
+  "cases": [
+    {
+      "name": "verilog",
+      "keywords": [
+        "module endmodule input output inout reg wire always posedge if begin end else class extern function endfunction pure virtual task endtask typedef case endcase return fork wait disable join_any",
+        "integer logic",
+        " $display",
+        "custom",
+        "TODO NOTE",
+        "CONFIG=1 MACRO(x)=x ENABLED"
+      ],
+      "property_variants": [
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "lexer.verilog.fold.preprocessor.else": "1",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.verilog.flags": "1",
+          "lexer.verilog.track.preprocessor": "1",
+          "lexer.verilog.update.preprocessor": "1",
+          "lexer.verilog.portstyling": "1",
+          "lexer.verilog.allupperkeywords": "1"
+        },
+        {
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "1",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "1",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "1",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "1",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "1",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "0",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "1"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "1",
+          "lexer.verilog.update.preprocessor": "1",
+          "lexer.verilog.portstyling": "0",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "1",
+          "lexer.verilog.update.preprocessor": "0",
+          "lexer.verilog.portstyling": "1",
+          "lexer.verilog.allupperkeywords": "0"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "lexer.verilog.fold.preprocessor.else": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.verilog.flags": "0",
+          "lexer.verilog.track.preprocessor": "1",
+          "lexer.verilog.update.preprocessor": "1",
+          "lexer.verilog.portstyling": "1",
+          "lexer.verilog.allupperkeywords": "1"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "module demo(input clk, output reg result, inout wire data);\nalways @(posedge clk) begin\n if (reset) begin\n  result <= 1'b0;\n end else begin\n  result <= 1'b1;\n end\nend\nendmodule\n",
+        "// TODO comment\n//! NOTE documentation\n/* TODO block\n nested text */\n`define FOO 1\n`ifdef FOO\nwire enabled;\n`else\nwire disabled;\n`endif\n`ifndef BAR\nwire other;\n`elsif CONFIG\nwire cfg;\n`else\nwire fallback;\n`endif\n`undef FOO\n`undefineall\n",
+        "class Demo;\nextern function int run();\npure virtual task stop();\ntypedef class Forward;\nfunction int value();\ncase (ready)\n1: begin return 2; end\nendcase\nendfunction\nfork\n wait fork;\n disable fork;\njoin_any\nendclass\n",
+        "`protected\nnot valid + { 123\n`endprotected\nmodule m;\n .port(signal), .other(data);\nINPUT NAME UPPER mixed\n\\escaped.name with_space;\n$display(\"text \\\"escaped\\\"\");\n\"unterminated\nendmodule\n",
+        "`define MACRO(x) x \\\n + 1\n// continued \\\n comment\n`ifdef CONFIG\r\nwire x;\r\n`endif\r\n",
+        "/* comment */\n//{\n//}\nwire value = 12.5 + 'hFF + 1'bz;\n//韓国語\n",
+        "`ifdef UNKNOWN\n`ifdef CONFIG\ninput a;\n`else\noutput b;\n`endif\n`endif\n"
+      ]
+    }
+  ]
+}

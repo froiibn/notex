@@ -1,0 +1,143 @@
+{
+  "source": "LexPascal.cxx",
+  "module": "pascal_lexer",
+  "adapter": "pascal_lexer.cxx",
+  "symbols": [
+    "lmPascal"
+  ],
+  "cases": [
+    {
+      "name": "pascal",
+      "keywords": [
+        "unit interface type class private public property read write default end implementation begin if then record case of object procedure dispinterface asm exports index name nodefault stored implements readonly writeonly add remove try"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "0",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "lexer.pascal.smart.highlighting": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "0"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "unit Demo;\ninterface\n type TItem = class(TObject)\n private\n  FValue: Integer;\n public\n  property Value: Integer read FValue write FValue default 1;\n end;\nimplementation\nbegin\n if ready then begin\n  value := 12.5e-2 + $FF + #13#$0A;\n end;\nend.\n",
+        "type TForward = class;\nTSimple = class(TObject);\nTCallback = procedure(Sender: TObject) of object;\nIForward = interface;\nIDispatch = dispinterface;\nTRecord = record\n case tag: Integer of\n 1: (x: Integer);\n end;\nclass procedure TItem.Run;\nbegin\nend;\n",
+        "{$IFDEF DEBUG}\n(*$REGION outer*)\nbegin\n// one\n// two\n{ block\n comment }\n(* another *)\nend;\n(*$ENDREGION*)\n{$ELSE}\n{$ENDIF}\n",
+        "asm\n MOV eax, 123\n @end:\n nop\nend;\nexports Proc index 1 name 'name';\nread write index name default;\n",
+        "var s := '''\n  multiline '' text\n  ''';\nvar t := '''''\n  three '''\n  ''''';\n'unterminated\n'quote''quote';\n",
+        "var 韓国語 := 2;\r\n// final"
+      ]
+    }
+  ]
+}

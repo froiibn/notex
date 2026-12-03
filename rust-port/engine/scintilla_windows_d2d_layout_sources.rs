@@ -1,0 +1,15 @@
+use std::{fs,path::Path};
+fn replace(source:&mut String,signature:&str,changed:&str)->String{let start=source.find(signature).expect("original DirectWrite line layout policy");let brace=start+source[start..].find('{').unwrap();let mut depth=0;let mut end=0;for(offset,byte)in source.as_bytes()[brace..].iter().enumerate(){match byte{b'{'=>depth+=1,b'}'=>{depth-=1;if depth==0{end=brace+offset+1;break;}},_=>{}}}assert!(end>brace);let original=source[start..end].to_owned();source.replace_range(start..end,changed);original}
+pub fn postprocess(generated:&Path,manifest:&Path,output:&Path){
+ let mut source=fs::read_to_string(generated).unwrap().replace("\r\n","\n");let callback=manifest.join("engine/windows_d2d_layout_callback.inc");println!("cargo:rerun-if-changed={}",callback.display());fs::copy(callback,output.join("notex_windows_d2d_layout_callback.inc")).unwrap();let mut reference=String::new();
+ for(signature,kind,layout,screen,target,blobs,text,input,result)in[
+  ("ScreenLineLayout::ScreenLineLayout(",0,"this","screenLine","nullptr","nullptr","{}","{}",""),
+  ("void ScreenLineLayout::FillTextLayoutFormats(",1,"nullptr","screenLine","textLayout","&blobs","{}","{}",""),
+  ("UINT32 ScreenLineLayout::GetPositionInLayout(",2,"nullptr","nullptr","nullptr","nullptr","text","{position}","return static_cast<UINT32>(result.a);"),
+  ("size_t ScreenLineLayout::PositionFromX(",3,"this","nullptr","nullptr","nullptr","{}","{static_cast<size_t>(charPosition),0,0,0,xDistance}","return result.a;"),
+  ("XYPOSITION ScreenLineLayout::XFromPosition(",4,"this","nullptr","nullptr","nullptr","{}","{caretPosition}","return result.x;"),
+  ("std::vector<Interval> ScreenLineLayout::FindRangeIntervals(",5,"this","nullptr","nullptr","nullptr","{}","{start,end}","return std::move(context.intervals);"),
+  ("std::wstring ScreenLineLayout::ReplaceRepresentation(",6,"nullptr","nullptr","nullptr","nullptr","text","{}","return std::move(context.result);")
+ ]{let start=source.find(signature).unwrap();let brace=start+source[start..].find('{').unwrap();let changed=format!("{}\n ScreenLineLayout*const notexLayout={layout};const IScreenLine*const notexScreen={screen};IDWriteTextLayout*const notexTarget={target};std::vector<BlobInline>*const notexBlobs={blobs};const std::string_view notexText={text};\n#include \"notex_windows_d2d_layout_callback.inc\"\n const NotexD2DLayoutValue input{input};NotexD2DLayoutValue result;notex_windows_d2d_layout(&context,{kind},&input,&result,callback);if(context.failure)std::rethrow_exception(context.failure);{result}\n}}\n",&source[start..brace+1]);reference.push_str(&replace(&mut source,signature,&changed));reference.push('\n');}
+ fs::write(output.join("notex_reference_windows_d2d_layout.inc"),reference).unwrap();let at=source.find("class ScreenLineLayout :").unwrap();source.insert_str(at,"struct NotexD2DLayoutValue{size_t a=0,b=0,c=0,d=0;double x=0,y=0;};static_assert(sizeof(NotexD2DLayoutValue)==48);\nextern \"C\" bool notex_windows_d2d_layout(void*,unsigned,const NotexD2DLayoutValue*,NotexD2DLayoutValue*,bool(*)(void*,unsigned,NotexD2DLayoutValue*)noexcept)noexcept;\n");fs::write(generated,source).unwrap();
+}

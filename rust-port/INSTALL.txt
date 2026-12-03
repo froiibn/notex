@@ -1,0 +1,24 @@
+notex setup for Windows
+
+Open the setup EXE to install or update notex for your Windows account.
+The default location is %LOCALAPPDATA%\Programs\notex. Windows Settings
+lists notex under Installed apps, where you can uninstall it.
+
+For unattended installation, run the setup EXE with --silent.
+Use --install-dir <path> to choose a different installation directory,
+and --uninstall to remove an installation at that path.
+
+To use the setup ZIP, extract all three files to one folder and run
+this command from PowerShell in that folder.
+
+  $portable = Get-ChildItem -File -Filter 'notex-*-portable.zip'
+  powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install-notex.ps1 -PortableArchive $portable.FullName
+
+You can also extract the portable ZIP to its own folder and run notex.exe.
+
+Development packages may be unsigned. Production packages require trusted
+Authenticode signatures on the editor, installer script and setup EXE.
+An existing signed installation accepts updates only from its approved
+publishers. Different executable bytes require a newer signed version.
+Release signing and certificate setup are documented in SIGNING.md in the
+source repository; RELEASE.json identifies the packaging mode.

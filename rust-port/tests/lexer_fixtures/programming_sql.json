@@ -1,0 +1,148 @@
+{
+  "source": "LexSQL.cxx",
+  "module": "sql_lexer",
+  "adapter": "sql_lexer.cxx",
+  "symbols": [
+    "lmSQL"
+  ],
+  "cases": [
+    {
+      "name": "sql",
+      "keywords": [
+        "declare begin end if then else elsif select into from loop exit when case exception others null create view as merge matched update set insert values endif function procedure package",
+        "integer objects db.table",
+        "param",
+        "rem~ark pro~mpt",
+        "user1",
+        "user2",
+        "user3",
+        "user4"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "1",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "1",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "1",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "1",
+          "lexer.sql.allow.dotted.word": "0"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "0",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0",
+          "lexer.sql.backticks.identifier": "0",
+          "lexer.sql.numbersign.comment": "0",
+          "sql.backslash.escapes": "0",
+          "lexer.sql.allow.dotted.word": "1"
+        },
+        {
+          "fold": "1",
+          "fold.sql.at.else": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.sql.only.begin": "1",
+          "lexer.sql.backticks.identifier": "1",
+          "lexer.sql.numbersign.comment": "1",
+          "sql.backslash.escapes": "1",
+          "lexer.sql.allow.dotted.word": "1"
+        },
+        {
+          "fold": "0"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "DECLARE\n x integer;\nBEGIN\n IF x > 0 THEN\n  SELECT value INTO x FROM objects;\n ELSIF x = 0 THEN\n  x := CASE WHEN ready THEN 1 ELSE 2 END;\n ELSE\n  LOOP\n   EXIT WHEN x > 2;\n  END LOOP;\n END IF;\nEXCEPTION\n WHEN OTHERS THEN NULL;\nEND;\n",
+        "CREATE\nVIEW test\nAS\nSELECT * FROM items;\nMERGE INTO target USING source ON (a=b)\nWHEN MATCHED THEN UPDATE SET a=1\nWHEN NOT MATCHED THEN INSERT VALUES(1);\n",
+        "-- one\n-- two\n--{ marker\n--} marker\n/** @param x @unknown value */\nREM comment text\nREMARK rest\nPROMPT hello\nPRO print\n",
+        "SELECT `table``name`, 'single''quote', \"double\"\"quote\", +12.5e-2, -2E+3;\n# numbersign comment\nselect db.table from object;\nuser1 user2 user3 user4;\n",
+        "q'[multiline\nquote]' q'{value}' q'<value>' q'(value)' q'!value!';\n",
+        "select 'escape\\'quote', \"escape\\\"quote\";\n/* 韓国語 */\nq'[unfinished\n"
+      ]
+    }
+  ]
+}

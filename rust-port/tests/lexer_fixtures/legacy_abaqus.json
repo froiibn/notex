@@ -1,0 +1,26 @@
+{
+  "source": "LexAbaqus.cxx",
+  "module": "abaqus_lexer",
+  "adapter": "abaqus_lexer.cxx",
+  "symbols": [
+    "lmAbaqus"
+  ],
+  "cases": [
+    {
+      "name": "abaqus",
+      "keywords": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "properties": {},
+      "texts": [
+        "** comment\n*Part, name=PART-1\n*Node\n1, 0., 1.e-3, -2\n*Element, type=C3D8,\n elset=Set-1\n1,2,3,4\n** ending\n*End Part\n*Assembly, name=Assembly\n*Instance, name=I-1, part=PART-1\n*End Instance\n*Step\n*Static\n1., 1.\n*End Step\n*End Assembly\n",
+        " *bad?\r\n*\r\n**comment\r\n1, 'string', set-name\r\n\r\n"
+      ]
+    }
+  ]
+}

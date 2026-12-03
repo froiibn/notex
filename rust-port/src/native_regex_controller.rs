@@ -1,0 +1,697 @@
+//! Rust-owned regex compilation, match state and replacement behind RegexSearchBase.
+//! No Boost parser/matcher is used here. Native callbacks only access documents.
+use crate::{
+    boost_regex_engine::{self, Regex},
+    native_regex_format as format, native_regex_policy as policy,
+};
+use std::{
+    ffi::{CStr, CString, c_char, c_void},
+    ptr,
+};
+
+type ReadByte = policy::ReadByte;
+pub type CopyRange = unsafe extern "C" fn(*mut c_void, isize, *mut u8, usize);
+#[path = "native_regex_document.rs"]
+mod document_input;
+use document_input::DocumentInput;
+pub type DocumentQuery = unsafe extern "C" fn(*mut c_void, u32, isize) -> isize;
+unsafe extern "C" {
+    fn notex_scintilla_utf16_length(text: *const u8, length: usize) -> usize;
+    fn notex_scintilla_utf16_from_utf8(
+        text: *const u8,
+        length: usize,
+        dest: *mut u16,
+        capacity: usize,
+    ) -> usize;
+    fn notex_scintilla_utf8_length(text: *const u16, length: usize) -> usize;
+    fn notex_scintilla_utf8_from_utf16(
+        text: *const u16,
+        length: usize,
+        dest: *mut u8,
+        capacity: usize,
+    );
+    fn tolower(value: i32) -> i32;
+    fn toupper(value: i32) -> i32;
+    fn towlower(value: u16) -> u16;
+    fn towupper(value: u16) -> u16;
+}
+#[derive(Clone, Copy, Default)]
+struct Bookmark {
+    byte: isize,
+    index: i32,
+    characters: [u16; 2],
+    utf8_length: i32,
+    utf16_length: i32,
+    search_end: isize,
+}
+#[derive(Clone)]
+struct Captures {
+    spans: Vec<Option<(Bookmark, Bookmark)>>,
+    raw_whole: Option<(Bookmark, Bookmark)>,
+    prefix: (Bookmark, Bookmark),
+    suffix: (Bookmark, Bookmark),
+    last_closed: usize,
+    ready: bool,
+    document: usize,
+}
+impl Captures {
+    fn from_match(
+        model: &DocumentInput<'_>,
+        matched: boost_regex_engine::Match,
+        from: usize,
+        document: usize,
+    ) -> Self {
+        let spans: Vec<_> = matched
+            .spans
+            .into_iter()
+            .map(|span| span.map(|(a, b)| (model.bookmark(a), model.bookmark(b))))
+            .collect();
+        let whole = spans[0].unwrap();
+        Self {
+            spans,
+            raw_whole: None,
+            prefix: (model.bookmark(from), whole.0),
+            suffix: (whole.1, model.bookmark(model.end())),
+            last_closed: matched.last_closed,
+            ready: true,
+            document,
+        }
+    }
+}
+#[derive(Default)]
+struct Cache {
+    pattern: Vec<u8>,
+    case: bool,
+    dot: bool,
+    regex: Option<Regex>,
+    captures: Option<Captures>,
+}
+pub struct Controller {
+    caches: [Cache; 2],
+    continuation: policy::Continuation,
+    document: usize,
+    direction: i32,
+    error: CString,
+    output: Vec<u8>,
+}
+impl Default for Controller {
+    fn default() -> Self {
+        Self {
+            caches: std::array::from_fn(|_| Cache::default()),
+            continuation: policy::Continuation {
+                position: -1,
+                end: -1,
+                continuation_end: -1,
+                modified: false,
+            },
+            document: 0,
+            direction: 0,
+            error: CString::new("").unwrap(),
+            output: vec![0],
+        }
+    }
+}
+struct Document {
+    context: *mut c_void,
+    byte: ReadByte,
+    query: DocumentQuery,
+    copy: CopyRange,
+}
+impl Document {
+    fn read(&self, pos: isize) -> u8 {
+        unsafe { (self.byte)(self.context, pos) }
+    }
+    fn next(&self, pos: isize) -> isize {
+        unsafe { (self.query)(self.context, 0, pos) }
+    }
+    fn outside(&self, pos: isize) -> isize {
+        unsafe { (self.query)(self.context, 1, pos) }
+    }
+    fn length(&self) -> isize {
+        unsafe { (self.query)(self.context, 2, 0) }
+    }
+}
+fn utf16(bytes: &[u8]) -> Vec<u16> {
+    unsafe {
+        let capacity = notex_scintilla_utf16_length(bytes.as_ptr(), bytes.len());
+        let mut units = vec![0; capacity + 1];
+        let written = notex_scintilla_utf16_from_utf8(
+            bytes.as_ptr(),
+            bytes.len(),
+            units.as_mut_ptr(),
+            units.len(),
+        );
+        units.truncate(written.min(capacity));
+        units
+    }
+}
+fn units(bytes: &[u8], wide: bool) -> Vec<u16> {
+    if wide {
+        utf16(bytes)
+    } else {
+        bytes.iter().map(|c| u16::from(*c)).collect()
+    }
+}
+fn utf8(units: &[u16]) -> Vec<u8> {
+    unsafe {
+        let count = notex_scintilla_utf8_length(units.as_ptr(), units.len());
+        let mut bytes = vec![0; count + 1];
+        notex_scintilla_utf8_from_utf16(
+            units.as_ptr(),
+            units.len(),
+            bytes.as_mut_ptr(),
+            bytes.len(),
+        );
+        bytes
+    }
+}
+
+struct Search<'a> {
+    regex: &'a Regex,
+    model: &'a DocumentInput<'a>,
+    document: &'a Document,
+    document_id: usize,
+    captures: &'a mut Option<Captures>,
+    error: Option<boost_regex_engine::Error>,
+}
+unsafe extern "C" fn search_query(
+    context: *mut c_void,
+    operation: u32,
+    first: isize,
+    last: isize,
+    out: *mut policy::MatchRange,
+) -> i32 {
+    let state = unsafe { &mut *context.cast::<Search<'_>>() };
+    match operation {
+        0 => {
+            let start = (first as usize) << 1;
+            let end = (last as usize) << 1;
+            match state.regex.inspect_input(state.model, start, end) {
+                Ok(result) if result.found.is_some() => {
+                    let found = result.found.unwrap();
+                    let captures =
+                        Captures::from_match(state.model, found, start, state.document_id);
+                    let whole = captures.spans[0].unwrap();
+                    unsafe {
+                        *out = policy::MatchRange {
+                            start: whole.0.byte,
+                            end: whole.1.byte,
+                        }
+                    };
+                    *state.captures = Some(captures);
+                    1
+                }
+                Ok(result) => {
+                    let ready = state
+                        .captures
+                        .as_ref()
+                        .is_some_and(|captures| captures.ready);
+                    let end = state.model.bookmark(state.model.end());
+                    *state.captures = Some(Captures {
+                        spans: result
+                            .failed_spans
+                            .into_iter()
+                            .map(|s| {
+                                s.map(|(a, b)| (state.model.bookmark(a), state.model.bookmark(b)))
+                            })
+                            .collect(),
+                        raw_whole: Some((
+                            state
+                                .model
+                                .bookmark(result.attempted.unwrap_or(state.model.end())),
+                            end,
+                        )),
+                        prefix: (
+                            state.model.bookmark(start),
+                            state
+                                .model
+                                .bookmark(result.attempted.unwrap_or(state.model.end())),
+                        ),
+                        suffix: (end, end),
+                        last_closed: result.last_closed,
+                        ready,
+                        document: state.document_id,
+                    });
+                    0
+                }
+                Err(error) => {
+                    state.error = Some(error);
+                    -1
+                }
+            }
+        }
+        1 => {
+            unsafe { (*out).start = isize::from(state.document.read(first)) };
+            1
+        }
+        2 => {
+            unsafe { (*out).start = state.document.next(first) };
+            1
+        }
+        3 => 1, // Original saves an unused best-match snapshot; active captures stay at the last engine call.
+        _ => -1,
+    }
+}
+impl Controller {
+    fn fail(&mut self, error: boost_regex_engine::Error) -> isize {
+        let status = if matches!(error, boost_regex_engine::Error::Complexity) {
+            -3
+        } else {
+            -2
+        };
+        self.error = CString::new(format!("{error:?}")).unwrap();
+        status
+    }
+    #[expect(clippy::too_many_arguments, reason = "Native adapter keeps pointer ownership and call arguments explicit")]
+    fn find(
+        &mut self,
+        document: Document,
+        id: usize,
+        start: isize,
+        end: isize,
+        pattern: &[u8],
+        case: bool,
+        flags: u32,
+        length: *mut isize,
+    ) -> isize {
+        self.error = CString::new("").unwrap();
+        let direction = policy::notex_regex_direction(start, end, self.direction);
+        self.direction = direction;
+        let (low, high) = if direction < 0 {
+            (end, start)
+        } else {
+            (start, end)
+        };
+        let low = document.outside(low);
+        let high = document.outside(high);
+        if low < 0 || high < low || high > document.length() {
+            return -1;
+        }
+        let wide = unsafe { (document.query)(document.context, 3, 0) } == 65001;
+        let mode = usize::from(wide);
+        let dot = flags & 0x10000000 != 0;
+        let cache = &mut self.caches[mode];
+        if cache.regex.is_none()
+            || cache.pattern != pattern
+            || cache.case != case
+            || cache.dot != dot
+        {
+            let compiled = match Regex::new(&units(pattern, wide), wide, case, dot) {
+                Ok(regex) => regex,
+                Err(error) => return self.fail(error),
+            };
+            cache.regex = Some(compiled);
+            cache.pattern = pattern.to_vec();
+            cache.case = case;
+            cache.dot = dot;
+        }
+        let continuation = policy::notex_regex_is_continuation(
+            id == self.document,
+            self.continuation.modified,
+            start,
+            self.continuation.position,
+            self.continuation.continuation_end,
+            direction,
+        );
+        let empty = policy::notex_regex_empty_policy(
+            flags,
+            continuation,
+            self.continuation.position == self.continuation.end,
+        );
+        let model = DocumentInput::new(&document, high, wide);
+        let mut search = Search {
+            regex: cache.regex.as_ref().unwrap(),
+            model: &model,
+            document: &document,
+            document_id: id,
+            captures: &mut cache.captures,
+            error: None,
+        };
+        let mut range = policy::MatchRange::default();
+        let result = unsafe {
+            policy::notex_regex_select(
+                low,
+                high,
+                direction < 0,
+                empty & 1 != 0,
+                empty & 2 != 0,
+                flags & 0x08000000 != 0,
+                (&mut search as *mut Search<'_>).cast(),
+                search_query,
+                &mut range,
+            )
+        };
+        if let Some(error) = search.error {
+            return self.fail(error);
+        }
+        if result > 0 {
+            self.document = id;
+            self.continuation = policy::Continuation {
+                position: range.start,
+                end: range.end,
+                continuation_end: range.end,
+                modified: false,
+            };
+            if let Some(length) = unsafe { length.as_mut() } {
+                *length = range.end - range.start;
+            }
+            range.start
+        } else {
+            self.continuation.position = -1;
+            -1
+        }
+    }
+}
+
+struct FormatContext<'a> {
+    cache: &'a Cache,
+    document: Document,
+    wide: bool,
+    scratch: Vec<u16>,
+}
+impl FormatContext<'_> {
+    fn copy(&self, first: Bookmark, last: Bookmark) -> Vec<u16> {
+        let mut output = Vec::new();
+        if !self.wide {
+            for pos in first.byte..last.byte {
+                output.push(u16::from(self.document.read(pos)));
+            }
+            return output;
+        }
+        let mut cursor = policy::Utf16Cursor {
+            position: first.byte,
+            end: first.search_end,
+            characters: first.characters,
+            index: first.index,
+            utf8_length: first.utf8_length,
+            utf16_length: first.utf16_length,
+        };
+        while cursor.position < last.byte {
+            output.push(cursor.characters[cursor.index as usize]);
+            unsafe {
+                policy::notex_regex_utf16_cursor(
+                    &mut cursor,
+                    1,
+                    self.document.context,
+                    self.document.byte,
+                )
+            };
+        }
+        output
+    }
+}
+unsafe extern "C" fn format_query(
+    context: *mut c_void,
+    operation: u32,
+    index: i32,
+    name: *const u16,
+    length: usize,
+    out: *mut format::Capture,
+) -> bool {
+    let state = unsafe { &mut *context.cast::<FormatContext<'_>>() };
+    let output = unsafe { &mut *out };
+    let Some(captures) = state.cache.captures.as_ref() else {
+        return false;
+    };
+    if operation == 3 {
+        output.number = captures.spans.len() as i32;
+        return true;
+    }
+    if operation == 5 {
+        let value = index >> 1;
+        let upper = index & 1 != 0;
+        output.number = unsafe {
+            if state.wide {
+                if upper {
+                    towupper(value as u16)
+                } else {
+                    towlower(value as u16)
+                }
+            } else {
+                (if upper {
+                    toupper(value)
+                } else {
+                    tolower(value)
+                }) as u16
+            }
+        } as i32;
+        return true;
+    }
+    let name = if length == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(name, length) }
+    };
+    let named = || {
+        state
+            .cache
+            .regex
+            .as_ref()
+            .and_then(|regex| regex.named_capture(name, &captures.spans))
+    };
+    let number = if operation == 1 || operation == 2 {
+        named().map(|id| id as i32).unwrap_or(-1)
+    } else {
+        index
+    };
+    if operation == 2 {
+        output.number = number;
+        return true;
+    }
+    let end = captures.suffix.1;
+    let (span, matched) = match number {
+        -1 if operation != 1 => (
+            captures.prefix,
+            captures.prefix.0.byte != captures.prefix.1.byte,
+        ),
+        -2 => (
+            captures.suffix,
+            captures.suffix.0.byte != captures.suffix.1.byte,
+        ),
+        -3 => {
+            let span = captures.spans.get(captures.last_closed).copied().flatten();
+            (
+                span.unwrap_or((end, end)),
+                span.is_some() && captures.last_closed != 0,
+            )
+        }
+        n if n >= 0 => {
+            let span = captures.spans.get(n as usize).copied().flatten();
+            (
+                span.or(if n == 0 { captures.raw_whole } else { None })
+                    .unwrap_or((end, end)),
+                span.is_some(),
+            )
+        }
+        _ => ((end, end), false),
+    };
+    state.scratch = state.copy(span.0, span.1);
+    output.data = state.scratch.as_ptr();
+    output.length = state.scratch.len();
+    output.matched = matched;
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn notex_regex_new() -> *mut c_void {
+    Box::into_raw(Box::new(Controller::default())).cast()
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn notex_regex_drop(owner: *mut c_void) {
+    if !owner.is_null() {
+        drop(unsafe { Box::from_raw(owner.cast::<Controller>()) });
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn notex_regex_find(
+    owner: *mut c_void,
+    document: *mut c_void,
+    start: isize,
+    end: isize,
+    pattern: *const c_char,
+    case: bool,
+    flags: u32,
+    length: *mut isize,
+    byte: ReadByte,
+    query: DocumentQuery,
+    copy: CopyRange,
+) -> isize {
+    let Some(owner) = (unsafe { owner.cast::<Controller>().as_mut() }) else {
+        return -3;
+    };
+    let pattern = if pattern.is_null() {
+        &[]
+    } else {
+        unsafe { CStr::from_ptr(pattern) }.to_bytes()
+    };
+    owner.find(
+        Document {
+            context: document,
+            byte,
+            query,
+            copy,
+        },
+        document as usize,
+        start,
+        end,
+        pattern,
+        case,
+        flags,
+        length,
+    )
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn notex_regex_error(owner: *const c_void) -> *const c_char {
+    unsafe { owner.cast::<Controller>().as_ref() }
+        .map_or(c"".as_ptr(), |state| state.error.as_ptr())
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn notex_regex_document(owner: *const c_void, mode: u32) -> *mut c_void {
+    let Some(owner) = (unsafe { owner.cast::<Controller>().as_ref() }) else {
+        return ptr::null_mut();
+    };
+    let id = if mode == 0 {
+        owner.document
+    } else {
+        owner
+            .caches
+            .get((mode - 1) as usize)
+            .and_then(|cache| cache.captures.as_ref())
+            .map_or(0, |caps| caps.document)
+    };
+    id as *mut c_void
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn notex_regex_modified_document(
+    owner: *mut c_void,
+    document: *const c_void,
+    flags: u32,
+    position: isize,
+    length: isize,
+) {
+    if let Some(owner) = unsafe { owner.cast::<Controller>().as_mut() } {
+        unsafe {
+            policy::notex_regex_modified(
+                &mut owner.continuation,
+                owner.document == document as usize,
+                flags,
+                position,
+                length,
+            )
+        }
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn notex_regex_deleted_document(owner: *mut c_void, document: *const c_void) {
+    if let Some(owner) = unsafe { owner.cast::<Controller>().as_mut() } {
+        let id = document as usize;
+        if owner.document == id {
+            owner.document = 0;
+            owner.continuation = policy::Continuation {
+                position: -1,
+                end: -1,
+                continuation_end: -1,
+                modified: false,
+            };
+        }
+        for cache in &mut owner.caches {
+            if cache
+                .captures
+                .as_ref()
+                .is_some_and(|captures| captures.document == id)
+            {
+                cache.captures = None;
+            }
+        }
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn notex_regex_substitute(
+    owner: *mut c_void,
+    source: *mut c_void,
+    wide: bool,
+    text: *const c_char,
+    length: *mut isize,
+    byte: ReadByte,
+    query: DocumentQuery,
+    copy: CopyRange,
+) -> *const c_char {
+    let Some(owner) = (unsafe { owner.cast::<Controller>().as_mut() }) else {
+        return ptr::null();
+    };
+    let cache = &owner.caches[usize::from(wide)];
+    if !cache
+        .captures
+        .as_ref()
+        .is_some_and(|captures| captures.ready && captures.document == source as usize)
+    {
+        owner.error = CString::new("No valid regex capture state").unwrap();
+        return ptr::null();
+    }
+    let bytes = if text.is_null() {
+        &[]
+    } else {
+        unsafe { CStr::from_ptr(text) }.to_bytes()
+    };
+    let input = units(bytes, wide);
+    let mut context = FormatContext {
+        cache,
+        document: Document {
+            context: source,
+            byte,
+            query,
+            copy,
+        },
+        wide,
+        scratch: Vec::new(),
+    };
+    let mut output = format::Capture {
+        data: ptr::null(),
+        length: 0,
+        matched: false,
+        number: 0,
+    };
+    let formatted = unsafe {
+        format::notex_regex_format(
+            input.as_ptr(),
+            input.len(),
+            wide,
+            (&mut context as *mut FormatContext<'_>).cast(),
+            format_query,
+            &mut output,
+        )
+    };
+    if formatted.is_null() {
+        owner.error = CString::new("Regex replacement formatting failed").unwrap();
+        return ptr::null();
+    }
+    let output_units = if output.length == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(output.data, output.length) }
+    };
+    let mut bytes = if wide {
+        utf8(output_units)
+    } else {
+        output_units
+            .iter()
+            .take_while(|c| **c != 0)
+            .map(|c| *c as u8)
+            .chain(std::iter::once(0))
+            .collect()
+    };
+    unsafe { format::notex_regex_format_drop(formatted) };
+    if bytes.last() != Some(&0) {
+        bytes.push(0)
+    }
+    let count = bytes
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(bytes.len());
+    bytes.truncate(count + 1);
+    owner.output = bytes;
+    if let Some(length) = unsafe { length.as_mut() } {
+        *length = (count as i32) as isize;
+    }
+    owner.output.as_ptr().cast()
+}

@@ -1,0 +1,67 @@
+{
+  "source": "LexGDScript.cxx",
+  "module": "gdscript_lexer",
+  "adapter": "gdscript_lexer.cxx",
+  "symbols": [
+    "lmGDScript"
+  ],
+  "cases": [
+    {
+      "name": "gdscript",
+      "keywords": [
+        "class func extends var return if else true false",
+        "open ready Demo"
+      ],
+      "properties": {
+        "fold": "1"
+      },
+      "property_variants": [
+        {
+          "lexer.gdscript.whinge.level": "0"
+        },
+        {
+          "lexer.gdscript.whinge.level": "1"
+        },
+        {
+          "lexer.gdscript.whinge.level": "2"
+        },
+        {
+          "lexer.gdscript.whinge.level": "3"
+        },
+        {
+          "lexer.gdscript.whinge.level": "4"
+        },
+        {
+          "lexer.gdscript.literals.binary": "0"
+        },
+        {
+          "lexer.gdscript.strings.over.newline": "1"
+        },
+        {
+          "lexer.gdscript.keywords2.no.sub.identifiers": "1"
+        },
+        {
+          "lexer.gdscript.unicode.identifiers": "0"
+        },
+        {
+          "fold.gdscript.quotes": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold.gdscript.quotes": "1",
+          "fold.compact": "0"
+        }
+      ],
+      "texts": [
+        "class Demo:\n\tfunc ready():\n\t\tvar n=0b101+0o17+0xFF+1.2e-3\n\t\t$Node/Child %Unique\n\t\tvar s=\"\"\"text\nmore\"\"\"\n\t\t@export var title=\"hello\"\n\t\tfoo.open()\n# comment\n## docs\n",
+        "   \tvar node=$\"quotes and spaces\"\n@annotation123\nx @other\nvar \ubbf8\ub9ac\ubcf4\uae30=1\n",
+        "var s='escaped \\' and \\\\\\ text'\nvar t='''multi\nline'''\n",
+        "\"unterminated\nnext",
+        "",
+        "\n\t\n",
+        "var s=\"a\u0000b\"\n# a\u0000b\nfunc foo():\n return s\n",
+        "var s=\"\"\"a\u0000b\"\"\"\n"
+      ]
+    }
+  ]
+}

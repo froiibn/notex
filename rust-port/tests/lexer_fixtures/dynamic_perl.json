@@ -1,0 +1,54 @@
+{
+  "source": "LexPerl.cxx",
+  "module": "perl_lexer",
+  "adapter": "perl_lexer.cxx",
+  "symbols": [
+    "lmPerl"
+  ],
+  "cases": [
+    {
+      "name": "perl",
+      "keywords": [
+        "__DATA__ __END__ if elsif else unless while until for foreach continue last next redo goto sub method package use no require my our local state return print say split format eval die warn given when default do BEGIN END sort map grep undef defined exists delete bless new ref scalar keys values each push pop shift unshift splice join length substr index sprintf open close read write chomp chop tr s m q qq qr qx qw y x"
+      ],
+      "properties": {
+        "fold": "1",
+        "fold.comment": "1"
+      },
+      "property_variants": [
+        {
+          "fold.compact": "0"
+        },
+        {
+          "fold.perl.pod": "0"
+        },
+        {
+          "fold.perl.package": "0"
+        },
+        {
+          "fold.perl.comment.explicit": "0"
+        },
+        {
+          "fold.perl.at.else": "1"
+        }
+      ],
+      "texts": [
+        "package Main;\nuse strict;\nsub Foo::bar :const :prototype($@) {\n my ($x,@xs)=@_;\n if ($x =~ /a(\\w+)$/i) { say qq{hello $x @xs}; } else { return undef; }\n}\n",
+        "my $a = q[plain]; my $b = qq{nested {brackets} $value};\nmy $c = qr/regex $x/ix; $a =~ s{old}{new $x}g; tr/abc/xyz/;\nmy @a=qw(one two three); my $cmd=qx`echo $HOME`;\n",
+        "my $s = <<~\"END\";\n  hello $name ${var} $#array $^A\n  END\nmy $literal = <<\\EOF;\n$unchanged\nEOF\n",
+        "format STDOUT =\n@<<<< @>>>>\n$name,$value\n.\nprint \"done\";\n",
+        "=pod\nregular paragraph\n continuation text\n\n verbatim\n block\n\n=head1 Title\n=cut\nprint 1;\n",
+        "my $x = 0xAB.CDp-1; my $a=0b102; my $b=0779; my $v=v1.2.3; my $w=1.2.3;\n$hash{if} = {sub => 1}; &method; Foo::while; $a / 2; $a // 1; if /x/ { print <>; }\n",
+        "#{\n# fold\n#}\n__DATA__\n=head1 Data\ncontent\n=cut\n",
+        "",
+        "my $doc=<<EOF;\nunterminated\n",
+        "my $utf8=<<\"\ub05d\";\n\ub0b4\uc6a9 $name\n\ub05d\n",
+        "my $x = \"pre\u0000$name\";\nmy $r=qr/a\u0000$x/;\n",
+        "my $doc=<<EOF;\na\u0000$name\nEOF\n",
+        "my $x=q{nested { x }}; my $s=s(a)(b);\n",
+        "sub abc::def :const :prototype($@) {}\nmethod foo :prototype($) {}\n",
+        "format =\nname\n.\n"
+      ]
+    }
+  ]
+}

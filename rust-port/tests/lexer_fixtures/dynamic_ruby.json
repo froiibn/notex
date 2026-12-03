@@ -1,0 +1,45 @@
+{
+  "source": "LexRuby.cxx",
+  "module": "ruby_lexer",
+  "adapter": "ruby_lexer.cxx",
+  "symbols": [
+    "lmRuby"
+  ],
+  "cases": [
+    {
+      "name": "ruby",
+      "keywords": [
+        "BEGIN END __ENCODING__ __FILE__ __LINE__ alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield"
+      ],
+      "properties": {
+        "fold.comment": "1"
+      },
+      "property_variants": [
+        {
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "0"
+        }
+      ],
+      "texts": [
+        "class Sample < Base\n def self.run(arg)\n  puts \"value #{arg.map { |x| x + 1 }} #@instance #$global\"\n end\nend\n",
+        "module Example\n def answer = 42\n def +(other)\n  @value + other\n end\n def name=(value)\n  @name = value\n end\nend\n",
+        "puts <<~\"END\"\n hello #{name}\n END\nliteral = <<'EOF'\nunchanged $value\nEOF\n",
+        "array << other\nobject.method <<TARGET\nhello\nTARGET\nundef thing, <<NO\n",
+        "a = %q[plain]; b = %Q{hello #{1 + 2}}; c = %w(one two); d = %W(one #{2})\ns = %s(symbol); i = %i(a b); j = %I(a #{name}); r = %r{foo#{bar}}im; x = %x(echo hi)\n",
+        "symbols = [:foo, :bar?, :foo=, :[], :[]=, :**, :!=, :<=>, :@ivar, :@@cvar, :$-w, :$!]\nfoo: value\nobj.if = 1\n",
+        "x = ?a; y = ?\\u1234; z = ?\\u{123456}; a = ?\\C-x; b = ?\\M-\\C-x; c = ?\uac00;\na = 1.23e4; b = 0xFF; c = 1..4\n",
+        "a = 1 if ready\nif ready\n while value do\n  print value\n end\nend\n=begin\ncomment block\n=end\n__END__\ndata\n",
+        "# first\n# second\n# third\nfoo / 2\nreturn /foo # inline\nbar/im\n",
+        "",
+        "puts <<EOF\nunterminated\n",
+        "s=\"pre\u0000#{name}\"\nr=/a\u0000#{x}/\n",
+        "puts <<EOF\na\u0000#{x}\nEOF\n",
+        "def foo = 1\ndef self.bar(x) = x * 2\ndef [](x) = 3\ndef []=(x,y)\nend\n",
+        "a = \"#{%Q{#{\"#{1}\"}}}\"\n",
+        "a=?\\xFF; b=?\\377; c=?\\u{1234}; d=?\\\\;\n"
+      ]
+    }
+  ]
+}

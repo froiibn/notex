@@ -1,0 +1,3 @@
+namespace{
+void DrawTranslucentSelection(Surface *surface,const EditModel &model,const ViewStyle &view,const LineLayout *line,Sci::Line documentLine,int x,PRectangle rectangle,int subline,ForwardRange range,int minimum,Layer layer){NotexSelectionPaintRequest request;request.line=documentLine;request.x=x;request.rect=rectangle;request.subline=subline;request.first=range.First();request.last=range.Last();request.minimum=minimum;request.layer=static_cast<int>(layer);SelectionPaintContext context{surface,&model,&view,line,&request};if(!notex_edit_view_selection_paint(&context,SelectionPaintCall,&request)&&context.error)std::rethrow_exception(context.error);}
+}

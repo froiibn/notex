@@ -1,0 +1,7 @@
+EXPORTS
+isUnicode
+setInfo
+getName
+getFuncsArray
+beNotified
+messageProc

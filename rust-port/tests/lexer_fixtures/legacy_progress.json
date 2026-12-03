@@ -1,0 +1,38 @@
+{
+  "source": "LexProgress.cxx",
+  "module": "progress_lexer",
+  "generator": "progress_lexer.rs",
+  "symbols": [
+    "lmProgress"
+  ],
+  "cases": [
+    {
+      "name": "abl",
+      "keywords": [
+        "def(ine var(iable as int(eger char(acter display else then end forward procedure message",
+        "procedure function do for repeat case",
+        "do then",
+        "TODO FIXME START END"
+      ],
+      "property_variants": [
+        {
+          "fold": "1"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "1",
+          "fold.comment": "0",
+          "fold.abl.syntax.based": "0"
+        },
+        {
+          "fold": "1",
+          "fold.abl.comment.multiline": "0"
+        }
+      ],
+      "texts": [
+        "DEFINE VARIABLE x AS INTEGER NO-UNDO.\nPROCEDURE test:\n DO i=1 TO 3:\n  DISPLAY \"hello~\"world\".\n END.\nEND PROCEDURE.\n/* TODO outer\n /* nested FIXME */\n end */\n// TODO line\n&SCOPED-DEFINE foo ~\ncontinued\n",
+        "@SourceAnnotation\n[TypedAnnotation(value=\"x\")]\nUSING System.Collections.*.\nobj.method-name().\nIF x THEN DO:\n DISPLAY 'x~'y'.\nEND.\n"
+      ]
+    }
+  ]
+}

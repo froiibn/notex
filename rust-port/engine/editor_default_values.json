@@ -1,0 +1,21 @@
+{
+  "false": 0,
+  "true": 1,
+  "Technology::Default": 0,
+  "CursorShape::Normal": -1,
+  "Status::Ok": 0,
+  "TimeForever": 10000000,
+  "DragDrop::none": 0,
+  "Sci::invalidPosition": -1,
+  "TextUnit::character": 0,
+  "CaretSticky::Off": 0,
+  "MarginOption::None": 0,
+  "MultiPaste::Once": 0,
+  "VirtualSpace::None": 0,
+  "FindOption::None": 0,
+  "Update::None": 0,
+  "PaintState::notPainting": 0,
+  "IdleStyling::None": 0,
+  "ModificationFlags::EventMaskAll": 8388607,
+  "AutomaticFold::None": 0
+}

@@ -1,0 +1,56 @@
+{
+  "source": "LexRaku.cxx",
+  "module": "raku_lexer",
+  "adapter": "raku_lexer.cxx",
+  "symbols": [
+    "lmRaku"
+  ],
+  "cases": [
+    {
+      "name": "raku",
+      "keywords": [
+        "use class grammar role method sub my our has if else for while return regex rule token say given when default",
+        "say print map grep join split",
+        "Int Str Rat Num Bool Any",
+        "Array Hash List Map Set",
+        "Date DateTime IO",
+        "Exception X",
+        "to qq q sym i g ratchet sigspace"
+      ],
+      "properties": {
+        "fold": "1"
+      },
+      "property_variants": [
+        {
+          "fold.comment": "0"
+        },
+        {
+          "fold.compact": "1"
+        },
+        {
+          "fold.raku.comment.multiline": "0"
+        },
+        {
+          "fold.raku.comment.pod": "0"
+        }
+      ],
+      "texts": [
+        "use v6.2.3;\nclass Sample {\n has $.name;\n method run(@items) { say \"hello $name @items\"; }\n}\n",
+        "grammar Parse { token TOP { \\d+ } }\nmy $x = rx:i/ab$c/;\nmy $y = s/foo/bar/;\nmy $z = tr[abc][xyz];\n",
+        "my $a = q[plain]; my $b = qq<<interpolated $value>>;\nmy $c = Q :qq /hello @items/;\nmy @words = <one two three>;\n",
+        "my $doc = qq:to/END/;\nhello $name\nEND\nsay $doc;\n",
+        "# one\n# two\n#`[embedded\n nested [one]\n]\n=begin pod\nheading\n=end pod\n",
+        "my $n = 0b101 + 0o77 + 0xAB + 1.2;\nmy $unicode = \u0661\u0662 + \u216b;\nmy $x = \u00abwords\u00bb; say \u201ctext $unicode\u201d;\n",
+        "regex name:sym<abc> { a+ }\nmy $!private; my @*ARGS; my $<capture>; my %hash; my &callable;\n",
+        "",
+        "qq[unfinished\n",
+        "#`[[ unclosed",
+        "my $x = \"pre\u0000$name\";\nmy $y=q{a\u0000b};\n",
+        "my $x = qq:to/END/;\na\u0000$name\nEND\n",
+        "#`[a\u0000b]\n=begin pod\n\u0000\n=end pod\n",
+        "say q::to<END>;\nend\n",
+        "say \u300c\u65e5\u672c\u300d; my $a = \u201cnested $x\u201d;\n"
+      ]
+    }
+  ]
+}

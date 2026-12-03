@@ -1,0 +1,31 @@
+{
+  "source": "LexNix.cxx",
+  "module": "nix_lexer",
+  "generator": "nix_lexer.rs",
+  "symbols": [
+    "lmNix"
+  ],
+  "cases": [
+    {
+      "name": "nix",
+      "keywords": [
+        "let in with rec if then else inherit assert",
+        "builtins import",
+        "true false null",
+        "derivation"
+      ],
+      "property_variants": [
+        {
+          "fold": "1"
+        },
+        {
+          "fold": "0"
+        }
+      ],
+      "texts": [
+        "let\n  name = \"hello ${if true then \"yes\" else \"no\"}\";\n  source = ./path/to/file;\n  other = <nixpkgs>;\n  x = ''\n    nested ${ { a = [ 1 2 ]; }.a }\n    ''$ escape ''\\n text\n  '';\n  /* multiline\n     comment */\n  y = { key-name = 1.2e-3; }; # end\nin y\n",
+        "{x=\"bad\n\";y=~/.config;z=foo/bar;\r\na = \"escaped \\n \\$\"; b = ''$$ ''';}\r\n"
+      ]
+    }
+  ]
+}

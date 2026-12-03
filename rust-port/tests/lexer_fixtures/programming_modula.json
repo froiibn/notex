@@ -1,0 +1,33 @@
+{
+  "source": "LexModula.cxx",
+  "module": "modula_lexer",
+  "adapter": "modula_lexer.cxx",
+  "symbols": [
+    "lmModula"
+  ],
+  "cases": [
+    {
+      "name": "modula",
+      "keywords": [
+        "MODULE PROCEDURE BEGIN IF THEN RETURN END TRY FOR DO LOOP EXIT EXCEPT REPEAT UNTIL WITH CASE TYPECASE LOCK",
+        "INTEGER TRUE FALSE",
+        ":= + - * / > < = ( ) ; .. :",
+        "INLINE FATAL",
+        "n r t \\ \" ' ",
+        "param return"
+      ],
+      "properties": {
+        "fold": "1"
+      },
+      "texts": [
+        "",
+        "\n",
+        "MODULE Test;\nPROCEDURE Foo (x: INTEGER);\nBEGIN\nIF x > 0 THEN\nRETURN;\nEND;\nEND Foo;\nEND Test.\n",
+        "(* comment\n nested *)\n(** @param x @return value *)\n<* INLINE *>\n\"text \\n \\123 \\8\" 'a' 'ab' '\\123'\n",
+        "x := 123 + 16_Face + 2_1012 + 1_2 + 12.34E-2;\ny := 1..20; z:= 12.3x-1; a:=1.2abc;\n",
+        "BEGIN\nTRY\nFOR i:=0 TO 10 DO\nLOOP\nEXIT;\nEND;\nEND;\nEXCEPT\nEND;\nREPEAT\nUNTIL done;\nEND;\n",
+        "(*\u97d3\u56fd\u8a9e*)\r\n\"unterminated\n<* UNKNOWN *>\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "source": "LexAsciidoc.cxx",
+  "module": "asciidoc_lexer",
+  "adapter": "asciidoc_lexer.cxx",
+  "symbols": [
+    "lmAsciidoc"
+  ],
+  "cases": [
+    {
+      "name": "asciidoc",
+      "texts": [
+        "= Heading\n== Two\n*** item\n... list\n> quote\n*bold* **double** _em_ __double em__\nlink:file[label]\n:attribute: value\nNOTE: admonition\n",
+        "----\ncode * text\n----\n++++\npass\n++++\n////\ncomment\n////\n....\nliteral\n....\n",
+        "ifdef::name[]\ninclude::file[]\nimage:x[y]\n+literal+ \\*escaped*\n\n",
+        "",
+        "안녕 é 🐈\n"
+      ]
+    }
+  ]
+}

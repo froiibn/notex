@@ -1,0 +1,2 @@
+struct Context{const char*text;std::vector<const char*>lines;std::exception_ptr failure;}context{text,{},{}};
+const auto callback=+[](void*opaque,unsigned int op,ptrdiff_t,ptrdiff_t,NotexImageFrame*f,ptrdiff_t*)noexcept{auto&c=*static_cast<Context*>(opaque);try{switch(op){case 32:c.lines.push_back(f->line);break;case 31:c.lines.clear();break;default:return false;}return true;}catch(...){c.failure=std::current_exception();return false;}};

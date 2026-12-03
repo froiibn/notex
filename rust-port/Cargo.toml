@@ -1,0 +1,75 @@
+[package]
+name = "notex"
+version = "0.1.14"
+autotests = false
+edition = "2024"
+license-file = "../LICENSE"
+
+[features]
+native-lexer-reference-tests = []
+filesystem-acceptance-tests = []
+
+[[test]]
+name = "native_lexer_reference"
+required-features = ["native-lexer-reference-tests"]
+
+[[test]]
+name = "document_path_compat"
+required-features = ["filesystem-acceptance-tests"]
+
+[[test]]
+name = "document_receipt_standalone"
+
+[[test]]
+name = "elevated_save_standalone"
+
+[[test]]
+name = "printing_standalone"
+
+[[test]]
+name = "preferences_recent_menu_standalone"
+
+[dependencies]
+imagesize = "0.14"
+percent-encoding = "2"
+pulldown-cmark = { version = "0.13", default-features = false }
+quick-xml = "0.42"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+similar = { version = "3.2.1", default-features = false, features = ["std"] }
+zip = { version = "9.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_Controls",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
+embed-resource = "3.0.12"
+quick-xml = "0.42"

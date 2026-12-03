@@ -1,0 +1,34 @@
+
+static_assert(sizeof(SelectionRange)==sizeof(NotexNavigationRange)&&alignof(SelectionRange)==alignof(NotexNavigationRange));
+struct Context{Editor&editor;std::exception_ptr failure;std::optional<SelectionText>owned;SelectionText*destination;std::string text;std::vector<SelectionRange>ranges;std::string_view separator;const char*input;size_t length;}context{*this,{},std::nullopt,notexDestination,{},{},{},notexInput,notexLength};
+const auto callback=+[](void*opaque,unsigned int op,ptrdiff_t a,ptrdiff_t b,NotexEditorClipboardFrame*f,ptrdiff_t*out)noexcept{auto&c=*static_cast<Context*>(opaque);auto&e=c.editor;try{switch(op){
+case 0:*out=e.sel.Empty();break;
+case 1:*out=e.sel.MainCaret();break;
+case 2:*out=e.pdoc->SciLineFromPosition(a);break;
+case 3:*out=e.pdoc->LineStart(a);break;
+case 4:*out=e.pdoc->LineEnd(a);break;
+case 5:*out=e.RangeContainsProtected(a,b);break;
+case 6:e.pdoc->DeleteChars(a,b);break;
+case 8:c.text=e.RangeText(a,b);break;
+case 50:c.ranges=e.sel.RangesCopy();f->ranges=reinterpret_cast<NotexNavigationRange*>(c.ranges.data());f->count=c.ranges.size();break;
+case 51:c.text.append(e.RangeText(a,b));break;
+case 52:c.text.append(c.separator);break;
+case 53:c.separator=e.pdoc->EOLString();break;
+case 54:c.separator=e.copySeparator;break;
+case 56:*out=static_cast<int>(e.sel.selType);break;
+case 57:e.CopyLineRange(c.destination);break;
+case 60:e.pdoc->CheckReadOnly();break;
+case 61:*out=e.pdoc->IsReadOnly();break;
+case 62:*out=e.CopyLineRange(c.destination,false);break;
+case 63:e.LineDelete();break;
+case 64:e.Cut();break;
+case 65:*out=e.SelectionContainsProtected();break;
+case 66:e.Copy();break;
+case 67:e.ClearSelection();break;
+case 70:*out=e.pdoc->ClampPositionIntoDocument(a);break;
+case 80:c.destination->Copy(c.text,e.pdoc->dbcsCodePage,e.vs.styles[StyleDefault].characterSet,a!=0,b!=0);break;
+case 81:c.destination->Copy(std::string(c.input,c.length),e.pdoc->dbcsCodePage,e.vs.styles[StyleDefault].characterSet,false,false);break;
+case 100:c.owned.emplace();c.destination=&*c.owned;break;
+case 101:e.CopySelectionRange(c.destination,a!=0);break;
+case 102:e.CopyToClipboard(*c.destination);break;
+default:return false;}return true;}catch(...){c.failure=std::current_exception();return false;}};

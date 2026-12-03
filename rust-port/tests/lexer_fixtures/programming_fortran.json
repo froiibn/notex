@@ -1,0 +1,91 @@
+{
+  "source": "LexFortran.cxx",
+  "module": "fortran_lexer",
+  "adapter": "fortran_lexer.cxx",
+  "symbols": [
+    "lmFortran",
+    "lmF77"
+  ],
+  "cases": [
+    {
+      "name": "fortran",
+      "keywords": [
+        "program end module subroutine function contains integer do continue if then else elseif endif select case default enddo endselect format",
+        "sin cos abs",
+        "user"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "program demo\n! comment 1\n! comment 2\n! comment 3\n! comment 4\ninteger :: i\ndo i=1,10\n print *, sin(i), user(i)\nend do\nend program demo\n",
+        "      program demo\nC fixed comment\n* fixed comment\n! fixed comment\n      integer i\n      do 10 i=1,5\n     & +2\n   10 continue\n      end\n",
+        "#ifdef DEBUG\n!dec$ attributes\n!$omp parallel\n12345 format(2i5)\nx = b'101' + z\"1f\"\nx = \"continued &\n &value\"\nx = .true. .and. .not. .false.\n",
+        "module m\ncontains\nmodule subroutine s()\nend subroutine s\nend module m\nif(a) then\nelse if(b) then\nelse\nendif\nselect case(a)\ncase(1)\ncase default\nend select\n",
+        "x = 'unterminated\ny = \"unterminated\nname%field=12.5d-2\n!韓国語\n",
+        "      xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n      end"
+      ]
+    },
+    {
+      "name": "f77",
+      "keywords": [
+        "program end module subroutine function contains integer do continue if then else elseif endif select case default enddo endselect format",
+        "sin cos abs",
+        "user"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "program demo\n! comment 1\n! comment 2\n! comment 3\n! comment 4\ninteger :: i\ndo i=1,10\n print *, sin(i), user(i)\nend do\nend program demo\n",
+        "      program demo\nC fixed comment\n* fixed comment\n! fixed comment\n      integer i\n      do 10 i=1,5\n     & +2\n   10 continue\n      end\n",
+        "#ifdef DEBUG\n!dec$ attributes\n!$omp parallel\n12345 format(2i5)\nx = b'101' + z\"1f\"\nx = \"continued &\n &value\"\nx = .true. .and. .not. .false.\n",
+        "module m\ncontains\nmodule subroutine s()\nend subroutine s\nend module m\nif(a) then\nelse if(b) then\nelse\nendif\nselect case(a)\ncase(1)\ncase default\nend select\n",
+        "x = 'unterminated\ny = \"unterminated\nname%field=12.5d-2\n!韓国語\n",
+        "      xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n      end"
+      ]
+    }
+  ]
+}

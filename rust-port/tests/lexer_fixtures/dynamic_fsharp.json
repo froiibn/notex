@@ -1,0 +1,59 @@
+{
+  "source": "LexFSharp.cxx",
+  "module": "fsharp_lexer",
+  "adapter": "fsharp_lexer.cxx",
+  "symbols": [
+    "lmFSharp"
+  ],
+  "cases": [
+    {
+      "name": "fsharp",
+      "keywords": [
+        "let rec and if then else open module type match with function member namespace return yield return! async do for while true false",
+        "printfn printf sprintf Array List Seq map fold",
+        "int string float FSharp Collections",
+        "optional",
+        "keyword5"
+      ],
+      "properties": {
+        "fold": "1"
+      },
+      "property_variants": [
+        {
+          "fold.compact": "0"
+        },
+        {
+          "fold.comment": "0"
+        },
+        {
+          "fold.fsharp.comment.stream": "0"
+        },
+        {
+          "fold.fsharp.comment.multiline": "0"
+        },
+        {
+          "fold.fsharp.preprocessor": "1"
+        },
+        {
+          "fold.fsharp.quotes": "1"
+        },
+        {
+          "fold.fsharp.imports": "0"
+        }
+      ],
+      "texts": [
+        "open System\nopen Collections\nlet rec factorial n =\n    if n <= 1 then 1 else n * factorial (n - 1)\nprintfn \"%i\" (factorial 5)\n",
+        "(* first\n (* nested *)\nend *)\n// one\n// two\nlet x = 12\n",
+        "#if DEBUG\n#line 4 \"a.fs\"\nlet s = $\"value {12,4:N2} and %d{12}\"\n#endif\n",
+        "let a = @\"quoted \"\" text\"\nlet b = \"\"\"raw\nstring\"\"\"\nlet c = $\"\"\"raw {value}\"\"\"\n",
+        "let numbers = [0b1010; 0o77; 0xFFuy; 1.23e-4; 42UL; 1_000]\nlet ``quoted name`` = ()\nlet id (x: 'a) = x\n[<Test>] let q = <@ 1 + 2 @>\n",
+        "let chars = ['a'; ' ' ; '\\u1234'; '\\U00001234'; '\\255'; '\\xAF'B]\nlet __LINE__ = 1\n",
+        "",
+        "\"unterminated\n(* unclosed",
+        "let x = \"a\u0000b\"\n(* a\u0000b *)\n",
+        "let raw = \"\"\"a\u0000b\"\"\"\nlet quote = @\"a\u0000b\"\n",
+        "let a = '\\999'\nlet b = '\\UFFFFFFFF'\n"
+      ]
+    }
+  ]
+}

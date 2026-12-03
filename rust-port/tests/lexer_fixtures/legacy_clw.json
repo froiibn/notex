@@ -1,0 +1,51 @@
+{
+  "source": "LexCLW.cxx",
+  "module": "clw_lexer",
+  "adapter": "clw_lexer.cxx",
+  "symbols": [
+    "lmClw",
+    "lmClwNoCase"
+  ],
+  "cases": [
+    {
+      "name": "clarion",
+      "keywords": [
+        "IF THEN ELSE END LOOP ACCEPT MAP PROCEDURE CODE",
+        "COMPILE OMIT INCLUDE",
+        "CHOOSE",
+        "MESSAGE",
+        "STRING LONG CLASS GROUP RECORD",
+        "VIRTUAL PRIVATE",
+        "COLOR: COLOR:RED TRUE",
+        "IF LOOP",
+        "MAIN"
+      ],
+      "properties": {},
+      "texts": [
+        "PROGRAM\nMAP\nMain PROCEDURE\n END\nMyData GROUP\nValue LONG\n END\n CODE\n IF Value = 1.2\n  MESSAGE('hello') ! comment\n END\n ?COMPILE('flag')\n* comment\n",
+        "compile flag\r\nMain function\r\nlabel.part LONG\r\n test COLOR:red @N(10) 0ABH 100B\r\n IF 2\r\n END\r\n",
+        " x = 'a''b'\n x = @D(1) 1.2.3\n"
+      ]
+    },
+    {
+      "name": "clarionnocase",
+      "keywords": [
+        "IF THEN ELSE END LOOP ACCEPT MAP PROCEDURE CODE",
+        "COMPILE OMIT INCLUDE",
+        "CHOOSE",
+        "MESSAGE",
+        "STRING LONG CLASS GROUP RECORD",
+        "VIRTUAL PRIVATE",
+        "COLOR: COLOR:RED TRUE",
+        "IF LOOP",
+        "MAIN"
+      ],
+      "properties": {},
+      "texts": [
+        "PROGRAM\nMAP\nMain PROCEDURE\n END\nMyData GROUP\nValue LONG\n END\n CODE\n IF Value = 1.2\n  MESSAGE('hello') ! comment\n END\n ?COMPILE('flag')\n* comment\n",
+        "compile flag\r\nMain function\r\nlabel.part LONG\r\n test COLOR:red @N(10) 0ABH 100B\r\n IF 2\r\n END\r\n",
+        " x = 'a''b'\n x = @D(1) 1.2.3\n"
+      ]
+    }
+  ]
+}

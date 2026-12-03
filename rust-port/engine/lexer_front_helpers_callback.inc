@@ -1,0 +1,2 @@
+struct NotexCommentContext{Accessor*document;std::exception_ptr failure;};NotexCommentContext operation{notexDocument};
+const auto callback=+[](void*opaque,unsigned kind,ptrdiff_t position,ptrdiff_t*out)noexcept->bool{auto&call=*static_cast<NotexCommentContext*>(opaque);try{switch(kind){case 0:*out=(*call.document)[position];break;case 1:*out=call.document->LineStart(position);break;default:break;}return true;}catch(...){call.failure=std::current_exception();return false;}};

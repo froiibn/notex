@@ -1,0 +1,32 @@
+{
+  "source": "LexMarkdown.cxx",
+  "module": "markdown_lexer",
+  "generator": "markdown_lexer.rs",
+  "symbols": [
+    "lmMarkdown"
+  ],
+  "cases": [
+    {
+      "name": "markdown",
+      "property_variants": [
+        {
+          "lexer.markdown.header.eolfill": "0"
+        },
+        {
+          "lexer.markdown.header.eolfill": "1"
+        }
+      ],
+      "texts": [
+        "# One\n## Two ##\n### Three\nplain **bold** __bold__ *em* _em_ ~~strike~~\n\n---\n",
+        "text\n===\ntext\n---\n\n* item\n1. item\n#. item\n> quote\n",
+        "[label](target) ![image](url) [ref]: address\n`code` ``quoted ` inside``\n",
+        "---\ntitle: YAML\n---\n# Body\n",
+        "+++\nkey = 1\n+++\n",
+        ";;;\n{\n\"key\": 1\n}\n;;;\n",
+        "~~~lang\ntext\n~~~\n",
+        "",
+        "안녕 é 🐈\n\\* escaped\r\n"
+      ]
+    }
+  ]
+}

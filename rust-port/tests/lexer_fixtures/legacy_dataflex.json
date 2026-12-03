@@ -1,0 +1,39 @@
+{
+  "source": "LexDataflex.cxx",
+  "module": "dataflex_lexer",
+  "adapter": "dataflex_lexer.cxx",
+  "symbols": [
+    "lmDataflex"
+  ],
+  "cases": [
+    {
+      "name": "dataflex",
+      "keywords": [
+        "move to integer string date for repeat",
+        "begin while for for_all repeat struct type class object procedure function",
+        "end loop until end_class end_object end_procedure end_function end_struct end_type end_for_all",
+        "lt gt le ge eq ne iand ior"
+      ],
+      "property_variants": [
+        {
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold.dataflex.compilerlist": "1"
+        }
+      ],
+      "texts": [
+        "Procedure Test\n Integer i\n For i from 1 to 10\n  Move file.date to s\n  If i gt 2 Begin\n   Move 'a''b' to s\n  End\n Loop\nEnd_Procedure\n// comment\n// next\n#COMMAND test\n move |CI$22a $FF to x\n#ENDCOMMAND\n",
+        "{#BeginSection}\n{tag=value}\n{#EndSection}\n/image\ntext in image\n/*\n#REM comment\n!icode\n\"unclosed\n next\n",
+        "Repeat\r\nMove (repeat(\"d\",5)) to s\r\nUntil done\r\n"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+struct Context{AutoComplete&completion;Window*parent;int control;Point location;int height;bool unicode;Technology technology;ListOptions options;std::string item;std::exception_ptr failure;}context{*this,notexParent,notexControl,notexLocation,notexHeight,notexUnicode,notexTechnology,notexOptions,{},{}};
+const auto callback=+[](void*opaque,unsigned int op,ptrdiff_t a,ptrdiff_t,NotexCompletionFrame*f,ptrdiff_t*out)noexcept{auto&c=*static_cast<Context*>(opaque);auto&e=c.completion;try{switch(op){
+case 0:*out=e.active;break;
+case 1:e.Cancel();break;
+case 2:e.lb->SetOptions(c.options);break;
+case 3:e.lb->Create(*c.parent,c.control,c.location,c.height,c.unicode,c.technology);break;
+case 4:e.lb->Clear();break;
+case 5:e.active=a!=0;break;
+case 6:e.startLen=a;break;
+case 7:e.posStart=a;break;
+case 8:e.lb->Show(a!=0);break;
+case 9:e.lb->Select(static_cast<int>(a));break;
+case 10:*out=e.lb->Created();break;
+case 11:e.lb->Destroy();break;
+case 12:*out=e.lb!=nullptr;break;
+case 19:*out=e.lb->Length();break;
+case 20:f->matrix=e.sortMatrix.data();f->count=e.sortMatrix.size();break;
+case 21:*out=static_cast<int>(e.autoSort);break;
+case 22:*out=e.ignoreCase;break;
+case 23:*out=static_cast<int>(e.ignoreCaseBehaviour);break;
+case 25:return !c.failure;
+case 26:*out=e.autoHide;break;
+default:return false;}return true;}catch(...){c.failure=std::current_exception();return false;}};
+const auto get=+[](void*opaque,int index)noexcept->const char*{auto&c=*static_cast<Context*>(opaque);try{c.item=c.completion.GetValue(index);return c.item.c_str();}catch(...){c.failure=std::current_exception();return nullptr;}};

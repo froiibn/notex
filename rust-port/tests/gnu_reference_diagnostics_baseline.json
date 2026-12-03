@@ -1,0 +1,1081 @@
+{
+  "schema": 1,
+  "scope": "x86_64-pc-windows-gnu/release/native-lexer-reference-tests",
+  "total_occurrences": 1286,
+  "groups": [
+    {
+      "source": "generated/CharacterType.h",
+      "kind": "-Wsign-compare",
+      "occurrences": 5,
+      "disposition": "Native template signedness contract retained in generated/reference headers."
+    },
+    {
+      "source": "generated/Partitioning.h",
+      "kind": "-Wunused-variable",
+      "occurrences": 31,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/SparseVector.h",
+      "kind": "-Wunused-variable",
+      "occurrences": 15,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/lexilla-port/CharacterSet.h",
+      "kind": "-Wsign-compare",
+      "occurrences": 9,
+      "disposition": "Native template signedness contract retained in generated/reference headers."
+    },
+    {
+      "source": "generated/lexilla-port/LexAccessor.h",
+      "kind": "-Wunused-variable",
+      "occurrences": 393,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/lexilla-port/SubStyles.h",
+      "kind": "-Wunused-variable",
+      "occurrences": 10,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/lexilla-port/notex_lexer_substyles_control_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 50,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_base_dispatch_adapter.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_base_shell_adapter.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_change_log_control_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 22,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_change_stack_control_methods.inc",
+      "kind": "-Wunused-function",
+      "occurrences": 1,
+      "disposition": "Shared fixture facade exposes methods used by only some lexer/controller cases."
+    },
+    {
+      "source": "generated/notex_derived_properties_profiles.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 97,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_document_markers_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 5,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_document_mutation_adapter.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 5,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_document_sequence_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_editor_clipboard_range_text_body.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_editor_document_swap_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_editor_hover_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 4,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_editor_legacy_split_callback.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 1,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_editor_paint_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 16,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_editor_style_messages_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_editor_wrapping_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 30,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_images_controller_complete.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 9,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_images_controller_xpm.inc",
+      "kind": "-Wclass-memaccess",
+      "occurrences": 4,
+      "disposition": "Reference representation-copy contract; inspect the location and differential ABI checks."
+    },
+    {
+      "source": "generated/notex_lex_state_adapter.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_lex_state_adapter.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 22,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_lexer_front_cil.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_lexer_front_edifact.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_lexer_front_helpers_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_lexer_metadata_extras_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 5,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_lexer_span_batch_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_batch_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_batch_start_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_bullant_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_cmake_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_crontab_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_diff_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_diff_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_gui4cli_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_inno_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_json_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_lisp_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_make_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_make_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_maxima_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_plain_end_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_plm_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_powershell_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_props_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_props_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_r_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_registry_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_rust_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_sml_paint_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_toml_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_yaml_colour_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_span_yaml_read_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_lexer_tail_po.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_lexer_tail_python.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_lexer_tail_search_result.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 2,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_lexer_tail_vb.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_lexer_tail_x12.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_line_layout_cache_class.inc",
+      "kind": "-Wsubobject-linkage",
+      "occurrences": 4,
+      "disposition": "Translation-unit-local fixture types appear in extracted native classes."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_caret_body.inc",
+      "kind": "-Wignored-qualifiers",
+      "occurrences": 1,
+      "disposition": "Extracted native decltype/cast retains top-level cv qualifiers."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_centre_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_height_body.inc",
+      "kind": "-Wignored-qualifiers",
+      "occurrences": 1,
+      "disposition": "Extracted native decltype/cast retains top-level cv qualifiers."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_hit_body.inc",
+      "kind": "-Wignored-qualifiers",
+      "occurrences": 1,
+      "disposition": "Extracted native decltype/cast retains top-level cv qualifiers."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_max_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_min_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_offset_body.inc",
+      "kind": "-Wignored-qualifiers",
+      "occurrences": 1,
+      "disposition": "Extracted native decltype/cast retains top-level cv qualifiers."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_resize_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_start_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_listbox_geometry_width_body.inc",
+      "kind": "-Wignored-qualifiers",
+      "occurrences": 1,
+      "disposition": "Extracted native decltype/cast retains top-level cv qualifiers."
+    },
+    {
+      "source": "generated/notex_listbox_lifecycle_extent_body.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_reference_lexer_front_haskell_flags.inc",
+      "kind": "-Wunused-function",
+      "occurrences": 85,
+      "disposition": "Shared fixture facade exposes methods used by only some lexer/controller cases."
+    },
+    {
+      "source": "generated/notex_representation_storage_adapter.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_undo_append_control_methods.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_view_constructor_callback.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_view_constructor_fixture_callback.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_caret_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 2,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_cursor_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 2,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_cursor_class.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_cursor_function_4.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_cursor_function_5.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_d2d_clusters_body.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_windows_d2d_loader_0_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_d2d_loader_3_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_d2d_loader_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 8,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_windows_d2d_state_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 15,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_windows_d2d_state_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 11,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_drag_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_gdi_state_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 7,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_gdi_text_callback.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 42,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "generated/notex_windows_gdi_text_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 13,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_ime_basic_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 5,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_paint_methods.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 2,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_windows_paint_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 2,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_platform_dpi_methods.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 6,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_windows_platform_dpi_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 3,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_platform_resources_methods.inc",
+      "kind": "-Wmisleading-indentation",
+      "occurrences": 1,
+      "disposition": "Remaining compact generated/extracted native statements; native differential suite remains required."
+    },
+    {
+      "source": "generated/notex_windows_platform_resources_methods.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 8,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_windows_platform_resources_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 6,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_render_basic_methods.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 3,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_windows_render_basic_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 4,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_render_creation_methods.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 2,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_windows_render_creation_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_render_lifecycle_methods.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 2,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_windows_render_lifecycle_methods.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 3,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_render_target.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 1,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "generated/notex_windows_runtime_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 8,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_scroll_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 3,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_shell_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 3,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "generated/notex_windows_text_adapter.inc",
+      "kind": "-Wunused-variable",
+      "occurrences": 1,
+      "disposition": "Shared fixture superset or ABI result consumed only by debug assertions."
+    },
+    {
+      "source": "lexilla/lexers/LexTOML.cxx",
+      "kind": "-Wnonnull",
+      "occurrences": 3,
+      "disposition": "Vendored TOML null keyword-list call is guarded by the non-identifier lexer state."
+    },
+    {
+      "source": "lexilla/lexlib/CharacterSet.h",
+      "kind": "-Wsign-compare",
+      "occurrences": 5,
+      "disposition": "Native template signedness contract retained in generated/reference headers."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_annotation_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 8,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_background_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 4,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_block_caret_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_carets_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_decoration_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 5,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_eol_annotation_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 5,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_eol_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 5,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_fill_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 5,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_fold_lines_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_foreground_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_guides_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_hit_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 24,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_indicator_rect_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 5,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_indicators_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_layout_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_line_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_paint_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_print_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 4,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_selection_paint_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 8,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_state_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_styled_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_edit_view_styled_methods.inc",
+      "kind": "-Wunused-function",
+      "occurrences": 1,
+      "disposition": "Shared fixture facade exposes methods used by only some lexer/controller cases."
+    },
+    {
+      "source": "rust-port/engine/scintilla_margin_view_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_view_style_methods.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 27,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/engine/scintilla_view_style_native.inc",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/base_extra_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 2,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/edit_view_annotation_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 2,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/edit_view_background_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 6,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/edit_view_eol_annotation_fixture.inc",
+      "kind": "-Wunused-function",
+      "occurrences": 4,
+      "disposition": "Shared fixture facade exposes methods used by only some lexer/controller cases."
+    },
+    {
+      "source": "rust-port/tests/edit_view_eol_annotation_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 4,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/edit_view_line_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 10,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/edit_view_paint_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 4,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/edit_view_print_fixture.inc",
+      "kind": "-Wunused-function",
+      "occurrences": 1,
+      "disposition": "Shared fixture facade exposes methods used by only some lexer/controller cases."
+    },
+    {
+      "source": "rust-port/tests/edit_view_print_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 4,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/native_annotations_controller_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_break_finder_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_document_count_stream_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_caret_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_clipboard_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_folding_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 3,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_indent_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_input_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_legacy_full_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_modified_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_mouse_move_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_mouse_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_notifications_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_pointer_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 1,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_rectangular_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_replace_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_selection_core_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_text_io_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_editor_transfer_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_lexer_adapter_policy_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_lexer_base_reference.cxx",
+      "kind": "-Wdeprecated-declarations",
+      "occurrences": 2,
+      "disposition": "Legacy exported APIs are deliberately exercised for compatibility."
+    },
+    {
+      "source": "rust-port/tests/native_lexer_keyword_extra_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_lexer_reference.cxx",
+      "kind": "-Wdeprecated-declarations",
+      "occurrences": 1,
+      "disposition": "Legacy exported APIs are deliberately exercised for compatibility."
+    },
+    {
+      "source": "rust-port/tests/native_listbox_draw_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_listbox_items_reference.cxx",
+      "kind": "-Wmissing-field-initializers",
+      "occurrences": 2,
+      "disposition": "Omitted aggregate members are value/default initialized by C++; recorded explicitly."
+    },
+    {
+      "source": "rust-port/tests/native_windows_gdi_text_reference.cxx",
+      "kind": "-Wunused-parameter",
+      "occurrences": 2,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "rust-port/tests/native_windows_render_basic_reference.cxx",
+      "kind": "-Wunused-function",
+      "occurrences": 1,
+      "disposition": "Shared fixture facade exposes methods used by only some lexer/controller cases."
+    },
+    {
+      "source": "rust-port/tests/windows_d2d_clusters_fixture.inc",
+      "kind": "-Wunused-parameter",
+      "occurrences": 4,
+      "disposition": "ABI-compatible fixture signatures retain parameters irrelevant to that case."
+    },
+    {
+      "source": "scintilla/src/CharacterType.h",
+      "kind": "-Wsign-compare",
+      "occurrences": 4,
+      "disposition": "Native template signedness contract retained in generated/reference headers."
+    },
+    {
+      "source": "scintilla/src/CharacterType.h",
+      "kind": "-Wunused-but-set-parameter",
+      "occurrences": 1,
+      "disposition": "Preserved native signature and test-local parameter state."
+    }
+  ]
+}

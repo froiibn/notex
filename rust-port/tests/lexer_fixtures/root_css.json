@@ -1,0 +1,50 @@
+{
+  "source": "LexCSS.cxx",
+  "module": "css_lexer",
+  "adapter": "css_lexer.cxx",
+  "symbols": [
+    "lmCss"
+  ],
+  "cases": [
+    {
+      "name": "css",
+      "keywords": [
+        "color display width font margin background",
+        "hover active not is",
+        "border-color",
+        "transform",
+        "before after",
+        "-webkit-user-select",
+        "-moz-any",
+        "-webkit-scrollbar"
+      ],
+      "property_variants": [
+        {},
+        {
+          "lexer.css.scss.language": "1"
+        },
+        {
+          "lexer.css.less.language": "1"
+        },
+        {
+          "lexer.css.hss.language": "1"
+        },
+        {
+          "fold.comment": "1",
+          "fold.compact": "0"
+        }
+      ],
+      "texts": [
+        "h1, .class#id:hover { color: red; width: calc(100% - 2px); }\n",
+        "/* comment\n end */\na { font: \"quoted\\\"\"; content: 'x'; }\n",
+        "@media screen { a { &:hover { color: blue; } } }\n",
+        "$var: 1; @var: 2; a { color: $var; // comment\n --custom: var(--color); }\n",
+        "a { bogus: x; -webkit-user-select: none; & > b { transform: none; } }\n",
+        "",
+        "/*tail",
+        "\"unfinished",
+        "a:é { 한: 🐈; }\n"
+      ]
+    }
+  ]
+}

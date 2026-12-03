@@ -1,0 +1,86 @@
+{
+  "source": "LexMySQL.cxx",
+  "module": "mysql_lexer",
+  "adapter": "mysql_lexer.cxx",
+  "symbols": [
+    "lmMySQL"
+  ],
+  "cases": [
+    {
+      "name": "mysql",
+      "keywords": [
+        "select from where create table insert update delete begin end if then elseif else when case while loop repeat",
+        "as into values exists",
+        "database schema users",
+        "count sum avg concat",
+        "version sql_mode autocommit",
+        "procedure function return",
+        "mykeyword",
+        "otherkeyword",
+        "thirdkeyword"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.sql.only.begin": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.sql.only.begin": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.sql.only.begin": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.sql.only.begin": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.sql.only.begin": "1"
+        }
+      ],
+      "texts": [
+        "SELECT count(*) FROM `users` WHERE x=1e-3;\nselect count + count(1), @@version, @user;\n",
+        "/*!40101 SELECT @@sql_mode; */ select 1;\n/* regular\ncomment */\n",
+        "--{\n-- folded\n--}\n-- {\n-- }\n--bad x\n# comment\n",
+        "BEGIN\n IF x THEN\n  CASE x WHEN 1 THEN select 1; END CASE;\n ELSEIF x THEN\n END IF;\nEND;\n",
+        "`quoted``name` 'double''quote' \"a\\\"b\" <{placeholder}>\n",
+        "",
+        "select",
+        "/*! select",
+        "'unfinished",
+        "é 한 🐈\n"
+      ]
+    }
+  ]
+}

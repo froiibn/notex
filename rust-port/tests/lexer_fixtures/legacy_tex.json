@@ -1,0 +1,48 @@
+{
+  "source": "LexTeX.cxx",
+  "module": "tex_lexer",
+  "adapter": "tex_lexer.cxx",
+  "symbols": [
+    "lmTeX"
+  ],
+  "cases": [
+    {
+      "name": "tex",
+      "keywords": [
+        "if fi newif def begin end section foo",
+        "if fi newif def begin end section foo",
+        "if fi newif def begin end section foo",
+        "if fi newif def begin end section foo",
+        "if fi newif def begin end section foo",
+        "if fi newif def begin end section foo",
+        "if fi newif def begin end section foo"
+      ],
+      "property_variants": [
+        {
+          "lexer.tex.use.keywords": "1",
+          "lexer.tex.auto.if": "1",
+          "lexer.tex.comment.process": "0",
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1"
+        },
+        {
+          "lexer.tex.use.keywords": "0",
+          "lexer.tex.auto.if": "0",
+          "lexer.tex.comment.process": "1",
+          "fold": "1",
+          "fold.compact": "0"
+        }
+      ],
+      "texts": [
+        "\\section{Title}\n\\begin{document}\n\\newif\\ifcustom \\iffoo x \\fi\n\\unknown \\foo \\a \\{ \\^^a\n\\end{document}\n",
+        "%interface=en\n%comment\n%next\n\\if x \\fi %%--{{\r\n%%}}--\n\\[ equation \\]\n",
+        "%interface=all\n\\unknown {x} $[a] = # @_!~^&-+`/|\n",
+        "%D \\module here\n\\section{Title}\rline\r",
+        "",
+        "\\unfinished",
+        "é 한 🐈\\foo\n"
+      ]
+    }
+  ]
+}

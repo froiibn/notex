@@ -1,0 +1,47 @@
+{
+  "source": "LexVisualProlog.cxx",
+  "module": "visualprolog_lexer",
+  "adapter": "visualprolog_lexer.cxx",
+  "symbols": [
+    "lmVisualProlog"
+  ],
+  "cases": [
+    {
+      "name": "visualprolog",
+      "keywords": [
+        "class predicates clauses",
+        "if then else fail",
+        "include",
+        "short detail"
+      ],
+      "property_variants": [
+        {
+          "lexer.visualprolog.verbatim.strings": "0",
+          "lexer.visualprolog.backquoted.strings": "0"
+        },
+        {
+          "lexer.visualprolog.verbatim.strings": "0",
+          "lexer.visualprolog.backquoted.strings": "1"
+        },
+        {
+          "lexer.visualprolog.verbatim.strings": "1",
+          "lexer.visualprolog.backquoted.strings": "0"
+        },
+        {
+          "lexer.visualprolog.verbatim.strings": "1",
+          "lexer.visualprolog.backquoted.strings": "1"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "class demo\npredicates\n run : ().\nclauses\n run() :-\n  X = 12,\n  _Anonymous = X,\n  if X > 0 then\n   stdio::write(\"hello\")\n  else\n   fail\n  end if.\nend class demo\n",
+        "/* block /* nested */ @short doc */\n% @detail text @unknown keyword\n#include \"header.i\"\n#unknown value\n[| syntax /* embedded comment */ {| Var |}:identifier [| inner |] |]\n",
+        "\"escape \\n \\u0041 \\u0ZZZ \\\\\" 'single' `backquote`\n@<verbatim\nwith >> delimiter> @\"double \"\" escaped\" @#raw#\n",
+        "lower Upper _匿名 한국어 Ävar éname\n\"unterminated\n% line\r\n",
+        "[|\n /* comment\n [| nested |]\n */\n {| variable\n |}:ident\n |]\n",
+        "/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/* nested */*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/\n"
+      ]
+    }
+  ]
+}

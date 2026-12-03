@@ -1,0 +1,1116 @@
+{
+  "constructor": "ViewStyle::ViewStyle(size_t stylesSize_) :\n\tstyles(stylesSize_),\n\tmarkers(MarkerMax + 1),\n\tindicators(static_cast<size_t>(IndicatorNumbers::Max) + 1),\n\tms(MaxMargin + 1) {\n\n\tnextExtendedStyle = startExtendedStyles;\n\tResetDefaultStyle();\n\n\t// There are no image markers by default, so no need for calling CalcLargestMarkerHeight()\n\tlargestMarkerHeight = 0;\n\n\tindicators[0] = Indicator(IndicatorStyle::Squiggle, ColourRGBA(0, half, 0));\t// Green\n\tindicators[1] = Indicator(IndicatorStyle::TT, ColourRGBA(0, 0, maximumByte));\t// Blue\n\tindicators[2] = Indicator(IndicatorStyle::Plain, ColourRGBA(maximumByte, 0, 0));\t// Red\n\n\t// Reverted to origin\n\tconstexpr ColourRGBA revertedToOrigin(0x40, 0xA0, 0xBF);\n\t// Saved\n\tconstexpr ColourRGBA saved(0x0, 0xA0, 0x0);\n\t// Modified\n\tconstexpr ColourRGBA modified(0xFF, 0x80, 0x0);\n\t// Reverted to change\n\tconstexpr ColourRGBA revertedToChange(0xA0, 0xC0, 0x0);\n\n\t// Edition indicators\n\tconstexpr size_t indexHistory = static_cast<size_t>(IndicatorNumbers::HistoryRevertedToOriginInsertion);\n\n\t// Default indicators are moderately intense so they don't overwhelm text\n\tconstexpr int alphaFill = 30;\n\tconstexpr int alphaOutline = 50;\n\tindicators[indexHistory+0] = Indicator(IndicatorStyle::CompositionThick, revertedToOrigin, false, alphaFill, alphaOutline);\n\tindicators[indexHistory+1] = Indicator(IndicatorStyle::Point, revertedToOrigin);\n\tindicators[indexHistory+2] = Indicator(IndicatorStyle::CompositionThick, saved, false, alphaFill, alphaOutline);\n\tindicators[indexHistory+3] = Indicator(IndicatorStyle::Point, saved);\n\tindicators[indexHistory+4] = Indicator(IndicatorStyle::CompositionThick, modified, false, alphaFill, alphaOutline);\n\tindicators[indexHistory+5] = Indicator(IndicatorStyle::PointTop, modified);\n\tindicators[indexHistory+6] = Indicator(IndicatorStyle::CompositionThick, revertedToChange, false, alphaFill, alphaOutline);\n\tindicators[indexHistory+7] = Indicator(IndicatorStyle::Point, revertedToChange);\n\n\t// Edition markers\n\t// Reverted to origin\n\tconstexpr size_t indexHistoryRevertedToOrigin = static_cast<size_t>(MarkerOutline::HistoryRevertedToOrigin);\n\tmarkers[indexHistoryRevertedToOrigin].back = revertedToOrigin;\n\tmarkers[indexHistoryRevertedToOrigin].fore = revertedToOrigin;\n\tmarkers[indexHistoryRevertedToOrigin].markType = MarkerSymbol::Bar;\n\t// Saved\n\tconstexpr size_t indexHistorySaved = static_cast<size_t>(MarkerOutline::HistorySaved);\n\tmarkers[indexHistorySaved].back = saved;\n\tmarkers[indexHistorySaved].fore = saved;\n\tmarkers[indexHistorySaved].markType = MarkerSymbol::Bar;\n\t// Modified\n\tconstexpr size_t indexHistoryModified = static_cast<size_t>(MarkerOutline::HistoryModified);\n\tmarkers[indexHistoryModified].back = Platform::Chrome();\n\tmarkers[indexHistoryModified].fore = modified;\n\tmarkers[indexHistoryModified].markType = MarkerSymbol::Bar;\n\t// Reverted to change\n\tconstexpr size_t indexHistoryRevertedToModified = static_cast<size_t>(MarkerOutline::HistoryRevertedToModified);\n\tmarkers[indexHistoryRevertedToModified].back = revertedToChange;\n\tmarkers[indexHistoryRevertedToModified].fore = revertedToChange;\n\tmarkers[indexHistoryRevertedToModified].markType = MarkerSymbol::Bar;\n\n\ttechnology = Technology::Default;\n\tindicatorsDynamic = false;\n\tindicatorsSetFore = false;\n\tlineHeight = 1;\n\tlineOverlap = 0;\n\tmaxAscent = 1;\n\tmaxDescent = 1;\n\tconstexpr XYPOSITION defaultWidthChar = 8.F;\t// Reasonable initial approximation\n\taveCharWidth = defaultWidthChar;\n\tspaceWidth = defaultWidthChar;\n\tconstexpr int defaultTabSpaces = 8;\n\ttabWidth = spaceWidth * defaultTabSpaces;\n\n\t// Default is for no selection foregrounds\n\t// Shades of grey for selection backgrounds\n\telementBaseColours[Element::SelectionBack] = ColourRGBA::Grey(light);\n\tconstexpr unsigned int veryLight = 0xd7U;\n\telementBaseColours[Element::SelectionAdditionalBack] = ColourRGBA::Grey(veryLight);\n\tconstexpr unsigned int halfLight = 0xb0;\n\telementBaseColours[Element::SelectionSecondaryBack] = ColourRGBA::Grey(halfLight);\n\telementBaseColours[Element::SelectionInactiveBack] = ColourRGBA::Grey(mid, quarter);\n\telementAllowsTranslucent.insert({\n\t\tElement::SelectionText,\n\t\tElement::SelectionBack,\n\t\tElement::SelectionAdditionalText,\n\t\tElement::SelectionAdditionalBack,\n\t\tElement::SelectionSecondaryText,\n\t\tElement::SelectionSecondaryBack,\n\t\tElement::SelectionInactiveText,\n\t\tElement::SelectionInactiveBack,\n\t\tElement::SelectionInactiveAdditionalText,\n\t\tElement::SelectionInactiveAdditionalBack,\n\t\t});\n\n\tcontrolCharSymbol = 0;\t/* Draw the control characters */\n\tcontrolCharWidth = 0;\n\tselbar = Platform::Chrome();\n\tselbarlight = Platform::ChromeHighlight();\n\tstyles[StyleLineNumber].fore = black;\n\tstyles[StyleLineNumber].back = Platform::Chrome();\n\n\telementBaseColours[Element::Caret] = black;\n\telementBaseColours[Element::CaretAdditional] = ColourRGBA::Grey(half);\n\telementAllowsTranslucent.insert({\n\t\tElement::Caret,\n\t\tElement::CaretAdditional,\n\t\t});\n\n\telementAllowsTranslucent.insert(Element::CaretLineBack);\n\n\tsomeStylesProtected = false;\n\tsomeStylesForceCase = false;\n\n\thotspotUnderline = true;\n\telementAllowsTranslucent.insert(Element::HotSpotActive);\n\n\tleftMarginWidth = 1;\n\trightMarginWidth = 1;\n\tms[0] = MarginStyle(MarginType::Number);\n\tconstexpr int widthMarks = 16;\n\tms[1] = MarginStyle(MarginType::Symbol, widthMarks, ~MaskFolders);\n\tms[2] = MarginStyle(MarginType::Symbol);\n\tmarginInside = true;\n\tCalculateMarginWidthAndMask();\n\ttextStart = marginInside ? fixedColumnWidth : leftMarginWidth;\n\tzoomLevel = 0;\n\tviewWhitespace = WhiteSpace::Invisible;\n\ttabDrawMode = TabDrawMode::LongArrow;\n\twhitespaceSize = 1;\n\telementAllowsTranslucent.insert(Element::WhiteSpace);\n\n\tviewIndentationGuides = IndentView::None;\n\tviewEOL = false;\n\textraFontFlag = FontQuality::QualityDefault;\n\textraAscent = 0;\n\textraDescent = 0;\n\tmarginStyleOffset = 0;\n\tannotationVisible = AnnotationVisible::Hidden;\n\tannotationStyleOffset = 0;\n\teolAnnotationVisible = EOLAnnotationVisible::Hidden;\n\teolAnnotationStyleOffset = 0;\n\tbraceHighlightIndicatorSet = false;\n\tbraceHighlightIndicator = 0;\n\tbraceBadLightIndicatorSet = false;\n\tbraceBadLightIndicator = 0;\n\n\tedgeState = EdgeVisualStyle::None;\n\ttheEdge = EdgeProperties(0, ColourRGBA::Grey(light));\n\n\tmarginNumberPadding = 3;\n\tctrlCharPadding = 3; // +3 For a blank on front and rounded edge each side\n\tlastSegItalicsOffset = 2;\n\n\tautocStyle = StyleDefault;\n\n\tlocaleName = localeNameDefault;\n}",
+  "constants": [
+    "constexpr ColourRGBA revertedToOrigin(0x40, 0xA0, 0xBF);",
+    "constexpr ColourRGBA saved(0x0, 0xA0, 0x0);",
+    "constexpr ColourRGBA modified(0xFF, 0x80, 0x0);",
+    "constexpr ColourRGBA revertedToChange(0xA0, 0xC0, 0x0);",
+    "constexpr size_t indexHistory = static_cast<size_t>(IndicatorNumbers::HistoryRevertedToOriginInsertion);",
+    "constexpr int alphaFill = 30;",
+    "constexpr int alphaOutline = 50;",
+    "constexpr size_t indexHistoryRevertedToOrigin = static_cast<size_t>(MarkerOutline::HistoryRevertedToOrigin);",
+    "constexpr size_t indexHistorySaved = static_cast<size_t>(MarkerOutline::HistorySaved);",
+    "constexpr size_t indexHistoryModified = static_cast<size_t>(MarkerOutline::HistoryModified);",
+    "constexpr size_t indexHistoryRevertedToModified = static_cast<size_t>(MarkerOutline::HistoryRevertedToModified);",
+    "constexpr XYPOSITION defaultWidthChar = 8.F;",
+    "constexpr int defaultTabSpaces = 8;",
+    "constexpr unsigned int veryLight = 0xd7U;",
+    "constexpr unsigned int halfLight = 0xb0;",
+    "constexpr int widthMarks = 16;"
+  ],
+  "rows": [
+    {
+      "statement": "nextExtendedStyle = startExtendedStyles",
+      "expressions": [
+        "startExtendedStyles"
+      ],
+      "lhs": "nextExtendedStyle",
+      "rhs": "startExtendedStyles",
+      "kind": "scalar",
+      "values": [
+        256.0
+      ]
+    },
+    {
+      "statement": "ResetDefaultStyle()",
+      "expressions": [],
+      "kind": "native"
+    },
+    {
+      "statement": "largestMarkerHeight = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "largestMarkerHeight",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "indicators[0] = Indicator(IndicatorStyle::Squiggle, ColourRGBA(0, half, 0))",
+      "expressions": [
+        "IndicatorStyle::Squiggle",
+        "(ColourRGBA(0, half, 0)).AsInteger()"
+      ],
+      "lhs": "indicators[0]",
+      "rhs": "Indicator(IndicatorStyle::Squiggle, ColourRGBA(0, half, 0))",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        1.0,
+        -16744704.0
+      ]
+    },
+    {
+      "statement": "indicators[1] = Indicator(IndicatorStyle::TT, ColourRGBA(0, 0, maximumByte))",
+      "expressions": [
+        "IndicatorStyle::TT",
+        "(ColourRGBA(0, 0, maximumByte)).AsInteger()"
+      ],
+      "lhs": "indicators[1]",
+      "rhs": "Indicator(IndicatorStyle::TT, ColourRGBA(0, 0, maximumByte))",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        2.0,
+        -65536.0
+      ]
+    },
+    {
+      "statement": "indicators[2] = Indicator(IndicatorStyle::Plain, ColourRGBA(maximumByte, 0, 0))",
+      "expressions": [
+        "IndicatorStyle::Plain",
+        "(ColourRGBA(maximumByte, 0, 0)).AsInteger()"
+      ],
+      "lhs": "indicators[2]",
+      "rhs": "Indicator(IndicatorStyle::Plain, ColourRGBA(maximumByte, 0, 0))",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        0.0,
+        -16776961.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+0] = Indicator(IndicatorStyle::CompositionThick, revertedToOrigin, false, alphaFill, alphaOutline)",
+      "expressions": [
+        "IndicatorStyle::CompositionThick",
+        "(revertedToOrigin).AsInteger()",
+        "false",
+        "alphaFill",
+        "alphaOutline"
+      ],
+      "lhs": "indicators[indexHistory+0]",
+      "rhs": "Indicator(IndicatorStyle::CompositionThick, revertedToOrigin, false, alphaFill, alphaOutline)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        14.0,
+        -4218816.0,
+        0.0,
+        30.0,
+        50.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+1] = Indicator(IndicatorStyle::Point, revertedToOrigin)",
+      "expressions": [
+        "IndicatorStyle::Point",
+        "(revertedToOrigin).AsInteger()"
+      ],
+      "lhs": "indicators[indexHistory+1]",
+      "rhs": "Indicator(IndicatorStyle::Point, revertedToOrigin)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        18.0,
+        -4218816.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+2] = Indicator(IndicatorStyle::CompositionThick, saved, false, alphaFill, alphaOutline)",
+      "expressions": [
+        "IndicatorStyle::CompositionThick",
+        "(saved).AsInteger()",
+        "false",
+        "alphaFill",
+        "alphaOutline"
+      ],
+      "lhs": "indicators[indexHistory+2]",
+      "rhs": "Indicator(IndicatorStyle::CompositionThick, saved, false, alphaFill, alphaOutline)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        14.0,
+        -16736256.0,
+        0.0,
+        30.0,
+        50.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+3] = Indicator(IndicatorStyle::Point, saved)",
+      "expressions": [
+        "IndicatorStyle::Point",
+        "(saved).AsInteger()"
+      ],
+      "lhs": "indicators[indexHistory+3]",
+      "rhs": "Indicator(IndicatorStyle::Point, saved)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        18.0,
+        -16736256.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+4] = Indicator(IndicatorStyle::CompositionThick, modified, false, alphaFill, alphaOutline)",
+      "expressions": [
+        "IndicatorStyle::CompositionThick",
+        "(modified).AsInteger()",
+        "false",
+        "alphaFill",
+        "alphaOutline"
+      ],
+      "lhs": "indicators[indexHistory+4]",
+      "rhs": "Indicator(IndicatorStyle::CompositionThick, modified, false, alphaFill, alphaOutline)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        14.0,
+        -16744193.0,
+        0.0,
+        30.0,
+        50.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+5] = Indicator(IndicatorStyle::PointTop, modified)",
+      "expressions": [
+        "IndicatorStyle::PointTop",
+        "(modified).AsInteger()"
+      ],
+      "lhs": "indicators[indexHistory+5]",
+      "rhs": "Indicator(IndicatorStyle::PointTop, modified)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        22.0,
+        -16744193.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+6] = Indicator(IndicatorStyle::CompositionThick, revertedToChange, false, alphaFill, alphaOutline)",
+      "expressions": [
+        "IndicatorStyle::CompositionThick",
+        "(revertedToChange).AsInteger()",
+        "false",
+        "alphaFill",
+        "alphaOutline"
+      ],
+      "lhs": "indicators[indexHistory+6]",
+      "rhs": "Indicator(IndicatorStyle::CompositionThick, revertedToChange, false, alphaFill, alphaOutline)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        14.0,
+        -16727904.0,
+        0.0,
+        30.0,
+        50.0
+      ]
+    },
+    {
+      "statement": "indicators[indexHistory+7] = Indicator(IndicatorStyle::Point, revertedToChange)",
+      "expressions": [
+        "IndicatorStyle::Point",
+        "(revertedToChange).AsInteger()"
+      ],
+      "lhs": "indicators[indexHistory+7]",
+      "rhs": "Indicator(IndicatorStyle::Point, revertedToChange)",
+      "kind": "object",
+      "object": "Indicator",
+      "values": [
+        18.0,
+        -16727904.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryRevertedToOrigin].back = revertedToOrigin",
+      "expressions": [
+        "(revertedToOrigin).AsInteger()"
+      ],
+      "lhs": "markers[indexHistoryRevertedToOrigin].back",
+      "rhs": "revertedToOrigin",
+      "kind": "colour",
+      "values": [
+        -4218816.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryRevertedToOrigin].fore = revertedToOrigin",
+      "expressions": [
+        "(revertedToOrigin).AsInteger()"
+      ],
+      "lhs": "markers[indexHistoryRevertedToOrigin].fore",
+      "rhs": "revertedToOrigin",
+      "kind": "colour",
+      "values": [
+        -4218816.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryRevertedToOrigin].markType = MarkerSymbol::Bar",
+      "expressions": [
+        "MarkerSymbol::Bar"
+      ],
+      "lhs": "markers[indexHistoryRevertedToOrigin].markType",
+      "rhs": "MarkerSymbol::Bar",
+      "kind": "scalar",
+      "values": [
+        33.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistorySaved].back = saved",
+      "expressions": [
+        "(saved).AsInteger()"
+      ],
+      "lhs": "markers[indexHistorySaved].back",
+      "rhs": "saved",
+      "kind": "colour",
+      "values": [
+        -16736256.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistorySaved].fore = saved",
+      "expressions": [
+        "(saved).AsInteger()"
+      ],
+      "lhs": "markers[indexHistorySaved].fore",
+      "rhs": "saved",
+      "kind": "colour",
+      "values": [
+        -16736256.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistorySaved].markType = MarkerSymbol::Bar",
+      "expressions": [
+        "MarkerSymbol::Bar"
+      ],
+      "lhs": "markers[indexHistorySaved].markType",
+      "rhs": "MarkerSymbol::Bar",
+      "kind": "scalar",
+      "values": [
+        33.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryModified].back = Platform::Chrome()",
+      "expressions": [],
+      "kind": "native"
+    },
+    {
+      "statement": "markers[indexHistoryModified].fore = modified",
+      "expressions": [
+        "(modified).AsInteger()"
+      ],
+      "lhs": "markers[indexHistoryModified].fore",
+      "rhs": "modified",
+      "kind": "colour",
+      "values": [
+        -16744193.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryModified].markType = MarkerSymbol::Bar",
+      "expressions": [
+        "MarkerSymbol::Bar"
+      ],
+      "lhs": "markers[indexHistoryModified].markType",
+      "rhs": "MarkerSymbol::Bar",
+      "kind": "scalar",
+      "values": [
+        33.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryRevertedToModified].back = revertedToChange",
+      "expressions": [
+        "(revertedToChange).AsInteger()"
+      ],
+      "lhs": "markers[indexHistoryRevertedToModified].back",
+      "rhs": "revertedToChange",
+      "kind": "colour",
+      "values": [
+        -16727904.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryRevertedToModified].fore = revertedToChange",
+      "expressions": [
+        "(revertedToChange).AsInteger()"
+      ],
+      "lhs": "markers[indexHistoryRevertedToModified].fore",
+      "rhs": "revertedToChange",
+      "kind": "colour",
+      "values": [
+        -16727904.0
+      ]
+    },
+    {
+      "statement": "markers[indexHistoryRevertedToModified].markType = MarkerSymbol::Bar",
+      "expressions": [
+        "MarkerSymbol::Bar"
+      ],
+      "lhs": "markers[indexHistoryRevertedToModified].markType",
+      "rhs": "MarkerSymbol::Bar",
+      "kind": "scalar",
+      "values": [
+        33.0
+      ]
+    },
+    {
+      "statement": "technology = Technology::Default",
+      "expressions": [
+        "Technology::Default"
+      ],
+      "lhs": "technology",
+      "rhs": "Technology::Default",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "indicatorsDynamic = false",
+      "expressions": [
+        "false"
+      ],
+      "lhs": "indicatorsDynamic",
+      "rhs": "false",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "indicatorsSetFore = false",
+      "expressions": [
+        "false"
+      ],
+      "lhs": "indicatorsSetFore",
+      "rhs": "false",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "lineHeight = 1",
+      "expressions": [
+        "1"
+      ],
+      "lhs": "lineHeight",
+      "rhs": "1",
+      "kind": "scalar",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "lineOverlap = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "lineOverlap",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "maxAscent = 1",
+      "expressions": [
+        "1"
+      ],
+      "lhs": "maxAscent",
+      "rhs": "1",
+      "kind": "float",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "maxDescent = 1",
+      "expressions": [
+        "1"
+      ],
+      "lhs": "maxDescent",
+      "rhs": "1",
+      "kind": "float",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "aveCharWidth = defaultWidthChar",
+      "expressions": [
+        "defaultWidthChar"
+      ],
+      "lhs": "aveCharWidth",
+      "rhs": "defaultWidthChar",
+      "kind": "float",
+      "values": [
+        8.0
+      ]
+    },
+    {
+      "statement": "spaceWidth = defaultWidthChar",
+      "expressions": [
+        "defaultWidthChar"
+      ],
+      "lhs": "spaceWidth",
+      "rhs": "defaultWidthChar",
+      "kind": "float",
+      "values": [
+        8.0
+      ]
+    },
+    {
+      "statement": "tabWidth = spaceWidth * defaultTabSpaces",
+      "expressions": [],
+      "lhs": "tabWidth",
+      "rhs": "spaceWidth * defaultTabSpaces",
+      "kind": "tab"
+    },
+    {
+      "statement": "elementBaseColours[Element::SelectionBack] = ColourRGBA::Grey(light)",
+      "expressions": [
+        "(ColourRGBA::Grey(light)).AsInteger()"
+      ],
+      "lhs": "elementBaseColours[Element::SelectionBack]",
+      "rhs": "ColourRGBA::Grey(light)",
+      "kind": "colour",
+      "values": [
+        -4144960.0
+      ]
+    },
+    {
+      "statement": "elementBaseColours[Element::SelectionAdditionalBack] = ColourRGBA::Grey(veryLight)",
+      "expressions": [
+        "(ColourRGBA::Grey(veryLight)).AsInteger()"
+      ],
+      "lhs": "elementBaseColours[Element::SelectionAdditionalBack]",
+      "rhs": "ColourRGBA::Grey(veryLight)",
+      "kind": "colour",
+      "values": [
+        -2631721.0
+      ]
+    },
+    {
+      "statement": "elementBaseColours[Element::SelectionSecondaryBack] = ColourRGBA::Grey(halfLight)",
+      "expressions": [
+        "(ColourRGBA::Grey(halfLight)).AsInteger()"
+      ],
+      "lhs": "elementBaseColours[Element::SelectionSecondaryBack]",
+      "rhs": "ColourRGBA::Grey(halfLight)",
+      "kind": "colour",
+      "values": [
+        -5197648.0
+      ]
+    },
+    {
+      "statement": "elementBaseColours[Element::SelectionInactiveBack] = ColourRGBA::Grey(mid, quarter)",
+      "expressions": [
+        "(ColourRGBA::Grey(mid, quarter)).AsInteger()"
+      ],
+      "lhs": "elementBaseColours[Element::SelectionInactiveBack]",
+      "rhs": "ColourRGBA::Grey(mid, quarter)",
+      "kind": "colour",
+      "values": [
+        1065386112.0
+      ]
+    },
+    {
+      "statement": "elementAllowsTranslucent.insert({\n\t\tElement::SelectionText,\n\t\tElement::SelectionBack,\n\t\tElement::SelectionAdditionalText,\n\t\tElement::SelectionAdditionalBack,\n\t\tElement::SelectionSecondaryText,\n\t\tElement::SelectionSecondaryBack,\n\t\tElement::SelectionInactiveText,\n\t\tElement::SelectionInactiveBack,\n\t\tElement::SelectionInactiveAdditionalText,\n\t\tElement::SelectionInactiveAdditionalBack,\n\t\t})",
+      "expressions": [
+        "Element::SelectionText",
+        "Element::SelectionBack",
+        "Element::SelectionAdditionalText",
+        "Element::SelectionAdditionalBack",
+        "Element::SelectionSecondaryText",
+        "Element::SelectionSecondaryBack",
+        "Element::SelectionInactiveText",
+        "Element::SelectionInactiveBack",
+        "Element::SelectionInactiveAdditionalText",
+        "Element::SelectionInactiveAdditionalBack"
+      ],
+      "kind": "insert",
+      "values": [
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+        14.0,
+        15.0,
+        16.0,
+        17.0,
+        18.0,
+        19.0
+      ]
+    },
+    {
+      "statement": "controlCharSymbol = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "controlCharSymbol",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "controlCharWidth = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "controlCharWidth",
+      "rhs": "0",
+      "kind": "float",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "selbar = Platform::Chrome()",
+      "expressions": [],
+      "kind": "native"
+    },
+    {
+      "statement": "selbarlight = Platform::ChromeHighlight()",
+      "expressions": [],
+      "kind": "native"
+    },
+    {
+      "statement": "styles[StyleLineNumber].fore = black",
+      "expressions": [
+        "(black).AsInteger()"
+      ],
+      "lhs": "styles[StyleLineNumber].fore",
+      "rhs": "black",
+      "kind": "colour",
+      "values": [
+        -16777216.0
+      ]
+    },
+    {
+      "statement": "styles[StyleLineNumber].back = Platform::Chrome()",
+      "expressions": [],
+      "kind": "native"
+    },
+    {
+      "statement": "elementBaseColours[Element::Caret] = black",
+      "expressions": [
+        "(black).AsInteger()"
+      ],
+      "lhs": "elementBaseColours[Element::Caret]",
+      "rhs": "black",
+      "kind": "colour",
+      "values": [
+        -16777216.0
+      ]
+    },
+    {
+      "statement": "elementBaseColours[Element::CaretAdditional] = ColourRGBA::Grey(half)",
+      "expressions": [
+        "(ColourRGBA::Grey(half)).AsInteger()"
+      ],
+      "lhs": "elementBaseColours[Element::CaretAdditional]",
+      "rhs": "ColourRGBA::Grey(half)",
+      "kind": "colour",
+      "values": [
+        -8421505.0
+      ]
+    },
+    {
+      "statement": "elementAllowsTranslucent.insert({\n\t\tElement::Caret,\n\t\tElement::CaretAdditional,\n\t\t})",
+      "expressions": [
+        "Element::Caret",
+        "Element::CaretAdditional"
+      ],
+      "kind": "insert",
+      "values": [
+        40.0,
+        41.0
+      ]
+    },
+    {
+      "statement": "elementAllowsTranslucent.insert(Element::CaretLineBack)",
+      "expressions": [
+        "Element::CaretLineBack"
+      ],
+      "kind": "insert",
+      "values": [
+        50.0
+      ]
+    },
+    {
+      "statement": "someStylesProtected = false",
+      "expressions": [
+        "false"
+      ],
+      "lhs": "someStylesProtected",
+      "rhs": "false",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "someStylesForceCase = false",
+      "expressions": [
+        "false"
+      ],
+      "lhs": "someStylesForceCase",
+      "rhs": "false",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "hotspotUnderline = true",
+      "expressions": [
+        "true"
+      ],
+      "lhs": "hotspotUnderline",
+      "rhs": "true",
+      "kind": "scalar",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "elementAllowsTranslucent.insert(Element::HotSpotActive)",
+      "expressions": [
+        "Element::HotSpotActive"
+      ],
+      "kind": "insert",
+      "values": [
+        70.0
+      ]
+    },
+    {
+      "statement": "leftMarginWidth = 1",
+      "expressions": [
+        "1"
+      ],
+      "lhs": "leftMarginWidth",
+      "rhs": "1",
+      "kind": "scalar",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "rightMarginWidth = 1",
+      "expressions": [
+        "1"
+      ],
+      "lhs": "rightMarginWidth",
+      "rhs": "1",
+      "kind": "scalar",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "ms[0] = MarginStyle(MarginType::Number)",
+      "expressions": [
+        "MarginType::Number"
+      ],
+      "lhs": "ms[0]",
+      "rhs": "MarginStyle(MarginType::Number)",
+      "kind": "object",
+      "object": "MarginStyle",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "ms[1] = MarginStyle(MarginType::Symbol, widthMarks, ~MaskFolders)",
+      "expressions": [
+        "MarginType::Symbol",
+        "widthMarks",
+        "~MaskFolders"
+      ],
+      "lhs": "ms[1]",
+      "rhs": "MarginStyle(MarginType::Symbol, widthMarks, ~MaskFolders)",
+      "kind": "object",
+      "object": "MarginStyle",
+      "values": [
+        0.0,
+        16.0,
+        33554431.0
+      ]
+    },
+    {
+      "statement": "ms[2] = MarginStyle(MarginType::Symbol)",
+      "expressions": [
+        "MarginType::Symbol"
+      ],
+      "lhs": "ms[2]",
+      "rhs": "MarginStyle(MarginType::Symbol)",
+      "kind": "object",
+      "object": "MarginStyle",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "marginInside = true",
+      "expressions": [
+        "true"
+      ],
+      "lhs": "marginInside",
+      "rhs": "true",
+      "kind": "scalar",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "CalculateMarginWidthAndMask()",
+      "expressions": [],
+      "kind": "native"
+    },
+    {
+      "statement": "textStart = marginInside ? fixedColumnWidth : leftMarginWidth",
+      "expressions": [],
+      "lhs": "textStart",
+      "rhs": "marginInside ? fixedColumnWidth : leftMarginWidth",
+      "kind": "text"
+    },
+    {
+      "statement": "zoomLevel = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "zoomLevel",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "viewWhitespace = WhiteSpace::Invisible",
+      "expressions": [
+        "WhiteSpace::Invisible"
+      ],
+      "lhs": "viewWhitespace",
+      "rhs": "WhiteSpace::Invisible",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "tabDrawMode = TabDrawMode::LongArrow",
+      "expressions": [
+        "TabDrawMode::LongArrow"
+      ],
+      "lhs": "tabDrawMode",
+      "rhs": "TabDrawMode::LongArrow",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "whitespaceSize = 1",
+      "expressions": [
+        "1"
+      ],
+      "lhs": "whitespaceSize",
+      "rhs": "1",
+      "kind": "scalar",
+      "values": [
+        1.0
+      ]
+    },
+    {
+      "statement": "elementAllowsTranslucent.insert(Element::WhiteSpace)",
+      "expressions": [
+        "Element::WhiteSpace"
+      ],
+      "kind": "insert",
+      "values": [
+        60.0
+      ]
+    },
+    {
+      "statement": "viewIndentationGuides = IndentView::None",
+      "expressions": [
+        "IndentView::None"
+      ],
+      "lhs": "viewIndentationGuides",
+      "rhs": "IndentView::None",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "viewEOL = false",
+      "expressions": [
+        "false"
+      ],
+      "lhs": "viewEOL",
+      "rhs": "false",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "extraFontFlag = FontQuality::QualityDefault",
+      "expressions": [
+        "FontQuality::QualityDefault"
+      ],
+      "lhs": "extraFontFlag",
+      "rhs": "FontQuality::QualityDefault",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "extraAscent = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "extraAscent",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "extraDescent = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "extraDescent",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "marginStyleOffset = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "marginStyleOffset",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "annotationVisible = AnnotationVisible::Hidden",
+      "expressions": [
+        "AnnotationVisible::Hidden"
+      ],
+      "lhs": "annotationVisible",
+      "rhs": "AnnotationVisible::Hidden",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "annotationStyleOffset = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "annotationStyleOffset",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "eolAnnotationVisible = EOLAnnotationVisible::Hidden",
+      "expressions": [
+        "EOLAnnotationVisible::Hidden"
+      ],
+      "lhs": "eolAnnotationVisible",
+      "rhs": "EOLAnnotationVisible::Hidden",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "eolAnnotationStyleOffset = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "eolAnnotationStyleOffset",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "braceHighlightIndicatorSet = false",
+      "expressions": [
+        "false"
+      ],
+      "lhs": "braceHighlightIndicatorSet",
+      "rhs": "false",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "braceHighlightIndicator = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "braceHighlightIndicator",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "braceBadLightIndicatorSet = false",
+      "expressions": [
+        "false"
+      ],
+      "lhs": "braceBadLightIndicatorSet",
+      "rhs": "false",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "braceBadLightIndicator = 0",
+      "expressions": [
+        "0"
+      ],
+      "lhs": "braceBadLightIndicator",
+      "rhs": "0",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "edgeState = EdgeVisualStyle::None",
+      "expressions": [
+        "EdgeVisualStyle::None"
+      ],
+      "lhs": "edgeState",
+      "rhs": "EdgeVisualStyle::None",
+      "kind": "scalar",
+      "values": [
+        0.0
+      ]
+    },
+    {
+      "statement": "theEdge = EdgeProperties(0, ColourRGBA::Grey(light))",
+      "expressions": [
+        "0",
+        "(ColourRGBA::Grey(light)).AsInteger()"
+      ],
+      "lhs": "theEdge",
+      "rhs": "EdgeProperties(0, ColourRGBA::Grey(light))",
+      "kind": "object",
+      "object": "EdgeProperties",
+      "values": [
+        0.0,
+        -4144960.0
+      ]
+    },
+    {
+      "statement": "marginNumberPadding = 3",
+      "expressions": [
+        "3"
+      ],
+      "lhs": "marginNumberPadding",
+      "rhs": "3",
+      "kind": "scalar",
+      "values": [
+        3.0
+      ]
+    },
+    {
+      "statement": "ctrlCharPadding = 3",
+      "expressions": [
+        "3"
+      ],
+      "lhs": "ctrlCharPadding",
+      "rhs": "3",
+      "kind": "scalar",
+      "values": [
+        3.0
+      ]
+    },
+    {
+      "statement": "lastSegItalicsOffset = 2",
+      "expressions": [
+        "2"
+      ],
+      "lhs": "lastSegItalicsOffset",
+      "rhs": "2",
+      "kind": "scalar",
+      "values": [
+        2.0
+      ]
+    },
+    {
+      "statement": "autocStyle = StyleDefault",
+      "expressions": [
+        "StyleDefault"
+      ],
+      "lhs": "autocStyle",
+      "rhs": "StyleDefault",
+      "kind": "scalar",
+      "values": [
+        32.0
+      ]
+    },
+    {
+      "statement": "localeName = localeNameDefault",
+      "expressions": [],
+      "lhs": "localeName",
+      "rhs": "localeNameDefault",
+      "kind": "locale"
+    }
+  ],
+  "sizes": [
+    32,
+    44,
+    5
+  ]
+}

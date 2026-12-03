@@ -1,0 +1,39 @@
+{
+  "source": "LexHex.cxx",
+  "module": "hex_lexer",
+  "adapter": "hex_lexer.cxx",
+  "symbols": [
+    "lmSrec",
+    "lmIHex",
+    "lmTEHex"
+  ],
+  "cases": [
+    {
+      "name": "srec",
+      "keywords": [],
+      "properties": {},
+      "texts": [
+        "S00600004844521B\nS1137AF00002000800082629001853812341001813\nS5030001FB\nS9030000FC\n",
+        "S315000000000102030405060708090A0B0C0D0E0F1062\r\nS70500000000FA\r\nS20100\r\nS4invalid\r\nnoise\r\n"
+      ]
+    },
+    {
+      "name": "ihex",
+      "keywords": [],
+      "properties": {},
+      "texts": [
+        ":020000040001F9\n:10010000214601360121470136007EFE09D2190140\n:100110002146017E17C20001FF5F16002148011928\n:04000005000000CD2A\n:00000001FF\n",
+        "noise\r\n:020000021200EA\r\n:03010000010203F6\r\n:00000001FF\r\n:030000000102ZZ00garbage\r\n:01\r\n"
+      ]
+    },
+    {
+      "name": "tehex",
+      "keywords": [],
+      "properties": {},
+      "texts": [
+        "%256D9800010000101112131415161718191A1B1C1D1E1F20\n%0E8A7800000000\n",
+        "%14600080001000010203\r\n%0E800800000000\r\n%01\r\nnoise\r\n"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "scope": "Effective lexer headers after existing access/character-set/shared/options writers plus lexer_inline_header_sources postprocess. Source-body changes invalidate this passive ABI review.",
+  "exact_passive_methods": [
+    {
+      "header": "WordList.h",
+      "signature": "void SetWordAt(int n, const char* word2Set)",
+      "normalized_body": "words[n] = (char*)word2Set;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "WordList.h",
+      "signature": "int StartAt(int n) const",
+      "normalized_body": "return starts[n];",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "Scintilla::IDocument *MultiByteAccess() const noexcept",
+      "normalized_body": "return pAccess;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "EncodingType Encoding() const noexcept",
+      "normalized_body": "return encodingType;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "char StyleAt(Sci_Position position) const",
+      "normalized_body": "return pAccess->StyleAt(position);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "int StyleIndexAt(Sci_Position position) const",
+      "normalized_body": "const unsigned char style = pAccess->StyleAt(position); return style;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "Sci_Position GetLine(Sci_Position position) const",
+      "normalized_body": "return pAccess->LineFromPosition(position);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "Sci_Position LineStart(Sci_Position line) const",
+      "normalized_body": "return pAccess->LineStart(line);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "Sci_Position LineEnd(Sci_Position line) const",
+      "normalized_body": "return pAccess->LineEnd(line);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "int LevelAt(Sci_Position line) const",
+      "normalized_body": "return pAccess->GetLevel(line);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "Sci_Position Length() const noexcept",
+      "normalized_body": "return lenDoc;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "int GetLineState(Sci_Position line) const",
+      "normalized_body": "return pAccess->GetLineState(line);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "int SetLineState(Sci_Position line, int state)",
+      "normalized_body": "return pAccess->SetLineState(line, state);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "Sci_PositionU GetStartSegment() const noexcept",
+      "normalized_body": "return startSeg;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "void StartSegment(Sci_PositionU pos) noexcept",
+      "normalized_body": "startSeg = pos;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "void SetLevel(Sci_Position line, int level)",
+      "normalized_body": "pAccess->SetLevel(line, level);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "LexAccessor.h",
+      "signature": "void ChangeLexerState(Sci_Position start, Sci_Position end)",
+      "normalized_body": "pAccess->ChangeLexerState(start, end);",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "StyleContext.h",
+      "signature": "void ChangeState(int state_) noexcept",
+      "normalized_body": "state = state_;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    },
+    {
+      "header": "DefaultLexer.h",
+      "signature": "void SetOptionSet(OptionSetInterface *osi_) noexcept",
+      "normalized_body": "this->osi = osi_;",
+      "status": "reviewed native ABI / payload or SDK forwarding; not a Rust algorithm"
+    }
+  ],
+  "declarations_only": [
+    "Accessor.h",
+    "LexerBase.h",
+    "LexerSimple.h"
+  ],
+  "constexpr_policy": "CharacterSet classification, integer/enum AnyOf, integer ASCII case, StartsWith, LexAccessor fold helpers and LexerModule Maximum invoke Rust at runtime. Original expressions retained only for C++17 constant evaluation. User-defined/noninteger template operators preserve native typed C++ ABI semantics.",
+  "remaining_scope": "engine/lexer_access.cxx and lexer_base.cxx top-level controllers and other per-language adapter controllers still under active migration; this document does not mark whole item 10 complete."
+}

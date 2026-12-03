@@ -1,0 +1,289 @@
+{
+  "source": "LexVHDL.cxx",
+  "module": "vhdl_lexer",
+  "adapter": "vhdl_lexer.cxx",
+  "symbols": [
+    "lmVHDL"
+  ],
+  "cases": [
+    {
+      "name": "vhdl",
+      "keywords": [
+        "architecture begin process if then elsif else end entity is port in package body function return case generate when",
+        "abs and or not",
+        "event",
+        "rising_edge",
+        "work",
+        "integer std_logic",
+        "custom"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "0",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "0",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "0",
+          "fold.at.Parenthese": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.compact": "1",
+          "fold.at.else": "1",
+          "fold.at.Begin": "1",
+          "fold.at.Parenthese": "1"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "architecture RTL of demo is\nbegin\nprocess(clk)\nbegin\nif rising_edge(clk) then\na <= b;\nelsif reset then\na <= '0';\nelse\na <= '1';\nend if;\nend process;\nend architecture;\n",
+        "entity x is\nport(a: in std_logic);\nend entity;\npackage p is\nfunction f(a: integer) return integer;\nend package;\npackage body p is\nfunction f(a: integer) return integer is\nbegin\nreturn abs(a);\nend function;\nend package;\n",
+        "-- one\n--! two\n/* block\n multi */\n\\extended id\\ := 16#FF# + 12.5e-2;\n\"doubled \"\" quote\"\n\"unfinished\nvalue'event\nvalue'('x')\n",
+        "u: entity work.foo\nport map(a => b);\ncase a generate\nelse generate\nend generate;\na <= b when c else d;\n",
+        "--\u97d3\u56fd\u8a9e\r\n'x' '('a') \\broken\n"
+      ]
+    }
+  ]
+}

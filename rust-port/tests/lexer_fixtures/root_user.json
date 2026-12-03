@@ -1,0 +1,253 @@
+{
+  "source": "LexUser.cxx",
+  "module": "user_lexer",
+  "adapter": "user_lexer.cxx",
+  "symbols": [
+    "lmUserDefine"
+  ],
+  "cases": [
+    {
+      "name": "user",
+      "keywords": [
+        "and or not",
+        "begin",
+        "else",
+        "end",
+        "region",
+        "middle",
+        "endregion",
+        "if else\u000bif return",
+        "true false",
+        "func",
+        "class",
+        "public",
+        "private",
+        "static",
+        "const"
+      ],
+      "properties": {
+        "userDefine.comments": "00// 01\\ 02 03/* 04*/",
+        "userDefine.delimiters": "00\" 01\\ 02\" 03' 04\\ 05' 06[[ 07\\ 08]]",
+        "userDefine.operators1": "+ - = * / ( ) ; ,",
+        "userDefine.foldersInCode1Open": "{",
+        "userDefine.foldersInCode1Middle": "}else{",
+        "userDefine.foldersInCode1Close": "}",
+        "userDefine.numberPrefix1": "#",
+        "userDefine.numberPrefix2": "0x",
+        "userDefine.numberExtras1": "a b c d e f A B C D E F",
+        "userDefine.numberExtras2": "A B C D E F",
+        "userDefine.numberSuffix1": "h",
+        "userDefine.numberSuffix2": "u L",
+        "userDefine.numberRange": "..",
+        "userDefine.currentBufferID": "314",
+        "userDefine.udlName": "271"
+      },
+      "property_variants": [
+        {},
+        {
+          "userDefine.isCaseIgnored": "1"
+        },
+        {
+          "userDefine.allowFoldOfComments": "1",
+          "userDefine.foldCompact": "1"
+        },
+        {
+          "userDefine.forcePureLC": "1"
+        },
+        {
+          "userDefine.forcePureLC": "2"
+        },
+        {
+          "userDefine.prefixKeywords1": "1"
+        },
+        {
+          "userDefine.nesting.16": "134217727",
+          "userDefine.nesting.17": "134217727",
+          "userDefine.nesting.18": "134217727",
+          "userDefine.nesting.19": "134217727",
+          "userDefine.nesting.20": "134217727",
+          "userDefine.nesting.21": "134217727",
+          "userDefine.nesting.22": "134217727",
+          "userDefine.nesting.23": "134217727",
+          "userDefine.nesting.01": "134217727",
+          "userDefine.nesting.02": "134217727"
+        }
+      ],
+      "texts": [
+        "if x return true;\nELSE IF y const static func\n",
+        "begin\n  x=0xFFu + #123 - 1.2e-3;\nelse\n  a=12..34; b=ABh;\nend\n",
+        "{\n/* region\n nested \"word\"\nendregion */\n}\n",
+        "// comment\n// next\ntext\n// escape\\\ncontinued\n",
+        "\"quoted \\\"text\\\"\" 'single' [[block\ncontent]]\n",
+        "else\n if then\n",
+        "foo+if;return(x) true\n",
+        "// [[ nested /* inner */ ]] line\n",
+        "\"unterminated",
+        "",
+        "한글 if 🐈\n"
+      ]
+    },
+    {
+      "name": "user",
+      "keywords": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "texts": [
+        "word 123\n",
+        "",
+        "if no config"
+      ]
+    },
+    {
+      "name": "user",
+      "keywords": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "hello\bworld alpha\u000bbeta pref",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "properties": {
+        "userDefine.udlName": "272",
+        "userDefine.currentBufferID": "315",
+        "userDefine.isCaseIgnored": "1",
+        "userDefine.prefixKeywords1": "1",
+        "userDefine.delimiters": "00BEGIN 01ESC 02END",
+        "userDefine.operators1": ";",
+        "userDefine.comments": "00// 01 02 03/* 04*/"
+      },
+      "texts": [
+        "begin quoted end\nBEGIN escEND text END\n",
+        "HELLO world next; alpha\nbeta next; prefixture\n",
+        "hello\nworld next;",
+        "alpha beta end"
+      ]
+    },
+    {
+      "name": "user",
+      "keywords": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "properties": {
+        "userDefine.udlName": "273",
+        "userDefine.currentBufferID": "316",
+        "userDefine.comments": "00// 02END",
+        "userDefine.nesting.02": "67108864"
+      },
+      "texts": [
+        "// 123END\n",
+        "// 42END x\n",
+        "// 0x12END\n"
+      ]
+    },
+    {
+      "name": "user",
+      "keywords": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "properties": {
+        "userDefine.udlName": "274",
+        "userDefine.currentBufferID": "317",
+        "userDefine.delimiters": " 00BEGIN 01ESC 02END"
+      },
+      "texts": [
+        "0BEGIN text END\n",
+        "BEGIN text END\n"
+      ]
+    },
+    {
+      "name": "user",
+      "keywords": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "λword ascii\u000bλword",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "properties": {
+        "userDefine.udlName": "275",
+        "userDefine.currentBufferID": "318",
+        "userDefine.delimiters": "00ξ 01ESC 02ω",
+        "userDefine.operators1": "λ",
+        "userDefine.numberPrefix1": "Δ",
+        "userDefine.numberPrefix2": "λ",
+        "userDefine.numberExtras1": "A B",
+        "userDefine.numberExtras2": "Ω",
+        "userDefine.numberSuffix1": "h"
+      },
+      "property_variants": [
+        {},
+        {
+          "userDefine.isCaseIgnored": "1"
+        }
+      ],
+      "texts": [
+        "ξcontentω λ12 Δ123 Ωh λword\n",
+        "ascii λword\n",
+        "12λ34\n"
+      ]
+    }
+  ]
+}

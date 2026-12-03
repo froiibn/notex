@@ -1,0 +1,141 @@
+name: notex Windows
+
+on:
+  push:
+    paths:
+      - .github/workflows/notex.yml
+      - rust-port/**
+      - scripts/**
+      - .gitattributes
+      - PowerEditor/**
+      - scintilla/**
+      - lexilla/**
+      - boostregex/**
+      - LICENSE
+  pull_request:
+    paths:
+      - .github/workflows/notex.yml
+      - rust-port/**
+      - scripts/**
+      - .gitattributes
+      - PowerEditor/**
+      - scintilla/**
+      - lexilla/**
+      - boostregex/**
+      - LICENSE
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            runner: windows-latest
+            toolchain: stable-x86_64-pc-windows-msvc
+            architecture: x64
+          - target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+            toolchain: stable-aarch64-pc-windows-msvc
+            architecture: arm64
+          - target: x86_64-pc-windows-gnu
+            runner: windows-latest
+            toolchain: stable-x86_64-pc-windows-gnu
+            architecture: x64
+    env:
+      NOTEX_TARGET: ${{ matrix.target }}
+      NOTEX_TOOLCHAIN: ${{ matrix.toolchain }}
+      NOTEX_ARCHITECTURE: ${{ matrix.architecture }}
+      CARGO_TARGET_DIR: rust-port/target
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare pinned external build inputs
+        run: ./scripts/prepare-source.ps1
+      - uses: msys2/setup-msys2@v2
+        if: matrix.target == 'x86_64-pc-windows-gnu'
+        id: msys2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+      - name: Set up GNU compiler
+        if: matrix.target == 'x86_64-pc-windows-gnu'
+        env:
+          NOTEX_MSYS2: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          (Join-Path $env:NOTEX_MSYS2 'mingw64/bin') >> $env:GITHUB_PATH
+      - name: Install Rust target
+        run: |
+          rustup toolchain install $env:NOTEX_TOOLCHAIN --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup target add --toolchain $env:NOTEX_TOOLCHAIN $env:NOTEX_TARGET
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup component add --toolchain $env:NOTEX_TOOLCHAIN clippy
+      - name: Enforce Clippy warnings as errors
+        run: |
+          cargo +$env:NOTEX_TOOLCHAIN clippy --locked --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --all-targets -- -D warnings
+      - name: Enforce release Clippy warnings as errors
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+          CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo +$env:NOTEX_TOOLCHAIN clippy --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --all-targets -- -D warnings
+      - name: Run debug and native reference tests
+        run: |
+          cargo +$env:NOTEX_TOOLCHAIN test --locked --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --features native-lexer-reference-tests -- --test-threads=1
+      - name: Run release and native reference tests
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+          CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --features native-lexer-reference-tests -- --test-threads=1
+      - name: Build release
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+          CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo +$env:NOTEX_TOOLCHAIN build --locked --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --release
+      - name: Package and verify release
+        id: release
+        run: |
+          $directory = "rust-port/target/dist/$env:NOTEX_TARGET"
+          $executable = "rust-port/target/$env:NOTEX_TARGET/release/notex.exe"
+          $portable = & rust-port/package-portable.ps1 -Executable $executable -OutputDirectory $directory
+          $setup = & rust-port/package-setup.ps1 -PortableArchive $portable.FullName -Toolchain $env:NOTEX_TOOLCHAIN -Target $env:NOTEX_TARGET -OutputDirectory $directory
+          $setupArchive = [IO.Path]::ChangeExtension($setup.FullName, '.zip')
+          $checksums = Join-Path $directory 'SHA256SUMS.txt'
+          & rust-port/verify-release.ps1 -Architecture $env:NOTEX_ARCHITECTURE -Executable $executable -PortableArchive $portable.FullName -SetupExecutable $setup.FullName -SetupArchive $setupArchive -Checksums $checksums
+          "portable=$($portable.FullName)" >> $env:GITHUB_OUTPUT
+          "setup=$($setup.FullName)" >> $env:GITHUB_OUTPUT
+          "setupArchive=$setupArchive" >> $env:GITHUB_OUTPUT
+          "checksums=$checksums" >> $env:GITHUB_OUTPUT
+      - name: Verify signature rejection and persisted install policy
+        if: matrix.architecture == 'x64'
+        env:
+          NOTEX_PORTABLE_ARCHIVE: ${{ steps.release.outputs.portable }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & rust-port/tests/signing_policy.ps1 -Executable "rust-port/target/$env:NOTEX_TARGET/release/notex.exe"
+          & rust-port/tests/signed_install_policy.ps1 -PortableArchive $env:NOTEX_PORTABLE_ARCHIVE
+      - name: Verify the per-user installer lifecycle
+        if: matrix.architecture == 'x64'
+        env:
+          NOTEX_PORTABLE_ARCHIVE: ${{ steps.release.outputs.portable }}
+          NOTEX_SETUP_EXECUTABLE: ${{ steps.release.outputs.setup }}
+        run: |
+          & rust-port/tests/install_lifecycle.ps1 -PortableArchive $env:NOTEX_PORTABLE_ARCHIVE -SetupScript rust-port/install-notex.ps1 -SkipLaunch
+          & rust-port/tests/native_setup_smoke.ps1 -Setup $env:NOTEX_SETUP_EXECUTABLE -SkipLaunch
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notex-${{ matrix.target }}
+          path: |
+            ${{ steps.release.outputs.portable }}
+            ${{ steps.release.outputs.setup }}
+            ${{ steps.release.outputs.setupArchive }}
+            ${{ steps.release.outputs.checksums }}
+          if-no-files-found: error

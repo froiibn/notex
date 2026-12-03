@@ -1,0 +1,6 @@
+use std::{fs,path::Path};
+pub fn postprocess(path:&Path,manifest:&Path,output:&Path){
+ let mut source=fs::read_to_string(path).unwrap().replace("\r\n","\n");let signature="void Editor::EnsureLineVisible(Sci::Line lineDoc, bool enforcePolicy)";let first=source.find(signature).unwrap();let end=first+source[first..].find("\n}\n").unwrap()+2;fs::write(output.join("notex_reference_editor_ensure_visible.inc"),&source[first..end]).unwrap();
+ let body=format!("{signature}{{\n#include \"notex_editor_ensure_visible_callback.inc\"\nnotex_editor_ensure_visible(&context,callback,lineDoc,enforcePolicy);if(context.error)std::rethrow_exception(context.error);}}");
+ source.replace_range(first..end,&body);fs::write(output.join("notex_editor_ensure_visible_method.inc"),body).unwrap();let file=manifest.join("engine/editor_ensure_visible_callback.inc");println!("cargo:rerun-if-changed={}",file.display());fs::copy(file,output.join("notex_editor_ensure_visible_callback.inc")).unwrap();source.insert_str(0,"#include <exception>\n#include <cstdint>\nextern \"C\" bool notex_editor_ensure_visible(void*,bool(*)(void*,unsigned,intptr_t,intptr_t,intptr_t*)noexcept,intptr_t,bool)noexcept;\n");fs::write(path,source).unwrap();
+}

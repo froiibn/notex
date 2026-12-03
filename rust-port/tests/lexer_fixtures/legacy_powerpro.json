@@ -1,0 +1,34 @@
+{
+  "source": "LexPowerPro.cxx",
+  "module": "powerpro_lexer",
+  "adapter": "powerpro_lexer.cxx",
+  "symbols": [
+    "lmPowerPro"
+  ],
+  "cases": [
+    {
+      "name": "powerpro",
+      "keywords": [
+        "if do else elseif endif for endfor function local win.debug",
+        "foo",
+        "bar",
+        "baz"
+      ],
+      "property_variants": [
+        {
+          "fold.comment": "0"
+        },
+        {
+          "fold.comment": "1"
+        },
+        {
+          "fold.comment": "2"
+        }
+      ],
+      "texts": [
+        "function test(a)\n local x = 123\n if x do\n  win.debug ?\"raw \"\" text\" ?#alt ## quote#\n else\n  foo() ;;+\n    bar()\n endif\n for x\n endfor\n @label\n ; old comment\n // comment\n /* block\n comment */\n",
+        "local s = \"broken\nnext\nfunction other()\r\n local x='a\\'b'\r\nif x do\r\nendif\r\nfoo"
+      ]
+    }
+  ]
+}

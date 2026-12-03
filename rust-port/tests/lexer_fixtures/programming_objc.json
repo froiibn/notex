@@ -1,0 +1,144 @@
+{
+  "source": "LexObjC.cxx",
+  "module": "objc_lexer",
+  "adapter": "objc_lexer.cxx",
+  "symbols": [
+    "lmObjC"
+  ],
+  "cases": [
+    {
+      "name": "objc",
+      "keywords": [
+        "if else class namespace uuid return void int",
+        "NSString NSObject NSInteger",
+        "brief param return",
+        "interface implementation protocol end 1:class 1:namespace"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "0",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "0",
+          "fold.preprocessor": "1",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "0",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "0",
+          "styling.within.preprocessor": "1"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "0"
+        },
+        {
+          "fold": "1",
+          "fold.comment": "1",
+          "fold.preprocessor": "1",
+          "fold.compact": "1",
+          "styling.within.preprocessor": "1"
+        }
+      ],
+      "texts": [
+        "@interface Thing : NSObject\n- (void)run;\n@end\n@implementation Thing\n- (void)run {\n if (x) {\n } else {\n }\n}\n@end\n",
+        "/** @brief value @bogus */\n/// comment\n//! line doc\n/* {\n} */\n",
+        "uuid(1234-abcd) uuid identifier\nx = /regex\\/x/;\n",
+        "NSString *s = @\"verbatim\"\" text\";\n\"quoted\\\"\" 'x'\n\"unfinished\nnext\n",
+        "#if A\n#define X 3 /* comment */\n#endif\n#region data\n#end\n",
+        "line \\\r\ncontinued\n",
+        "",
+        "é 한 🐈\n",
+        "// no newline"
+      ]
+    }
+  ]
+}

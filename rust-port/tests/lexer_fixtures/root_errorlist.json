@@ -1,0 +1,37 @@
+{
+  "source": "LexErrorList.cxx",
+  "module": "errorlist_lexer",
+  "generator": "errorlist_lexer.rs",
+  "symbols": [
+    "lmErrorList"
+  ],
+  "cases": [
+    {
+      "name": "errorlist",
+      "property_variants": [
+        {},
+        {
+          "lexer.errorlist.value.separate": "1"
+        },
+        {
+          "lexer.errorlist.escape.sequences": "1"
+        },
+        {
+          "lexer.errorlist.escape.sequences": "1",
+          "lexer.errorlist.value.separate": "1"
+        }
+      ],
+      "texts": [
+        "file.cpp:12:3: error: text\nfile.cpp(12) : error C1\nfile.cpp(12,3): warning\n",
+        ">command\n+++ file\n--- file\n+add\n-delete\n!change\n",
+        "  File \"a.py\", line 1\nError thing at (file) : x\nwarning at a.pl line 2\n",
+        "\u001b[31mred\u001b[0m normal\n\u001b[1;32mbold\u001b[Kx\u001b[1zbad\n",
+        "a\u001b[31",
+        "a.sh: line 12: message\n  12 | excerpt\n     | ^~~~~\n",
+        "id\tfile\t/^name$/\nfile(12): WARNING message\nfile: warning C42\n",
+        "",
+        "한글 error\n"
+      ]
+    }
+  ]
+}

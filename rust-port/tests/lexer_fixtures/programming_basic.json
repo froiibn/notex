@@ -1,0 +1,444 @@
+{
+  "source": "LexBasic.cxx",
+  "module": "basic_lexer",
+  "adapter": "basic_lexer.cxx",
+  "symbols": [
+    "lmBlitzBasic",
+    "lmPureBasic",
+    "lmFreeBasic"
+  ],
+  "cases": [
+    {
+      "name": "blitzbasic",
+      "keywords": [
+        "function end type field local return print procedure enumeration endenumeration endprocedure interface endinterface structure endstructure sub union property constructor destructor",
+        "user1",
+        "user2",
+        "user3"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.basic.explicit.start": "regionStart",
+          "fold.basic.explicit.end": "regionEnd"
+        },
+        {
+          "fold": "0"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "Function Demo(value)\n Local x = 12.5 + $FF + %1010\n Return x\nEnd Function\nType Widget\n Field name$\nEnd Type\n.label\nfirstLabel: Print \"hello\"\n",
+        "Procedure Demo()\n Enumeration\n  #First\n  #Second\n EndEnumeration\nEndProcedure\nInterface Widget\nEndInterface\nStructure Value\nEndStructure\n",
+        "Sub Demo()\nDim value As Integer\nEnd Sub\nUnion Value\nEnd Union\nProperty GetValue()\nEnd Property\nConstructor Item()\nEnd Constructor\nDestructor Item()\nEnd Destructor\n",
+        "#define HELLO 1\n'$Include: \"test.bi\"\n'* @param value \\return test\n/' block '/\n/'* @short documentation\nmore \\detail text '/\n",
+        ";{\n; marker\n;}\n'{\n' marker\n'}\nregionStart\nregionEnd\n\"unterminated\n",
+        "user1 user2 user3 keyword\nvariable$ variable% variable# x.member\n&hFF &HAA &o777 &b101 #constant .5 12\n",
+        "identifier\r\nlongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongname\n"
+      ]
+    },
+    {
+      "name": "purebasic",
+      "keywords": [
+        "function end type field local return print procedure enumeration endenumeration endprocedure interface endinterface structure endstructure sub union property constructor destructor",
+        "user1",
+        "user2",
+        "user3"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.basic.explicit.start": "regionStart",
+          "fold.basic.explicit.end": "regionEnd"
+        },
+        {
+          "fold": "0"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "Function Demo(value)\n Local x = 12.5 + $FF + %1010\n Return x\nEnd Function\nType Widget\n Field name$\nEnd Type\n.label\nfirstLabel: Print \"hello\"\n",
+        "Procedure Demo()\n Enumeration\n  #First\n  #Second\n EndEnumeration\nEndProcedure\nInterface Widget\nEndInterface\nStructure Value\nEndStructure\n",
+        "Sub Demo()\nDim value As Integer\nEnd Sub\nUnion Value\nEnd Union\nProperty GetValue()\nEnd Property\nConstructor Item()\nEnd Constructor\nDestructor Item()\nEnd Destructor\n",
+        "#define HELLO 1\n'$Include: \"test.bi\"\n'* @param value \\return test\n/' block '/\n/'* @short documentation\nmore \\detail text '/\n",
+        ";{\n; marker\n;}\n'{\n' marker\n'}\nregionStart\nregionEnd\n\"unterminated\n",
+        "user1 user2 user3 keyword\nvariable$ variable% variable# x.member\n&hFF &HAA &o777 &b101 #constant .5 12\n",
+        "identifier\r\nlongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongname\n"
+      ]
+    },
+    {
+      "name": "freebasic",
+      "keywords": [
+        "function end type field local return print procedure enumeration endenumeration endprocedure interface endinterface structure endstructure sub union property constructor destructor",
+        "user1",
+        "user2",
+        "user3"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "0",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "0",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "0",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.basic.syntax.based": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.compact": "1"
+        },
+        {
+          "fold": "1",
+          "fold.basic.comment.explicit": "1",
+          "fold.basic.explicit.anywhere": "1",
+          "fold.basic.explicit.start": "regionStart",
+          "fold.basic.explicit.end": "regionEnd"
+        },
+        {
+          "fold": "0"
+        }
+      ],
+      "texts": [
+        "",
+        "\n",
+        "Function Demo(value)\n Local x = 12.5 + $FF + %1010\n Return x\nEnd Function\nType Widget\n Field name$\nEnd Type\n.label\nfirstLabel: Print \"hello\"\n",
+        "Procedure Demo()\n Enumeration\n  #First\n  #Second\n EndEnumeration\nEndProcedure\nInterface Widget\nEndInterface\nStructure Value\nEndStructure\n",
+        "Sub Demo()\nDim value As Integer\nEnd Sub\nUnion Value\nEnd Union\nProperty GetValue()\nEnd Property\nConstructor Item()\nEnd Constructor\nDestructor Item()\nEnd Destructor\n",
+        "#define HELLO 1\n'$Include: \"test.bi\"\n'* @param value \\return test\n/' block '/\n/'* @short documentation\nmore \\detail text '/\n",
+        ";{\n; marker\n;}\n'{\n' marker\n'}\nregionStart\nregionEnd\n\"unterminated\n",
+        "user1 user2 user3 keyword\nvariable$ variable% variable# x.member\n&hFF &HAA &o777 &b101 #constant .5 12\n",
+        "identifier\r\nlongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongnamelongname\n"
+      ]
+    }
+  ]
+}

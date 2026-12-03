@@ -1,0 +1,88 @@
+notex editor selection sort compatibility adaptation
+Modified and translated to Rust for notex on 2026-11-24.
+
+Affected project source:
+  rust-port/src/scintilla_editor_sort.rs
+  (used by rust-port/src/scintilla_editor_character.rs)
+
+Purpose: retain native backend equal-key selection pointer permutations, including
+partially completed edits when an editor callback throws. The adaptation replaces
+template/iterator APIs with Rust slices and copyable records. Production sorting
+runs in Rust and does not call an external compiler sorting implementation.
+
+GNU backend source examined/adapted:
+  libstdc++ 15.1.0 bits/stl_algo.h and bits/stl_heap.h
+  Local: C:/Program Files/mingw64/include/c++/15.1.0/bits/
+  Upstream: https://github.com/gcc-mirror/gcc/tree/releases/gcc-15.1.0/libstdc++-v3/include/bits
+  Copyright and permission notices retained below.
+  Full GPLv3: GCC-GPL-3.0.txt
+  Full GCC Runtime Library Exception v3.1: GCC-Runtime-Exception-3.1.txt
+
+MSVC backend source examined/adapted:
+  Microsoft STL 14.44.35207 include/algorithm and include/__msvc_heap_algorithms.hpp
+  Local: rust-port/target/verification/external-lexer-msvc/Contents/VC/Tools/MSVC/14.44.35207/include/
+  Copyright (c) Microsoft Corporation.
+  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+  Full Apache License v2.0 and LLVM exceptions: Microsoft-STL-Apache-LLVM.txt
+  Upstream license: https://raw.githubusercontent.com/microsoft/STL/main/LICENSE.txt
+
+The notices and complete license texts in this directory must accompany releases
+containing the selection sort adaptation, and corresponding source distributions.
+
+--- GNU source notices (verbatim) ---
+
+// Algorithm implementation -*- C++ -*-
+
+// Copyright (C) 2001-2025 Free Software Foundation, Inc.
+//
+// This file is part of the GNU ISO C++ Library.  This library is free
+// software; you can redistribute it and/or modify it under the
+// terms of the GNU General Public License as published by the
+// Free Software Foundation; either version 3, or (at your option)
+// any later version.
+
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// Under Section 7 of GPL version 3, you are granted additional
+// permissions described in the GCC Runtime Library Exception, version
+// 3.1, as published by the Free Software Foundation.
+
+// You should have received a copy of the GNU General Public License and
+// a copy of the GCC Runtime Library Exception along with this program;
+// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
+// <http://www.gnu.org/licenses/>.
+
+/*
+ *
+ * Copyright (c) 1994
+ * Hewlett-Packard Company
+ *
+ * Permission to use, copy, modify, distribute and sell this software
+ * and its documentation for any purpose is hereby granted without fee,
+ * provided that the above copyright notice appear in all copies and
+ * that both that copyright notice and this permission notice appear
+ * in supporting documentation.  Hewlett-Packard Company makes no
+ * representations about the suitability of this software for any
+ * purpose.  It is provided "as is" without express or implied warranty.
+ *
+ *
+ * Copyright (c) 1996
+ * Silicon Graphics Computer Systems, Inc.
+ *
+ * Permission to use, copy, modify, distribute and sell this software
+ * and its documentation for any purpose is hereby granted without fee,
+ * provided that the above copyright notice appear in all copies and
+ * that both that copyright notice and this permission notice appear
+ * in supporting documentation.  Silicon Graphics makes no
+ * representations about the suitability of this software for any
+ * purpose.  It is provided "as is" without express or implied warranty.
+ */
+
+/** @file bits/stl_algo.h
+ *  This is an internal header file, included by other library headers.
+ *  Do not attempt to use it directly. @headername{algorithm}
+ */
+

@@ -1,0 +1,11 @@
+LIBRARY NativeExternal
+EXPORTS
+isUnicode
+setInfo
+getName
+getFuncsArray
+beNotified
+messageProc
+GetLexerCount
+GetLexerName
+CreateLexer

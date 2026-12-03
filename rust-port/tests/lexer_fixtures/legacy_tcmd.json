@@ -1,0 +1,22 @@
+{
+  "source": "LexTCMD.cxx",
+  "module": "tcmd_lexer",
+  "adapter": "tcmd_lexer.cxx",
+  "symbols": [
+    "lmTCMD"
+  ],
+  "cases": [
+    {
+      "name": "tcmd",
+      "keywords": [
+        "echo echos echoerr echoserr cd path prompt set if iff endiff do enddo switch endswitch text endtext for rem call goto",
+        ""
+      ],
+      "properties": {},
+      "texts": [
+        "@echo off\nrem comment\n:: fake\n:label\nC:\\nset x=%PATH%\necho.hello !name! %1 %12* %[12] %%a %~dp0\nDO 3\nIFF %x == 2\n( echo a & echo b )\nENDIFF\nENDDO\n",
+        "  echo \"(str)\" :target %% %%% !bad [x] %missing\r\ncd..\\foo\r\nC:\\\r\nSWITCH %x\r\nENDSWITCH\r\n"
+      ]
+    }
+  ]
+}

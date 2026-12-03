@@ -1,0 +1,39 @@
+{
+  "source": "LexNim.cxx",
+  "module": "nim_lexer",
+  "adapter": "nim_lexer.cxx",
+  "symbols": [
+    "lmNim"
+  ],
+  "cases": [
+    {
+      "name": "nim",
+      "keywords": [
+        "proc func macro method template iterator converter let if else true echo"
+      ],
+      "properties": {
+        "fold": "1"
+      },
+      "property_variants": [
+        {
+          "lexer.nim.raw.strings.highlight.ident": "1"
+        },
+        {
+          "fold.compact": "0"
+        }
+      ],
+      "texts": [
+        "proc hello(x:int)=\n  let n=0b01_101 0b019 0o17 0o19 0xF.AF 1.2e-3 12'u64\n  echo n\n",
+        "# line\n## doc\n#[ block #[ nested ]# end ]#\n##[ docs ##[ deeper ]## end ]##\nlet v=1\n",
+        "let a=r\"raw \"\" quote\"\nlet b=regex\"generalized\"\nlet c=\"\"\"triple\ntext\"\"\"\n",
+        "proc `+`(x,y:int)=x+y\nlet ch='x'\nlet t='''multi\nline'''\n",
+        "\"unterminated\nnext",
+        "func name\n  # indented\n\n  echo 1\n",
+        "",
+        "\n\t\n",
+        "let s=\"a\u0000b\"\n#[ a\u0000b ]#\n",
+        "let raw=r\"a\u0000b\"\nlet triple=\"\"\"x\u0000y\"\"\"\n"
+      ]
+    }
+  ]
+}

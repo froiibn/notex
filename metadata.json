@@ -1,0 +1,16 @@
+{
+  "Endpoint": "https://krc.codesigning.azure.net/",
+  "CodeSigningAccountName": "seizia-signing",
+  "CertificateProfileName": "seizia-public",
+  "ExcludeCredentials": [
+    "ManagedIdentityCredential",
+    "EnvironmentCredential",
+    "WorkloadIdentityCredential",
+    "SharedTokenCacheCredential",
+    "VisualStudioCredential",
+    "VisualStudioCodeCredential",
+    "AzurePowerShellCredential",
+    "AzureDeveloperCliCredential",
+    "InteractiveBrowserCredential"
+  ]
+}

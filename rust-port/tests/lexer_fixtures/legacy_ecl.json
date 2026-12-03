@@ -1,0 +1,27 @@
+{
+  "source": "LexECL.cxx",
+  "module": "ecl_lexer",
+  "adapter": "ecl_lexer.cxx",
+  "symbols": [
+    "lmECL"
+  ],
+  "cases": [
+    {
+      "name": "ecl",
+      "keywords": [
+        "export output uuid",
+        "action",
+        "record transform type function module service interface ifblock macro beginc end endmacro endc",
+        "string integer unsigned real decimal",
+        "true false",
+        "dataset",
+        "param return brief"
+      ],
+      "properties": {},
+      "texts": [
+        "export R := RECORD\n string20 name;\n integer4 age;\nEND;\noutput(DATASET([],R));\n/** @brief text\n * @param x ok @bad!\n */\n/// @return test\n//! doc\nuuid(123-abcd);\nx := 'hello\\'world';\n",
+        "//{\n#if TEST\nmodule M\n {x:=/abc/i;}\nend;\n#endif\n//}\n@\"verbatim \"\"quote\"\n x'qualified' \\\ncontinued\n"
+      ]
+    }
+  ]
+}

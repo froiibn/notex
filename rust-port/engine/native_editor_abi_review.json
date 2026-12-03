@@ -1,0 +1,47 @@
+{
+  "scope": "Only exact body matches qualify as reviewed native ABI/passive defaults. Any added control flow invalidates review.",
+  "entries": [
+    {
+      "name": "NotifyCaretMove",
+      "overload": 0,
+      "signature": "void Editor::NotifyCaretMove()",
+      "normalized_body": "{}",
+      "reason": "Empty default virtual platform hook; no runtime algorithm."
+    },
+    {
+      "name": "NotifyDeleted",
+      "overload": 0,
+      "signature": "void Editor::NotifyDeleted(Document *, void *) noexcept",
+      "normalized_body": "{}",
+      "reason": "Empty default DocWatcher destruction callback; no runtime algorithm."
+    },
+    {
+      "name": "NotifyStyleNeeded",
+      "overload": 0,
+      "signature": "void Editor::NotifyStyleNeeded(Document *, void *, Sci::Position endStyleNeeded)",
+      "normalized_body": "{NotifyStyleToNeeded(endStyleNeeded);}",
+      "reason": "DocWatcher signature adapter forwards directly to Rust-controlled NotifyStyleToNeeded."
+    },
+    {
+      "name": "NotifyModifyAttempt",
+      "overload": 1,
+      "signature": "void Editor::NotifyModifyAttempt(Document *, void *)",
+      "normalized_body": "{NotifyModifyAttempt();}",
+      "reason": "DocWatcher signature adapter forwards directly to Rust-controlled zero-argument notifier."
+    },
+    {
+      "name": "NotifySavePoint",
+      "overload": 1,
+      "signature": "void Editor::NotifySavePoint(Document *, void *, bool atSavePoint)",
+      "normalized_body": "{NotifySavePoint(atSavePoint);}",
+      "reason": "DocWatcher signature adapter forwards boolean payload directly to Rust-controlled notifier."
+    },
+    {
+      "name": "NotifyErrorOccurred",
+      "overload": 0,
+      "signature": "void Editor::NotifyErrorOccurred(Document *, void *, Status status)",
+      "normalized_body": "{errorStatus=status;}",
+      "reason": "Typed DocWatcher status payload store only, without a policy decision or data transform."
+    }
+  ]
+}

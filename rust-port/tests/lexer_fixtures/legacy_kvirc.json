@@ -1,0 +1,34 @@
+{
+  "source": "LexKVIrc.cxx",
+  "module": "kvirc_lexer",
+  "adapter": "kvirc_lexer.cxx",
+  "symbols": [
+    "lmKVIrc"
+  ],
+  "cases": [
+    {
+      "name": "kvirc",
+      "keywords": [
+        "alias if echo namespace::name module.call",
+        "function event"
+      ],
+      "property_variants": [
+        {
+          "fold": "0"
+        },
+        {
+          "fold": "1"
+        }
+      ],
+      "texts": [
+        "alias test {\n echo \"text $function(%variable)\"\n if ($condition) { echo value }\n}\n",
+        "#comment\ncall(#channel, #name) [arr]#length x #comment\r\n/*block {\n} */ echo 123abc +%variable\n",
+        "\"escaped \\\" quote \\$func \\%var\n$func %var\"\n",
+        "function event namespace::name module.call one a x",
+        "",
+        "/*unterminated",
+        "é 한 🐈\n"
+      ]
+    }
+  ]
+}

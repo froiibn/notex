@@ -1,0 +1,77 @@
+{
+  "source": "LexAsm.cxx",
+  "module": "asm_lexer",
+  "generator": "asm_lexer.rs",
+  "symbols": [
+    "lmAsm",
+    "lmAs"
+  ],
+  "cases": [
+    {
+      "name": "asm",
+      "keywords": [
+        "mov add jmp push pop ret",
+        "fadd fmul",
+        "eax ebx ecx rax",
+        "section segment ends proc endp comment db equ",
+        "byte word dword",
+        "movaps",
+        "segment proc",
+        "ends endp"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.asm.comment.multiline": "1",
+          "fold.asm.comment.explicit": "1"
+        },
+        {
+          "fold": "1",
+          "fold.asm.explicit.start": ";begin",
+          "fold.asm.explicit.end": ";end",
+          "fold.asm.explicit.anywhere": "1",
+          "lexer.as.comment.character": "!",
+          "lexer.asm.comment.delimiter": "~"
+        }
+      ],
+      "texts": [
+        "section .text\nmain proc\n mov eax, 0xff\n add eax, 1\n db \"text\", 'a', `back`\n ;{ fold\n jmp main ; comment\n ;} end\nmain endp\n",
+        ";begin\n! custom comment\nsegment code\nmov eax, 1 \\\n + 2\nends\n;end\n",
+        "comment ~\nblock comment\n~ remaining\nmov ebx, 2\n"
+      ]
+    },
+    {
+      "name": "as",
+      "keywords": [
+        "mov add jmp push pop ret",
+        "fadd fmul",
+        "eax ebx ecx rax",
+        "section segment ends proc endp comment db equ",
+        "byte word dword",
+        "movaps",
+        "segment proc",
+        "ends endp"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.asm.comment.multiline": "1",
+          "fold.asm.comment.explicit": "1"
+        },
+        {
+          "fold": "1",
+          "fold.asm.explicit.start": ";begin",
+          "fold.asm.explicit.end": ";end",
+          "fold.asm.explicit.anywhere": "1",
+          "lexer.as.comment.character": "!",
+          "lexer.asm.comment.delimiter": "~"
+        }
+      ],
+      "texts": [
+        "section .text\nmain proc\n mov eax, 0xff\n add eax, 1\n db \"text\", 'a', `back`\n ;{ fold\n jmp main ; comment\n ;} end\nmain endp\n",
+        ";begin\n! custom comment\nsegment code\nmov eax, 1 \\\n + 2\nends\n;end\n",
+        "comment ~\nblock comment\n~ remaining\nmov ebx, 2\n"
+      ]
+    }
+  ]
+}

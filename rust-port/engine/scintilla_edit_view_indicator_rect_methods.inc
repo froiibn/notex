@@ -1,0 +1,3 @@
+namespace{
+void DrawIndicator(int indicator,Sci::Position start,Sci::Position end,Surface *surface,const ViewStyle &view,const LineLayout *line,int x,PRectangle rectangle,Sci::Position second,int subline,Indicator::State state,int value,bool bidi,int minimum){NotexIndicatorRectRequest request;request.indicator=indicator;request.start=start;request.end=end;request.second=second;request.x=x;request.rect=rectangle;request.subline=subline;request.state=static_cast<int>(state);request.value=value;request.flags=bidi;request.minimum=minimum;IndicatorRectContext context{surface,&view,line,&request};if(!notex_edit_view_indicator_rect(&context,IndicatorRectCall,&request)&&context.error)std::rethrow_exception(context.error);}
+}

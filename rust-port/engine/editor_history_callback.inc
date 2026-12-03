@@ -1,0 +1,30 @@
+
+struct Context{Editor&editor;std::exception_ptr failure;}context{*this,{}};
+const auto callback=+[](void*opaque,unsigned int op,ptrdiff_t a,ptrdiff_t b,NotexNavigationRange*,ptrdiff_t*out)noexcept{auto&c=*static_cast<Context*>(opaque);auto&e=c.editor;try{switch(op){
+case 0:e.EnsureModelState();break;
+case 1:*out=static_cast<bool>(e.modelState);break;
+case 2:e.modelState->RememberSelectionForUndo(static_cast<int>(a),e.sel);break;
+case 3:e.needRedoRemembered=a!=0;break;
+case 4:*out=e.pdoc->AfterUndoSequenceStart();break;
+case 5:e.modelState->RememberSelectionOntoStack(static_cast<int>(a),e.topLine);break;
+case 6:*out=e.needRedoRemembered;break;
+case 7:*out=e.pdoc->UndoSequenceDepth();break;
+case 8:e.modelState->RememberSelectionForRedoOntoStack(e.pdoc->UndoCurrent(),e.sel,e.topLine);break;
+case 10:*out=e.pdoc->CanUndo();break;
+case 11:e.InvalidateCaret();break;
+case 12:e.pdoc->Undo();break;
+case 13:*out=e.pdoc->CanRedo();break;
+case 14:e.pdoc->Redo();break;
+case 15:*out=e.pdoc->IsReadOnly();break;
+case 16:*out=e.SelectionContainsProtected();break;
+case 17:e.sel.Clear();break;
+case 18:*out=e.pdoc->Length();break;
+case 19:e.SetSelection(a,b);break;
+case 20:e.Redraw();break;
+case 21:*out=e.pdoc->LinesTotal();break;
+case 22:*out=e.pdoc->LineStart(a);break;
+case 23:e.SetEmptySelection(a);break;
+case 24:e.ShowCaretAtCurrentPosition();break;
+case 25:e.EnsureCaretVisible();break;
+case 26:e.sel.TrimSelection(SelectionRange(a,b));break;
+default:return false;}return true;}catch(...){c.failure=std::current_exception();return false;}};

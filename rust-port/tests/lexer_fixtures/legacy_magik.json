@@ -1,0 +1,39 @@
+{
+  "source": "LexMagik.cxx",
+  "module": "magik_lexer",
+  "adapter": "magik_lexer.cxx",
+  "symbols": [
+    "lmMagikSF"
+  ],
+  "cases": [
+    {
+      "name": "magiksf",
+      "keywords": [
+        "local self global",
+        "pragma private",
+        "method proc block",
+        "if then else endif endmethod endproc endblock",
+        "space newline tab",
+        "method proc block if loop"
+      ],
+      "property_variants": [
+        {
+          "fold": "1",
+          "fold.compact": "0"
+        },
+        {
+          "fold": "1",
+          "fold.compact": "1"
+        }
+      ],
+      "texts": [
+        "_pragma(x)\n_method name\n_local x << :symbol :|symbol with spaces|\n_if x [1 + 2]\n_endif\n_endmethod\n",
+        "## hyper\n#comment\n@label @name_two %space %x \"multiline\nstring\"\n",
+        " :_sym::22 @bad2 %newline {([x])}\r\n_unknown é 한\r_tail",
+        "",
+        "\"unterminated",
+        "#tail"
+      ]
+    }
+  ]
+}
