@@ -1,5 +1,74 @@
 # Windows 릴리스 서명
 
+## GitHub CI 없이 로컬에서 자동 배포
+
+저장소 루트에서 PowerShell **7.2 이상**, Windows **x64 MSVC** 환경으로 실행한다.
+`scripts/deploy.ps1`은 준비 → Release Clippy → Release 전체 테스트(원본 비교 포함)
+→ 정규 Release 빌드 → Seizia 서명·패키징 → 격리 설치·실행·재설치·제거 검증
+→ GitHub 초안 업로드·SHA-256 대조 → 릴리스 공개를 한 번에 수행한다.
+GitHub Actions 실행이나 성공 여부를 배포 조건으로 사용하지 않는다.
+ARM64 구성은 유지하지만 이 로컬 명령은 x64만 빌드·배포한다.
+
+사전 조건:
+
+- `git`, `gh`, Azure CLI, x64 MSVC Rust/Clippy, Visual C++ 도구 및 Windows SDK,
+  기존 Artifact Signing Client Tools가 설치돼 있어야 한다. 자동 도구 설치는 하지 않는다.
+- 회사 계정의 `az login`과 `gh auth login`이 유효해야 한다. 인증이 만료되면 사용자가
+  다시 로그인한다. 비밀·토큰·인증서 파일이나 GitHub 서명 자격 증명을 만들지 않는다.
+- `Cargo.toml`의 숫자 버전을 올리고 릴리스 노트를 작성한 뒤 검토한 변경을 커밋·푸시한다.
+  HEAD와 GitHub 기본 브랜치가 일치해야 한다. 원본 트리는 Git에 포함하지 않는다.
+  원본 입력은 고정 ZIP 해시로 검증하며, 기존 UTF-8 파일과 레거시 렉서 비교 샘플은
+  CRLF/LF 차이만 허용한다. 파일을 덮어쓰지 않는다.
+- 정규 x64 산출물 경로를 유지하기 위해 Cargo 설정 파일의 `build.target` 및
+  외부 config include는 거부한다. 호출 셸의 환경 변수는 실행 후 복원한다.
+- 같은 `notex-v<버전>` 태그나 초안·공개 릴리스가 이미 있으면 시작 단계에서 거부한다.
+  **기존 0.1.14를 덮어쓰지 않는다.** 자동 버전 변경·커밋·소스 푸시는 하지 않는다.
+  기존 notex 릴리스보다 낮거나 같은 버전의 게시도 거부한다.
+
+```powershell
+# x64 Developer PowerShell에서 실행. 노트 파일은 실제 작성한 파일을 지정한다.
+./scripts/deploy.ps1 -NotesFile ./release-notes.md -Prerelease
+
+# 별도 MSVC 환경 스크립트를 사용하는 PC에서는 이 인자를 추가한다.
+./scripts/deploy.ps1 -NotesFile ./release-notes.md -Prerelease `
+  -MsvcEnvironmentScript '<로컬 x64 MSVC 환경 스크립트>'
+
+# 인증·도구·소스·목적지만 검사한다. 빌드·서명·업로드는 하지 않는다.
+./scripts/deploy.ps1 -CheckOnly
+
+# 공개하지 않고 빌드·검증·서명·설치파일 생성까지 실행한다.
+./scripts/deploy.ps1 -PackageOnly
+```
+
+`-Toolchain`은 설치된 `*-x86_64-pc-windows-msvc` 도구를 지정한다. 생략하면 설치된
+MSVC stable 도구를 우선한다. `-DlibPath`는 실제 확인한 서명 DLL 경로,
+`-UpstreamArchivePath`는 오프라인 원본 ZIP을 받는다. `-PreviousReleaseDirectory`에
+이전 Azure 서명 패키지 폴더를 주면 실제 버전 상승 설치도 검사한다. 생략 시 같은 버전의
+설치·재설치를 검사하므로 모든 구버전 업그레이드 조합을 검증한 것으로 해석하지 않는다.
+
+기본 목적지는 `froiibn/notex`이고 `-Repository owner/repo`로 바꿀 수 있다.
+기본 공개 유형은 정식 릴리스이므로 미리보기는 `-Prerelease`를 지정한다.
+명령 실행은 해당 저장소에 서명 파일을 공개 게시한다는 승인이다.
+기존 개별 서명·패키징 명령은 업로드하지 않는다.
+
+단계가 실패하면 다음 단계로 넘어가지 않는다. 특히 업로드 오류·파일 해시 불일치는
+공개 전 초안 상태로 남기며, 재시도 시 기존 초안을 자동 삭제하거나 덮어쓰지 않는다.
+초안을 직접 확인해 정리한 뒤 재실행한다. 공개 요청의 응답이 유실되면 실제 공개됐을
+수도 있으므로 먼저 GitHub 상태를 확인한다. Azure 403 재시도 정책은 기존대로 유지한다.
+
+기록·공개용 파일은 `rust-port/target/deploy/run-*/`의 `deploy.log`, `assets/`,
+성공 시 `result.json`에 남는다. 공개용 manifest는 개인 경로를 제거하고 소스 커밋과
+고정 원본 다운로드 정보를 포함한다. 동시 로컬 배포는 잠금 파일로 차단하며,
+명령이 끝나면 호출한 PowerShell의 환경 변수와 현재 경로를 복원한다.
+
+이 명령은 릴리스 게시 자동화다. 설치된 앱의 자동 업데이트 기능은 별도 작업이다.
+
+배포 스크립트 자체의 오프라인 실패·업로드 검증 테스트:
+
+```powershell
+./rust-port/tests/local_deploy.ps1
+```
+
 ## 현재 프로젝트: 로컬 Seizia Azure Artifact Signing
 
 회사 Azure 서명 프로필에 이 PC의 `az` 로그인으로 서명을 요청한다. 인증서 파일,

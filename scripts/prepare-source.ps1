@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string] $ArchivePath)
+param([string] $ArchivePath, [switch] $AllowGitLineEndings)
 
 $ErrorActionPreference = 'Stop'
 $project = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -47,7 +47,26 @@ try {
                 try { $expected = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
                 finally { $stream.Dispose() }
                 if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -cne $expected) {
-                    throw "An existing source differs from the pinned archive: $relative. No files were overwritten."
+                    $equivalent = $false
+                    if ($AllowGitLineEndings) {
+                        # Legacy lexer samples can contain invalid UTF-8 and NUL.
+                        # Accept only CRLF/LF differences, never overwrite either form.
+                        $stream = $entry.Open()
+                        $memory = [IO.MemoryStream]::new()
+                        try {
+                            $stream.CopyTo($memory)
+                            $encoding = if ($relative.StartsWith('lexilla/test/examples/', [StringComparison]::Ordinal)) {
+                                [Text.Encoding]::GetEncoding(28591) # One-to-one byte mapping, for reference samples only.
+                            } else { [Text.UTF8Encoding]::new($false, $true) }
+                            $original = $encoding.GetString($memory.ToArray())
+                            $local = $encoding.GetString([IO.File]::ReadAllBytes($destination))
+                            $equivalent = $original.Replace("`r`n", "`n") -ceq $local.Replace("`r`n", "`n")
+                        } catch [Text.DecoderFallbackException] { $equivalent = $false }
+                        finally { $memory.Dispose(); $stream.Dispose() }
+                    }
+                    if (!$equivalent) {
+                        throw "An existing source differs from the pinned archive: $relative. No files were overwritten."
+                    }
                 }
             }
         }

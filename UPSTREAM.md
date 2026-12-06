@@ -34,6 +34,13 @@ Both downloads are available without charge. The archive contains all four exter
 input directories and their original licenses; the notex source includes build and
 installation scripts. Cargo dependencies are pinned in `rust-port/Cargo.lock`.
 
+Local deployment uses `prepare-source.ps1 -AllowGitLineEndings` to accept verified
+UTF-8 inputs checked out with Windows CRLF instead of LF. Legacy reference samples
+under `lexilla/test/examples/` also permit this exact byte transformation, including
+non-UTF-8/NUL-bearing samples. No other content differences are accepted, and existing
+files are never rewritten. The default preparation command retains byte-exact
+verification of existing inputs.
+
 Source availability and the GPL redistribution conditions continue to apply to the
 binary distribution. Removing upstream commit history does not remove copyright,
 notice, licensing or corresponding-source obligations. See [LICENSE](LICENSE).

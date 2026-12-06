@@ -1,6 +1,6 @@
 [package]
 name = "notex"
-version = "0.1.14"
+version = "0.1.15"
 autotests = false
 edition = "2024"
 license-file = "../LICENSE"
