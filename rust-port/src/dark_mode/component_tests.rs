@@ -4,6 +4,82 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetGuiResources, 
 use windows_sys::Win32::UI::Shell::GetWindowSubclass;
 
 #[test]
+fn dialog_icons_use_the_app_resource_and_follow_dpi_without_leaking_handles() {
+    #[repr(C, align(4))]
+    struct Template { header: DLGTEMPLATE, menu: u16, class: u16, title: u16 }
+    unsafe extern "system" fn original(_: HWND, _: u32, _: WPARAM, _: LPARAM) -> LRESULT { 0 }
+    fn dimensions(icon: HICON) -> (i32, i32) {
+        assert!(!icon.is_null(), "Dialog must have an explicit app icon");
+        unsafe {
+            let mut info = ICONINFO::default();
+            assert_ne!(GetIconInfo(icon, &mut info), 0, "Borrowed icon must still be alive");
+            let mut bitmap = BITMAP::default();
+            let read = GetObjectW(info.hbmColor, size_of::<BITMAP>() as i32, (&raw mut bitmap).cast());
+            if !info.hbmColor.is_null() { DeleteObject(info.hbmColor); }
+            if !info.hbmMask.is_null() { DeleteObject(info.hbmMask); }
+            assert_ne!(read, 0);
+            (bitmap.bmWidth, bitmap.bmHeight)
+        }
+    }
+    unsafe {
+        let init = INITCOMMONCONTROLSEX { dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32, dwICC: ICC_STANDARD_CLASSES };
+        InitCommonControlsEx(&init);
+        let instance = GetModuleHandleW(null());
+        let create = |style, extended, owner, module| {
+            let template = Template { header: DLGTEMPLATE { style, dwExtendedStyle: extended,
+                cx: 160, cy: 90, ..Default::default() }, menu: 0, class: 0, title: 0 };
+            let window = CreateDialogIndirectParamW(module, &template.header, owner, Some(original), 0);
+            assert!(!window.is_null());
+            window
+        };
+        let style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
+        let first = create(style, 0, null_mut(), instance);
+        style_dialog(first);
+        let small = SendMessageW(first, WM_GETICON, ICON_SMALL as usize, 0) as HICON;
+        let large = SendMessageW(first, WM_GETICON, ICON_BIG as usize, 0) as HICON;
+        let dpi = crate::dpi::window_dpi(first);
+        assert_eq!(small, crate::svg_icons::brand_handle(crate::dpi::scale(16, dpi)));
+        assert_eq!(dimensions(small), (crate::dpi::scale(16, dpi), crate::dpi::scale(16, dpi)));
+        assert_eq!(dimensions(large), (crate::dpi::scale(32, dpi), crate::dpi::scale(32, dpi)));
+        let users = GetGuiResources(GetCurrentProcess(), windows_sys::Win32::System::Threading::GR_USEROBJECTS);
+        for _ in 0..32 { style_dialog(first); assert_eq!(SendMessageW(first, WM_GETICON, ICON_SMALL as usize, 0), small as isize); }
+        assert!(GetGuiResources(GetCurrentProcess(), windows_sys::Win32::System::Threading::GR_USEROBJECTS) <= users + 1);
+
+        let second = create(style | DS_MODALFRAME as u32, WS_EX_LAYOUTRTL, first, instance);
+        style_dialog(second);
+        assert_eq!(SendMessageW(second, WM_GETICON, ICON_SMALL as usize, 0), small as isize);
+        DestroyWindow(first);
+        // Windows destroys owned dialogs with their owner. Cached icons must
+        // nevertheless remain usable by a newly created dialog.
+        let next = create(style, 0, null_mut(), instance);
+        style_dialog(next);
+        assert_eq!(SendMessageW(next, WM_GETICON, ICON_SMALL as usize, 0), small as isize);
+        assert_eq!(dimensions(small).0, crate::dpi::scale(16, dpi));
+        let suggested = RECT { left: 0, top: 0, right: 400, bottom: 240 };
+        SendMessageW(next, WM_DPICHANGED, 192 | (192 << 16), (&raw const suggested) as isize);
+        assert_eq!(dimensions(SendMessageW(next, WM_GETICON, ICON_SMALL as usize, 0) as HICON), (32, 32));
+        assert_eq!(dimensions(SendMessageW(next, WM_GETICON, ICON_BIG as usize, 0) as HICON), (64, 64));
+        SendMessageW(next, WM_DPICHANGED, 96 | (96 << 16), (&raw const suggested) as isize);
+        assert_eq!(dimensions(SendMessageW(next, WM_GETICON, ICON_SMALL as usize, 0) as HICON), (16, 16));
+
+        for child_style in [WS_CHILD | DS_CONTROL as u32, WS_POPUP | WS_BORDER] {
+            let child = create(child_style, 0, next, instance);
+            let before = SendMessageW(child, WM_GETICON, ICON_SMALL as usize, 0);
+            style_dialog(child);
+            assert_eq!(SendMessageW(child, WM_GETICON, ICON_SMALL as usize, 0), before);
+            DestroyWindow(child);
+        }
+        let foreign = create(style, 0, next, GetModuleHandleW(w!("user32.dll")));
+        let custom = LoadIconW(null_mut(), IDI_WARNING);
+        SendMessageW(foreign, WM_SETICON, ICON_SMALL as usize, custom as isize);
+        style_dialog(foreign);
+        assert_eq!(SendMessageW(foreign, WM_GETICON, ICON_SMALL as usize, 0), custom as isize);
+        DestroyWindow(foreign);
+        DestroyWindow(next);
+    }
+}
+
+#[test]
 fn system_dialog_colors_do_not_override_the_skin_without_opt_in() {
     #[repr(C,align(4))]
     struct Template { header:DLGTEMPLATE,menu:u16,class:u16,title:u16 }

@@ -10,6 +10,14 @@ the source with premultiplied-alpha Lanczos filtering. Aspect ratio and alpha
 are preserved; no background or border is added. Fine binding and paint texture
 naturally become less visible at 16 and 24 px; there is no alternate small design.
 
+The generator now trims unused source-canvas padding before downsampling. It
+finds content with alpha greater than 1 (ignoring almost invisible export specks)
+and keeps a 1% guard around that content. For the approved 1254×1254 PNG, the
+viewport is `(160, 85, 876, 1080)`, making the notebook about 16% larger at the same
+icon resolution. The PNG's pixels, notebook artwork, binding and green X remain
+unchanged. The SVG `brand` viewBox is regenerated with this same viewport and
+still references the original PNG; other SVG symbols remain unchanged.
+
 `build.rs` copies this ICO into `OUT_DIR/notex.ico`; `notex.rc` embeds it as
 resource 101. No image conversion dependency is needed for a normal Cargo build.
 Window, task-switcher and tray icons use that resource, with native handles

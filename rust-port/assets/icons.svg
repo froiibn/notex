@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <style>polyline{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}polygon{fill:currentColor}</style>
-  <symbol id="brand" viewBox="0 0 24 24">
-    <image href="notex-icon-graffiti.png" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>
+  <symbol id="brand" viewBox="160 85 876 1080">
+    <image href="notex-icon-graffiti.png" width="1254" height="1254" preserveAspectRatio="xMidYMid meet"/>
   </symbol>
   <symbol id="new" viewBox="0 0 24 24">
     <polyline points="13,21 5,21 5,3 14,3 19,8 19,11"/>

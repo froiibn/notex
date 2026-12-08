@@ -542,6 +542,7 @@ pub fn style_dialog(window: HWND) {
 pub fn style_surface(window: HWND) {
     if window.is_null() { return; }
     if unsafe { SetWindowSubclass(window, Some(dialog_proc), DIALOG_SUBCLASS, 0) } != 0 {
+        crate::svg_icons::set_dialog_brand(window, None);
         let style = unsafe { GetWindowLongW(window, GWL_STYLE) } as u32;
         if style & WS_CAPTION == WS_BORDER {
             unsafe { SetWindowSubclass(window, Some(control_frame_proc), DIALOG_SUBCLASS, 0) };
@@ -705,6 +706,12 @@ unsafe extern "system" fn dialog_proc(
     subclass: usize,
     _: usize,
 ) -> LRESULT {
+    if matches!(message, WM_DPICHANGED | WM_DPICHANGED_AFTERPARENT) {
+        let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
+        let dpi = (message == WM_DPICHANGED).then_some((wparam & 0xffff) as u32);
+        crate::svg_icons::set_dialog_brand(window, dpi);
+        return result;
+    }
     if message == WM_NCDESTROY {
         unsafe { RemovePropW(window,CONTENT_COLORS); }
         unsafe { RemoveWindowSubclass(window, Some(dialog_proc), subclass) };

@@ -175,6 +175,25 @@ pub fn brand_handle(size: i32) -> HICON {
 
 pub fn set_window_brand(window: HWND) {
     let dpi = crate::dpi::window_dpi(window);
+    set_brand_at_dpi(window, dpi);
+}
+
+/// Shared app dialogs do not inherit the owner's window icons. Keep child
+/// pages, captionless popups and foreign/system/plugin dialog artwork intact.
+pub fn set_dialog_brand(window: HWND, dpi: Option<u32>) {
+    if window.is_null() { return; }
+    let style = unsafe { GetWindowLongW(window, GWL_STYLE) } as u32;
+    if style & WS_CHILD != 0 || style & WS_CAPTION != WS_CAPTION || style & WS_SYSMENU == 0
+        || unsafe { GetWindowLongPtrW(window, GWLP_HINSTANCE) }
+            != unsafe { GetModuleHandleW(null()) } as isize
+    {
+        return;
+    }
+    set_brand_at_dpi(window, dpi.unwrap_or_else(|| crate::dpi::window_dpi(window)));
+}
+
+fn set_brand_at_dpi(window: HWND, dpi: u32) {
+    let dpi = dpi.clamp(48, 960);
     for (kind, size) in [(ICON_BIG, 32), (ICON_SMALL, 16)] {
         let handle = brand_handle(crate::dpi::scale(size, dpi));
         if !handle.is_null() {
