@@ -2,6 +2,10 @@
 //! Ported from lexilla/lexers/LexProps.cxx, Copyright 1998-2001 by Neil Hodgson.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+};
 use std::{ffi::c_void, ptr::null_mut};
 
 const CHUNK: usize = 4096;
@@ -23,23 +27,80 @@ enum Style {
     Key = 5,
 }
 
-// An external ILexer caller can supply an IDocument whose C++ methods throw.
-// Preserve Lexilla's exception behavior across the synchronous Rust callbacks.
-unsafe extern "C-unwind" {
-    fn notex_props_read(
-        styler: *mut c_void,
-        start: usize,
-        count: usize,
-        text: *mut u8,
-        styles: *mut u8,
-    );
-    fn notex_props_colour_to(styler: *mut c_void, end: usize, style: i32);
-    fn notex_props_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_props_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_props_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `styler` is an
+// `Accessor`.
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
 }
 
-// The C++ callbacks keep this Accessor alive and validate the requested range.
+unsafe fn notex_props_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8, styles: *mut u8) {
+    let styler = unsafe { accessor(styler) };
+    let end = start.wrapping_add(count);
+    let has_next = end < styler.length() as usize;
+    unsafe {
+        styler.multi_byte_access().get_char_range(
+            text,
+            start as isize,
+            count.wrapping_add(usize::from(has_next)) as isize,
+        )
+    };
+    if !has_next {
+        unsafe { *text.add(count) = 0 };
+    }
+    if !styles.is_null() {
+        for i in 0..count {
+            unsafe { *styles.add(i) = styler.style_index_at(start.wrapping_add(i) as isize) as u8 };
+        }
+    }
+}
+
+unsafe fn notex_props_colour_to(styler: *mut c_void, end: usize, style: i32) {
+    let styler = unsafe { accessor(styler) };
+    if end > styler.get_start_segment() {
+        styler.colour_to(end - 1, style);
+    }
+}
+
+unsafe fn notex_props_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_props_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.level_at(line)
+}
+
+unsafe fn notex_props_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+fn lex_props(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        styler.start_at(start);
+        styler.start_segment(start);
+        let allow_spaces = styler.get_property_int(b"lexer.props.allow.initial.spaces", 1);
+        let styler: *mut Accessor = styler;
+        unsafe { notex_props_lex(styler.cast(), start, start + length as usize, allow_spaces) };
+    }
+}
+
+fn fold_props(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let compact = styler.get_property_int(b"fold.compact", 1);
+        let styler: *mut Accessor = styler;
+        unsafe { notex_props_fold(styler.cast(), start, start + length as usize, compact) };
+    }
+}
+
+// Keeps the original catalogue name, numeric ID, and LexerSimple metadata.
+pub static MODULE: LexerModule = LexerModule {
+    language: 9, // SCLEX_PROPERTIES
+    name: c"props",
+    create: Create::Functions { lexer: lex_props, folder: Some(fold_props), classes: &[] },
+    word_list_descriptions: Some(&[]),
+};
+
+// The lexer entry points keep this Accessor alive and validate the requested range.
 struct Document(*mut c_void);
 
 impl Document {
@@ -119,8 +180,7 @@ const fn line_end(byte: u8, next: u8) -> bool {
     byte == b'\n' || (byte == b'\r' && next != b'\n')
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_props_lex(
+unsafe fn notex_props_lex(
     styler: *mut c_void,
     start: usize,
     end: usize,
@@ -146,8 +206,7 @@ unsafe extern "C-unwind" fn notex_props_lex(
     document.colour_to(end, line.style());
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_props_fold(
+unsafe fn notex_props_fold(
     styler: *mut c_void,
     start: usize,
     end: usize,

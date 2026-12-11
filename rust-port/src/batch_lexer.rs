@@ -1,7 +1,14 @@
 // Port of the Batch lexer from Lexilla (LexBatch.cxx).
 // Copyright 1998-2001 by Neil Hodgson. See ../../lexilla/License.txt.
 
-use std::ffi::{c_int, c_uint, c_void};
+use crate::lexlib::{
+    accessor::Accessor,
+    document::IDocument,
+    lexer::{Lexer as LexerTrait, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    word_list::WordList,
+};
+use std::ffi::{c_char, c_int, c_uint, c_void};
 
 const DEFAULT: c_int = 0;
 const COMMENT: c_int = 1;
@@ -14,21 +21,121 @@ const OPERATOR: c_int = 7;
 const AFTER_LABEL: c_int = 8;
 const READ_SIZE: usize = 4096;
 
-unsafe extern "C-unwind" {
-    fn notex_batch_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8);
-    fn notex_batch_byte(styler: *mut c_void, position: usize) -> u8;
-    fn notex_batch_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_batch_line_start(styler: *mut c_void, line: isize) -> usize;
-    fn notex_batch_start(styler: *mut c_void, position: usize);
-    fn notex_batch_colour_to(styler: *mut c_void, end: usize, style: c_int);
-    fn notex_batch_in_words(
-        words: *const c_void,
-        slot: c_uint,
-        word: *const u8,
-        length: usize,
-    ) -> bool;
-    fn notex_batch_has_external(words: *const c_void) -> bool;
+// The native adapter's callbacks over the Rust lexer runtime; `styler` is an
+// `Accessor` used as a `LexAccessor` and `words` the lexer's two word lists.
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
 }
+
+unsafe fn notex_batch_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8) {
+    let styler = unsafe { accessor(styler) };
+    let has_next = start.wrapping_add(count) < styler.length() as usize;
+    unsafe {
+        styler.multi_byte_access().get_char_range(
+            text,
+            start as isize,
+            count.wrapping_add(usize::from(has_next)) as isize,
+        )
+    };
+    if !has_next {
+        unsafe { *text.add(count) = 0 };
+    }
+}
+
+unsafe fn notex_batch_byte(styler: *mut c_void, position: usize) -> u8 {
+    unsafe { accessor(styler) }.safe_get_char_at(position as isize, b' ')
+}
+
+unsafe fn notex_batch_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_batch_line_start(styler: *mut c_void, line: isize) -> usize {
+    unsafe { accessor(styler) }.line_start(line) as usize
+}
+
+unsafe fn notex_batch_start(styler: *mut c_void, position: usize) {
+    let styler = unsafe { accessor(styler) };
+    styler.start_at(position);
+    styler.start_segment(position);
+}
+
+unsafe fn notex_batch_colour_to(styler: *mut c_void, end: usize, style: c_int) {
+    let styler = unsafe { accessor(styler) };
+    if end > styler.get_start_segment() {
+        styler.colour_to(end - 1, style);
+    }
+}
+
+unsafe fn notex_batch_in_words(words: *const c_void, slot: c_uint, word: *const u8, length: usize) -> bool {
+    let word = unsafe { std::slice::from_raw_parts(word, length) };
+    unsafe { &*words.cast::<WordList>().add(slot as usize) }.in_list(word)
+}
+
+unsafe fn notex_batch_has_external(words: *const c_void) -> bool {
+    !unsafe { &*words.cast::<WordList>().add(1) }.is_empty()
+}
+
+const LEXICAL_CLASSES: &[LexicalClass] = &[
+    LexicalClass { value: 0, name: c"SCE_BAT_DEFAULT", tags: c"default", description: c"White space" },
+    LexicalClass { value: 1, name: c"SCE_BAT_COMMENT", tags: c"comment", description: c"Line comment" },
+    LexicalClass { value: 2, name: c"SCE_BAT_WORD", tags: c"keyword", description: c"Keyword" },
+    LexicalClass { value: 3, name: c"SCE_BAT_LABEL", tags: c"label", description: c"Label" },
+    LexicalClass { value: 4, name: c"SCE_BAT_HIDE", tags: c"preprocessor", description: c"Hide line @" },
+    LexicalClass { value: 5, name: c"SCE_BAT_COMMAND", tags: c"identifier", description: c"Command" },
+    LexicalClass { value: 6, name: c"SCE_BAT_IDENTIFIER", tags: c"identifier", description: c"Identifier" },
+    LexicalClass { value: 7, name: c"SCE_BAT_OPERATOR", tags: c"operator", description: c"Operator" },
+    LexicalClass { value: 8, name: c"SCE_BAT_AFTER_LABEL", tags: c"comment", description: c"After label" },
+];
+
+/// The native `BatchLexer`: a `DefaultLexer` with two word lists.
+#[derive(Default)]
+struct BatchLexer {
+    words: [WordList; 2],
+}
+
+impl LexerTrait for BatchLexer {
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        c"Internal Commands\nExternal Commands".as_ptr()
+    }
+    fn word_list_set(&mut self, slot: i32, value: &[u8]) -> isize {
+        let changed = usize::try_from(slot)
+            .ok()
+            .and_then(|slot| self.words.get_mut(slot))
+            .is_some_and(|words| words.set(value, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: isize, _: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let size = styler.length() as usize;
+        if start <= size && length >= 0 && length as usize <= size - start {
+            let words: *const WordList = self.words.as_ptr();
+            unsafe { notex_batch_lex((&raw mut styler).cast(), words.cast(), start, start + length as usize) };
+            styler.flush();
+        }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"batch".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        12 // SCLEX_BATCH
+    }
+}
+
+unsafe extern "C" fn create_batch_lexer() -> *mut c_void {
+    into_raw(Box::new(BatchLexer::default()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 12, // SCLEX_BATCH
+    name: c"batch",
+    create: Create::Factory(create_batch_lexer),
+    word_list_descriptions: Some(&[c"Internal Commands", c"External Commands"]),
+};
 
 struct Lexer {
     styler: *mut c_void,
@@ -389,8 +496,7 @@ fn continuation(line: &[u8]) -> bool {
 /// # Safety
 /// The pointers must address the live Lexilla accessor and its two word lists.
 /// The range must be within that accessor's document.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_batch_lex(
+unsafe fn notex_batch_lex(
     styler: *mut c_void,
     words: *const c_void,
     start: usize,

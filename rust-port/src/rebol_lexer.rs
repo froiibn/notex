@@ -1,6 +1,12 @@
 //! REBOL styling based on the vendored Lexilla lexer.
 //! Copyright 2005 Pascal Hurni. See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -39,19 +45,127 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_rebol_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_rebol_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_rebol_relative(context: *mut c_void, offset: isize) -> u8;
-    fn notex_rebol_token(context: *mut c_void, buffer: *mut u8, length: usize);
-    fn notex_rebol_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_rebol_set_state(context: *mut c_void, accessor: *mut c_void, state: i32);
-    fn notex_rebol_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_rebol_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_rebol_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_rebol_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_rebol_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` an `Accessor` and `words` the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_rebol_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_rebol_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_rebol_token(context: *mut c_void, buffer: *mut u8, length: usize) {
+    unsafe { (*context.cast::<StyleContext>()).get_current_lowered_into(buffer, length) };
+}
+
+unsafe fn notex_rebol_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { std::ffi::CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+unsafe fn notex_rebol_relative(context: *mut c_void, offset: isize) -> u8 {
+    unsafe { &mut *context.cast::<StyleContext>() }.get_relative(offset) as u8
+}
+
+unsafe fn notex_rebol_set_state(context: *mut c_void, accessor: *mut c_void, state: i32) {
+    let position = unsafe { &*context.cast::<StyleContext>() }.current_pos;
+    let accessor = unsafe { styler(accessor) };
+    let line = accessor.get_line(position as isize);
+    accessor.set_line_state(line, state);
+}
+
+unsafe fn notex_rebol_style(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a char.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_rebol_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_rebol_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_rebol_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_rebol_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+fn lex_rebol(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let nesting = if initial == BRACED || initial == COMMENT_BLOCK {
+        let line = accessor.get_line(start as isize);
+        accessor.get_line_state(line - 1)
+    } else {
+        0
+    };
+    let style = if initial == COMMENT_LINE { DEFAULT } else { initial };
+    let styler: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+    let mut cursor = snapshot(&context);
+    unsafe {
+        notex_rebol_lex(
+            (&raw mut context).cast(),
+            styler.cast(),
+            &mut cursor,
+            words_pointer(words),
+            initial,
+            nesting,
+            start == 0,
+        )
+    };
+    context.complete();
+}
+
+fn fold_rebol(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_rebol_fold(accessor.cast(), first, first + length) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 71, // SCLEX_REBOL
+    name: c"rebol",
+    create: Create::Functions { lexer: lex_rebol, folder: Some(fold_rebol), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};
 
 fn space(byte: u8) -> bool {
     matches!(byte, b'\t'..=b'\r' | b' ')
@@ -283,8 +397,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_rebol_lex(
+unsafe fn notex_rebol_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: &mut Cursor,
@@ -310,8 +423,7 @@ unsafe extern "C-unwind" fn notex_rebol_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_rebol_fold(accessor: *mut c_void, start: isize, end: isize) {
+unsafe fn notex_rebol_fold(accessor: *mut c_void, start: isize, end: isize) {
     let byte = |position| unsafe { notex_rebol_byte(accessor, position) };
     let level = |line| unsafe { notex_rebol_level(accessor, line) };
     let mut line = unsafe { notex_rebol_line(accessor, start) };

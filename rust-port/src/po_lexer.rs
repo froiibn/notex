@@ -1,7 +1,12 @@
 //! Gettext PO styling and folding from the vendored Lexilla implementation.
 //! Original lexer Copyright 2012 by Colomban Wendling. See lexilla/License.txt.
 
-use std::ffi::{c_char, c_void};
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+    style_context::StyleContext,
+};
+use std::ffi::{CStr, c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -36,17 +41,107 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_po_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_po_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_po_match(context: *mut c_void, text: *const c_char) -> bool;
-    fn notex_po_char_at(styler: *mut c_void, position: usize) -> i32;
-    fn notex_po_line_at(styler: *mut c_void, position: usize) -> isize;
-    fn notex_po_line_state(styler: *mut c_void, line: isize) -> i32;
-    fn notex_po_update_line_state(styler: *mut c_void, position: usize, state: i32);
-    fn notex_po_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_po_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext` and `styler` an `Accessor`.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos,
+        state: context.state,
+        current: context.ch,
+        next: context.ch_next,
+        at_line_start: context.at_line_start,
+        at_line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
+}
+
+unsafe fn notex_po_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_po_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_po_match(context: *mut c_void, text: *const c_char) -> bool {
+    let text = unsafe { CStr::from_ptr(text) }.to_bytes();
+    unsafe { &mut *context.cast::<StyleContext>() }.match_str(text)
+}
+
+unsafe fn notex_po_char_at(styler: *mut c_void, position: usize) -> i32 {
+    // `SafeGetCharAt` returns a char.
+    i32::from(unsafe { accessor(styler) }.safe_get_char_at(position as isize, b' ') as i8)
+}
+
+unsafe fn notex_po_line_at(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_po_line_state(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.get_line_state(line)
+}
+
+unsafe fn notex_po_update_line_state(styler: *mut c_void, position: usize, state: i32) {
+    let styler = unsafe { accessor(styler) };
+    let line = styler.get_line(position as isize);
+    styler.set_line_state(line, state);
+}
+
+unsafe fn notex_po_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.level_at(line)
+}
+
+unsafe fn notex_po_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+fn lex_po(start: usize, length: isize, style: i32, _: Keywords, styler: &mut Accessor) {
+    if !valid_range(start, length, styler.length()) {
+        return;
+    }
+    let raw: *mut Accessor = styler;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, raw) };
+    let mut cursor = snapshot(&context);
+    let styler = unsafe { &*raw };
+    let line = styler.get_line(start as isize);
+    let initial_line_state = if line > 0 { styler.get_line_state(line - 1) } else { DEFAULT };
+    unsafe { notex_po_lex((&raw mut context).cast(), raw.cast(), &mut cursor, initial_line_state) };
+    context.complete();
+}
+
+fn fold_po(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    let size = styler.length() as usize;
+    if styler.get_property_int(b"fold", 0) == 0 || !valid_range(start, length, size as isize) {
+        return;
+    }
+    let compact = styler.get_property_int(b"fold.compact", 0) != 0;
+    let comments = styler.get_property_int(b"fold.comment", 0) != 0;
+    let styler: *mut Accessor = styler;
+    unsafe { notex_po_fold(styler.cast(), start, length as usize, size, compact, comments) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 90, // SCLEX_PO
+    name: c"po",
+    create: Create::Functions { lexer: lex_po, folder: Some(fold_po), classes: &[] },
+    word_list_descriptions: Some(&[]),
+};
 
 fn space(character: i32) -> bool {
     matches!(character, 9..=13 | 32)
@@ -152,8 +247,7 @@ impl Styling<'_> {
 
 /// # Safety
 /// The cursor and native objects remain live throughout the styling pass.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_po_lex(
+unsafe fn notex_po_lex(
     context: *mut c_void,
     styler: *mut c_void,
     cursor: *mut Cursor,
@@ -181,8 +275,7 @@ unsafe extern "C-unwind" fn notex_po_lex(
 
 /// # Safety
 /// The accessor is live, and the requested range is within its document.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_po_fold(
+unsafe fn notex_po_fold(
     styler: *mut c_void,
     start: usize,
     length: usize,

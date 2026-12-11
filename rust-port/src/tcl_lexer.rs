@@ -1,7 +1,13 @@
 //! Tcl/Tk styling based on the vendored Lexilla lexer.
 //! Copyright 1998–2001 Andre Arpin. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -39,18 +45,128 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_tcl_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_tcl_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_tcl_token(context: *mut c_void, buffer: *mut u8, length: usize);
-    fn notex_tcl_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_tcl_relative(context: *mut c_void, offset: isize) -> u8;
-    fn notex_tcl_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_tcl_line_state(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_tcl_set_line_state(accessor: *mut c_void, line: isize, state: i32);
-    fn notex_tcl_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_tcl_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` an `Accessor` and `words` the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos as isize,
+        current: context.ch,
+        previous: context.ch_prev,
+        next: context.ch_next,
+        state: context.state,
+        line_start: context.at_line_start,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_tcl_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_tcl_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_tcl_token(context: *mut c_void, buffer: *mut u8, length: usize) {
+    unsafe { (*context.cast::<StyleContext>()).get_current_into(buffer, length) };
+}
+
+unsafe fn notex_tcl_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+unsafe fn notex_tcl_relative(context: *mut c_void, offset: isize) -> u8 {
+    unsafe { &mut *context.cast::<StyleContext>() }.get_relative(offset) as u8
+}
+
+unsafe fn notex_tcl_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_tcl_line_state(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.get_line_state(line)
+}
+
+unsafe fn notex_tcl_set_line_state(accessor: *mut c_void, line: isize, state: i32) {
+    unsafe { styler(accessor) }.set_line_state(line, state);
+}
+
+unsafe fn notex_tcl_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_tcl_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+fn lex_tcl(start: usize, length: isize, _: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let mut line = accessor.get_line(start as isize);
+    if line > 0 {
+        line -= 1;
+    }
+    let position = accessor.line_start(line);
+    let end = start as isize + length;
+    if position < 0 || position > end {
+        return;
+    }
+    let styler: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(position as usize, (end - position) as usize, 0, styler) }; // SCE_TCL_DEFAULT
+    let mut cursor = snapshot(&context);
+    let accessor = unsafe { &*styler };
+    let fold_comment = accessor.get_property_int(b"fold.comment", 0) != 0;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    unsafe {
+        notex_tcl_lex(
+            (&raw mut context).cast(),
+            styler.cast(),
+            &mut cursor,
+            words_pointer(words),
+            line,
+            fold_comment,
+            compact,
+        )
+    };
+    context.complete();
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 25, // SCLEX_TCL
+    name: c"tcl",
+    create: Create::Functions { lexer: lex_tcl, folder: None, classes: &[] },
+    word_list_descriptions: Some(&[
+        c"TCL Keywords",
+        c"TK Keywords",
+        c"iTCL Keywords",
+        c"tkCommands",
+        c"expand",
+        c"user1",
+        c"user2",
+        c"user3",
+        c"user4",
+    ]),
+};
 
 fn ascii(value: i32) -> u8 {
     u8::try_from(value).unwrap_or_default()
@@ -392,8 +508,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_tcl_lex(
+unsafe fn notex_tcl_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: &mut Cursor,

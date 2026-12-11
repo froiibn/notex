@@ -45,14 +45,12 @@ struct VisualProlog{
 #ifdef NOTEX_GETTER_PORT
 #include "notex_lexer_getter_visualprolog_class.inc"
 #include "notex_lexer_getter_pb_range.inc"
-#include "notex_lexer_getter_po_range.inc"
 #include "notex_lexer_getter_python_range.inc"
 #include "notex_lexer_getter_python_comment.inc"
 #include "notex_lexer_getter_vb_comment.inc"
 #else
 #include "notex_reference_lexer_getter_visualprolog_class.inc"
 #include "notex_reference_lexer_getter_pb_range.inc"
-#include "notex_reference_lexer_getter_po_range.inc"
 #include "notex_reference_lexer_getter_python_range.inc"
 #include "notex_reference_lexer_getter_python_comment.inc"
 #include "notex_reference_lexer_getter_vb_comment.inc"

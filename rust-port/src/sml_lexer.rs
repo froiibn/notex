@@ -2,7 +2,13 @@
 //! Copyright 2009 James Moffatt and Yuzhou Xin, 2005 Robert Roessler.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const IDENTIFIER: i32 = 1;
@@ -27,14 +33,115 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_sml_advance(context: *mut c_void, cursor: *mut Cursor, current: i32);
-    fn notex_sml_style(context: *mut c_void, state: i32);
-    fn notex_sml_paint(context: *mut c_void, accessor: *mut c_void, end: isize, next: i32);
-    fn notex_sml_relative(context: *mut c_void, offset: isize) -> u8;
-    fn notex_sml_word(words: *const c_void, token: *const u8) -> i32;
-    fn notex_caml_white_end(accessor: *mut c_void, end: isize) -> i32;
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` an `Accessor` and `words` the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos as isize,
+        current: context.ch,
+        previous: context.ch_prev,
+        next: context.ch_next,
+        state: context.state,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+unsafe fn notex_sml_advance(context: *mut c_void, cursor: *mut Cursor, current: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    context.ch = current;
+    context.forward();
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_sml_style(context: *mut c_void, state: i32) {
+    unsafe { &mut *context.cast::<StyleContext>() }.change_state(state);
+}
+
+unsafe fn notex_sml_paint(context: *mut c_void, accessor: *mut c_void, end: isize, next: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    let accessor = unsafe { &mut *accessor.cast::<Accessor>() };
+    let end = if end >= accessor.length() { accessor.length() - 1 } else { end };
+    accessor.colour_to(end as usize, context.state);
+    context.change_state(next);
+}
+
+unsafe fn notex_sml_relative(context: *mut c_void, offset: isize) -> u8 {
+    unsafe { &mut *context.cast::<StyleContext>() }.get_relative(offset) as u8
+}
+
+unsafe fn notex_sml_word(words: *const c_void, token: *const u8) -> i32 {
+    let word = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    let words = words.cast::<*const WordList>();
+    for index in 0..3 {
+        if unsafe { &**words.add(index) }.in_list_cstr(word) {
+            return KEYWORD + index as i32;
+        }
+    }
+    IDENTIFIER
+}
+
+unsafe fn notex_caml_white_end(accessor: *mut c_void, end: isize) -> i32 {
+    let accessor = unsafe { &mut *accessor.cast::<Accessor>() };
+    let paint_end = if end < accessor.length() { end } else { accessor.length() - 1 };
+    accessor.colour_to(paint_end as usize, WHITE);
+    accessor.flush();
+    let mut position = paint_end - 2;
+    while position >= 0 {
+        // `StyleAt` returns a char.
+        let style = i32::from(accessor.style_at(position) as i8);
+        if style != WHITE {
+            return style;
+        }
+        position -= 1;
+    }
+    STRING
+}
+
+fn lex_sml(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let styler: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+    let mut cursor = snapshot(&context);
+    let magic = unsafe { &*styler }.get_property_int(b"lexer.caml.magic", 0) != 0;
+    unsafe { notex_sml_lex((&raw mut context).cast(), styler.cast(), &mut cursor, words_pointer(words), magic) };
+    context.complete();
+}
+
+fn lex_caml(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let styler: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+    let mut cursor = snapshot(&context);
+    let magic = unsafe { &*styler }.get_property_int(b"lexer.caml.magic", 0) != 0;
+    let sml = words[0].in_list_cstr(b"andalso");
+    unsafe {
+        notex_caml_lex((&raw mut context).cast(), styler.cast(), &mut cursor, words_pointer(words), magic, sml)
+    };
+    context.complete();
+}
+
+fn fold(_: usize, _: isize, _: i32, _: Keywords, _: &mut Accessor) {}
+
+const DESCRIPTIONS: &[&CStr] = &[c"Keywords", c"Keywords2", c"Keywords3"];
+
+pub static SML_MODULE: LexerModule = LexerModule {
+    language: 97, // SCLEX_SML
+    name: c"SML",
+    create: Create::Functions { lexer: lex_sml, folder: Some(fold), classes: &[] },
+    word_list_descriptions: Some(DESCRIPTIONS),
+};
+
+pub static CAML_MODULE: LexerModule = LexerModule {
+    language: 65, // SCLEX_CAML
+    name: c"caml",
+    create: Create::Functions { lexer: lex_caml, folder: Some(fold), classes: &[] },
+    word_list_descriptions: Some(DESCRIPTIONS),
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Dialect {
@@ -107,8 +214,7 @@ fn advance_comment(context: *mut c_void, cursor: &mut Cursor, sml: bool) {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_sml_lex(
+unsafe fn notex_sml_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: &mut Cursor,
@@ -118,8 +224,7 @@ unsafe extern "C-unwind" fn notex_sml_lex(
     unsafe { lex(context, accessor, cursor, words, magic, Dialect::Sml) };
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_caml_lex(
+unsafe fn notex_caml_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: &mut Cursor,

@@ -1,7 +1,12 @@
 //! OPAL lexer based on Sebastian Pipping's vendored Lexilla implementation.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, words_pointer},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 32;
 const COMMENT_BLOCK: i32 = 1;
@@ -14,12 +19,50 @@ const PAR: i32 = 7;
 const SPACE: i32 = 0;
 const BOOL: i32 = 8;
 
-unsafe extern "C-unwind" {
-    fn notex_opal_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_opal_paint(accessor: *mut c_void, position: isize, style: i32);
-    fn notex_opal_segment(accessor: *mut c_void, position: isize);
-    fn notex_opal_word(words: *const c_void, token: *const u8) -> i32;
+// The native adapter's callbacks over the Rust lexer runtime; `accessor` is an
+// `Accessor` and `words` the keyword list array.
+unsafe fn notex_opal_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { &mut *accessor.cast::<Accessor>() }.safe_get_char_at(position, b' ')
 }
+
+unsafe fn notex_opal_paint(accessor: *mut c_void, position: isize, style: i32) {
+    unsafe { &mut *accessor.cast::<Accessor>() }.colour_to(position as usize, style);
+}
+
+unsafe fn notex_opal_segment(accessor: *mut c_void, position: isize) {
+    unsafe { &mut *accessor.cast::<Accessor>() }.start_segment(position as usize);
+}
+
+unsafe fn notex_opal_word(words: *const c_void, token: *const u8) -> i32 {
+    let words = words.cast::<*const WordList>();
+    let word = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    if unsafe { &**words }.in_list_cstr(word) {
+        return KEYWORD;
+    }
+    if unsafe { &**words.add(1) }.in_list_cstr(word) {
+        return SORT;
+    }
+    DEFAULT
+}
+
+fn lex_opal(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    let size = accessor.length() as usize;
+    if start > size || length < 0 || length as usize > size - start {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_opal_lex(accessor.cast(), words_pointer(words), first, first + length, style) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 77, // SCLEX_OPAL
+    name: c"opal",
+    create: Create::Functions { lexer: lex_opal, folder: None, classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords", c"Sorts"]),
+};
 
 struct Lexer {
     accessor: *mut c_void,
@@ -185,8 +228,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_opal_lex(
+unsafe fn notex_opal_lex(
     accessor: *mut c_void,
     words: *const c_void,
     position: isize,

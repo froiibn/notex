@@ -30,7 +30,7 @@ static bool Run(){int count=0;events.reserve(100);uint64_t seed=9743;auto next=[
   Original::Accessor a;Port::Accessor b;a.lengths=b.lengths={first,second};a.failQuery=b.failQuery=fault;
   events.clear();bool x=false;int ex=0;try{x=Original::Valid(start,length,a);}catch(Fault f){ex=f.operation;}auto trace=events;
   events.clear();bool y=false;int ey=0;try{y=Port::Valid(start,length,b);}catch(Fault f){ey=f.operation;}
-  CHECK(x==y&&ex==ey&&trace==events&&a.queries==b.queries);CHECK(Original::IsValidRange(start,length,size_t(first))==Port::IsValidRange(start,length,size_t(first)));
+  CHECK(x==y&&ex==ey&&trace==events&&a.queries==b.queries);
   CHECK(Original::ValidRange(start,length,first)==Port::ValidRange(start,length,first));count++;
  }
  for(int byte=0;byte<256;byte++)for(ptrdiff_t length:{ptrdiff_t(-1),ptrdiff_t(0),ptrdiff_t(1),ptrdiff_t(2),ptrdiff_t(1LL<<34)})for(bool fault:{false,true}){

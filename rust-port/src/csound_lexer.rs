@@ -2,6 +2,12 @@
 //! Original copyright 1998–2003 by Neil Hodgson, written by Georg Ritter.
 //! See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -34,16 +40,100 @@ struct Word {
     first: u8,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_csound_advance(context: *mut c_void, cursor: *mut Cursor);
-    fn notex_csound_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_csound_word(context: *mut c_void, words: *const c_void) -> Word;
-    fn notex_csound_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_csound_style_at(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_csound_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_csound_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_csound_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` an `Accessor` and `words` the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        character: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_csound_advance(context: *mut c_void, cursor: *mut Cursor) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    context.forward();
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_csound_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_csound_word(context: *mut c_void, words: *const c_void) -> Word {
+    let mut buffer = [0u8; 100];
+    unsafe { (*context.cast::<StyleContext>()).get_current_into(buffer.as_mut_ptr(), buffer.len()) };
+    // SCE_CSOUND_OPCODE, SCE_CSOUND_HEADERSTMT, SCE_CSOUND_USERKEYWORD
+    const STYLES: [i32; 3] = [OPCODE, 7, 8];
+    let words = words.cast::<*const WordList>();
+    for (index, style) in STYLES.into_iter().enumerate() {
+        if unsafe { &**words.add(index) }.in_list_cstr(&buffer) {
+            return Word { style, first: 0 };
+        }
+    }
+    Word { style: IDENTIFIER, first: buffer[0] }
+}
+
+unsafe fn notex_csound_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_csound_style_at(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a char.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_csound_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_csound_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_csound_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+fn lex_csound(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let style = crate::lexer_initial_style::notex_lexer_initial_style(2, style);
+    let accessor: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, accessor) };
+    let mut cursor = snapshot(&context);
+    unsafe { notex_csound_lex((&raw mut context).cast(), &mut cursor, words_pointer(words)) };
+    context.complete();
+}
+
+fn fold_csound(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_csound_fold(accessor.cast(), first, first + length) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 74, // SCLEX_CSOUND
+    name: c"csound",
+    create: Create::Functions { lexer: lex_csound, folder: Some(fold_csound), classes: &[] },
+    word_list_descriptions: Some(&[c"Opcodes", c"Header Statements", c"User keywords"]),
+};
 
 fn word_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'?')
@@ -129,8 +219,7 @@ impl Lexer<'_> {
 
 /// # Safety
 /// The native accessor cursor and word lists remain live during styling.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_csound_lex(
+unsafe fn notex_csound_lex(
     context: *mut c_void,
     cursor: *mut Cursor,
     words: *const c_void,
@@ -145,8 +234,7 @@ unsafe extern "C-unwind" fn notex_csound_lex(
 
 /// # Safety
 /// The accessor remains live throughout the folding pass.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_csound_fold(accessor: *mut c_void, start: isize, end: isize) {
+unsafe fn notex_csound_fold(accessor: *mut c_void, start: isize, end: isize) {
     let byte_at = |position| unsafe { notex_csound_byte(accessor, position) };
     let mut line = unsafe { notex_csound_line(accessor, start) };
     let mut level_previous = unsafe { notex_csound_level(accessor, line) } & FOLD_MASK;

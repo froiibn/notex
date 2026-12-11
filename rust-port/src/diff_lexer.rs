@@ -2,6 +2,10 @@
 //! Ported from lexilla/lexers/LexDiff.cxx, Copyright 1998-2001 by Neil Hodgson.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+};
 use std::ffi::{c_char, c_void};
 
 const CHUNK: usize = 4096;
@@ -27,18 +31,79 @@ enum Style {
     RemovedPatchDelete = 11,
 }
 
-// The native adapter owns the live Accessor and can encounter an IDocument
-// that throws C++ exceptions from its synchronous methods.
-unsafe extern "C-unwind" {
-    fn notex_diff_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8);
-    fn notex_diff_colour_to(styler: *mut c_void, end: usize, style: i32);
-    fn notex_diff_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_diff_line_start(styler: *mut c_void, line: isize) -> isize;
-    fn notex_diff_style(styler: *mut c_void, position: isize) -> i32;
-    fn notex_diff_byte(styler: *mut c_void, position: isize) -> u8;
-    fn notex_diff_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_diff_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `styler` is an
+// `Accessor`. An IDocument can still unwind a native exception through them.
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
 }
+
+unsafe fn notex_diff_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8) {
+    let styler = unsafe { accessor(styler) };
+    let has_next = start.wrapping_add(count) < styler.length() as usize;
+    unsafe {
+        styler.multi_byte_access().get_char_range(
+            text,
+            start as isize,
+            count.wrapping_add(usize::from(has_next)) as isize,
+        )
+    };
+    if !has_next {
+        unsafe { *text.add(count) = 0 };
+    }
+}
+
+unsafe fn notex_diff_colour_to(styler: *mut c_void, end: usize, style: i32) {
+    unsafe { accessor(styler) }.colour_to(end.wrapping_sub(1), style);
+}
+
+unsafe fn notex_diff_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_diff_line_start(styler: *mut c_void, line: isize) -> isize {
+    unsafe { accessor(styler) }.line_start(line)
+}
+
+unsafe fn notex_diff_style(styler: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a char.
+    i32::from(unsafe { accessor(styler) }.style_at(position) as i8)
+}
+
+unsafe fn notex_diff_byte(styler: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor(styler) }.at(position)
+}
+
+unsafe fn notex_diff_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.level_at(line)
+}
+
+unsafe fn notex_diff_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+fn lex_diff(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        styler.start_at(start);
+        styler.start_segment(start);
+        let styler: *mut Accessor = styler;
+        unsafe { notex_diff_lex(styler.cast(), start, start + length as usize) };
+    }
+}
+
+fn fold_diff(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let styler: *mut Accessor = styler;
+        unsafe { notex_diff_fold(styler.cast(), start as isize, start as isize + length) };
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 16, // SCLEX_DIFF
+    name: c"diff",
+    create: Create::Functions { lexer: lex_diff, folder: Some(fold_diff), classes: &[] },
+    word_list_descriptions: Some(&[]),
+};
 
 unsafe extern "C" {
     fn atoi(text: *const c_char) -> i32;
@@ -119,8 +184,7 @@ fn style_chunk(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_diff_lex(styler: *mut c_void, start: usize, end: usize) {
+unsafe fn notex_diff_lex(styler: *mut c_void, start: usize, end: usize) {
     let mut text = [0; CHUNK + 1];
     let mut line = Vec::new();
     let mut position = start;
@@ -152,8 +216,7 @@ fn fold_level(style: i32, starts_with_minus: bool, previous: i32) -> i32 {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_diff_fold(styler: *mut c_void, start: isize, end: isize) {
+unsafe fn notex_diff_fold(styler: *mut c_void, start: isize, end: isize) {
     let mut line = unsafe { notex_diff_line(styler, start as usize) };
     let mut line_start = unsafe { notex_diff_line_start(styler, line) };
     let mut previous = if line > 0 {
