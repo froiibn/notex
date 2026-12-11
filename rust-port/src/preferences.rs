@@ -11,7 +11,8 @@ use windows_sys::{
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             Controls::{
-                BST_CHECKED, BST_UNCHECKED, EM_SETLIMITTEXT, TASKDIALOG_BUTTON, TASKDIALOGCONFIG,
+                BST_CHECKED, BST_UNCHECKED, EM_SETLIMITTEXT, NMHDR, TASKDIALOG_BUTTON, TASKDIALOGCONFIG,
+                TCIF_TEXT, TCITEMW, TCM_GETCURSEL, TCM_INSERTITEMW, TCN_SELCHANGE,
                 TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW,
             },
             WindowsAndMessaging::*,
@@ -45,6 +46,7 @@ pub(crate) mod files;
 #[path = "preferences_pages.rs"]
 mod pages;
 
+const PAGES: i32 = 1199;
 const INDENT: i32 = 1200;
 const TAB_WIDTH: i32 = 1201;
 const INSERT_SPACES: i32 = 1202;
@@ -546,6 +548,13 @@ unsafe extern "system" fn dialog_proc(
         unsafe { EndDialog(window, IDCANCEL as isize) };
         return 1;
     }
+    if message == WM_NOTIFY {
+        let header = unsafe { &*(lparam as *const NMHDR) };
+        if header.idFrom == PAGES as usize && header.code == TCN_SELCHANGE {
+            show_page(window, send(window, PAGES, TCM_GETCURSEL, 0, 0).max(0) as usize);
+        }
+        return 0;
+    }
     if message == WM_INITDIALOG {
         unsafe { SetWindowLongPtrW(window, GWLP_USERDATA, lparam as _) };
     } else if message != WM_COMMAND {
@@ -560,6 +569,8 @@ unsafe extern "system" fn dialog_proc(
         return 0;
     };
     if message == WM_INITDIALOG {
+        insert_pages(window);
+        show_page(window, 0);
         dialog.initialize(window);
         crate::dark_mode::style_dialog(window);
         return 1;
@@ -734,342 +745,107 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
-fn dialog_template(locale: &crate::localization::Locale) -> Vec<u32> {
-    const BUTTON: u16 = 0x80;
-    const EDIT: u16 = 0x81;
-    const STATIC: u16 = 0x82;
-    const COMBO: u16 = 0x85;
-    const VISIBLE: u32 = WS_CHILD | WS_VISIBLE;
-    const TAB: u32 = VISIBLE | WS_TABSTOP;
+/// Controls of each page, positioned relative to the page's top-left corner.
+/// `show_page` relies on the template listing them in this order.
+fn page_controls() -> [Vec<DialogControl>; 3] {
+    use crate::dialog_layout::{
+        BUTTON, CHECK, COMBO_BOX as COMBO, DROP_LIST as DROPDOWN, EDIT, NUMBER_FIELD as NUMBER, PUSH, STATIC,
+        TEXT_FIELD as ENTRY, VISIBLE,
+    };
     const GROUP: u32 = VISIBLE | BS_GROUPBOX as u32;
-    const CHECK: u32 = TAB | BS_AUTOCHECKBOX as u32;
-    const ENTRY: u32 = TAB | WS_BORDER | ES_AUTOHSCROLL as u32;
-    const NUMBER: u32 = ENTRY | ES_NUMBER as u32;
-    const DROPDOWN: u32 = TAB | WS_VSCROLL | CBS_DROPDOWNLIST as u32;
-    let controls = [
-        (-1, [8, 5, 181, 87], GROUP, BUTTON, "Editing"),
-        (-1, [16, 21, 55, 10], VISIBLE, STATIC, "Auto-&indent"),
-        (INDENT, [76, 18, 103, 85], DROPDOWN, COMBO, ""),
-        (-1, [16, 42, 55, 10], VISIBLE, STATIC, "Ta&b width"),
-        (TAB_WIDTH, [76, 39, 31, 14], NUMBER, EDIT, ""),
-        (
-            INSERT_SPACES,
-            [114, 41, 68, 11],
-            CHECK,
-            BUTTON,
-            "Insert s&paces",
-        ),
-        (
-            COMPLETION,
-            [16, 64, 164, 12],
-            CHECK,
-            BUTTON,
-            "Automatic &completion",
-        ),
-        (
-            SAVE_ALL_CONFIRM,
-            [16, 77, 164, 11],
-            CHECK,
-            BUTTON,
-            "Confirm Save &All",
-        ),
-        (-1, [8, 95, 181, 114], GROUP, BUTTON, "Matching pairs"),
-        (
-            PAIR_PARENTHESES,
-            [16, 111, 80, 11],
-            CHECK,
-            BUTTON,
-            "&Parentheses",
-        ),
-        (
-            PAIR_BRACKETS,
-            [100, 111, 80, 11],
-            CHECK,
-            BUTTON,
-            "S&quare brackets",
-        ),
-        (PAIR_BRACES, [16, 126, 80, 11], CHECK, BUTTON, "Bra&ces"),
-        (
-            PAIR_TAGS,
-            [100, 126, 80, 11],
-            CHECK,
-            BUTTON,
-            "HTML/XML &tags",
-        ),
-        (
-            PAIR_SINGLE_QUOTES,
-            [16, 141, 80, 11],
-            CHECK,
-            BUTTON,
-            "Si&ngle quotes",
-        ),
-        (
-            PAIR_DOUBLE_QUOTES,
-            [100, 141, 80, 11],
-            CHECK,
-            BUTTON,
-            "&Double quotes",
-        ),
-        (
-            -1,
-            [16, 162, 164, 11],
-            VISIBLE,
-            STATIC,
-            "Custom pairs (two characters each)",
-        ),
-        (CUSTOM[0], [16, 177, 42, 14], ENTRY, EDIT, ""),
-        (CUSTOM[1], [65, 177, 42, 14], ENTRY, EDIT, ""),
-        (CUSTOM[2], [114, 177, 42, 14], ENTRY, EDIT, ""),
-        (
-            LARGE_FILES,
-            [16, 211, 162, 15],
-            TAB,
-            BUTTON,
-            "Large Files...",
-        ),
-        (
-            -1,
-            [197, 5, 186, 62],
-            GROUP,
-            BUTTON,
-            "Links and change history",
-        ),
-        (-1, [205, 21, 55, 10], VISIBLE, STATIC, "&URL links"),
-        (URLS, [263, 18, 111, 95], DROPDOWN, COMBO, ""),
-        (-1, [205, 42, 57, 10], VISIBLE, STATIC, "Change &history"),
-        (HISTORY, [263, 39, 111, 90], DROPDOWN, COMBO, ""),
-        (-1, [197, 72, 186, 84], GROUP, BUTTON, "Session recovery"),
-        (
-            REMEMBER_SESSION,
-            [205, 85, 169, 11],
-            CHECK,
-            BUTTON,
-            "&Remember the current session",
-        ),
-        (
-            SNAPSHOT,
-            [205, 101, 169, 11],
-            CHECK,
-            BUTTON,
-            "&Snapshot unsaved files in the session",
-        ),
-        (
-            KEEP_UNAVAILABLE,
-            [205, 116, 169, 11],
-            CHECK,
-            BUTTON,
-            "Keep &unavailable session files",
-        ),
-        (
-            -1,
-            [205, 137, 100, 10],
-            VISIBLE,
-            STATIC,
-            "Snapshot inter&val (seconds)",
-        ),
-        (INTERVAL, [310, 134, 64, 14], NUMBER, EDIT, ""),
-        (
-            -1,
-            [197, 162, 186, 62],
-            GROUP,
-            BUTTON,
-            "Backup before saving",
-        ),
-        (-1, [205, 178, 55, 10], VISIBLE, STATIC, "&Backup mode"),
-        (BACKUP_MODE, [263, 175, 111, 75], DROPDOWN, COMBO, ""),
-        (
-            BACKUP_FOLDER,
-            [205, 198, 92, 14],
-            ENTRY | ES_READONLY as u32,
-            EDIT,
-            "",
-        ),
-        (
-            PICK_BACKUP_FOLDER,
-            [301, 198, 37, 14],
-            TAB,
-            BUTTON,
-            "F&older…",
-        ),
-        (
-            RESET_BACKUP_FOLDER,
-            [341, 198, 33, 14],
-            TAB,
-            BUTTON,
-            "Rese&t",
-        ),
-        (-1, [8, 229, 375, 73], GROUP, BUTTON, "New document"),
-        (-1, [16, 242, 102, 10], VISIBLE, STATIC, "Line &ending"),
-        (NEW_EOL, [16, 254, 106, 90], DROPDOWN, COMBO, ""),
-        (-1, [133, 242, 102, 10], VISIBLE, STATIC, "Encodin&g"),
-        (NEW_ENCODING, [133, 254, 112, 130], DROPDOWN, COMBO, ""),
-        (-1, [256, 242, 102, 10], VISIBLE, STATIC, "&Language"),
-        (NEW_LANGUAGE, [256, 254, 118, 130], DROPDOWN, COMBO, ""),
-        (
-            FIRST_LINE_TAB_NAME,
-            [203, 272, 171, 11],
-            CHECK,
-            BUTTON,
-            "Use the &first line as the untitled tab name",
-        ),
-        (
-            ADD_DOCUMENT_ON_STARTUP,
-            [16, 272, 177, 11],
-            CHECK,
-            BUTTON,
-            "Open an additional new &document at startup",
-        ),
-        (
-            OPEN_ASCII_AS_UTF8,
-            [16, 285, 177, 11],
-            CHECK,
-            BUTTON,
-            "Open &ASCII files as UTF-8",
-        ),
-        (
-            DETECT_ENCODING,
-            [203, 285, 171, 11],
-            CHECK,
-            BUTTON,
-            "Auto-detect character encoding",
-        ),
-        (
-            -1,
-            [8, 308, 375, 45],
-            GROUP,
-            BUTTON,
-            "External file changes",
-        ),
-        (EXTERNAL_SCOPE, [16, 326, 101, 80], DROPDOWN, COMBO, ""),
-        (
-            EXTERNAL_AUTO,
-            [130, 328, 135, 11],
-            CHECK,
-            BUTTON,
-            "&Reload clean files automatically",
-        ),
-        (
-            EXTERNAL_END,
-            [271, 328, 105, 11],
-            CHECK,
-            BUTTON,
-            "Go to &end after reload",
-        ),
-        (-1, [8, 359, 375, 47], GROUP, BUTTON, "Tab bar"),
-        (
-            HIDE_TAB_BARS,
-            [16, 375, 82, 11],
-            CHECK,
-            BUTTON,
-            "Hide tab bar",
-        ),
-        (
-            DRAG_TABS,
-            [106, 375, 107, 11],
-            CHECK,
-            BUTTON,
-            "Drag tabs to reorder",
-        ),
-        (
-            DOUBLE_CLICK_CLOSES_TAB,
-            [222, 375, 152, 11],
-            CHECK,
-            BUTTON,
-            "Double-click to close a tab",
-        ),
-        (
-            QUIT_ON_EMPTY,
-            [16, 389, 175, 11],
-            CHECK,
-            BUTTON,
-            "Exit when closing the last tab",
-        ),
-        (
-            -1,
-            [194, 389, 137, 11],
-            VISIBLE,
-            STATIC,
-            "Tab label limit (0 = full name)",
-        ),
-        (TAB_LABEL_LIMIT, [338, 386, 36, 14], NUMBER, EDIT, ""),
-        (
-            -1,
-            [8, 409, 375, 69],
-            GROUP,
-            BUTTON,
-            "Completion and indentation",
-        ),
-        (COMPLETION_MODE, [16, 424, 91, 80], DROPDOWN, COMBO, ""),
-        (-1, [114, 426, 72, 11], VISIBLE, STATIC, "Trigger length"),
-        (COMPLETION_TRIGGER, [182, 423, 22, 14], NUMBER, EDIT, ""),
-        (
-            COMPLETION_NUMBERS,
-            [214, 426, 80, 11],
-            CHECK,
-            BUTTON,
-            "Ignore numbers",
-        ),
-        (
-            COMPLETION_TIPS,
-            [298, 426, 72, 11],
-            CHECK,
-            BUTTON,
-            "Call tips",
-        ),
-        (
-            COMPLETION_ENTER,
-            [16, 445, 91, 11],
-            CHECK,
-            BUTTON,
-            "Accept with Enter",
-        ),
-        (
-            COMPLETION_TAB,
-            [114, 445, 90, 11],
-            CHECK,
-            BUTTON,
-            "Accept with Tab",
-        ),
-        (
-            COMPLETION_BRIEF,
-            [214, 445, 70, 11],
-            CHECK,
-            BUTTON,
-            "Brief entries",
-        ),
-        (
-            BACKSPACE_UNINDENT,
-            [288, 445, 91, 11],
-            CHECK,
-            BUTTON,
-            "Backspace unindents",
-        ),
-        (
-            SQL_BACKSLASH_ESCAPES,
-            [16, 460, 360, 11],
-            CHECK,
-            BUTTON,
-            "Use backslash escapes in SQL strings",
-        ),
-        (
-            DROP_FOLDER_OPEN_FILES,
-            [16, 478, 360, 11],
-            CHECK,
-            BUTTON,
-            "Open all files when a folder is dropped",
-        ),
-        (
-            IDOK,
-            [269, 500, 50, 15],
-            TAB | BS_DEFPUSHBUTTON as u32,
-            BUTTON,
-            "OK",
-        ),
-        (IDCANCEL, [325, 500, 50, 15], TAB, BUTTON, "Cancel"),
-        (EDITOR_DISPLAY, [16, 500, 145, 15], TAB, BUTTON, "Editor display and selection..."),
-        (ALL_CATEGORIES, [166, 500, 98, 15], TAB, BUTTON, "All categories..."),
+    let editing = vec![
+        (-1, [0, 0, 181, 84], GROUP, BUTTON, "Editing"),
+        (-1, [8, 14, 58, 10], VISIBLE, STATIC, "Auto-&indent"),
+        (INDENT, [68, 12, 105, 85], DROPDOWN, COMBO, ""),
+        (-1, [8, 32, 58, 10], VISIBLE, STATIC, "Ta&b width"),
+        (TAB_WIDTH, [68, 30, 30, 14], NUMBER, EDIT, ""),
+        (INSERT_SPACES, [106, 31, 68, 12], CHECK, BUTTON, "Insert s&paces"),
+        (COMPLETION, [8, 50, 165, 12], CHECK, BUTTON, "Automatic &completion"),
+        (SAVE_ALL_CONFIRM, [8, 64, 165, 12], CHECK, BUTTON, "Confirm Save &All"),
+        (-1, [189, 0, 186, 94], GROUP, BUTTON, "Matching pairs"),
+        (PAIR_PARENTHESES, [197, 14, 84, 12], CHECK, BUTTON, "&Parentheses"),
+        (PAIR_BRACKETS, [283, 14, 84, 12], CHECK, BUTTON, "S&quare brackets"),
+        (PAIR_BRACES, [197, 28, 84, 12], CHECK, BUTTON, "Bra&ces"),
+        (PAIR_TAGS, [283, 28, 84, 12], CHECK, BUTTON, "HTML/XML &tags"),
+        (PAIR_SINGLE_QUOTES, [197, 42, 84, 12], CHECK, BUTTON, "Si&ngle quotes"),
+        (PAIR_DOUBLE_QUOTES, [283, 42, 84, 12], CHECK, BUTTON, "&Double quotes"),
+        (-1, [197, 60, 170, 10], VISIBLE, STATIC, "Custom pairs (two characters each)"),
+        (CUSTOM[0], [197, 72, 42, 14], ENTRY, EDIT, ""),
+        (CUSTOM[1], [245, 72, 42, 14], ENTRY, EDIT, ""),
+        (CUSTOM[2], [293, 72, 42, 14], ENTRY, EDIT, ""),
+        (-1, [0, 102, 375, 78], GROUP, BUTTON, "Completion and indentation"),
+        (COMPLETION_MODE, [8, 114, 100, 80], DROPDOWN, COMBO, ""),
+        (-1, [116, 116, 56, 10], VISIBLE, STATIC, "Trigger length"),
+        (COMPLETION_TRIGGER, [174, 114, 24, 14], NUMBER, EDIT, ""),
+        // The right column holds the labels that the original language files translate at length.
+        (COMPLETION_NUMBERS, [204, 115, 163, 12], CHECK, BUTTON, "Ignore numbers"),
+        (COMPLETION_ENTER, [8, 132, 92, 12], CHECK, BUTTON, "Accept with Enter"),
+        (COMPLETION_TAB, [104, 132, 96, 12], CHECK, BUTTON, "Accept with Tab"),
+        (COMPLETION_TIPS, [204, 132, 163, 12], CHECK, BUTTON, "Call tips"),
+        (BACKSPACE_UNINDENT, [8, 146, 190, 12], CHECK, BUTTON, "Backspace unindents"),
+        (COMPLETION_BRIEF, [204, 146, 163, 12], CHECK, BUTTON, "Brief entries"),
+        (SQL_BACKSLASH_ESCAPES, [8, 160, 359, 12], CHECK, BUTTON, "Use backslash escapes in SQL strings"),
     ];
-    let controls = controls.map(|(id, bounds, style, class, text)| {
+    let documents = vec![
+        (-1, [0, 0, 375, 92], GROUP, BUTTON, "New document"),
+        (-1, [8, 12, 106, 10], VISIBLE, STATIC, "Line &ending"),
+        (NEW_EOL, [8, 24, 106, 90], DROPDOWN, COMBO, ""),
+        (-1, [125, 12, 112, 10], VISIBLE, STATIC, "Encodin&g"),
+        (NEW_ENCODING, [125, 24, 112, 130], DROPDOWN, COMBO, ""),
+        (-1, [248, 12, 119, 10], VISIBLE, STATIC, "&Language"),
+        (NEW_LANGUAGE, [248, 24, 119, 130], DROPDOWN, COMBO, ""),
+        (ADD_DOCUMENT_ON_STARTUP, [8, 44, 359, 12], CHECK, BUTTON, "Open an additional new &document at startup"),
+        (FIRST_LINE_TAB_NAME, [8, 58, 359, 12], CHECK, BUTTON, "Use the &first line as the untitled tab name"),
+        (OPEN_ASCII_AS_UTF8, [8, 72, 180, 12], CHECK, BUTTON, "Open &ASCII files as UTF-8"),
+        (DETECT_ENCODING, [192, 72, 175, 12], CHECK, BUTTON, "Auto-detect character encoding"),
+        (-1, [0, 100, 375, 34], GROUP, BUTTON, "External file changes"),
+        (EXTERNAL_SCOPE, [8, 112, 104, 80], DROPDOWN, COMBO, ""),
+        (EXTERNAL_AUTO, [120, 113, 138, 12], CHECK, BUTTON, "&Reload clean files automatically"),
+        (EXTERNAL_END, [262, 113, 105, 12], CHECK, BUTTON, "Go to &end after reload"),
+        (-1, [0, 142, 375, 34], GROUP, BUTTON, "Links and change history"),
+        (-1, [8, 156, 58, 10], VISIBLE, STATIC, "&URL links"),
+        (URLS, [68, 154, 112, 95], DROPDOWN, COMBO, ""),
+        (-1, [192, 156, 60, 10], VISIBLE, STATIC, "Change &history"),
+        (HISTORY, [254, 154, 113, 90], DROPDOWN, COMBO, ""),
+        (DROP_FOLDER_OPEN_FILES, [8, 184, 250, 12], CHECK, BUTTON, "Open all files when a folder is dropped"),
+        (LARGE_FILES, [295, 183, 80, 14], PUSH, BUTTON, "Large Files..."),
+    ];
+    let session = vec![
+        (-1, [0, 0, 186, 80], GROUP, BUTTON, "Session recovery"),
+        (REMEMBER_SESSION, [8, 12, 170, 12], CHECK, BUTTON, "&Remember the current session"),
+        (SNAPSHOT, [8, 26, 170, 12], CHECK, BUTTON, "&Snapshot unsaved files in the session"),
+        (KEEP_UNAVAILABLE, [8, 40, 170, 12], CHECK, BUTTON, "Keep &unavailable session files"),
+        (-1, [8, 60, 104, 10], VISIBLE, STATIC, "Snapshot inter&val (seconds)"),
+        (INTERVAL, [114, 58, 64, 14], NUMBER, EDIT, ""),
+        (-1, [194, 0, 181, 80], GROUP, BUTTON, "Backup before saving"),
+        (-1, [202, 14, 56, 10], VISIBLE, STATIC, "&Backup mode"),
+        (BACKUP_MODE, [260, 12, 107, 75], DROPDOWN, COMBO, ""),
+        (BACKUP_FOLDER, [202, 32, 165, 14], ENTRY | ES_READONLY as u32, EDIT, ""),
+        (PICK_BACKUP_FOLDER, [202, 50, 50, 14], PUSH, BUTTON, "F&older…"),
+        (RESET_BACKUP_FOLDER, [256, 50, 50, 14], PUSH, BUTTON, "Rese&t"),
+        (-1, [0, 88, 375, 50], GROUP, BUTTON, "Tab bar"),
+        (HIDE_TAB_BARS, [8, 100, 110, 12], CHECK, BUTTON, "Hide tab bar"),
+        (DRAG_TABS, [122, 100, 115, 12], CHECK, BUTTON, "Drag tabs to reorder"),
+        (DOUBLE_CLICK_CLOSES_TAB, [241, 100, 126, 12], CHECK, BUTTON, "Double-click to close a tab"),
+        (QUIT_ON_EMPTY, [8, 117, 180, 12], CHECK, BUTTON, "Exit when closing the last tab"),
+        (-1, [192, 118, 130, 10], VISIBLE, STATIC, "Tab label limit (0 = full name)"),
+        (TAB_LABEL_LIMIT, [326, 116, 41, 14], NUMBER, EDIT, ""),
+    ];
+    [editing, documents, session]
+}
+
+const PAGE_TITLES: [&str; 3] = ["Editing", "Documents", "Session and tabs"];
+
+fn dialog_template(locale: &crate::localization::Locale) -> Vec<u32> {
+    use crate::dialog_layout::{BUTTON, BUTTON_HEIGHT, MARGIN, PUSH, SECTION, TAB_STOP, Template, command_top};
+    const TABS_HEIGHT: u16 = 16;
+    const PAGE_TOP: u16 = MARGIN + TABS_HEIGHT + 6;
+    const PAGE_HEIGHT: u16 = 197;
+    const SIZE: [u16; 2] = [391, PAGE_TOP + PAGE_HEIGHT + SECTION + BUTTON_HEIGHT + MARGIN];
+    let mut dialog = Template::modal(locale.preference_label(0, "Preferences"), SIZE, locale.rtl);
+    dialog.named(PAGES as u16, "SysTabControl32", TAB_STOP, [MARGIN, MARGIN, SIZE[0] - 2 * MARGIN, TABS_HEIGHT], "");
+    for (id, [x, y, width, height], style, class, text) in page_controls().into_iter().flatten() {
+        debug_assert!(y + height <= PAGE_HEIGHT);
         let legacy_id = match id {
             COMPLETION => 6808,
             ADD_DOCUMENT_ON_STARTUP => 6432,
@@ -1078,61 +854,120 @@ fn dialog_template(locale: &crate::localization::Locale) -> Vec<u32> {
             COMPLETION_TIPS => 6815,
             COMPLETION_BRIEF => 6872,
             SQL_BACKSLASH_ESCAPES => 6335,
-            _ => return (id, bounds, style, class, text),
+            _ => 0,
         };
-        (
-            id,
-            bounds,
-            style,
-            class,
-            locale.preference_label(legacy_id, text),
-        )
-    });
-    build_dialog_template(
-        locale.preference_label(0, "Preferences"),
-        [391, 524],
-        &controls,
-        locale.rtl,
-    )
+        let text = if legacy_id == 0 { text } else { locale.preference_label(legacy_id, text) };
+        dialog.control(id as u16, class, style, [x + MARGIN, y + PAGE_TOP, width, height], text);
+    }
+    let commands = command_top(SIZE[1]);
+    dialog
+        .commands(SIZE, &[(IDOK as u16, "OK"), (IDCANCEL as u16, "Cancel")])
+        .control(EDITOR_DISPLAY as u16, BUTTON, PUSH, [MARGIN, commands, 124, BUTTON_HEIGHT], "Editor display and selection...")
+        .control(ALL_CATEGORIES as u16, BUTTON, PUSH, [MARGIN + 128, commands, 76, BUTTON_HEIGHT], "All categories...");
+    dialog.finish()
+}
+
+fn insert_pages(window: HWND) {
+    for (index, title) in PAGE_TITLES.into_iter().enumerate() {
+        let mut title = wide(title);
+        let item = TCITEMW { mask: TCIF_TEXT, pszText: title.as_mut_ptr(), ..Default::default() };
+        send(window, PAGES, TCM_INSERTITEMW, index, (&raw const item) as isize);
+    }
+}
+
+/// Shows the controls of one page and hides the others. Hidden controls keep
+/// their values, so accepting the dialog reads every page.
+fn show_page(window: HWND, selected: usize) {
+    let mut child = unsafe { GetWindow(GetDlgItem(window, PAGES), GW_HWNDNEXT) };
+    for (page, controls) in page_controls().iter().enumerate() {
+        for _ in controls {
+            if child.is_null() {
+                return;
+            }
+            unsafe { ShowWindow(child, if page == selected { SW_SHOWNA } else { SW_HIDE }) };
+            child = unsafe { GetWindow(child, GW_HWNDNEXT) };
+        }
+    }
+    unsafe {
+        use windows_sys::Win32::Graphics::Gdi::{RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RedrawWindow};
+        RedrawWindow(window, null(), std::ptr::null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    }
 }
 
 type DialogControl = (i32, [u16; 4], u32, u16, &'static str);
 
 fn build_dialog_template(
     title: &str,
-    [width, height]: [u16; 2],
+    size: [u16; 2],
     controls: &[DialogControl],
     rtl: bool,
 ) -> Vec<u32> {
-    let style =
-        WS_POPUP | WS_CAPTION | WS_SYSMENU | (DS_CENTER | DS_MODALFRAME | DS_SETFONT) as u32;
-    let extended = if rtl {
-        WS_EX_LAYOUTRTL | WS_EX_RTLREADING
-    } else {
-        0
-    };
-    let mut words = vec![
-        style as u16,
-        (style >> 16) as u16,
-        extended as u16,
-        (extended >> 16) as u16,
-    ];
-    words.extend([controls.len() as u16, 0, 0, width, height, 0, 0]);
-    words.extend(wide(title));
-    words.push(9);
-    words.extend(wide("Segoe UI"));
+    let mut dialog = crate::dialog_layout::Template::modal(title, size, rtl);
     for &(id, bounds, style, class, text) in controls {
-        if !words.len().is_multiple_of(2) {
-            words.push(0);
-        }
-        words.extend([style as u16, (style >> 16) as u16, 0, 0]);
-        words.extend(bounds);
-        words.extend([id as u16, u16::MAX, class]);
-        words.extend(wide(text));
-        words.push(0);
+        dialog.control(id as u16, class, style, bounds, text);
     }
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
+    dialog.finish()
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    use std::ptr::null_mut;
+    use windows_sys::Win32::{Foundation::RECT, UI::Controls::TCM_GETITEMCOUNT};
+
+    unsafe extern "system" fn procedure(_: HWND, _: u32, _: usize, _: isize) -> isize {
+        0
+    }
+
+    #[test]
+    fn pages_hold_every_control_once_and_keep_the_original_translation_keys() {
+        let korean = crate::localization::find("korean").unwrap();
+        // These labels are looked up by the original preference IDs.
+        for id in [6808, 6432, 6433, 6824, 6815, 6872, 6335] {
+            assert_ne!(korean.preference_label(id, ""), "", "original preference label {id}");
+        }
+        let pages = page_controls();
+        let mut ids: Vec<i32> = pages.iter().flatten().map(|control| control.0).filter(|&id| id != -1).collect();
+        let count = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), count, "a control ID appears twice");
+        let template = dialog_template(korean);
+        unsafe {
+            let window = CreateDialogIndirectParamW(
+                GetModuleHandleW(null()),
+                template.as_ptr().cast(),
+                null_mut(),
+                Some(procedure),
+                0,
+            );
+            assert!(!window.is_null());
+            insert_pages(window);
+            assert_eq!(send(window, PAGES, TCM_GETITEMCOUNT, 0, 0), PAGE_TITLES.len() as isize);
+            let mut units = [0; 256];
+            assert_eq!(
+                String::from_utf16_lossy(field_text(window, COMPLETION, &mut units)),
+                korean.preference_label(6808, "")
+            );
+            let visible = |id| GetWindowLongW(GetDlgItem(window, id), GWL_STYLE) as u32 & WS_VISIBLE != 0;
+            let mut commands = RECT::default();
+            GetWindowRect(GetDlgItem(window, IDOK), &mut commands);
+            for selected in 0..pages.len() {
+                show_page(window, selected);
+                for (page, controls) in pages.iter().enumerate() {
+                    for &(id, ..) in controls.iter().filter(|control| control.0 != -1) {
+                        let control = GetDlgItem(window, id);
+                        assert!(!control.is_null(), "control {id} exists");
+                        assert_eq!(visible(id), page == selected, "control {id} with page {selected} selected");
+                        let mut bounds = RECT::default();
+                        GetWindowRect(control, &mut bounds);
+                        assert!(bounds.bottom <= commands.top, "control {id} stays above the command row");
+                    }
+                }
+                // The command row belongs to every page.
+                assert!([IDOK, IDCANCEL, EDITOR_DISPLAY, ALL_CATEGORIES].into_iter().all(visible));
+            }
+            DestroyWindow(window);
+        }
+    }
 }

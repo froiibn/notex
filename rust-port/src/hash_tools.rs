@@ -5,7 +5,6 @@ use std::path::Path;
 use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND};
-use windows_sys::Win32::Graphics::Gdi::{DEFAULT_GUI_FONT, GetStockObject};
 use windows_sys::Win32::Security::Cryptography::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::{BST_CHECKED, EM_SETLIMITTEXT, IsDlgButtonChecked};
@@ -210,31 +209,13 @@ fn copy_selection(owner: HWND, editor: HWND, algorithm: Algorithm) -> io::Result
     crate::navigation::write_clipboard(owner, &hash.finish(algorithm)?)
 }
 
-#[repr(C, align(4))]
-struct Template {
-    header: DLGTEMPLATE,
-    menu: u16,
-    class: u16,
-    title: u16,
-}
-
 fn create_dialog(owner: HWND, algorithm: usize, files: bool) -> io::Result<HWND> {
-    let template = Template {
-        header: DLGTEMPLATE {
-            style: WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME as u32 | DS_CENTER as u32,
-            cx: 342,
-            cy: 210,
-            ..Default::default()
-        },
-        menu: 0,
-        class: 0,
-        title: 0,
-    };
+    let template = crate::dialog_layout::Template::modal("", [342, 172], false).finish();
     let options = (algorithm + 1) | (usize::from(files) << 4);
     let dialog = unsafe {
         CreateDialogIndirectParamW(
             GetModuleHandleW(null()),
-            &template.header,
+            template.as_ptr().cast(),
             owner,
             Some(dialog_proc),
             options as isize,
@@ -327,7 +308,7 @@ fn initialize(window: HWND, algorithm: Algorithm, files: bool) {
         w!("EDIT"),
         w!(""),
         input,
-        [8, 29, 326, 62],
+        [8, 26, 326, 54],
         edit | if files { ES_READONLY as u32 } else { 0 },
     );
     unsafe { SendMessageW(field, EM_SETLIMITTEXT, MAX_TEXT_UNITS, 0) };
@@ -336,7 +317,7 @@ fn initialize(window: HWND, algorithm: Algorithm, files: bool) {
         w!("EDIT"),
         w!(""),
         result,
-        [8, 100, 326, 76],
+        [8, 84, 326, 58],
         edit | ES_READONLY as u32,
     );
     if files {
@@ -345,7 +326,7 @@ fn initialize(window: HWND, algorithm: Algorithm, files: bool) {
             w!("BUTTON"),
             w!("Choose &Files..."),
             BROWSE,
-            [8, 7, 94, 16],
+            [8, 8, 80, 14],
             WS_TABSTOP,
         );
     } else {
@@ -354,7 +335,7 @@ fn initialize(window: HWND, algorithm: Algorithm, files: bool) {
             w!("BUTTON"),
             w!("Generate for each &line"),
             EACH_LINE,
-            [8, 7, 150, 16],
+            [8, 9, 160, 12],
             WS_TABSTOP | BS_AUTOCHECKBOX as u32,
         );
     }
@@ -363,7 +344,7 @@ fn initialize(window: HWND, algorithm: Algorithm, files: bool) {
         w!("BUTTON"),
         w!("&Copy to Clipboard"),
         copy,
-        [164, 185, 96, 16],
+        [196, 150, 84, 14],
         WS_TABSTOP,
     );
     control(
@@ -371,7 +352,7 @@ fn initialize(window: HWND, algorithm: Algorithm, files: bool) {
         w!("BUTTON"),
         w!("Close"),
         IDCANCEL,
-        [268, 185, 66, 16],
+        [284, 150, 50, 14],
         WS_TABSTOP,
     );
 }
@@ -381,39 +362,12 @@ fn control(
     class: PCWSTR,
     text: PCWSTR,
     id: i32,
-    [x, y, w, h]: [i32; 4],
+    bounds: [i32; 4],
     style: u32,
 ) -> HWND {
-    let mut bounds = windows_sys::Win32::Foundation::RECT {
-        left: x,
-        top: y,
-        right: x + w,
-        bottom: y + h,
-    };
-    unsafe {
-        MapDialogRect(window, &mut bounds);
-        let child = CreateWindowExW(
-            0,
-            class,
-            text,
-            WS_CHILD | WS_VISIBLE | style,
-            bounds.left,
-            bounds.top,
-            bounds.right - bounds.left,
-            bounds.bottom - bounds.top,
-            window,
-            id as usize as HMENU,
-            GetModuleHandleW(null()) as HINSTANCE,
-            null(),
-        );
-        SendMessageW(
-            child,
-            WM_SETFONT,
-            GetStockObject(DEFAULT_GUI_FONT) as usize,
-            1,
-        );
-        child
-    }
+    let instance = unsafe { GetModuleHandleW(null()) } as HINSTANCE;
+    // A missing control is reported by `create_dialog`.
+    crate::dialog_layout::add_control(window, instance, (id, class, text, style, bounds)).unwrap_or(std::ptr::null_mut())
 }
 
 fn update_text(window: HWND, algorithm: Algorithm) -> io::Result<()> {

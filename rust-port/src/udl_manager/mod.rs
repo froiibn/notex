@@ -44,7 +44,6 @@ const REMOVE: i32 = 1008;
 const IMPORT: i32 = 1009;
 const EXPORT: i32 = 1010;
 const DUPLICATE: i32 = 1011;
-const STATIC_ID: i32 = -1;
 const PREVIEW_TIMER: usize = 1;
 
 pub struct Changes {
@@ -524,132 +523,33 @@ fn xml_file_dialog(owner: HWND, save: bool) -> io::Result<Option<PathBuf>> {
 }
 
 fn dialog_template() -> Vec<u32> {
-    let mut words = Vec::new();
-    dword(
-        &mut words,
-        WS_POPUP
-            | WS_CAPTION
-            | WS_SYSMENU
-            | DS_CENTER as u32
-            | DS_MODALFRAME as u32
-            | DS_SETFONT as u32,
-    );
-    dword(&mut words, 0);
-    words.extend([16, 0, 0, 414, 234, 0, 0]);
-    text(&mut words, "User Defined Language");
-    words.push(9);
-    text(&mut words, "Segoe UI");
-    let visible = WS_CHILD | WS_VISIBLE;
-    let tab = visible | WS_TABSTOP;
-    let edit = tab | WS_BORDER | ES_AUTOHSCROLL as u32;
-    item(
-        &mut words,
-        visible,
-        [8, 8, 122, 10],
-        STATIC_ID,
-        0x82,
-        "Languages",
-    );
-    item(
-        &mut words,
-        tab | WS_BORDER | WS_VSCROLL | LBS_NOTIFY as u32,
-        [8, 21, 122, 155],
-        LANGUAGES,
-        0x83,
-        "",
-    );
-    item(&mut words, tab, [8, 181, 59, 14], NEW, 0x80, "&New");
-    item(&mut words, tab, [71, 181, 59, 14], REMOVE, 0x80, "&Remove");
-    item(&mut words, tab, [8, 199, 59, 14], IMPORT, 0x80, "&Import…");
-    item(&mut words, tab, [71, 199, 59, 14], EXPORT, 0x80, "E&xport…");
-    item(
-        &mut words,
-        tab,
-        [8, 213, 122, 14],
-        DUPLICATE,
-        0x80,
-        "Dupli&cate…",
-    );
-    item(
-        &mut words,
-        visible,
-        [139, 9, 267, 10],
-        STATIC_ID,
-        0x82,
-        "Language &name",
-    );
-    item(&mut words, edit, [139, 21, 267, 14], NAME, 0x81, "");
-    item(
-        &mut words,
-        visible,
-        [139, 39, 267, 10],
-        STATIC_ID,
-        0x82,
-        "File &extensions or names (space-separated)",
-    );
-    item(&mut words, edit, [139, 51, 267, 14], EXTENSIONS, 0x81, "");
-    item(
-        &mut words,
-        tab | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
-        [139, 71, 267, 140],
-        FIELD,
-        0x85,
-        "",
-    );
-    item(
-        &mut words,
-        tab | WS_BORDER
-            | WS_VSCROLL
-            | ES_MULTILINE as u32
-            | ES_AUTOVSCROLL as u32
-            | ES_WANTRETURN as u32,
-        [139, 90, 267, 86],
-        CONTENT,
-        0x81,
-        "",
-    );
-    item(&mut words, visible, [139, 181, 267, 28], HINT, 0x82, "");
-    item(
-        &mut words,
-        tab | BS_DEFPUSHBUTTON as u32,
-        [303, 213, 48, 14],
-        IDOK,
-        0x80,
-        "OK",
-    );
-    item(
-        &mut words,
-        tab,
-        [358, 213, 48, 14],
-        IDCANCEL,
-        0x80,
-        "Cancel",
-    );
-    // Native dialog templates and control boundaries are DWORD-aligned.
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
-}
-
-fn item(words: &mut Vec<u16>, style: u32, bounds: [u16; 4], id: i32, class: u16, label: &str) {
-    if !words.len().is_multiple_of(2) {
-        words.push(0);
-    }
-    dword(words, style);
-    dword(words, 0);
-    words.extend(bounds);
-    words.extend([id as u16, u16::MAX, class]);
-    text(words, label);
-    words.push(0);
-}
-
-fn text(words: &mut Vec<u16>, value: &str) {
-    words.extend(value.encode_utf16().chain([0]));
-}
-
-fn dword(words: &mut Vec<u16>, value: u32) {
-    words.extend([value as u16, (value >> 16) as u16]);
+    use crate::dialog_layout::*;
+    const SIZE: [u16; 2] = [414, 228];
+    const LIST: u16 = 122;
+    let commands = command_top(SIZE[1]);
+    let half = (LIST - GAP) / 2;
+    let right = MARGIN + LIST + SECTION;
+    let width = SIZE[0] - MARGIN - right;
+    let rows = [commands - 2 * (BUTTON_HEIGHT + GAP), commands - BUTTON_HEIGHT - GAP];
+    let note = TAB_STOP | WS_BORDER | WS_VSCROLL | (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32;
+    let mut dialog = Template::modal("User Defined Language", SIZE, false);
+    dialog
+        .control(NO_ID, STATIC, VISIBLE, [MARGIN, MARGIN, LIST, LABEL_HEIGHT], "Languages")
+        .control(LANGUAGES as u16, LIST_BOX, TAB_STOP | WS_BORDER | WS_VSCROLL | LBS_NOTIFY as u32, [MARGIN, 20, LIST, rows[0] - GAP - 20], "")
+        .control(NEW as u16, BUTTON, PUSH, [MARGIN, rows[0], half, BUTTON_HEIGHT], "&New")
+        .control(REMOVE as u16, BUTTON, PUSH, [MARGIN + half + GAP, rows[0], half, BUTTON_HEIGHT], "&Remove")
+        .control(IMPORT as u16, BUTTON, PUSH, [MARGIN, rows[1], half, BUTTON_HEIGHT], "&Import…")
+        .control(EXPORT as u16, BUTTON, PUSH, [MARGIN + half + GAP, rows[1], half, BUTTON_HEIGHT], "E&xport…")
+        .control(DUPLICATE as u16, BUTTON, PUSH, [MARGIN, commands, LIST, BUTTON_HEIGHT], "Dupli&cate…")
+        .control(NO_ID, STATIC, VISIBLE, [right, MARGIN, width, LABEL_HEIGHT], "Language &name")
+        .control(NAME as u16, EDIT, TEXT_FIELD, [right, 20, width, FIELD_HEIGHT], "")
+        .control(NO_ID, STATIC, VISIBLE, [right, 38, width, LABEL_HEIGHT], "File &extensions or names (space-separated)")
+        .control(EXTENSIONS as u16, EDIT, TEXT_FIELD, [right, 50, width, FIELD_HEIGHT], "")
+        .control(FIELD as u16, COMBO_BOX, DROP_LIST, [right, 70, width, 140], "")
+        .control(CONTENT as u16, EDIT, note, [right, 88, width, 86], "")
+        .control(HINT as u16, STATIC, VISIBLE, [right, 178, width, 20], "")
+        .commands(SIZE, &[(IDOK as u16, "OK"), (IDCANCEL as u16, "Cancel")]);
+    dialog.finish()
 }
 
 #[cfg(test)]

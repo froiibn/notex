@@ -488,7 +488,8 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
 - **Settings → Menu Language** selects from the bundled translations and
   applies the choice after restart. Untranslated menu items use English.
 - **Settings → Preferences** groups editing, pairing, recovery and backup
-  options. Use **Settings → Notification Area** for minimize and close behavior.
+  options on three tabs (**Editing**, **Documents**, **Session and tabs**);
+  **OK** applies all tabs. Use **Settings → Notification Area** for minimize and close behavior.
   **Settings → Editor Display** controls caret shape and blink period,
   scrolling past the last line, virtual space, wrapped line indentation and
   right-click selection behavior in both panes.

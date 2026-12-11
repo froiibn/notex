@@ -244,49 +244,42 @@ unsafe extern "system" fn dialog_proc(
 }
 
 fn template(rtl: bool) -> Vec<u32> {
-    const VISIBLE: u32 = WS_CHILD | WS_VISIBLE;
-    const TAB: u32 = VISIBLE | WS_TABSTOP;
-    const COMBO: u32 = TAB | WS_VSCROLL | CBS_DROPDOWNLIST as u32;
-    const NUMBER: u32 = TAB | WS_BORDER | ES_NUMBER as u32 | ES_AUTOHSCROLL as u32;
+    use crate::dialog_layout::*;
+    const FIELDS: [(i32, &str, bool); 10] = [
+        (CARET, "Caret style", true),
+        (BLINK, "Blink period (ms; 0 = off)", false),
+        (WRAP, "Wrapped line indentation", true),
+        (LINE, "Current line", true),
+        (FRAME, "Current line frame (1-6)", false),
+        (LEFT, "Left padding (0-30)", false),
+        (RIGHT, "Right padding (0-30)", false),
+        (DISTRACTION, "Distraction free divisor (3-9)", false),
+        (FOLD, "Folding markers", true),
+        (EOL, "End-of-line appearance", true),
+    ];
+    const FIELD_PITCH: u16 = FIELD_HEIGHT + GAP;
+    const CHECK_PITCH: u16 = CHECK_HEIGHT + 2;
+    const CHECKS_LEFT: u16 = 252;
+    const WIDTH: u16 = 496;
+    let fields = MARGIN + FIELDS.len() as u16 * FIELD_PITCH - GAP;
+    let checks = MARGIN + CHECKS.len() as u16 * CHECK_PITCH;
+    let size = [WIDTH, fields.max(checks) + SECTION + BUTTON_HEIGHT + MARGIN];
     let mut controls = Vec::new();
-    for (row, id, label, combo) in [
-        (0, CARET, "Caret style", true),
-        (1, BLINK, "Blink period (ms; 0 = off)", false),
-        (2, WRAP, "Wrapped line indentation", true),
-        (3, LINE, "Current line", true),
-        (4, FRAME, "Current line frame (1-6)", false),
-        (5, LEFT, "Left padding (0-30)", false),
-        (6, RIGHT, "Right padding (0-30)", false),
-        (7, DISTRACTION, "Distraction free divisor (3-9)", false),
-        (8, FOLD, "Folding markers", true),
-        (9, EOL, "End-of-line appearance", true),
-    ] {
-        let y = 12 + row * 24;
-        controls.push((-1, [10, y + 2, 132, 11], VISIBLE, 0x82, label));
-        controls.push((
-            id,
-            [145, y, 92, if combo { 100 } else { 14 }],
-            if combo { COMBO } else { NUMBER },
-            if combo { 0x85 } else { 0x81 },
-            "",
-        ));
+    for (row, (id, label, combo)) in FIELDS.into_iter().enumerate() {
+        let y = MARGIN + row as u16 * FIELD_PITCH;
+        controls.push((-1, [MARGIN, y + LABEL_DROP, 132, LABEL_HEIGHT], VISIBLE, STATIC, label));
+        controls.push(if combo {
+            (id, [144, y, 92, 100], DROP_LIST, COMBO_BOX, "")
+        } else {
+            (id, [144, y, 92, FIELD_HEIGHT], NUMBER_FIELD, EDIT, "")
+        });
     }
     for (index, label) in CHECKS.into_iter().enumerate() {
-        controls.push((
-            1310 + index as i32,
-            [252, 14 + index as u16 * 18, 234, 12],
-            TAB | BS_AUTOCHECKBOX as u32,
-            0x80,
-            label,
-        ));
+        let y = MARGIN + 1 + index as u16 * CHECK_PITCH;
+        controls.push((1310 + index as i32, [CHECKS_LEFT, y, WIDTH - MARGIN - CHECKS_LEFT, CHECK_HEIGHT], CHECK, BUTTON, label));
     }
-    controls.push((
-        IDOK,
-        [370, 256, 50, 15],
-        TAB | BS_DEFPUSHBUTTON as u32,
-        0x80,
-        "OK",
-    ));
-    controls.push((IDCANCEL, [426, 256, 50, 15], TAB, 0x80, "Cancel"));
-    super::build_dialog_template("Editor display and selection", [496, 280], &controls, rtl)
+    let buttons = command_row(size, &[BUTTON_WIDTH, BUTTON_WIDTH]);
+    controls.push((IDOK, buttons[0], DEFAULT_PUSH, BUTTON, "OK"));
+    controls.push((IDCANCEL, buttons[1], PUSH, BUTTON, "Cancel"));
+    super::build_dialog_template("Editor display and selection", size, &controls, rtl)
 }

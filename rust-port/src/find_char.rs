@@ -1,7 +1,6 @@
 use std::{io, ops::Range, ptr::null_mut};
 
-use windows_sys::Win32::Foundation::{HINSTANCE, HWND, RECT};
-use windows_sys::Win32::Graphics::Gdi::{DEFAULT_GUI_FONT, GetStockObject};
+use windows_sys::Win32::Foundation::{HINSTANCE, HWND};
 use windows_sys::Win32::UI::Controls::{
     BST_CHECKED, CheckRadioButton, EM_SETLIMITTEXT, IsDlgButtonChecked,
 };
@@ -279,29 +278,11 @@ fn send(editor: HWND, message: u32, wparam: usize, lparam: isize) -> isize {
     unsafe { SendMessageW(editor, message, wparam, lparam) }
 }
 
-#[repr(C, align(4))]
-struct DialogTemplate {
-    header: DLGTEMPLATE,
-    menu: u16,
-    class: u16,
-    title: u16,
-}
-
 fn create_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = DialogTemplate {
-        header: DLGTEMPLATE {
-            style: WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_CENTER as u32,
-            cx: 260,
-            cy: 102,
-            ..Default::default()
-        },
-        menu: 0,
-        class: 0,
-        title: 0,
-    };
+    let template = crate::dialog_layout::Template::modeless("Find Characters in Range", [260, 108], false).finish();
     let dialog = unsafe {
-        CreateDialogIndirectParamW(instance, &template.header, owner, Some(dialog_proc), 0)
+        CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(dialog_proc), 0)
     };
     if dialog.is_null() {
         return Err(io::Error::last_os_error());
@@ -311,7 +292,6 @@ fn create_dialog(owner: HWND) -> io::Result<HWND> {
         return Err(error);
     }
     unsafe {
-        SetWindowTextW(dialog, w!("Find Characters in Range"));
         CheckRadioButton(dialog, NON_ASCII, CUSTOM, NON_ASCII);
         CheckRadioButton(dialog, UP, DOWN, DOWN);
         SetDlgItemInt(dialog, RANGE_START, 0, 0);
@@ -332,79 +312,25 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
     let button = w!("BUTTON");
     let input = WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32;
     let radio = WS_TABSTOP | BS_AUTORADIOBUTTON as u32;
+    let check = WS_GROUP | WS_TABSTOP | BS_AUTOCHECKBOX as u32;
     let push = WS_TABSTOP | BS_PUSHBUTTON as u32;
+    // Options on the left, the action column on the right.
     let controls = [
-        (
-            NON_ASCII,
-            button,
-            w!("&Non-ASCII (128–255)"),
-            radio | WS_GROUP,
-            [7, 7, 170, 12],
-        ),
-        (ASCII, button, w!("&ASCII (0–127)"), radio, [7, 22, 170, 12]),
-        (CUSTOM, button, w!("Custom &range:"), radio, [7, 37, 65, 12]),
-        (RANGE_START, edit, w!(""), input, [73, 35, 42, 14]),
-        (0, label, w!("to"), 0, [119, 38, 10, 10]),
-        (RANGE_END, edit, w!(""), input, [132, 35, 42, 14]),
-        (
-            UNICODE,
-            button,
-            w!("&Unicode code points"),
-            WS_GROUP | WS_TABSTOP | BS_AUTOCHECKBOX as u32,
-            [7, 51, 123, 12],
-        ),
-        (UP, button, w!("&Up"), radio | WS_GROUP, [7, 67, 43, 12]),
-        (DOWN, button, w!("&Down"), radio, [55, 67, 43, 12]),
-        (
-            WRAP,
-            button,
-            w!("Wra&p around"),
-            WS_GROUP | WS_TABSTOP | BS_AUTOCHECKBOX as u32,
-            [104, 67, 80, 12],
-        ),
-        (FEEDBACK, label, w!(""), 0, [7, 85, 246, 12]),
-        (
-            FIND_BUTTON,
-            button,
-            w!("&Find"),
-            WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-            [184, 7, 68, 14],
-        ),
-        (IDCANCEL, button, w!("&Close"), push, [184, 24, 68, 14]),
+        (NON_ASCII, button, w!("&Non-ASCII (128–255)"), radio | WS_GROUP, [8, 8, 180, 12]),
+        (ASCII, button, w!("&ASCII (0–127)"), radio, [8, 22, 180, 12]),
+        (CUSTOM, button, w!("Custom &range:"), radio, [8, 37, 72, 12]),
+        (RANGE_START, edit, w!(""), input, [82, 36, 40, 14]),
+        (0, label, w!("to"), 0, [126, 38, 12, 10]),
+        (RANGE_END, edit, w!(""), input, [140, 36, 40, 14]),
+        (UNICODE, button, w!("&Unicode code points"), check, [8, 54, 180, 12]),
+        (UP, button, w!("&Up"), radio | WS_GROUP, [8, 72, 44, 12]),
+        (DOWN, button, w!("&Down"), radio, [56, 72, 44, 12]),
+        (WRAP, button, w!("Wra&p around"), check, [106, 72, 82, 12]),
+        (FEEDBACK, label, w!(""), 0, [8, 90, 244, 10]),
+        (FIND_BUTTON, button, w!("&Find"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [202, 8, 50, 14]),
+        (IDCANCEL, button, w!("&Close"), push, [202, 26, 50, 14]),
     ];
-    let font = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
-    for (id, class, text, style, [x, y, width, height]) in controls {
-        let mut rectangle = RECT {
-            left: x,
-            top: y,
-            right: x + width,
-            bottom: y + height,
-        };
-        if unsafe { MapDialogRect(dialog, &mut rectangle) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let child = unsafe {
-            CreateWindowExW(
-                0,
-                class,
-                text,
-                WS_CHILD | WS_VISIBLE | style,
-                rectangle.left,
-                rectangle.top,
-                rectangle.right - rectangle.left,
-                rectangle.bottom - rectangle.top,
-                dialog,
-                id as HMENU,
-                instance,
-                null_mut(),
-            )
-        };
-        if child.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        unsafe { SendMessageW(child, WM_SETFONT, font as usize, 0) };
-    }
-    Ok(())
+    crate::dialog_layout::add_controls(dialog, instance, &controls)
 }
 
 fn update_range_controls(dialog: HWND) {

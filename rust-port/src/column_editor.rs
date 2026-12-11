@@ -1,7 +1,6 @@
 use std::{io, ops::Range, ptr::null_mut};
 
-use windows_sys::Win32::Foundation::{HINSTANCE, HWND, RECT};
-use windows_sys::Win32::Graphics::Gdi::{DEFAULT_GUI_FONT, GetStockObject};
+use windows_sys::Win32::Foundation::{HINSTANCE, HWND};
 use windows_sys::Win32::UI::Controls::{
     BST_CHECKED, CheckDlgButton, EM_SETLIMITTEXT, IsDlgButtonChecked,
 };
@@ -543,29 +542,11 @@ fn set_text(dialog: HWND, control: i32, text: &str) {
     unsafe { SetDlgItemTextW(dialog, control, text.as_ptr()) };
 }
 
-#[repr(C, align(4))]
-struct DialogTemplate {
-    header: DLGTEMPLATE,
-    menu: u16,
-    class: u16,
-    title: u16,
-}
-
 fn create_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = DialogTemplate {
-        header: DLGTEMPLATE {
-            style: WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_CENTER as u32,
-            cx: 220,
-            cy: 232,
-            ..Default::default()
-        },
-        menu: 0,
-        class: 0,
-        title: 0,
-    };
+    let template = crate::dialog_layout::Template::modeless("Column / Multi-Selection Editor", [220, 230], false).finish();
     let dialog = unsafe {
-        CreateDialogIndirectParamW(instance, &template.header, owner, Some(dialog_proc), 0)
+        CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(dialog_proc), 0)
     };
     if dialog.is_null() {
         return Err(io::Error::last_os_error());
@@ -575,7 +556,6 @@ fn create_dialog(owner: HWND) -> io::Result<HWND> {
         return Err(error);
     }
     unsafe {
-        SetWindowTextW(dialog, w!("Column / Multi-Selection Editor"));
         CheckDlgButton(dialog, NUMBER_MODE, BST_CHECKED);
         CheckDlgButton(dialog, DECIMAL, BST_CHECKED);
     }
@@ -617,110 +597,30 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
     let input = WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32;
     let radio = WS_TABSTOP | BS_AUTORADIOBUTTON as u32;
     let dropdown = WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32;
+    // Each mode's inputs sit indented under its radio button.
     let controls = [
-        (
-            TEXT_MODE,
-            button,
-            w!("&Text to Insert"),
-            radio | WS_GROUP,
-            [13, 6, 124, 10],
-        ),
-        (
-            NUMBER_MODE,
-            button,
-            w!("&Number to Insert"),
-            radio,
-            [13, 67, 194, 10],
-        ),
-        (
-            0,
-            button,
-            w!(""),
-            WS_GROUP | BS_GROUPBOX as u32,
-            [8, 14, 124, 46],
-        ),
-        (TEXT, edit, w!(""), input, [20, 32, 97, 12]),
-        (
-            0,
-            button,
-            w!("Format"),
-            BS_GROUPBOX as u32,
-            [16, 86, 188, 44],
-        ),
-        (
-            DECIMAL,
-            button,
-            w!("&Dec"),
-            radio | WS_GROUP,
-            [27, 99, 50, 10],
-        ),
-        (HEXADECIMAL, button, w!("&Hex"), radio, [110, 99, 40, 10]),
-        (OCTAL, button, w!("&Oct"), radio, [27, 114, 50, 10]),
-        (BINARY, button, w!("&Bin"), radio, [110, 114, 40, 10]),
-        (
-            HEX_CASE,
-            combo,
-            w!(""),
-            dropdown | WS_GROUP,
-            [150, 97, 40, 55],
-        ),
-        (0, label, w!("&Initial number:"), 0, [12, 140, 76, 10]),
-        (INITIAL, edit, w!(""), input, [90, 138, 100, 12]),
-        (0, label, w!("Increase b&y:"), 0, [12, 157, 76, 10]),
-        (INCREMENT, edit, w!(""), input, [90, 155, 100, 12]),
-        (0, label, w!("&Repeat:"), 0, [12, 174, 76, 10]),
-        (REPEAT, edit, w!(""), input, [90, 172, 100, 12]),
-        (0, label, w!("&Leading:"), 0, [12, 191, 76, 10]),
-        (PADDING, combo, w!(""), dropdown, [90, 188, 100, 60]),
-        (FEEDBACK, label, w!(""), 0, [8, 207, 204, 22]),
-        (
-            IDOK,
-            button,
-            w!("OK"),
-            WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-            [142, 18, 70, 14],
-        ),
-        (
-            IDCANCEL,
-            button,
-            w!("Cancel"),
-            WS_TABSTOP | BS_PUSHBUTTON as u32,
-            [142, 36, 70, 14],
-        ),
+        (TEXT_MODE, button, w!("&Text to Insert"), radio | WS_GROUP, [8, 8, 204, 12]),
+        (NUMBER_MODE, button, w!("&Number to Insert"), radio, [8, 42, 204, 12]),
+        (TEXT, edit, w!(""), input | WS_GROUP, [20, 22, 192, 14]),
+        (0, button, w!("Format"), BS_GROUPBOX as u32, [20, 56, 192, 44]),
+        (DECIMAL, button, w!("&Dec"), radio | WS_GROUP, [28, 68, 44, 12]),
+        (HEXADECIMAL, button, w!("&Hex"), radio, [96, 68, 40, 12]),
+        (OCTAL, button, w!("&Oct"), radio, [28, 83, 44, 12]),
+        (BINARY, button, w!("&Bin"), radio, [96, 83, 40, 12]),
+        (HEX_CASE, combo, w!(""), dropdown | WS_GROUP, [144, 67, 60, 55]),
+        (0, label, w!("&Initial number:"), 0, [20, 108, 78, 10]),
+        (INITIAL, edit, w!(""), input, [100, 106, 112, 14]),
+        (0, label, w!("Increase b&y:"), 0, [20, 126, 78, 10]),
+        (INCREMENT, edit, w!(""), input, [100, 124, 112, 14]),
+        (0, label, w!("&Repeat:"), 0, [20, 144, 78, 10]),
+        (REPEAT, edit, w!(""), input, [100, 142, 112, 14]),
+        (0, label, w!("&Leading:"), 0, [20, 162, 78, 10]),
+        (PADDING, combo, w!(""), dropdown, [100, 160, 112, 60]),
+        (FEEDBACK, label, w!(""), 0, [8, 180, 204, 20]),
+        (IDOK, button, w!("OK"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [108, 208, 50, 14]),
+        (IDCANCEL, button, w!("Cancel"), WS_TABSTOP | BS_PUSHBUTTON as u32, [162, 208, 50, 14]),
     ];
-    let font = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
-    for (id, class, title, style, [x, y, width, height]) in controls {
-        let mut rect = RECT {
-            left: x,
-            top: y,
-            right: x + width,
-            bottom: y + height,
-        };
-        if unsafe { MapDialogRect(dialog, &mut rect) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let child = unsafe {
-            CreateWindowExW(
-                0,
-                class,
-                title,
-                WS_CHILD | WS_VISIBLE | style,
-                rect.left,
-                rect.top,
-                rect.right - rect.left,
-                rect.bottom - rect.top,
-                dialog,
-                id as HMENU,
-                instance,
-                null_mut(),
-            )
-        };
-        if child.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        send(child, WM_SETFONT, font as usize, 0);
-    }
-    Ok(())
+    crate::dialog_layout::add_controls(dialog, instance, &controls)
 }
 
 fn update_controls(dialog: HWND) {

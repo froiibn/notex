@@ -1307,70 +1307,26 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 fn template() -> Vec<u32> {
-    const VISIBLE: u32 = WS_CHILD | WS_VISIBLE;
-    const TAB: u32 = VISIBLE | WS_TABSTOP;
-    const CHECK: u32 = TAB | BS_AUTOCHECKBOX as u32;
-    const LIST: u32 = TAB | WS_BORDER | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS;
-    let controls = [
-        (-1, [8, 9, 32, 12], VISIBLE, "STATIC", "&Filter:"),
-        (
-            FILTER,
-            [42, 6, 278, 15],
-            TAB | WS_BORDER | ES_AUTOHSCROLL as u32,
-            "EDIT",
-            "",
-        ),
-        (
-            FILTER_CLEAR,
-            [327, 6, 48, 15],
-            TAB,
-            "BUTTON",
-            "Clear &Filter",
-        ),
-        (COMMANDS, [8, 26, 367, 160], LIST, "SysListView32", ""),
-        (CTRL, [8, 195, 33, 12], CHECK, "BUTTON", "&Ctrl"),
-        (ALT, [47, 195, 32, 12], CHECK, "BUTTON", "&Alt"),
-        (SHIFT, [85, 195, 36, 12], CHECK, "BUTTON", "Shi&ft"),
-        (
-            KEY,
-            [124, 192, 90, 105],
-            TAB | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
-            "COMBOBOX",
-            "",
-        ),
-        (ASSIGN, [220, 192, 51, 15], TAB, "BUTTON", "&Assign"),
-        (CLEAR, [274, 192, 48, 15], TAB, "BUTTON", "C&lear"),
-        (RESET, [327, 192, 48, 15], TAB, "BUTTON", "&Reset"),
-        (STATUS, [8, 212, 365, 26], VISIBLE, "STATIC", ""),
-        (
-            IDOK,
-            [269, 241, 50, 15],
-            TAB | BS_DEFPUSHBUTTON as u32,
-            "BUTTON",
-            "OK",
-        ),
-        (IDCANCEL, [325, 241, 50, 15], TAB, "BUTTON", "Cancel"),
-    ];
-    let style =
-        WS_POPUP | WS_CAPTION | WS_SYSMENU | (DS_CENTER | DS_MODALFRAME | DS_SETFONT) as u32;
-    let mut words = vec![style as u16, (style >> 16) as u16, 0, 0];
-    words.extend([controls.len() as u16, 0, 0, 384, 263, 0, 0]);
-    words.extend(wide("Shortcut Mapper"));
-    words.push(9);
-    words.extend(wide("Segoe UI"));
-    for (id, bounds, style, class, text) in controls {
-        if !words.len().is_multiple_of(2) {
-            words.push(0);
-        }
-        words.extend([style as u16, (style >> 16) as u16, 0, 0]);
-        words.extend(bounds);
-        words.push(id as u16);
-        words.extend(wide(class));
-        words.extend(wide(text));
-        words.push(0);
-    }
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
+    use crate::dialog_layout::*;
+    const SIZE: [u16; 2] = [384, 258];
+    const LIST: u32 = TAB_STOP | WS_BORDER | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS;
+    let width = SIZE[0] - 2 * MARGIN;
+    let side = SIZE[0] - MARGIN - BUTTON_WIDTH;
+    let keys = 192;
+    let mut dialog = Template::modal("Shortcut Mapper", SIZE, false);
+    dialog
+        .control(NO_ID, STATIC, VISIBLE, [MARGIN, MARGIN + LABEL_DROP, 32, LABEL_HEIGHT], "&Filter:")
+        .control(FILTER as u16, EDIT, TEXT_FIELD, [42, MARGIN, side - GAP - 42, FIELD_HEIGHT], "")
+        .control(FILTER_CLEAR as u16, BUTTON, PUSH, [side, MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT], "Clear &Filter")
+        .named(COMMANDS as u16, "SysListView32", LIST, [MARGIN, 26, width, 160], "")
+        .control(CTRL as u16, BUTTON, CHECK, [MARGIN, keys + 1, 33, CHECK_HEIGHT], "&Ctrl")
+        .control(ALT as u16, BUTTON, CHECK, [47, keys + 1, 32, CHECK_HEIGHT], "&Alt")
+        .control(SHIFT as u16, BUTTON, CHECK, [85, keys + 1, 36, CHECK_HEIGHT], "Shi&ft")
+        .control(KEY as u16, COMBO_BOX, DROP_LIST, [124, keys, 90, 105], "")
+        .control(ASSIGN as u16, BUTTON, PUSH, [side - 2 * (BUTTON_WIDTH + GAP), keys, BUTTON_WIDTH, BUTTON_HEIGHT], "&Assign")
+        .control(CLEAR as u16, BUTTON, PUSH, [side - BUTTON_WIDTH - GAP, keys, BUTTON_WIDTH, BUTTON_HEIGHT], "C&lear")
+        .control(RESET as u16, BUTTON, PUSH, [side, keys, BUTTON_WIDTH, BUTTON_HEIGHT], "&Reset")
+        .control(STATUS as u16, STATIC, VISIBLE, [MARGIN, 210, width, 18], "")
+        .commands(SIZE, &[(IDOK as u16, "OK"), (IDCANCEL as u16, "Cancel")]);
+    dialog.finish()
 }

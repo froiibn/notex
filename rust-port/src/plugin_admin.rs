@@ -1141,56 +1141,23 @@ fn show_error(owner: HWND, error: io::Error) {
 }
 
 fn dialog_template() -> Vec<u32> {
-    let visible = WS_CHILD | WS_VISIBLE;
-    let input = visible | WS_TABSTOP;
+    use crate::dialog_layout::*;
+    const SIZE: [u16; 2] = [304, 182];
+    let width = SIZE[0] - 2 * MARGIN;
+    let commands = command_top(SIZE[1]);
+    let actions = commands - SECTION - BUTTON_HEIGHT;
     make_dialog_template(
         "Plugins Admin",
-        [304, 177],
+        SIZE,
         &[
-            (
-                visible,
-                [8, 8, 288, 12],
-                u16::MAX,
-                0x82,
-                "Installed plugins",
-            ),
-            (
-                input | WS_BORDER | WS_VSCROLL | LBS_NOTIFY as u32,
-                [8, 23, 288, 96],
-                LIST as u16,
-                0x83,
-                "",
-            ),
-            (visible, [8, 120, 288, 16], STATUS as u16, 0x82, ""),
-            (
-                input,
-                [8, 137, 81, 14],
-                INSTALL as u16,
-                0x80,
-                "&Install DLL…",
-            ),
-            (input, [96, 137, 81, 14], REMOVE as u16, 0x80, "&Remove"),
-            (
-                input,
-                [182, 137, 56, 14],
-                UPDATE as u16,
-                0x80,
-                "&Replace DLL…",
-            ),
-            (
-                input,
-                [8, 155, 90, 14],
-                CATALOG as u16,
-                0x80,
-                "&Browse Catalog…",
-            ),
-            (
-                input | BS_DEFPUSHBUTTON as u32,
-                [242, 137, 54, 14],
-                IDCANCEL as u16,
-                0x80,
-                "Close",
-            ),
+            (VISIBLE, [MARGIN, MARGIN, width, LABEL_HEIGHT], NO_ID, STATIC, "Installed plugins"),
+            (TAB_STOP | WS_BORDER | WS_VSCROLL | LBS_NOTIFY as u32, [MARGIN, 20, width, 98], LIST as u16, LIST_BOX, ""),
+            (VISIBLE, [MARGIN, 122, width, LABEL_HEIGHT], STATUS as u16, STATIC, ""),
+            (PUSH, [MARGIN, actions, 72, BUTTON_HEIGHT], INSTALL as u16, BUTTON, "&Install DLL…"),
+            (PUSH, [MARGIN + 76, actions, BUTTON_WIDTH, BUTTON_HEIGHT], REMOVE as u16, BUTTON, "&Remove"),
+            (PUSH, [MARGIN + 130, actions, 72, BUTTON_HEIGHT], UPDATE as u16, BUTTON, "Re&place DLL…"),
+            (PUSH, [MARGIN, commands, 80, BUTTON_HEIGHT], CATALOG as u16, BUTTON, "&Browse Catalog…"),
+            (DEFAULT_PUSH, [SIZE[0] - MARGIN - BUTTON_WIDTH, commands, BUTTON_WIDTH, BUTTON_HEIGHT], IDCANCEL as u16, BUTTON, "Close"),
         ],
     )
 }
@@ -1198,33 +1165,10 @@ fn dialog_template() -> Vec<u32> {
 type DialogItem<'a> = (u32, [u16; 4], u16, u16, &'a str);
 
 fn make_dialog_template(title: &str, size: [u16; 2], controls: &[DialogItem<'_>]) -> Vec<u32> {
-    let mut words = Vec::new();
-    write_dword(
-        &mut words,
-        WS_POPUP | WS_CAPTION | WS_SYSMENU | (DS_CENTER | DS_MODALFRAME | DS_SETFONT) as u32,
-    );
-    write_dword(&mut words, 0);
-    words.extend([controls.len() as u16, 0, 0, size[0], size[1], 0, 0]);
-    words.extend(wide(title));
-    words.push(9);
-    words.extend(wide("Segoe UI"));
-    for &(style, geometry, id, class, label) in controls {
-        if !words.len().is_multiple_of(2) {
-            words.push(0);
-        }
-        write_dword(&mut words, style);
-        write_dword(&mut words, 0);
-        words.extend(geometry);
-        words.extend([id, u16::MAX, class]);
-        words.extend(wide(label));
-        words.push(0);
+    let mut dialog = crate::dialog_layout::Template::modal(title, size, false);
+    for &(style, bounds, id, class, label) in controls {
+        dialog.control(id, class, style, bounds, label);
     }
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
+    dialog.finish()
 }
 
-fn write_dword(words: &mut Vec<u16>, value: u32) {
-    words.extend([value as u16, (value >> 16) as u16]);
-}

@@ -1,9 +1,11 @@
 //! App confirmations use the same controls as Preferences. Existing response
 //! IDs and conservative defaults remain owned by each caller.
-use std::{io, ptr::null};
-use windows_sys::{Win32::{Foundation::HWND,
+use std::{io, ptr::{null, null_mut}};
+use windows_sys::{Win32::{Foundation::{HWND, RECT},
+    Graphics::Gdi::{GetDC, GetTextMetricsW, HGDIOBJ, MapWindowPoints, ReleaseDC, SelectObject, TEXTMETRICW},
     System::LibraryLoader::GetModuleHandleW,
-    UI::{Controls::{TASKDIALOGCONFIG,TDF_RTL_LAYOUT}, Input::KeyboardAndMouse::SetFocus, WindowsAndMessaging::*}}};
+    UI::{Controls::{EM_GETLINECOUNT,ShowScrollBar,TASKDIALOGCONFIG,TDF_RTL_LAYOUT}, Input::KeyboardAndMouse::SetFocus, WindowsAndMessaging::*}}};
+use crate::dialog_layout as layout;
 
 const CONTENT: u16 = 1500;
 
@@ -81,6 +83,7 @@ unsafe extern "system" fn dialog_proc(window:HWND,message:u32,w:usize,l:isize)->
         unsafe {SetWindowLongPtrW(window,GWLP_USERDATA,l);}
         crate::dark_mode::style_dialog(window);
         let state=unsafe{&*(l as *const Confirmation)};
+        fit(window,state);
         if state.cancel==0 {unsafe{EnableMenuItem(GetSystemMenu(window,0),SC_CLOSE,MF_BYCOMMAND|MF_GRAYED);}}
         let focus=if state.buttons.iter().any(|b|b.0==state.default){state.default}else{state.buttons[0].0};
         unsafe{SetFocus(GetDlgItem(window,focus));}
@@ -101,29 +104,81 @@ unsafe extern "system" fn dialog_proc(window:HWND,message:u32,w:usize,l:isize)->
     0
 }
 
-fn template(caption:&str,message:&str,state:&Confirmation,rtl:bool)->Vec<u32> {
-    let lines=(message.chars().count()/70+message.lines().count()).clamp(3,9) as u16;
-    let body=lines*10+8;
-    let height=body+24*state.buttons.len() as u16+24;
-    let style=WS_POPUP|WS_CAPTION|WS_SYSMENU|(DS_CENTER|DS_MODALFRAME|DS_SETFONT) as u32|WS_CLIPCHILDREN;
-    let extended=if rtl{WS_EX_LAYOUTRTL|WS_EX_RTLREADING}else{0};
-    let mut words=vec![style as u16,(style>>16) as u16,extended as u16,(extended>>16) as u16];
-    words.extend([state.buttons.len() as u16+1,0,0,352,height,0,0]);
-    wide(&mut words,caption);words.push(crate::ui_design::DIALOG_PT.into());wide(&mut words,crate::ui_design::FONT_FAMILY);
-    // Read-only, scrollable content keeps long paths/URLs fully available.
-    control(&mut words,WS_CHILD|WS_VISIBLE|WS_VSCROLL|(ES_READONLY|ES_MULTILINE|ES_AUTOVSCROLL) as u32,
-        [12,12,328,body],CONTENT,0x81,message);
-    for (index,(id,label)) in state.buttons.iter().enumerate() {
-        let style=WS_CHILD|WS_VISIBLE|WS_TABSTOP|if *id==state.default{BS_DEFPUSHBUTTON as u32}else{BS_PUSHBUTTON as u32};
-        control(&mut words,style,[12,body+18+24*index as u16,328,20],*id as u16,0x80,label);
-    }
-    words.chunks(2).map(|p|u32::from(p[0])|(u32::from(*p.get(1).unwrap_or(&0))<<16)).collect()
+/// Widest and tallest message area before the text scrolls, in dialog units and lines.
+const WIDTH: u16 = 260;
+const WIDE: u16 = 340;
+const MAX_LINES: i32 = 16;
+
+fn button_width(label:&str)->u16 {
+    // Roughly four dialog units per character plus the button's own padding.
+    (label.chars().filter(|&c|c!='&').count() as u16*4+16).max(layout::BUTTON_WIDTH)
 }
-fn wide(words:&mut Vec<u16>,value:&str){words.extend(value.encode_utf16().chain(Some(0)));}
-fn control(words:&mut Vec<u16>,style:u32,bounds:[u16;4],id:u16,class:u16,label:&str){
-    if !words.len().is_multiple_of(2){words.push(0);}
-    words.extend([style as u16,(style>>16) as u16,0,0]);words.extend(bounds);
-    words.extend([id,u16::MAX,class]);wide(words,label);words.push(0);
+
+fn template(caption:&str,message:&str,state:&Confirmation,rtl:bool)->Vec<u32> {
+    // An edit control starts a new line only at CR LF.
+    let message=message.replace("\r\n","\n").replace('\n',"\r\n");
+    let longest=message.lines().map(|line|line.chars().count()).max().unwrap_or(0);
+    let widths=state.buttons.iter().map(|(_,label)|button_width(label)).collect::<Vec<_>>();
+    let row=widths.iter().sum::<u16>()+layout::GAP*(widths.len() as u16-1);
+    let width=if longest>70 || message.chars().count()>400 || row+2*layout::MARGIN>WIDTH {WIDE} else {WIDTH};
+    let content=width-2*layout::MARGIN;
+    // `fit` replaces this estimate with the measured line count.
+    let body=2*8+2;
+    let top=layout::MARGIN+body+layout::SECTION;
+    let stacked=row>content;
+    let height=top+if stacked {(layout::BUTTON_HEIGHT+layout::GAP)*widths.len() as u16-layout::GAP} else {layout::BUTTON_HEIGHT}+layout::MARGIN;
+    let mut dialog=layout::Template::with_style(caption,[width,height],
+        WS_POPUP|WS_CAPTION|WS_SYSMENU|(DS_CENTER|DS_MODALFRAME) as u32|WS_CLIPCHILDREN,rtl);
+    // Read-only and selectable, so long paths and URLs stay fully available.
+    dialog.control(CONTENT,layout::EDIT,layout::VISIBLE|(ES_READONLY|ES_MULTILINE|ES_AUTOVSCROLL) as u32,
+        [layout::MARGIN,layout::MARGIN,content,body],&message);
+    let mut x=width-layout::MARGIN-row.min(content);
+    for (index,((id,label),&button)) in state.buttons.iter().zip(&widths).enumerate() {
+        let style=if *id==state.default{layout::DEFAULT_PUSH}else{layout::PUSH};
+        let bounds=if stacked {[layout::MARGIN,top+(layout::BUTTON_HEIGHT+layout::GAP)*index as u16,content,layout::BUTTON_HEIGHT]}
+            else {[x,top,button,layout::BUTTON_HEIGHT]};
+        dialog.control(*id as u16,layout::BUTTON,style,bounds,label);
+        x+=button+layout::GAP;
+    }
+    dialog.finish()
+}
+
+/// Sizes the message area to its wrapped text and moves the buttons with it.
+/// Text beyond `MAX_LINES` scrolls instead of growing the dialog further.
+fn fit(window:HWND,state:&Confirmation) {
+    let content=unsafe{GetDlgItem(window,CONTENT.into())};
+    let (mut area,mut frame)=(RECT::default(),RECT::default());
+    let line=unsafe {
+        let dc=GetDC(content);
+        let old=SelectObject(dc,SendMessageW(content,WM_GETFONT,0,0) as HGDIOBJ);
+        let mut metrics=TEXTMETRICW::default();
+        GetTextMetricsW(dc,&mut metrics);
+        SelectObject(dc,old);ReleaseDC(content,dc);
+        metrics.tmHeight
+    };
+    if line<=0 || unsafe{GetWindowRect(content,&mut area)==0 || GetWindowRect(window,&mut frame)==0} {return;}
+    let mut lines=unsafe{SendMessageW(content,EM_GETLINECOUNT,0,0)} as i32;
+    if lines>MAX_LINES {
+        // The scroll bar narrows the text, which can only add lines.
+        unsafe{ShowScrollBar(content,SB_VERT,1);}
+        lines=MAX_LINES;
+    }
+    let (width,height)=(area.right-area.left,area.bottom-area.top);
+    let delta=lines.max(1)*line+2-height;
+    if delta==0 {return;}
+    unsafe {
+        SetWindowPos(content,null_mut(),0,0,width,height+delta,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+        for (id,_) in &state.buttons {
+            let button=GetDlgItem(window,*id);
+            let mut bounds=RECT::default();
+            GetWindowRect(button,&mut bounds);
+            MapWindowPoints(null_mut(),window,(&raw mut bounds).cast(),2);
+            // Mapping mirrors horizontally in right-to-left dialogs; only the top edge is needed.
+            SetWindowPos(button,null_mut(),bounds.left.min(bounds.right),bounds.top+delta,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
+        }
+        SetWindowPos(window,null_mut(),frame.left,(frame.top-delta/2).max(0),frame.right-frame.left,
+            frame.bottom-frame.top+delta,SWP_NOZORDER|SWP_NOACTIVATE);
+    }
 }
 
 #[cfg(test)] mod tests {
@@ -143,6 +198,27 @@ fn control(words:&mut Vec<u16>,style:u32,bounds:[u16;4],id:u16,class:u16,label:&
                 assert_eq!(GetWindowLongW(window,GWL_EXSTYLE) as u32&WS_EX_LAYOUTRTL!=0,rtl);
                 DestroyWindow(window);
             }
+        }
+    }
+    #[test] fn message_lines_break_and_the_dialog_grows_to_show_them() {
+        unsafe {
+            let state=Confirmation{buttons:vec![(IDOK,"OK".into())],default:IDOK,cancel:IDOK};
+            let sizes=["One line","First\nSecond\r\nThird\nFourth\nFifth\nSixth"].map(|message| {
+                let data=template("Summary",message,&state,false);
+                let window=CreateDialogIndirectParamW(GetModuleHandleW(null()),data.as_ptr().cast(),null_mut(),Some(dialog_proc),&state as *const _ as isize);
+                assert!(!window.is_null());
+                let content=GetDlgItem(window,CONTENT.into());
+                let lines=SendMessageW(content,EM_GETLINECOUNT,0,0);
+                let (mut area,mut button,mut client)=(RECT::default(),RECT::default(),RECT::default());
+                GetWindowRect(content,&mut area);GetWindowRect(GetDlgItem(window,IDOK),&mut button);
+                GetClientRect(window,&mut client);MapWindowPoints(window,null_mut(),(&raw mut client).cast(),2);
+                // The button stays below the text and keeps its bottom margin.
+                assert!(button.top>area.bottom && button.bottom<client.bottom);
+                DestroyWindow(window);
+                (lines,area.bottom-area.top)
+            });
+            assert_eq!((sizes[0].0,sizes[1].0),(1,6));
+            assert!(sizes[1].1>sizes[0].1*5);
         }
     }
     #[test] fn message_box_choices_preserve_cancel_and_destructive_defaults(){

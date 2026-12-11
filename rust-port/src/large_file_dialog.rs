@@ -119,62 +119,23 @@ unsafe extern "system" fn dialog_proc(
 }
 
 fn template() -> Vec<u32> {
-    const BUTTON: u16 = 0x80;
-    const EDIT: u16 = 0x81;
-    const STATIC: u16 = 0x82;
-    const VISIBLE: u32 = WS_CHILD | WS_VISIBLE;
-    const TAB: u32 = VISIBLE | WS_TABSTOP;
-    const CHECK: u32 = TAB | BS_AUTOCHECKBOX as u32;
-    const NUMBER: u32 = TAB | WS_BORDER | ES_AUTOHSCROLL as u32 | ES_NUMBER as u32;
+    use crate::dialog_layout::*;
+    const SIZE: [u16; 2] = [245, 134];
+    let width = SIZE[0] - 2 * MARGIN;
+    let buttons = command_row(SIZE, &[BUTTON_WIDTH, BUTTON_WIDTH]);
     super::build_dialog_template(
         "Large Files",
-        [245, 129],
+        SIZE,
         &[
-            (
-                ENABLED,
-                [10, 9, 225, 12],
-                CHECK,
-                BUTTON,
-                "&Restrict features when opening large files",
-            ),
-            (-1, [10, 29, 102, 11], VISIBLE, STATIC, "&Threshold (MiB)"),
-            (THRESHOLD, [113, 26, 45, 14], NUMBER, EDIT, ""),
-            (
-                NO_WRAP,
-                [10, 47, 225, 12],
-                CHECK,
-                BUTTON,
-                "Turn off &word wrap globally when opening",
-            ),
-            (
-                ALLOW_COMPLETION,
-                [10, 63, 225, 12],
-                CHECK,
-                BUTTON,
-                "Allow auto-&completion",
-            ),
-            (
-                ALLOW_LINKS,
-                [10, 79, 225, 12],
-                CHECK,
-                BUTTON,
-                "Allow clickable &links",
-            ),
-            (
-                -1,
-                [10, 98, 225, 11],
-                VISIBLE,
-                STATIC,
-                "Reopen documents to apply the file size threshold.",
-            ),
-            (
-                IDOK,
-                [128, 111, 50, 14],
-                TAB | BS_DEFPUSHBUTTON as u32,
-                BUTTON,
-                "OK",
-            ),
-            (IDCANCEL, [184, 111, 50, 14], TAB, BUTTON, "Cancel"),
+            (ENABLED, [MARGIN, MARGIN, width, CHECK_HEIGHT], CHECK, BUTTON, "&Restrict features when opening large files"),
+            (-1, [MARGIN, 26 + LABEL_DROP, 102, LABEL_HEIGHT], VISIBLE, STATIC, "&Threshold (MiB)"),
+            (THRESHOLD, [112, 26, 45, FIELD_HEIGHT], NUMBER_FIELD, EDIT, ""),
+            (NO_WRAP, [MARGIN, 48, width, CHECK_HEIGHT], CHECK, BUTTON, "Turn off &word wrap globally when opening"),
+            (ALLOW_COMPLETION, [MARGIN, 62, width, CHECK_HEIGHT], CHECK, BUTTON, "Allow auto-&completion"),
+            (ALLOW_LINKS, [MARGIN, 76, width, CHECK_HEIGHT], CHECK, BUTTON, "Allow clickable &links"),
+            (-1, [MARGIN, 94, width, LABEL_HEIGHT], VISIBLE, STATIC, "Reopen documents to apply the file size threshold."),
+            (IDOK, buttons[0], DEFAULT_PUSH, BUTTON, "OK"),
+            (IDCANCEL, buttons[1], PUSH, BUTTON, "Cancel"),
         ],
         false,
     )

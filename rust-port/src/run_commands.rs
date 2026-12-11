@@ -17,7 +17,6 @@ use std::{
 use quick_xml::events::{BytesEnd, BytesStart, Event};
 use serde::{Deserialize, Serialize};
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND, RECT};
-use windows_sys::Win32::Graphics::Gdi::{DEFAULT_GUI_FONT, GetStockObject};
 use windows_sys::Win32::UI::Controls::Dialogs::{
     CommDlgExtendedError, GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR,
     OFN_PATHMUSTEXIST, OPENFILENAMEW,
@@ -997,122 +996,41 @@ fn update_remove(dialog: HWND) {
     unsafe { EnableWindow(control(dialog, REMOVE), i32::from(selected)) };
 }
 
-#[repr(C, align(4))]
-struct DialogTemplate {
-    header: DLGTEMPLATE,
-    menu: u16,
-    class: u16,
-    title: u16,
-}
-
-impl DialogTemplate {
-    fn new(width: i16, height: i16, modal: bool) -> Self {
-        let modal_style = if modal { DS_MODALFRAME as u32 } else { 0 };
-        Self {
-            header: DLGTEMPLATE {
-                style: WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_CENTER as u32 | modal_style,
-                cx: width,
-                cy: height,
-                ..Default::default()
-            },
-            menu: 0,
-            class: 0,
-            title: 0,
-        }
-    }
-}
-
-type DialogControl = (i32, *const u16, *const u16, u32, [i32; 4]);
-
-fn add_controls(dialog: HWND, instance: HINSTANCE, controls: &[DialogControl]) -> io::Result<()> {
-    let font = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
-    for &(id, class, title, style, [x, y, width, height]) in controls {
-        let mut rectangle = RECT {
-            left: x,
-            top: y,
-            right: x + width,
-            bottom: y + height,
-        };
-        if unsafe { MapDialogRect(dialog, &mut rectangle) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let child = unsafe {
-            CreateWindowExW(
-                0,
-                class,
-                title,
-                WS_CHILD | WS_VISIBLE | style,
-                rectangle.left,
-                rectangle.top,
-                rectangle.right - rectangle.left,
-                rectangle.bottom - rectangle.top,
-                dialog,
-                id as HMENU,
-                instance,
-                null(),
-            )
-        };
-        if child.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        send(child, WM_SETFONT, font as usize, 0);
-    }
-    Ok(())
-}
-
 fn create_run_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = DialogTemplate::new(402, 128, false);
+    let template = crate::dialog_layout::Template::modeless("Run...", [402, 120], false).finish();
     let dialog =
-        unsafe { CreateDialogIndirectParamW(instance, &template.header, owner, Some(run_proc), 0) };
+        unsafe { CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(run_proc), 0) };
     if dialog.is_null() {
         return Err(io::Error::last_os_error());
     }
     let button = w!("BUTTON");
     let combo = w!("COMBOBOX");
     let push = WS_TABSTOP | BS_PUSHBUTTON as u32;
+    // Tab order follows the reading order: command, saved commands, then the command row.
     let controls = [
-        (
-            0,
-            button,
-            w!("The &Program to Run"),
-            BS_GROUPBOX as u32,
-            [7, 6, 388, 48],
-        ),
+        (0, button, w!("The &Program to Run"), BS_GROUPBOX as u32, [8, 8, 386, 36]),
         (
             COMMAND,
             combo,
             w!(""),
             WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN as u32 | CBS_AUTOHSCROLL as u32,
-            [14, 26, 338, 120],
+            [16, 22, 326, 120],
         ),
-        (BROWSE, button, w!("..."), push, [356, 25, 16, 14]),
-        (VARIABLES_BUTTON, button, w!("&+"), push, [372, 25, 16, 14]),
-        (
-            IDOK,
-            button,
-            w!("&Run"),
-            WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-            [124, 60, 50, 14],
-        ),
-        (SAVE, button, w!("&Save..."), push, [177, 60, 50, 14]),
-        (IDCANCEL, button, w!("&Cancel"), push, [230, 60, 50, 14]),
-        (0, w!("STATIC"), w!("Saved commands:"), 0, [14, 86, 70, 12]),
-        (
-            SAVED,
-            combo,
-            w!(""),
-            WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
-            [86, 83, 236, 120],
-        ),
-        (REMOVE, button, w!("Re&move"), push, [328, 83, 60, 14]),
-        (FEEDBACK, w!("STATIC"), w!(""), 0, [14, 105, 374, 20]),
+        (BROWSE, button, w!("..."), push, [346, 22, 18, 14]),
+        (VARIABLES_BUTTON, button, w!("&+"), push, [368, 22, 18, 14]),
+        (0, w!("STATIC"), w!("Saved commands:"), 0, [8, 54, 70, 10]),
+        (SAVED, combo, w!(""), WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32, [80, 52, 250, 120]),
+        (REMOVE, button, w!("Re&move"), push, [334, 52, 60, 14]),
+        (FEEDBACK, w!("STATIC"), w!(""), 0, [8, 72, 386, 18]),
+        (IDOK, button, w!("&Run"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [236, 98, 50, 14]),
+        (SAVE, button, w!("&Save..."), push, [290, 98, 50, 14]),
+        (IDCANCEL, button, w!("&Cancel"), push, [344, 98, 50, 14]),
     ];
-    if let Err(error) = add_controls(dialog, instance, &controls) {
+    if let Err(error) = crate::dialog_layout::add_controls(dialog, instance, &controls) {
         unsafe { DestroyWindow(dialog) };
         return Err(error);
     }
-    unsafe { SetWindowTextW(dialog, w!("Run...")) };
     send(dialog, DM_SETDEFID, IDOK as usize, 0);
     send(control(dialog, COMMAND), CB_LIMITTEXT, MAX_COMMAND_UNITS, 0);
     update_remove(dialog);
@@ -1275,12 +1193,12 @@ struct NameDialog {
 
 fn prompt_name(owner: HWND) -> io::Result<Option<String>> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = DialogTemplate::new(230, 72, true);
+    let template = crate::dialog_layout::Template::modal("Save Run Command", [230, 70], false).finish();
     let state = NameDialog::default();
     let result = unsafe {
         DialogBoxIndirectParamW(
             instance,
-            &template.header,
+            template.as_ptr().cast(),
             owner,
             Some(name_proc),
             &raw const state as isize,
@@ -1306,31 +1224,31 @@ unsafe extern "system" fn name_proc(
         let state = unsafe { &*(lparam as *const NameDialog) };
         let instance = unsafe { GetWindowLongPtrW(dialog, GWLP_HINSTANCE) } as HINSTANCE;
         let controls = [
-            (0, w!("STATIC"), w!("&Name:"), 0, [7, 10, 40, 10]),
+            (0, w!("STATIC"), w!("&Name:"), 0, [8, 10, 40, 10]),
             (
                 NAME_FIELD,
                 w!("EDIT"),
                 w!(""),
                 WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32,
-                [48, 7, 175, 14],
+                [50, 8, 172, 14],
             ),
-            (NAME_FEEDBACK, w!("STATIC"), w!(""), 0, [7, 28, 216, 15]),
+            (NAME_FEEDBACK, w!("STATIC"), w!(""), 0, [8, 28, 214, 12]),
             (
                 IDOK,
                 w!("BUTTON"),
                 w!("Save"),
                 WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-                [115, 49, 50, 14],
+                [118, 48, 50, 14],
             ),
             (
                 IDCANCEL,
                 w!("BUTTON"),
                 w!("Cancel"),
                 WS_TABSTOP,
-                [173, 49, 50, 14],
+                [172, 48, 50, 14],
             ),
         ];
-        if let Err(error) = add_controls(dialog, instance, &controls) {
+        if let Err(error) = crate::dialog_layout::add_controls(dialog, instance, &controls) {
             state.error.replace(Some(error));
             unsafe { EndDialog(dialog, -2) };
             return 1;

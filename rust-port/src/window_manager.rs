@@ -254,14 +254,6 @@ struct Dialog<'a> {
     min_height: Cell<i32>,
 }
 
-#[repr(C, align(4))]
-struct Template {
-    header: DLGTEMPLATE,
-    menu: u16,
-    class: u16,
-    title: u16,
-}
-
 pub fn show(
     owner: HWND,
     snapshot: Snapshot,
@@ -274,17 +266,7 @@ pub fn show(
     if unsafe { InitCommonControlsEx(&controls) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let template = Template {
-        header: DLGTEMPLATE {
-            style: WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_CENTER as u32,
-            cx: 440,
-            cy: 225,
-            ..Default::default()
-        },
-        menu: 0,
-        class: 0,
-        title: 0,
-    };
+    let template = crate::dialog_layout::Template::resizable("", [440, 200], false).finish();
     let dialog = Dialog {
         view: RefCell::new(View {
             snapshot,
@@ -300,7 +282,7 @@ pub fn show(
     let result = unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
-            &template.header,
+            template.as_ptr().cast(),
             owner,
             Some(dialog_proc),
             (&raw const dialog) as LPARAM,
@@ -494,8 +476,10 @@ fn units(window: HWND, x: i32, y: i32) -> RECT {
 fn layout(window: HWND) {
     let mut client = RECT::default();
     unsafe { GetClientRect(window, &mut client) };
-    let margins = units(window, 7, 7);
-    let buttons = units(window, 70, 14);
+    use crate::dialog_layout::{BUTTON_HEIGHT, GAP, MARGIN};
+    let margins = units(window, MARGIN.into(), MARGIN.into());
+    let buttons = units(window, 70, BUTTON_HEIGHT.into());
+    let gap = units(window, 0, GAP.into()).bottom;
     let (mx, my, bw, bh) = (margins.right, margins.bottom, buttons.right, buttons.bottom);
     let bottom = client.bottom - my - bh;
     let button_x = client.right - mx - bw;
@@ -509,7 +493,7 @@ fn layout(window: HWND) {
     place(LIST, mx, my, list_width, bottom - 2 * my);
     place(STATUS, mx, bottom, list_width, bh);
     for (index, id) in [IDOK, SAVE, CLOSE, SORT].into_iter().enumerate() {
-        place(id, button_x, my + index as i32 * (bh + my), bw, bh);
+        place(id, button_x, my + index as i32 * (bh + gap), bw, bh);
     }
     place(IDCANCEL, button_x, bottom, bw, bh);
 }

@@ -187,12 +187,18 @@ unsafe extern "system" fn proc(window:HWND,message:u32,wparam:usize,lparam:isize
 }
 
 fn template(locale:&Locale)->Vec<u32>{
-    let(yes,no,edit,help)=common(locale);let visible=WS_CHILD|WS_VISIBLE;let tab=visible|WS_TABSTOP;
-    let controls=[(CATEGORY,[8,8,454,180],tab|WS_VSCROLL|CBS_DROPDOWNLIST as u32,0x85,""),
-        (VALUES,[8,30,454,233],tab|WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY as u32|LBS_USETABSTOPS as u32,0x83,""),
-        (EDIT,[8,273,80,16],tab|BS_DEFPUSHBUTTON as u32,0x80,edit),(HELP,[94,273,70,16],tab,0x80,help),
-        (IDOK,[306,273,74,16],tab,0x80,yes),(IDCANCEL,[386,273,76,16],tab,0x80,no)];
-    super::build_dialog_template(locale.dialog_label("Preference",0,"Preferences"),[470,298],&controls,locale.rtl)
+    use crate::dialog_layout::*;
+    const SIZE:[u16;2]=[470,298];
+    let(yes,no,edit,help)=common(locale);
+    let width=SIZE[0]-2*MARGIN;let commands=command_top(SIZE[1]);
+    let list=TAB_STOP|WS_BORDER|WS_VSCROLL|WS_HSCROLL|LBS_NOTIFY as u32|LBS_USETABSTOPS as u32;
+    let buttons=command_row(SIZE,&[64,64]);
+    // The default action here edits the selected value; OK and Cancel close the dialog.
+    let controls=[(CATEGORY,[MARGIN,MARGIN,width,180],DROP_LIST,COMBO_BOX,""),
+        (VALUES,[MARGIN,MARGIN+FIELD_HEIGHT+GAP,width,commands-SECTION-MARGIN-FIELD_HEIGHT-GAP],list,LIST_BOX,""),
+        (self::EDIT,[MARGIN,commands,64,BUTTON_HEIGHT],DEFAULT_PUSH,BUTTON,edit),(HELP,[MARGIN+64+GAP,commands,64,BUTTON_HEIGHT],PUSH,BUTTON,help),
+        (IDOK,buttons[0],PUSH,BUTTON,yes),(IDCANCEL,buttons[1],PUSH,BUTTON,no)];
+    super::build_dialog_template(locale.dialog_label("Preference",0,"Preferences"),SIZE,&controls,locale.rtl)
 }
 
 #[cfg(test)]mod tests{

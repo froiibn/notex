@@ -252,3 +252,69 @@ fn component_skin_preserves_native_state_and_resources() {
         DIALOG_DARK.store(false,Ordering::Relaxed);DIALOG_HIGH_CONTRAST.store(false,Ordering::Relaxed);
     }
 }
+
+#[test]
+fn inputs_share_one_height_and_center_their_text_however_they_are_created() {
+    use crate::dialog_layout::{self as layout, Template};
+    unsafe extern "system" fn original(_: HWND, _: u32, _: WPARAM, _: LPARAM) -> LRESULT { 0 }
+    unsafe {
+        let init = INITCOMMONCONTROLSEX { dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32, dwICC: ICC_STANDARD_CLASSES };
+        InitCommonControlsEx(&init);
+        let instance = GetModuleHandleW(null());
+        // One field comes from the template, the others are added afterwards,
+        // as the tool dialogs do.
+        let mut template = Template::modal("Inputs", [200, 100], false);
+        template.control(100, layout::EDIT, layout::TEXT_FIELD, [8, 8, 100, layout::FIELD_HEIGHT], "template");
+        let data = template.finish();
+        let dialog = CreateDialogIndirectParamW(instance, data.as_ptr().cast(), null_mut(), Some(original), 0);
+        assert!(!dialog.is_null());
+        let height = i32::from(layout::CONTROL_HEIGHT);
+        layout::add_controls(dialog, instance, &[
+            (101, w!("EDIT"), w!("added"), WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32, [8, 26, 100, height]),
+            (102, w!("COMBOBOX"), w!(""), WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32, [8, 44, 100, 80]),
+            (103, w!("COMBOBOX"), w!(""), WS_TABSTOP | WS_VSCROLL | (CBS_DROPDOWN | CBS_AUTOHSCROLL) as u32, [8, 62, 100, 80]),
+            (104, w!("BUTTON"), w!("Go"), WS_TABSTOP, [120, 8, 50, height]),
+            (105, w!("EDIT"), w!("many\r\nlines"), WS_BORDER | ES_MULTILINE as u32, [120, 26, 70, 40]),
+            (106, w!("LISTBOX"), w!(""), WS_BORDER | WS_VSCROLL | LBS_NOINTEGRALHEIGHT as u32, [120, 70, 70, 26]),
+        ]).unwrap();
+        style_dialog(dialog);
+        let outer = |id| {
+            let mut bounds = RECT::default();
+            GetWindowRect(GetDlgItem(dialog, id), &mut bounds);
+            bounds
+        };
+        let standard = layout::map(dialog, [0, 0, 0, height]).unwrap().bottom;
+        for id in [100, 101, 102, 103, 104] {
+            let bounds = outer(id);
+            assert_eq!(bounds.bottom - bounds.top, standard, "control {id} has the standard height");
+        }
+        for id in [100, 101] {
+            let field = GetDlgItem(dialog, id);
+            let (bounds, mut client, mut origin) = (outer(id), RECT::default(), windows_sys::Win32::Foundation::POINT::default());
+            GetClientRect(field, &mut client);
+            ClientToScreen(field, &mut origin);
+            let (above, below) = (origin.y - bounds.top, bounds.bottom - origin.y - client.bottom);
+            assert!(above > 2 && (above - below).abs() <= 1, "field {id} centers its line: {above} above, {below} below");
+            // The padding still focuses and places the caret like the field itself.
+            let point = ((bounds.left + 12) as u16 as isize) | (((bounds.top + 2) as u16 as isize) << 16);
+            assert_eq!(SendMessageW(field, WM_NCHITTEST, 0, point) as u32, HTCLIENT);
+        }
+        // The editable combo box keeps its edit line in the middle as well.
+        let mut info = COMBOBOXINFO { cbSize: size_of::<COMBOBOXINFO>() as u32, ..Default::default() };
+        assert_ne!(GetComboBoxInfo(GetDlgItem(dialog, 103), &mut info), 0);
+        let (combo, mut edit) = (outer(103), RECT::default());
+        GetWindowRect(info.hwndItem, &mut edit);
+        assert!(((edit.top - combo.top) - (combo.bottom - edit.bottom)).abs() <= 1);
+        // Multi-line fields and lists share the frame but keep their whole client area.
+        for id in [105, 106] {
+            let (bounds, mut client) = (outer(id), RECT::default());
+            GetClientRect(GetDlgItem(dialog, id), &mut client);
+            assert!(bounds.bottom - bounds.top - client.bottom <= 4, "control {id} keeps its client area");
+        }
+        // Restyling (theme or DPI change) keeps the same geometry.
+        let before = [100, 101, 102, 103].map(outer).map(|b| (b.top, b.bottom));
+        style_dialog(dialog);
+        assert_eq!([100, 101, 102, 103].map(outer).map(|b| (b.top, b.bottom)), before);
+        DestroyWindow(dialog);
+    }
+}

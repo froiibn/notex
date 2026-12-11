@@ -597,143 +597,134 @@ fn installed_fonts(window: HWND) -> BTreeSet<String> {
 }
 
 fn dialog_template(locale: &'static crate::localization::Locale) -> Vec<u32> {
-    let mut words = Vec::new();
-    dword(
-        &mut words,
-        WS_POPUP
-            | WS_CAPTION
-            | WS_SYSMENU
-            | DS_CENTER as u32
-            | DS_MODALFRAME as u32
-            | DS_SETFONT as u32,
+    // Two columns: language and style lists on the left, the selected style's
+    // properties on the right. Language keywords and global overrides share rows.
+    let mut dialog = crate::dialog_layout::Template::modal(
+        locale.dialog_label("StyleConfig", 0, "Style Configurator"),
+        [388, 320],
+        locale.rtl,
     );
-    dword(&mut words, if locale.rtl { WS_EX_LAYOUTRTL | WS_EX_RTLREADING } else { 0 });
-    words.extend([0, 0, 0, 388, 359, 0, 0]);
-    text(&mut words, locale.dialog_label("StyleConfig", 0, "Style Configurator"));
-    words.push(9);
-    text(&mut words, "Segoe UI");
     let visible = WS_CHILD | WS_VISIBLE;
     let tab = visible | WS_TABSTOP;
     let combo = tab | WS_VSCROLL | CBS_DROPDOWNLIST as u32;
     let edit = tab | WS_BORDER | ES_AUTOHSCROLL as u32;
     let check = tab | BS_AUTOCHECKBOX as u32;
     let controls = [
-        (THEME_LABEL, [8, 9, 43, 10], visible, 0x82, "&Theme"),
-        (THEMES, [54, 7, 326, 152], combo, 0x85, ""),
-        (LANGUAGE_LABEL, [8, 31, 129, 10], visible, 0x82, "&Language"),
-        (LANGUAGES, [8, 44, 148, 135], combo, 0x85, ""),
-        (STYLES_LABEL, [8, 67, 128, 10], visible, 0x82, "&Style"),
+        (THEME_LABEL, [8, 10, 44, 10], visible, 0x82, "&Theme"),
+        (THEMES, [54, 8, 326, 152], combo, 0x85, ""),
+        (LANGUAGE_LABEL, [8, 28, 148, 10], visible, 0x82, "&Language"),
+        (LANGUAGES, [8, 40, 148, 135], combo, 0x85, ""),
+        (STYLES_LABEL, [8, 60, 148, 10], visible, 0x82, "&Style"),
         (
             STYLES,
-            [8, 80, 148, 227],
+            [8, 72, 148, 170],
             tab | WS_BORDER | WS_VSCROLL | LBS_NOTIFY as u32,
             0x83,
             "",
         ),
         (
             EXTENSIONS_LABEL,
-            [166, 31, 214, 10],
+            [164, 28, 216, 10],
             visible,
             0x82,
             "User file &extensions",
         ),
-        (EXTENSIONS, [166, 44, 214, 14], edit, 0x81, ""),
+        (EXTENSIONS, [164, 40, 216, 14], edit, 0x81, ""),
         (
             USE_FOREGROUND,
-            [166, 69, 93, 12],
+            [164, 61, 96, 12],
             check,
             0x80,
             "Use &foreground",
         ),
-        (FOREGROUND, [267, 67, 57, 14], edit, 0x81, ""),
-        (PICK_FOREGROUND, [331, 67, 49, 14], tab, 0x80, "Color…"),
+        (FOREGROUND, [264, 60, 60, 14], edit, 0x81, ""),
+        (PICK_FOREGROUND, [330, 60, 50, 14], tab, 0x80, "Color…"),
         (
             USE_BACKGROUND,
-            [166, 91, 93, 12],
+            [164, 79, 96, 12],
             check,
             0x80,
             "Use &background",
         ),
-        (BACKGROUND, [267, 89, 57, 14], edit, 0x81, ""),
-        (PICK_BACKGROUND, [331, 89, 49, 14], tab, 0x80, "Color…"),
-        (FONT_LABEL, [166, 113, 153, 10], visible, 0x82, "Font &name"),
-        (SIZE_LABEL, [331, 113, 49, 10], visible, 0x82, "Si&ze"),
-        (FONT_NAME, [166, 126, 158, 128], tab | WS_VSCROLL | CBS_DROPDOWN as u32, 0x85, ""),
+        (BACKGROUND, [264, 78, 60, 14], edit, 0x81, ""),
+        (PICK_BACKGROUND, [330, 78, 50, 14], tab, 0x80, "Color…"),
+        (FONT_LABEL, [164, 98, 160, 10], visible, 0x82, "Font &name"),
+        (SIZE_LABEL, [330, 98, 50, 10], visible, 0x82, "Si&ze"),
+        (FONT_NAME, [164, 110, 160, 128], tab | WS_VSCROLL | CBS_DROPDOWN as u32, 0x85, ""),
         (
             FONT_SIZE,
-            [331, 126, 49, 14],
+            [330, 110, 50, 14],
             edit | ES_NUMBER as u32,
             0x81,
             "",
         ),
-        (BOLD, [166, 152, 55, 12], check, 0x80, "B&old"),
-        (ITALIC, [225, 152, 55, 12], check, 0x80, "&Italic"),
-        (UNDERLINE, [284, 152, 96, 12], check, 0x80, "&Underline"),
+        (BOLD, [164, 130, 56, 12], check, 0x80, "B&old"),
+        (ITALIC, [224, 130, 56, 12], check, 0x80, "&Italic"),
+        (UNDERLINE, [284, 130, 96, 12], check, 0x80, "&Underline"),
         (
             USER_WORDS_LABEL,
-            [166, 172, 214, 10],
+            [164, 148, 216, 10],
             visible,
             0x82,
             "User &keywords",
         ),
         (
             USER_WORDS,
-            [166, 185, 214, 46],
+            [164, 160, 216, 44],
             edit | WS_VSCROLL | ES_MULTILINE as u32 | ES_AUTOVSCROLL as u32 | ES_WANTRETURN as u32,
             0x81,
             "",
         ),
-        (DEFAULT_EXTENSIONS_LABEL, [8, 312, 148, 10], visible, 0x82, "Default extensions"),
-        (DEFAULT_EXTENSIONS, [8, 325, 148, 14], edit | ES_READONLY as u32, 0x81, ""),
-        (STYLE_DESCRIPTION, [166, 312, 214, 14], visible | SS_ENDELLIPSIS, 0x82, ""),
-        (DEFAULT_WORDS_LABEL, [166, 238, 214, 10], visible, 0x82, "Default keywords"),
-        (DEFAULT_WORDS, [166, 251, 214, 53], edit | WS_VSCROLL | ES_MULTILINE as u32 | ES_READONLY as u32, 0x81, ""),
-        (OPEN_PREFERENCES, [166, 238, 100, 14], tab, 0x80, "Go to settings"),
-        (OVERRIDE_HELP, [166, 259, 214, 14], tab, 0x80, "What is Global override?"),
-        (TRANSPARENT, [8, 342, 115, 12], check, 0x80, "Transparency (opacity %)"),
-        (OPACITY, [126, 341, 30, 14], edit | ES_NUMBER as u32, 0x81, ""),
+        (DEFAULT_EXTENSIONS_LABEL, [8, 246, 148, 10], visible, 0x82, "Default extensions"),
+        (DEFAULT_EXTENSIONS, [8, 258, 148, 14], edit | ES_READONLY as u32, 0x81, ""),
+        (STYLE_DESCRIPTION, [164, 278, 216, 10], visible | SS_ENDELLIPSIS, 0x82, ""),
+        (DEFAULT_WORDS_LABEL, [164, 210, 216, 10], visible, 0x82, "Default keywords"),
+        (DEFAULT_WORDS, [164, 222, 216, 50], edit | WS_VSCROLL | ES_MULTILINE as u32 | ES_READONLY as u32, 0x81, ""),
+        (OPEN_PREFERENCES, [164, 208, 100, 14], tab, 0x80, "Go to settings"),
+        (OVERRIDE_HELP, [164, 226, 216, 14], tab, 0x80, "What is Global override?"),
+        (TRANSPARENT, [8, 277, 112, 12], check, 0x80, "Transparency (opacity %)"),
+        (OPACITY, [124, 276, 32, 14], edit | ES_NUMBER as u32, 0x81, ""),
         (
             GLOBAL_LABEL,
-            [166, 172, 214, 10],
+            [164, 148, 216, 10],
             visible,
             0x82,
             "Apply these properties to all text styles",
         ),
         (
             OVERRIDE_FOREGROUND,
-            [166, 186, 70, 12],
+            [164, 160, 70, 12],
             check,
             0x80,
             "Foreground",
         ),
         (
             OVERRIDE_BACKGROUND,
-            [240, 186, 73, 12],
+            [238, 160, 73, 12],
             check,
             0x80,
             "Background",
         ),
-        (OVERRIDE_FONT, [315, 186, 65, 12], check, 0x80, "Font name"),
-        (OVERRIDE_SIZE, [166, 201, 70, 12], check, 0x80, "Font size"),
-        (OVERRIDE_BOLD, [240, 201, 73, 12], check, 0x80, "Bold"),
-        (OVERRIDE_ITALIC, [315, 201, 65, 12], check, 0x80, "Italic"),
+        (OVERRIDE_FONT, [313, 160, 67, 12], check, 0x80, "Font name"),
+        (OVERRIDE_SIZE, [164, 174, 70, 12], check, 0x80, "Font size"),
+        (OVERRIDE_BOLD, [238, 174, 73, 12], check, 0x80, "Bold"),
+        (OVERRIDE_ITALIC, [313, 174, 67, 12], check, 0x80, "Italic"),
         (
             OVERRIDE_UNDERLINE,
-            [166, 216, 73, 12],
+            [164, 188, 73, 12],
             check,
             0x80,
             "Underline",
         ),
         (
             IDOK,
-            [261, 337, 65, 14],
+            [256, 298, 70, 14],
             tab | BS_DEFPUSHBUTTON as u32,
             0x80,
             "&Save and Close",
         ),
-        (IDCANCEL, [331, 337, 49, 14], tab, 0x80, "Cancel"),
+        (IDCANCEL, [330, 298, 50, 14], tab, 0x80, "Cancel"),
     ];
-    words[4] = controls.len() as u16;
     for (id, bounds, style, class, fallback) in controls {
         let original = match id {
             IDOK => Some(("StyleConfig",2301)), IDCANCEL => Some(("StyleConfig",2)),
@@ -749,30 +740,50 @@ fn dialog_template(locale: &'static crate::localization::Locale) -> Vec<u32> {
             _ => None,
         };
         let label = original.map_or(fallback, |(tag,id)| locale.dialog_label(tag,id,fallback));
-        item(&mut words, style, bounds, id, class, label);
+        dialog.control(id as u16, class, style, bounds, label);
     }
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
+    dialog.finish()
 }
 
-fn item(words: &mut Vec<u16>, style: u32, bounds: [u16; 4], id: i32, class: u16, label: &str) {
-    if !words.len().is_multiple_of(2) {
-        words.push(0);
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    unsafe extern "system" fn procedure(_: HWND, _: u32, _: usize, _: isize) -> isize {
+        0
     }
-    dword(words, style);
-    dword(words, 0);
-    words.extend(bounds);
-    words.extend([id as u16, u16::MAX, class]);
-    text(words, label);
-    words.push(0);
-}
 
-fn text(words: &mut Vec<u16>, value: &str) {
-    words.extend(value.encode_utf16().chain([0]));
-}
-
-fn dword(words: &mut Vec<u16>, value: u32) {
-    words.extend([value as u16, (value >> 16) as u16]);
+    #[test]
+    fn template_keeps_control_ids_and_the_original_translation_keys() {
+        let korean = crate::localization::find("korean").unwrap();
+        let template = dialog_template(korean);
+        unsafe {
+            let window = CreateDialogIndirectParamW(
+                GetModuleHandleW(null()),
+                template.as_ptr().cast(),
+                std::ptr::null_mut(),
+                Some(procedure),
+                0,
+            );
+            assert!(!window.is_null());
+            for id in (THEMES..=SIZE_LABEL).chain([IDOK, IDCANCEL]) {
+                assert!(!GetDlgItem(window, id).is_null(), "control {id} exists");
+            }
+            let label = |id| {
+                let mut units = [0; 128];
+                let count = GetDlgItemTextW(window, id, units.as_mut_ptr(), units.len() as i32);
+                String::from_utf16_lossy(&units[..count as usize])
+            };
+            // Labels come from the original dialog tags and resource IDs.
+            assert_eq!(label(IDOK), korean.dialog_label("StyleConfig", 2301, ""));
+            assert_eq!(label(IDCANCEL), korean.dialog_label("StyleConfig", 2, ""));
+            assert_eq!(label(DEFAULT_EXTENSIONS_LABEL), korean.dialog_label("StyleConfig/SubDialog", 2214, ""));
+            assert_eq!(label(OVERRIDE_UNDERLINE), korean.dialog_label("StyleConfig/SubDialog", 2232, ""));
+            for id in [IDOK, IDCANCEL, DEFAULT_EXTENSIONS_LABEL, OVERRIDE_UNDERLINE] {
+                assert!(!label(id).is_empty(), "control {id} is translated");
+            }
+            DestroyWindow(window);
+        }
+    }
 }

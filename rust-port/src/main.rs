@@ -65,6 +65,8 @@ mod dark_mode;
 #[cfg(target_os = "windows")]
 mod date_time;
 #[cfg(target_os = "windows")]
+mod dialog_layout;
+#[cfg(target_os = "windows")]
 mod diff_lexer;
 #[cfg(target_os = "windows")]
 mod divider;

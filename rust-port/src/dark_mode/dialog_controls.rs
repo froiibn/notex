@@ -59,6 +59,7 @@ pub(super) fn install(window: HWND, class: &str, theme: &Theme) {
                     };
                 }
             }
+            if !theme.high_contrast() { fit_combo(window); }
             COMBO
         }
         "button" if style & BS_BITMAP != 0 => return,
@@ -151,6 +152,11 @@ pub(super) unsafe extern "system" fn paint_proc(
         return 1;
     }
     let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
+    if custom && kind == COMBO {
+        // The combo box resets its field height and moves its edit child on these.
+        if matches!(message, WM_SETFONT | WM_THEMECHANGED) { fit_combo(window); }
+        else if matches!(message, WM_SIZE | CB_SETITEMHEIGHT) { center_combo_edit(window); }
+    }
     if custom
         && (matches!(
             message,
@@ -182,11 +188,16 @@ fn theme_edit_frame(window: HWND, style: u32, dark: bool) {
     if unsafe { GetWindowSubclass(window, Some(edit_frame_proc), SUBCLASS, &mut original) } == 0 {
         // The dialog manager can supply a sunken client edge in addition to WS_BORDER.
         original = ((style & WS_BORDER) | (extended & WS_EX_CLIENTEDGE)) as usize;
-        if original == 0
-            || unsafe { SetWindowSubclass(window, Some(edit_frame_proc), SUBCLASS, original) } == 0
-        {
+        if original == 0 {
             return;
         }
+        // Lists and trees share this frame; only a single-line edit centers its text.
+        let centered = style & ES_MULTILINE as u32 == 0 && super::class_name(window).eq_ignore_ascii_case("edit");
+        original |= if centered { CENTERED } else { 0 };
+        if unsafe { SetWindowSubclass(window, Some(edit_frame_proc), SUBCLASS, original) } == 0 {
+            return;
+        }
+        if centered { recalculate_frame(window); }
     }
     let edge = if dark { WS_BORDER } else { original as u32 };
     let updated = (style & !WS_BORDER) | (edge & WS_BORDER);
@@ -218,17 +229,37 @@ unsafe extern "system" fn edit_frame_proc(
     wparam: WPARAM,
     lparam: LPARAM,
     subclass: usize,
-    _: usize,
+    data: usize,
 ) -> LRESULT {
     if message == WM_NCDESTROY {
         unsafe { RemoveWindowSubclass(window, Some(edit_frame_proc), subclass) };
     }
     let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
-    if custom_components() && matches!(message,WM_NCPAINT | WM_PAINT | WM_SETFOCUS | WM_KILLFOCUS | WM_ENABLE) {
+    let centered = custom_components() && data & CENTERED != 0;
+    if centered {
+        match message {
+            // A single-line edit draws its text at the top of the client area.
+            // Shrink the client area to one line in the middle of the control.
+            WM_NCCALCSIZE if lparam != 0 => {
+                let client = unsafe { &mut *(lparam as *mut RECT) };
+                let spare = client.bottom - client.top - line_height(window);
+                if spare > 1 {
+                    client.top += spare / 2;
+                    client.bottom -= spare - spare / 2;
+                }
+            }
+            // The padding above and below the line still belongs to the field.
+            WM_NCHITTEST if matches!(result as u32, HTNOWHERE | HTBORDER) => return HTCLIENT as LRESULT,
+            WM_SETFONT => recalculate_frame(window),
+            _ => {}
+        }
+    }
+    if custom_components() && matches!(message,WM_NCPAINT | WM_PAINT | WM_SETFOCUS | WM_KILLFOCUS | WM_ENABLE | EM_SETREADONLY) {
         let dc=unsafe{GetWindowDC(window)};
         if !dc.is_null() {
             let mut rect=RECT::default();
             if unsafe{GetWindowRect(window,&mut rect)}!=0 {
+                if centered { fill_edit_padding(window,dc,rect); }
                 rect.right-=rect.left;rect.bottom-=rect.top;rect.left=0;rect.top=0;
                 let palette=component_palette();
                 frame(dc,&rect,if unsafe{GetFocus()}==window {palette.accent}else{crate::ui_design::input_border(palette)});
@@ -237,6 +268,103 @@ unsafe extern "system" fn edit_frame_proc(
         }
     }
     result
+}
+
+/// Marks a framed control as a single-line edit in the frame subclass data,
+/// beside the original border styles (which occupy other bits).
+const CENTERED: usize = 1;
+
+fn recalculate_frame(window: HWND) {
+    unsafe {
+        SetWindowPos(window, std::ptr::null_mut(), 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+}
+
+/// Height of one text line in the control's current font.
+fn line_height(window: HWND) -> i32 {
+    let dc = unsafe { GetDC(window) };
+    if dc.is_null() { return 0; }
+    let font = send(window, WM_GETFONT, 0, 0) as HFONT;
+    let old = unsafe { SelectObject(dc, if font.is_null() { GetStockObject(DEFAULT_GUI_FONT) } else { font }) };
+    let mut metrics = TEXTMETRICW::default();
+    unsafe {
+        GetTextMetricsW(dc, &mut metrics);
+        SelectObject(dc, old);
+        ReleaseDC(window, dc);
+    }
+    metrics.tmHeight
+}
+
+/// Paints the bands above and below a centered edit line in the color the
+/// owner supplies for the field, so validation and read-only colors continue.
+fn fill_edit_padding(window: HWND, dc: HDC, outer: RECT) {
+    let mut client = RECT::default();
+    unsafe {
+        GetClientRect(window, &mut client);
+        MapWindowPoints(window, std::ptr::null_mut(), (&raw mut client).cast(), 2);
+    }
+    let (top, bottom) = (client.top.min(client.bottom) - outer.top, client.top.max(client.bottom) - outer.top);
+    let (width, height) = (outer.right - outer.left, outer.bottom - outer.top);
+    let style = unsafe { GetWindowLongW(window, GWL_STYLE) };
+    let message = if unsafe { IsWindowEnabled(window) } == 0 || style & ES_READONLY != 0 {
+        WM_CTLCOLORSTATIC
+    } else {
+        WM_CTLCOLOREDIT
+    };
+    let brush = send(unsafe { GetParent(window) }, message, dc as usize, window as isize) as HBRUSH;
+    if brush.is_null() { return; }
+    for band in [RECT { left: 1, top: 1, right: width - 1, bottom: top },
+                 RECT { left: 1, top: bottom, right: width - 1, bottom: height - 1 }] {
+        if band.bottom > band.top { unsafe { FillRect(dc, &band, brush) }; }
+    }
+}
+
+/// Gives a closed combo box the standard control height (14 dialog units of
+/// its own font), the same as buttons and single-line inputs beside it.
+fn fit_combo(window: HWND) {
+    let line = line_height(window);
+    let mut bounds = RECT::default();
+    if line <= 0 || unsafe { GetWindowRect(window, &mut bounds) } == 0 { return; }
+    let style = unsafe { GetWindowLongW(window, GWL_STYLE) };
+    // A simple combo box includes its list; only drop-down forms have a closed height.
+    if !matches!(style & CBS_DROPDOWNLIST, CBS_DROPDOWN | CBS_DROPDOWNLIST) { return; }
+    let target = (line * crate::dialog_layout::CONTROL_HEIGHT as i32 + 4) / 8;
+    let field = send(window, CB_GETITEMHEIGHT, usize::MAX, 0) as i32;
+    let current = bounds.bottom - bounds.top;
+    if field > 0 && current > 0 && current != target && field + target - current > 0 {
+        send(window, CB_SETITEMHEIGHT, usize::MAX, (field + target - current) as isize);
+    }
+    center_combo_edit(window);
+}
+
+/// The combo box stretches its edit child over the whole field; keep the text
+/// line in the middle like other inputs.
+fn center_combo_edit(window: HWND) {
+    let mut info = combo_info();
+    // A drop-down list has no edit child; some systems report the combo box itself.
+    if unsafe { GetComboBoxInfo(window, &mut info) } == 0
+        || info.hwndItem.is_null()
+        || unsafe { GetParent(info.hwndItem) } != window
+    {
+        return;
+    }
+    let line = line_height(info.hwndItem);
+    let item = info.rcItem;
+    let spare = item.bottom - item.top - line;
+    let mut current = RECT::default();
+    unsafe {
+        GetWindowRect(info.hwndItem, &mut current);
+        MapWindowPoints(std::ptr::null_mut(), window, (&raw mut current).cast(), 2);
+    }
+    let top = item.top + spare.max(0) / 2;
+    let height = line.min(item.bottom - item.top);
+    if line > 0 && (current.top.min(current.bottom) != top || (current.bottom - current.top).abs() != height) {
+        unsafe {
+            SetWindowPos(info.hwndItem, std::ptr::null_mut(), item.left, top, item.right - item.left, height,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
 }
 
 fn tabs(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dpi: u32) {
@@ -291,14 +419,11 @@ fn combo(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dpi
     let style = unsafe { GetWindowLongW(window, GWL_STYLE) };
     let editable = style & CBS_DROPDOWNLIST == CBS_DROPDOWN;
     if editable && !info.hwndItem.is_null() {
+        let mut edit = RECT::default();
         unsafe {
-            ExcludeClipRect(
-                dc,
-                info.rcItem.left,
-                info.rcItem.top,
-                info.rcItem.right,
-                info.rcItem.bottom,
-            )
+            GetWindowRect(info.hwndItem, &mut edit);
+            MapWindowPoints(std::ptr::null_mut(), window, (&raw mut edit).cast(), 2);
+            ExcludeClipRect(dc, edit.left.min(edit.right), edit.top, edit.left.max(edit.right), edit.bottom)
         };
     }
     workbench::fill(dc, bounds, palette.control);

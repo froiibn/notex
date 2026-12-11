@@ -15,8 +15,7 @@ use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
-use windows_sys::Win32::Graphics::Gdi::{DEFAULT_GUI_FONT, GetStockObject};
+use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
 };
@@ -2585,30 +2584,11 @@ impl Filters {
     }
 }
 
-// The standard Win32 dialog template ends in WORDs for menu, class and title.
-#[repr(C, align(4))]
-struct DialogTemplate {
-    header: DLGTEMPLATE,
-    menu: u16,
-    class: u16,
-    title: u16,
-}
-
 fn create_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = DialogTemplate {
-        header: DLGTEMPLATE {
-            style: WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_CENTER as u32,
-            cx: 414,
-            cy: 149,
-            ..Default::default()
-        },
-        menu: 0,
-        class: 0,
-        title: 0,
-    };
+    let template = crate::dialog_layout::Template::modeless("Find in Files", [414, 152], false).finish();
     let dialog = unsafe {
-        CreateDialogIndirectParamW(instance, &template.header, owner, Some(dialog_proc), 0)
+        CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(dialog_proc), 0)
     };
     if dialog.is_null() {
         return Err(io::Error::last_os_error());
@@ -2719,151 +2699,37 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
     let button = w!("BUTTON");
     let input = WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32;
     let check = WS_TABSTOP | BS_AUTOCHECKBOX as u32;
+    // Fields on the left, the action column on the right. The project panel
+    // choices take the directory row when searching projects.
     let controls = [
-        (0, label, w!("Find what:"), 0, [6, 8, 58, 10]),
-        (TERM, edit, w!(""), input, [65, 6, 257, 14]),
-        (0, label, w!("Replace with:"), 0, [6, 25, 58, 10]),
-        (REPLACEMENT, edit, w!(""), input, [65, 23, 257, 14]),
-        (0, label, w!("Filters:"), 0, [6, 42, 58, 10]),
-        (FILTERS, combo, w!(""), history_input, [65, 40, 257, 86]),
-        (DIRECTORY_LABEL, label, w!("Directory:"), 0, [6, 59, 58, 10]),
-        (DIRECTORY, combo, w!(""), history_input, [65, 57, 205, 86]),
-        (BROWSE, button, w!("..."), WS_TABSTOP, [274, 57, 22, 14]),
-        (
-            USE_ACTIVE_DIRECTORY,
-            button,
-            w!("<<"),
-            WS_TABSTOP,
-            [300, 57, 22, 14],
-        ),
-        (
-            PROJECT_FIRST,
-            button,
-            w!("Project Panel 1"),
-            check,
-            [6, 57, 96, 14],
-        ),
-        (
-            PROJECT_FIRST + 1,
-            button,
-            w!("Project Panel 2"),
-            check,
-            [112, 57, 96, 14],
-        ),
-        (
-            PROJECT_FIRST + 2,
-            button,
-            w!("Project Panel 3"),
-            check,
-            [218, 57, 96, 14],
-        ),
-        (
-            RECURSIVE,
-            button,
-            w!("Include &subfolders"),
-            check,
-            [6, 76, 105, 12],
-        ),
-        (
-            MATCH_CASE,
-            button,
-            w!("Match &case"),
-            check,
-            [115, 76, 80, 12],
-        ),
-        (
-            REGEX,
-            button,
-            w!("Regular e&xpression"),
-            check,
-            [200, 76, 120, 12],
-        ),
-        (
-            WHOLE_WORD,
-            button,
-            w!("Whole word"),
-            check,
-            [6, 91, 105, 12],
-        ),
-        (EXTENDED, button, w!("Extended"), check, [115, 91, 80, 12]),
-        (
-            DOT_MATCHES_NEWLINE,
-            button,
-            w!(". matches newline"),
-            check,
-            [200, 91, 120, 12],
-        ),
-        (
-            HIDDEN_DIRECTORIES,
-            button,
-            w!("Hidden folders"),
-            check,
-            [325, 91, 80, 12],
-        ),
-        (
-            IDOK as u16,
-            button,
-            w!("&Find All"),
-            WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-            [329, 6, 79, 14],
-        ),
-        (
-            REPLACE,
-            button,
-            w!("&Replace in Files"),
-            WS_TABSTOP,
-            [329, 23, 79, 14],
-        ),
-        (STOP, button, w!("&Stop"), WS_TABSTOP, [329, 40, 79, 14]),
-        (
-            IDCANCEL as u16,
-            button,
-            w!("Close"),
-            WS_TABSTOP,
-            [329, 57, 79, 14],
-        ),
-        (
-            FIND_SAVED,
-            button,
-            w!("Search and replace in sa&ved file contents only"),
-            check,
-            [6, 107, 300, 12],
-        ),
-        (STATUS, label, w!(""), 0, [6, 125, 402, 17]),
+        (0, label, w!("Find what:"), 0, [8, 10, 56, 10]),
+        (TERM, edit, w!(""), input, [66, 8, 248, 14]),
+        (0, label, w!("Replace with:"), 0, [8, 28, 56, 10]),
+        (REPLACEMENT, edit, w!(""), input, [66, 26, 248, 14]),
+        (0, label, w!("Filters:"), 0, [8, 46, 56, 10]),
+        (FILTERS, combo, w!(""), history_input, [66, 44, 248, 86]),
+        (DIRECTORY_LABEL, label, w!("Directory:"), 0, [8, 64, 56, 10]),
+        (DIRECTORY, combo, w!(""), history_input, [66, 62, 196, 86]),
+        (BROWSE, button, w!("..."), WS_TABSTOP, [266, 62, 22, 14]),
+        (USE_ACTIVE_DIRECTORY, button, w!("<<"), WS_TABSTOP, [292, 62, 22, 14]),
+        (PROJECT_FIRST, button, w!("Project Panel 1"), check, [8, 63, 96, 12]),
+        (PROJECT_FIRST + 1, button, w!("Project Panel 2"), check, [110, 63, 96, 12]),
+        (PROJECT_FIRST + 2, button, w!("Project Panel 3"), check, [212, 63, 96, 12]),
+        (RECURSIVE, button, w!("Include &subfolders"), check, [8, 82, 104, 12]),
+        (MATCH_CASE, button, w!("Match &case"), check, [116, 82, 80, 12]),
+        (REGEX, button, w!("Regular e&xpression"), check, [200, 82, 114, 12]),
+        (WHOLE_WORD, button, w!("Whole word"), check, [8, 96, 104, 12]),
+        (EXTENDED, button, w!("Extended"), check, [116, 96, 80, 12]),
+        (DOT_MATCHES_NEWLINE, button, w!(". matches newline"), check, [200, 96, 114, 12]),
+        (HIDDEN_DIRECTORIES, button, w!("Hidden folders"), check, [322, 96, 84, 12]),
+        (IDOK as u16, button, w!("&Find All"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [322, 8, 84, 14]),
+        (REPLACE, button, w!("&Replace in Files"), WS_TABSTOP, [322, 26, 84, 14]),
+        (STOP, button, w!("&Stop"), WS_TABSTOP, [322, 44, 84, 14]),
+        (IDCANCEL as u16, button, w!("Close"), WS_TABSTOP, [322, 62, 84, 14]),
+        (FIND_SAVED, button, w!("Search and replace in sa&ved file contents only"), check, [8, 110, 306, 12]),
+        (STATUS, label, w!(""), 0, [8, 126, 398, 18]),
     ];
-    let font = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
-    for (id, class, text, style, [x, y, width, height]) in controls {
-        let mut rect = RECT {
-            left: x,
-            top: y,
-            right: x + width,
-            bottom: y + height,
-        };
-        if unsafe { MapDialogRect(dialog, &mut rect) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let child = unsafe {
-            CreateWindowExW(
-                0,
-                class,
-                text,
-                WS_CHILD | WS_VISIBLE | style,
-                rect.left,
-                rect.top,
-                rect.right - rect.left,
-                rect.bottom - rect.top,
-                dialog,
-                usize::from(id) as HMENU,
-                instance,
-                null_mut(),
-            )
-        };
-        if child.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        send(child, WM_SETFONT, font as usize, 0);
-    }
-    Ok(())
+    crate::dialog_layout::add_controls(dialog, instance, &controls)
 }
 
 unsafe extern "system" fn dialog_proc(

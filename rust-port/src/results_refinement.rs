@@ -22,7 +22,7 @@ use crate::editor::Editor;
 
 use super::search_results::MatchRow;
 use super::{
-    ContentFingerprint, DialogTemplate, DocumentMatch, MACRO_DOT_NEWLINE, MACRO_FORWARD,
+    ContentFingerprint, DocumentMatch, MACRO_DOT_NEWLINE, MACRO_FORWARD,
     MACRO_MATCH_CASE, MACRO_WHOLE_WORD, MACRO_WRAP, MAX_DOCUMENT_MATCHES, MacroOptions, Query,
     SCI_LINEFROMPOSITION, SavedMatchSnapshot, SearchDocument, SearchTarget, add_controls,
     at_character_boundary, checked, control, document_match_row, field, length, match_signature,
@@ -317,17 +317,7 @@ pub(crate) fn prompt(owner: HWND) -> io::Result<Option<Options>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
         .unwrap_or_default();
-    let template = DialogTemplate {
-        header: DLGTEMPLATE {
-            style: WS_POPUP | WS_CAPTION | WS_SYSMENU | (DS_CENTER | DS_MODALFRAME) as u32,
-            cx: 365,
-            cy: 127,
-            ..Default::default()
-        },
-        menu: 0,
-        class: 0,
-        title: 0,
-    };
+    let template = crate::dialog_layout::Template::modal("Find in Search Results", [365, 138], false).finish();
     let state = RefCell::new(Dialog {
         initial: &initial,
         result: Ok(None),
@@ -335,7 +325,7 @@ pub(crate) fn prompt(owner: HWND) -> io::Result<Option<Options>> {
     let result = unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
-            &template.header,
+            template.as_ptr().cast(),
             owner,
             Some(dialog_proc),
             (&raw const state) as LPARAM,
@@ -415,82 +405,81 @@ fn initialize(dialog: HWND, initial: &Options) -> io::Result<()> {
     let radio = WS_TABSTOP | BS_AUTORADIOBUTTON as u32;
     let push = WS_TABSTOP | BS_PUSHBUTTON as u32;
     let controls = [
-        (0, label, w!("&Find what:"), 0, [7, 12, 65, 10]),
-        (TERM, w!("EDIT"), w!(""), input, [75, 9, 185, 14]),
+        (0, label, w!("&Find what:"), 0, [8, 10, 64, 10]),
+        (TERM, w!("EDIT"), w!(""), input, [74, 8, 186, 14]),
         (
             FOUND_LINES,
             button,
             w!("Search &only in found lines"),
             check,
-            [12, 31, 235, 10],
+            [8, 28, 250, 12],
         ),
         (
             WHOLE_WORD,
             button,
             w!("Match &whole word only"),
             check,
-            [12, 43, 150, 10],
+            [8, 42, 250, 12],
         ),
         (
             MATCH_CASE,
             button,
             w!("Match &case"),
             check,
-            [12, 55, 140, 10],
+            [8, 56, 250, 12],
         ),
         (
             0,
             button,
             w!("Search Mode"),
             BS_GROUPBOX as u32,
-            [6, 70, 250, 51],
+            [8, 72, 252, 58],
         ),
         (
             NORMAL,
             button,
             w!("&Normal"),
             radio | WS_GROUP,
-            [12, 82, 165, 10],
+            [16, 84, 170, 12],
         ),
         (
             EXTENDED,
             button,
             w!("E&xtended (\\n, \\r, \\t, \\0, \\x...)"),
             radio,
-            [12, 94, 165, 10],
+            [16, 98, 170, 12],
         ),
         (
             REGEX,
             button,
             w!("Re&gular expression"),
             radio,
-            [12, 106, 99, 10],
+            [16, 112, 100, 12],
         ),
         (
             DOT_NEWLINE,
             button,
             w!("&. matches newline"),
             check | WS_GROUP,
-            [114, 106, 131, 10],
+            [118, 112, 136, 12],
         ),
         (
             IDOK as u16,
             button,
             w!("Find &All"),
             WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-            [268, 9, 90, 14],
+            [267, 8, 90, 14],
         ),
         (
             IDCANCEL as u16,
             button,
             w!("Close"),
             push,
-            [268, 27, 90, 14],
+            [267, 26, 90, 14],
         ),
-        (STATUS, label, w!(""), 0, [268, 50, 90, 62]),
+        (STATUS, label, w!(""), 0, [267, 46, 90, 84]),
     ];
     add_controls(dialog, instance, &controls)?;
-    unsafe { SetWindowTextW(dialog, w!("Find in Search Results")) };
     let term = control(dialog, TERM);
     send(term, EM_SETLIMITTEXT, 16_383, 0);
     set_text(dialog, TERM, &initial.query.find);

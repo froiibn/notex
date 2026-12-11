@@ -163,7 +163,9 @@ unsafe extern "system" fn dialog_proc(
                 SetDlgItemTextW(window, INFO, content.wide.as_ptr());
             }
             crate::dark_mode::style_dialog(window);
-            1
+            // Focus on the report would select all of it; start on the default action.
+            unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus(GetDlgItem(window, IDOK)) };
+            0
         }
         WM_COMMAND if matches!(wparam as u16, 1 | 2) => {
             unsafe { EndDialog(window, 0) };
@@ -187,60 +189,20 @@ unsafe extern "system" fn dialog_proc(
 }
 
 fn template(title: &str) -> Vec<u32> {
-    let style =
-        WS_POPUP | WS_CAPTION | WS_SYSMENU | (DS_CENTER | DS_MODALFRAME | DS_SETFONT) as u32;
-    let visible = WS_CHILD | WS_VISIBLE | WS_TABSTOP;
-    let controls = [
-        (
-            INFO as u16,
-            0x81,
-            [8, 8, 370, 165],
-            visible
-                | WS_BORDER
-                | WS_VSCROLL
-                | WS_HSCROLL
-                | (ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL) as u32,
-            "",
-        ),
-        (COPY, 0x80, [266, 180, 52, 15], visible, "&Copy"),
-        (
-            1,
-            0x80,
-            [326, 180, 52, 15],
-            visible | BS_DEFPUSHBUTTON as u32,
-            "OK",
-        ),
-    ];
-    let mut words = vec![
-        style as u16,
-        (style >> 16) as u16,
-        0,
-        0,
-        controls.len() as u16,
-        0,
-        0,
-        386,
-        203,
-        0,
-        0,
-    ];
-    words.extend(wide(title));
-    words.push(9);
-    words.extend(wide("Segoe UI"));
-    for (id, class, bounds, style, caption) in controls {
-        if !words.len().is_multiple_of(2) {
-            words.push(0);
-        }
-        words.extend([style as u16, (style >> 16) as u16, 0, 0]);
-        words.extend(bounds);
-        words.extend([id, u16::MAX, class]);
-        words.extend(wide(caption));
-        words.push(0);
-    }
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
+    use crate::dialog_layout::*;
+    const SIZE: [u16; 2] = [386, 204];
+    let commands = command_top(SIZE[1]);
+    let report = TAB_STOP
+        | WS_BORDER
+        | WS_VSCROLL
+        | WS_HSCROLL
+        | (ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL) as u32;
+    let mut dialog = Template::modal(title, SIZE, false);
+    dialog
+        .control(INFO as u16, EDIT, report, [MARGIN, MARGIN, SIZE[0] - 2 * MARGIN, commands - SECTION - MARGIN], "")
+        .control(COPY, BUTTON, PUSH, [MARGIN, commands, BUTTON_WIDTH, BUTTON_HEIGHT], "&Copy")
+        .commands(SIZE, &[(IDOK as u16, "OK")]);
+    dialog.finish()
 }
 
 fn wide(text: &str) -> Vec<u16> {

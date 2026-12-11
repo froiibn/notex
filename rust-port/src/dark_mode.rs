@@ -734,9 +734,15 @@ unsafe extern "system" fn dialog_proc(
             {
                 if let Some(color)=content_color(window,message,wparam,lparam) { return color; }
                 let child = lparam as HWND;
+                // A read-only edit without a frame is selectable text on the
+                // dialog surface, not an input field.
                 let input = matches!(message, WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX)
                     || message == WM_CTLCOLORSTATIC
-                        && class_name(child).eq_ignore_ascii_case("Edit");
+                        && class_name(child).eq_ignore_ascii_case("Edit")
+                        && unsafe {
+                            GetWindowLongW(child, GWL_STYLE) as u32 & WS_BORDER != 0
+                                || GetWindowLongW(child, GWL_EXSTYLE) as u32 & WS_EX_CLIENTEDGE != 0
+                        };
                 let background = if input {
                     palette.control
                 } else {

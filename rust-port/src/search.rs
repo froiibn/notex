@@ -10,7 +10,7 @@ use std::rc::Rc;
 use serde::{Deserialize, Serialize};
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
-    DEFAULT_GUI_FONT, GetMonitorInfoW, GetStockObject, MONITOR_DEFAULTTONEAREST,
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST,
     MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromRect,
 };
 use windows_sys::Win32::UI::Controls::{
@@ -128,12 +128,15 @@ const IN_SELECTION: u16 = 510;
 const DOT_MATCHES_NEWLINE: u16 = 511;
 const SEARCH_TABS: u16 = 512;
 const TOGGLE_COMPACT: u16 = 1640;
-const SEARCH_PAGE_TOP: i32 = 24;
-const SEARCH_DIALOG_HEIGHT: i16 = 165;
-const SEARCH_COMPACT_HEIGHT: i32 = 94;
-const COUNT_RECT: [i32; 4] = [218, 70, 125, 14];
-const FEEDBACK_RECT: [i32; 4] = [6, 122, 207, 14];
-const REPLACE_ONE_RECT: [i32; 4] = [218, 38, 86, 14];
+// Find/Replace/Mark layout in dialog units. Page controls are placed relative
+// to `SEARCH_PAGE_TOP`; the action column uses a pitch of 18.
+const SEARCH_PAGE_TOP: i32 = 26;
+const SEARCH_DIALOG_HEIGHT: u16 = 158;
+const SEARCH_COMPACT_HEIGHT: i32 = 84;
+const SEARCH_COMPACT_FEEDBACK_TOP: i32 = 38;
+const COUNT_RECT: [i32; 4] = [218, 36, 124, 14];
+const FEEDBACK_RECT: [i32; 4] = [8, 114, 202, 10];
+const REPLACE_ONE_RECT: [i32; 4] = [218, 36, 86, 14];
 const REPLACE_LABEL: u16 = 513;
 const LIVE_HIGHLIGHT: u16 = 514;
 const PREVIEW_TIMER: usize = 1;
@@ -2238,19 +2241,9 @@ struct DialogTemplate {
 
 fn create_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = DialogTemplate {
-        header: DLGTEMPLATE {
-            style: WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_CENTER as u32,
-            cx: 350,
-            cy: SEARCH_DIALOG_HEIGHT,
-            ..Default::default()
-        },
-        menu: 0,
-        class: 0,
-        title: 0,
-    };
+    let template = crate::dialog_layout::Template::modeless("Find and Replace", [350, SEARCH_DIALOG_HEIGHT], false).finish();
     let dialog = unsafe {
-        CreateDialogIndirectParamW(instance, &template.header, owner, Some(dialog_proc), 0)
+        CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(dialog_proc), 0)
     };
     if dialog.is_null() {
         return Err(io::Error::last_os_error());
@@ -2264,7 +2257,6 @@ fn create_dialog(owner: HWND) -> io::Result<HWND> {
         return Err(error);
     }
     unsafe {
-        SetWindowTextW(dialog, w!("Find and Replace"));
         CheckDlgButton(dialog, WRAP.into(), BST_CHECKED);
         CheckDlgButton(dialog, NORMAL.into(), BST_CHECKED);
     }
@@ -2570,7 +2562,7 @@ fn set_compact_dialog(dialog: HWND, compact: bool) {
     let [mut count, mut feedback, mut replace] = [COUNT_RECT, FEEDBACK_RECT, REPLACE_ONE_RECT];
     if compact {
         count[1] = REPLACE_ONE_RECT[1];
-        feedback[1] = 53;
+        feedback[1] = SEARCH_COMPACT_FEEDBACK_TOP;
         replace[2] = COUNT_RECT[2];
     }
     for (id, [x, y, width, height]) in
@@ -2699,171 +2691,41 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
     let push = WS_TABSTOP | BS_PUSHBUTTON as u32;
     let check = WS_TABSTOP | BS_AUTOCHECKBOX as u32;
     let radio = WS_TABSTOP | BS_AUTORADIOBUTTON as u32;
+    // Pages share one set of rows; controls of other pages are hidden, so
+    // several of them occupy the same slot of the action column.
     let mut controls = [
-        (
-            SEARCH_TABS,
-            WC_TABCONTROLW,
-            w!(""),
-            WS_TABSTOP | WS_GROUP,
-            [6, 4, 317, 20],
-        ),
-        (TOGGLE_COMPACT, button, w!("˄"), push, [328, 5, 15, 15]),
-        (0, label, w!("Find what:"), 0, [6, 8, 55, 10]),
-        (FIND_FIELD, combo, w!(""), input, [62, 6, 148, 90]),
-        (
-            REPLACE_LABEL,
-            label,
-            w!("Replace with:"),
-            0,
-            [6, 25, 55, 10],
-        ),
-        (REPLACE_FIELD, combo, w!(""), input, [62, 23, 148, 90]),
-        (
-            MATCH_CASE,
-            button,
-            w!("Match &case"),
-            check,
-            [6, 42, 98, 12],
-        ),
-        (
-            WHOLE_WORD,
-            button,
-            w!("&Whole word"),
-            check,
-            [107, 42, 102, 12],
-        ),
-        (WRAP, button, w!("Wra&p around"), check, [6, 56, 98, 12]),
-        (
-            BACKWARD,
-            button,
-            w!("&Backward direction"),
-            check,
-            [107, 56, 102, 12],
-        ),
-        (
-            NORMAL,
-            button,
-            w!("N&ormal"),
-            radio | WS_GROUP,
-            [6, 70, 53, 12],
-        ),
-        (EXTENDED, button, w!("E&xtended"), radio, [61, 70, 59, 12]),
-        (
-            REGEX,
-            button,
-            w!("Regular &expression"),
-            radio,
-            [122, 70, 88, 12],
-        ),
-        (
-            IN_SELECTION,
-            button,
-            w!("&In selection"),
-            check | WS_GROUP,
-            [6, 84, 96, 12],
-        ),
-        (
-            DOT_MATCHES_NEWLINE,
-            button,
-            w!(". matches new&line"),
-            check,
-            [107, 84, 102, 12],
-        ),
-        (
-            BOOKMARK_LINE,
-            button,
-            w!("Bookmar&k line"),
-            check,
-            [6, 101, 98, 12],
-        ),
-        (
-            PURGE_MARKS,
-            button,
-            w!("&Purge for each search"),
-            check,
-            [107, 101, 103, 12],
-        ),
+        (SEARCH_TABS, WC_TABCONTROLW, w!(""), WS_TABSTOP | WS_GROUP, [8, 6, 316, 16]),
+        (TOGGLE_COMPACT, button, w!("˄"), push, [328, 7, 14, 14]),
+        (0, label, w!("Find what:"), 0, [8, 2, 54, 10]),
+        (FIND_FIELD, combo, w!(""), input, [64, 0, 146, 90]),
+        (REPLACE_LABEL, label, w!("Replace with:"), 0, [8, 20, 54, 10]),
+        (REPLACE_FIELD, combo, w!(""), input, [64, 18, 146, 90]),
+        (MATCH_CASE, button, w!("Match &case"), check, [8, 38, 98, 12]),
+        (WHOLE_WORD, button, w!("&Whole word"), check, [108, 38, 102, 12]),
+        (WRAP, button, w!("Wra&p around"), check, [8, 52, 98, 12]),
+        (BACKWARD, button, w!("&Backward direction"), check, [108, 52, 102, 12]),
+        (NORMAL, button, w!("N&ormal"), radio | WS_GROUP, [8, 68, 52, 12]),
+        (EXTENDED, button, w!("E&xtended"), radio, [62, 68, 58, 12]),
+        (REGEX, button, w!("Regular &expression"), radio, [122, 68, 88, 12]),
+        (IN_SELECTION, button, w!("&In selection"), check | WS_GROUP, [8, 82, 98, 12]),
+        (DOT_MATCHES_NEWLINE, button, w!(". matches new&line"), check, [108, 82, 102, 12]),
+        (BOOKMARK_LINE, button, w!("Bookmar&k line"), check, [8, 98, 98, 12]),
+        (PURGE_MARKS, button, w!("&Purge for each search"), check, [108, 98, 102, 12]),
         (FEEDBACK, label, w!(""), 0, FEEDBACK_RECT),
-        (
-            LIVE_HIGHLIGHT,
-            button,
-            w!("&Highlight matches"),
-            check,
-            [6, 101, 198, 12],
-        ),
-        (
-            IDOK as u16,
-            button,
-            w!("Find &Next"),
-            WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-            [218, 6, 125, 14],
-        ),
-        (
-            FIND_PREVIOUS,
-            button,
-            w!("Find Pre&vious"),
-            push,
-            [218, 22, 125, 14],
-        ),
+        (LIVE_HIGHLIGHT, button, w!("&Highlight matches"), check, [8, 98, 202, 12]),
+        (IDOK as u16, button, w!("Find &Next"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [218, 0, 124, 14]),
+        (FIND_PREVIOUS, button, w!("Find Pre&vious"), push, [218, 18, 124, 14]),
         (REPLACE_ONE, button, w!("&Replace"), push, REPLACE_ONE_RECT),
-        (
-            REPLACE_AND_STOP,
-            button,
-            w!("Stop"),
-            check,
-            [308, 39, 35, 12],
-        ),
-        (
-            REPLACE_ALL,
-            button,
-            w!("Replace &All"),
-            push,
-            [218, 54, 125, 14],
-        ),
-        (
-            REPLACE_ALL_OPEN,
-            button,
-            w!("Replace All in Open &Documents"),
-            push,
-            [218, 70, 125, 14],
-        ),
+        (REPLACE_AND_STOP, button, w!("Stop"), check, [308, 37, 34, 12]),
+        (REPLACE_ALL, button, w!("Replace &All"), push, [218, 54, 124, 14]),
+        (REPLACE_ALL_OPEN, button, w!("Replace All in Open &Documents"), push, [218, 72, 124, 14]),
         (COUNT, button, w!("Coun&t"), push, COUNT_RECT),
-        (
-            FIND_ALL_CURRENT,
-            button,
-            w!("Find All in Current &Document"),
-            push,
-            [218, 86, 125, 14],
-        ),
-        (
-            FIND_ALL_OPEN,
-            button,
-            w!("Find All in &Open Documents"),
-            push,
-            [218, 102, 125, 14],
-        ),
-        (MARK_ALL, button, w!("&Mark All"), push, [218, 6, 125, 14]),
-        (
-            CLEAR_MARKS,
-            button,
-            w!("Clear &All Marks"),
-            push,
-            [218, 22, 125, 14],
-        ),
-        (
-            COPY_MARKS_BUTTON,
-            button,
-            w!("Copy Marked Te&xt"),
-            push,
-            [218, 38, 125, 14],
-        ),
-        (
-            IDCANCEL as u16,
-            button,
-            w!("Close"),
-            push,
-            [218, 118, 125, 14],
-        ),
+        (FIND_ALL_CURRENT, button, w!("Find All in Current &Document"), push, [218, 54, 124, 14]),
+        (FIND_ALL_OPEN, button, w!("Find All in &Open Documents"), push, [218, 72, 124, 14]),
+        (MARK_ALL, button, w!("&Mark All"), push, [218, 0, 124, 14]),
+        (CLEAR_MARKS, button, w!("Clear &All Marks"), push, [218, 18, 124, 14]),
+        (COPY_MARKS_BUTTON, button, w!("Copy Marked Te&xt"), push, [218, 36, 124, 14]),
+        (IDCANCEL as u16, button, w!("Close"), push, [218, 110, 124, 14]),
     ];
     for (_, _, _, _, rect) in &mut controls[2..] {
         rect[1] += SEARCH_PAGE_TOP;
@@ -2874,39 +2736,7 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
 type DialogControl = (u16, PCWSTR, PCWSTR, u32, [i32; 4]);
 
 fn add_controls(dialog: HWND, instance: HINSTANCE, controls: &[DialogControl]) -> io::Result<()> {
-    let font = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
-    for &(id, class, text, style, [x, y, width, height]) in controls {
-        let mut rect = RECT {
-            left: x,
-            top: y,
-            right: x + width,
-            bottom: y + height,
-        };
-        if unsafe { MapDialogRect(dialog, &mut rect) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let child = unsafe {
-            CreateWindowExW(
-                0,
-                class,
-                text,
-                WS_CHILD | WS_VISIBLE | style,
-                rect.left,
-                rect.top,
-                rect.right - rect.left,
-                rect.bottom - rect.top,
-                dialog,
-                usize::from(id) as HMENU,
-                instance,
-                null_mut(),
-            )
-        };
-        if child.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        unsafe { SendMessageW(child, WM_SETFONT, font as usize, 0) };
-    }
-    Ok(())
+    crate::dialog_layout::add_controls(dialog, instance, controls)
 }
 
 unsafe extern "system" fn dialog_proc(

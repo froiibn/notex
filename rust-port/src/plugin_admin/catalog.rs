@@ -844,101 +844,36 @@ pub(super) fn show_error(owner: HWND, error: io::Error) {
 }
 
 fn dialog_template() -> Vec<u32> {
-    let visible = WS_CHILD | WS_VISIBLE;
-    let input = visible | WS_TABSTOP;
+    use crate::dialog_layout::*;
+    const SIZE: [u16; 2] = [387, 257];
+    let width = SIZE[0] - 2 * MARGIN;
+    let commands = command_top(SIZE[1]);
+    let actions = commands - GAP - BUTTON_HEIGHT;
+    let later = PUSH | WS_DISABLED;
     make_dialog_template(
         "Plugin Catalog",
-        [387, 257],
+        SIZE,
         &[
-            (input, [8, 8, 78, 14], OPEN as u16, 0x80, "&Open Catalog…"),
-            (visible, [94, 10, 33, 12], u16::MAX, 0x82, "&Search"),
+            (PUSH, [MARGIN, MARGIN, 78, BUTTON_HEIGHT], OPEN as u16, BUTTON, "&Open Catalog…"),
+            (VISIBLE, [94, MARGIN + LABEL_DROP, 33, LABEL_HEIGHT], NO_ID, STATIC, "&Search"),
+            (TEXT_FIELD, [130, MARGIN, 249, FIELD_HEIGHT], SEARCH as u16, EDIT, ""),
+            (DROP_LIST, [130, 26, 125, 80], SEARCH_FIELD as u16, COMBO_BOX, ""),
+            (DROP_LIST, [261, 26, 118, 80], INSTALLED as u16, COMBO_BOX, ""),
+            (TAB_STOP | WS_BORDER | WS_VSCROLL | LBS_NOTIFY as u32, [MARGIN, 46, width, 96], LIST as u16, LIST_BOX, ""),
             (
-                input | WS_BORDER | ES_AUTOHSCROLL as u32,
-                [130, 8, 249, 14],
-                SEARCH as u16,
-                0x81,
-                "",
-            ),
-            (
-                input | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
-                [130, 27, 125, 80],
-                SEARCH_FIELD as u16,
-                0x85,
-                "",
-            ),
-            (
-                input | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
-                [261, 27, 118, 80],
-                INSTALLED as u16,
-                0x85,
-                "",
-            ),
-            (
-                input | WS_BORDER | WS_VSCROLL | LBS_NOTIFY as u32,
-                [8, 48, 371, 96],
-                LIST as u16,
-                0x83,
-                "",
-            ),
-            (
-                input
-                    | WS_BORDER
-                    | WS_VSCROLL
-                    | (ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY) as u32,
-                [8, 148, 371, 53],
+                TAB_STOP | WS_BORDER | WS_VSCROLL | (ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY) as u32,
+                [MARGIN, 146, width, 53],
                 DETAILS as u16,
-                0x81,
+                EDIT,
                 "",
             ),
-            (
-                visible,
-                [8, 204, 371, 11],
-                STATUS as u16,
-                0x82,
-                "Choose a local JSON or DLL catalog to begin.",
-            ),
-            (
-                input,
-                [8, 219, 100, 14],
-                OFFICIAL as u16,
-                0x80,
-                "Open Official Catalog",
-            ),
-            (
-                input | WS_DISABLED,
-                [115, 219, 112, 14],
-                INSTALL as u16,
-                0x80,
-                "Download and Install…",
-            ),
-            (
-                input | WS_DISABLED,
-                [235, 219, 88, 14],
-                LOCAL_ZIP as u16,
-                0x80,
-                "Use Local ZIP…",
-            ),
-            (
-                input | WS_DISABLED,
-                [8, 237, 100, 14],
-                CANCEL_INSTALL as u16,
-                0x80,
-                "Cancel Pending Install",
-            ),
-            (
-                input | WS_DISABLED,
-                [235, 237, 88, 14],
-                RESTART as u16,
-                0x80,
-                "Restart Now…",
-            ),
-            (
-                input | BS_DEFPUSHBUTTON as u32,
-                [325, 237, 54, 14],
-                IDCANCEL as u16,
-                0x80,
-                "Close",
-            ),
+            (VISIBLE, [MARGIN, 203, width, LABEL_HEIGHT], STATUS as u16, STATIC, "Choose a local JSON or DLL catalog to begin."),
+            (PUSH, [MARGIN, actions, 100, BUTTON_HEIGHT], OFFICIAL as u16, BUTTON, "Open Official Catalog"),
+            (later, [MARGIN + 104, actions, 100, BUTTON_HEIGHT], INSTALL as u16, BUTTON, "Download and Install…"),
+            (later, [MARGIN + 208, actions, 80, BUTTON_HEIGHT], LOCAL_ZIP as u16, BUTTON, "Use Local ZIP…"),
+            (later, [MARGIN, commands, 100, BUTTON_HEIGHT], CANCEL_INSTALL as u16, BUTTON, "Cancel Pending Install"),
+            (later, [MARGIN + 104, commands, 100, BUTTON_HEIGHT], RESTART as u16, BUTTON, "Restart Now…"),
+            (DEFAULT_PUSH, [SIZE[0] - MARGIN - BUTTON_WIDTH, commands, BUTTON_WIDTH, BUTTON_HEIGHT], IDCANCEL as u16, BUTTON, "Close"),
         ],
     )
 }

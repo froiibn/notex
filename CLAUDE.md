@@ -1,0 +1,173 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Project rules and constraints live in AGENTS.md and apply in full:
+
+@AGENTS.md
+
+## Current phase
+
+The port from Notepad++ is functionally complete (status ledger: `rust-port/REMAINING.md`).
+On 2026-12-11 the user directed the next phase: settle the design standard first, then
+bring every popup and the whole UI in line with it. UI styling and layout work is
+therefore in scope. `rust-port/UI_DESIGN.md` is the standard (written in Korean);
+update it when a rule changes rather than encoding a new rule only in code.
+`rust-port/UI_STANDARDIZATION.md` is the acceptance record of the earlier 0.1.9 pass,
+not a to-do list.
+
+## Commands
+
+All Cargo commands run from the repository root against `rust-port/Cargo.toml`.
+
+```powershell
+# Required before the first build of a clone or a git worktree: prepares the pinned
+# external build inputs (original headers, Scintilla/Lexilla, language data). The build
+# script fails without them. UPSTREAM.md says where they live and how to point at
+# another location; follow it instead of assuming a path.
+./scripts/prepare-source.ps1
+
+# Canonical local x64 release build; output is rust-port/target/release/notex.exe
+cargo build --locked --release --manifest-path rust-port/Cargo.toml
+
+# Unit tests (they live in the binary crate). Always single-threaded.
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin notex -- --test-threads=1
+
+# One test or one module's tests: add a name filter before `--`
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin notex dark_mode -- --test-threads=1
+
+# Lint exactly as CI does (warnings are errors; CI runs it for debug and --release)
+cargo clippy --locked --manifest-path rust-port/Cargo.toml --all-targets -- -D warnings
+
+# Rust lexers vs. the original C++ lexers (opt-in feature, slow)
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --features native-lexer-reference-tests --test native_lexer_reference -- --test-threads=1
+```
+
+- Toolchains: GNU needs a MinGW-w64 `g++` on `PATH`; for MSVC use
+  `cargo +stable-x86_64-pc-windows-msvc ...` from a VS developer environment. Shipping
+  builds are MSVC with `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static`.
+  After building with `--features native-lexer-reference-tests`, rebuild the product
+  without the feature before validating the EXE.
+- `autotests = false`: a new file under `rust-port/tests/` is not compiled until it is
+  either registered as `[[test]]` in `Cargo.toml` or pulled into a `src` module with
+  `#[cfg(test)] #[path = "../tests/..."]` (the existing `*_tests.rs` files use the latter).
+- GUI smoke tests are Python scripts that drive a real window under a temporary
+  profile, e.g. `python rust-port/tests/native_app_smoke.py rust-port/target/release/notex.exe`.
+  Never run two at once; they share mouse capture and window order. Some need a
+  fixture DLL built with `cl`/`g++` first (commands in `rust-port/README.md` and
+  `rust-port/REMAINING.md`).
+- Verification logs and captures go under `rust-port/target/verification/`.
+- Do not run `cargo fmt`. There is no rustfmt config and much of the source is
+  hand-compacted; formatting would rewrite unrelated code, which AGENTS.md forbids.
+- `scripts/deploy.ps1`, `scripts/sign.ps1` and `rust-port/package-*.ps1` sign with the
+  user's Azure login and can publish a GitHub release. Run them only when asked.
+
+## Architecture
+
+### One Win32 binary, no GUI framework
+
+`rust-port/` is a single binary crate (`notex`, edition 2024) calling Win32 directly
+through `windows-sys`. `src/main.rs` is a flat list of several hundred `mod`
+declarations. Many files are attached elsewhere with `#[path]` (for example
+`preferences_native.rs` is `crate::preferences::extra::native`), so a file's name does
+not give its module path; grep for `#[path` with the filename to find its parent.
+
+`main()` first calls `elevated_save::dispatch()` (the same EXE re-launched elevated is
+the one-shot admin-save helper), then `app::run()`. `src/app.rs` (~14.7k lines) holds
+the `App` struct, which owns every feature object (search, panels, plugins, two editor
+panes, tabs), plus `run_window` and the main `window_proc`. Feature modules own their
+own window or dialog and are driven from `App`. `rust-port/setup/` is the separate
+installer launcher built by `package-setup.ps1`.
+
+### Build script and the native engine seam
+
+`build.rs` embeds the version resource/manifest/icon, then calls `engine::build()` in
+`engine/mod.rs`. That build module:
+
+- compiles the Scintilla/Lexilla C++ from the prepared external trees with `cc`,
+  replacing original translation units and inline header algorithms with the adapters
+  in `engine/*.cxx`, `*.h`, `*.inc`. The `engine/*_sources.rs` modules declare each
+  replacement and fingerprint the upstream text so a changed input fails the build
+  instead of silently diverging. The external trees themselves are never edited.
+- generates Rust into `OUT_DIR` that `src` pulls in with `include!`: language profiles
+  and bundled themes (from `PowerEditor/`), menu/dialog localization (from the
+  `nativeLang` XML files), the lexer module list, and Scintilla message constants.
+
+On the Rust side, `src/scintilla_*.rs`, `src/lexer_*.rs` and `src/native_*.rs` are the
+FFI halves of those adapters, and `src/*_lexer.rs` are the 142 lexers. The editing
+surface is still a Scintilla window driven by `SCI_*` messages (`src/editor/`); C++
+keeps class/vtable layout, plugin ABI, exceptions and COM/graphics calls. Details:
+`rust-port/NATIVE_ENGINE_MIGRATION.md`, `rust-port/LEXERS.md`.
+
+### UI component layer
+
+Shared tokens and entry points (use these instead of raw Win32 equivalents):
+
+| Need | Use |
+| --- | --- |
+| Colors, font, spacing, radius, icon and control sizes | `src/ui_design.rs` (`palette(dark, high_contrast)` returns the 11-role `workbench::Palette`) |
+| Build a dialog or add controls to one | `dialog_layout::Template`, `dialog_layout::add_controls`, and its metric constants |
+| Skin an app-owned dialog | `dark_mode::style_dialog(hwnd)` in `WM_INITDIALOG` (applies dialog font, brand icon, surface, child controls) |
+| Skin a custom panel container that already has its fonts | `dark_mode::style_surface`; `style_content_surface` when the window supplies semantic content colors (search results, validation) |
+| Context/popup menu | `dark_mode::create_popup_menu()`, never `CreatePopupMenu` |
+| Custom popup window | `dark_mode::style_popup` + `popup_background` |
+| Message box / confirmation | `confirmation::message_box` (drop-in for `MessageBoxW`) or `confirmation::show`; never `MessageBoxW` directly |
+| Single text or selection prompt | `prompt::prompt*` |
+| Pixel scaling and UI fonts | `dpi::Metrics` |
+| Icons | `svg_icons` (Lucide glyphs from `assets/icons.svg`; brand icon is resource 101) |
+| Drawing primitives, main-window chrome | `workbench.rs` (`fill`, `rounded`, `label`, `draw_button`; header, activity rail, explorer column) |
+
+How the skin works: `dark_mode.rs` subclasses the dialog, and
+`dark_mode/dialog_controls.rs` subclasses each native child by window class (tabs,
+combo, group box, radio, checkbox, push button, list, header) and paints it from the
+palette while leaving the control's native state, IDs and accessibility intact.
+Owner-draw and bitmap controls are skipped on purpose. In OS high-contrast mode custom
+painting is off and system colors are used. `dark_mode/component_tests.rs` creates
+real controls to test pixels and state.
+
+Dialogs are built with `src/dialog_layout.rs`; `rust-port/UI_DESIGN.md` ("대화상자
+레이아웃") holds the rules its constants encode (margin 8, gap 4, control height 14,
+button width 50, all in dialog units).
+
+- `Template::modal` / `modeless` / `resizable` assemble the in-memory `DLGTEMPLATE`
+  (`.control(id, class, style, bounds, text)`, `.named(...)` for classes without an
+  atom, `.commands(size, &[(id, label)])` for the bottom-right command row) and always
+  declare the standard dialog font, so one dialog unit is the same distance in every
+  popup. Do not hand-serialize a template or create a font-less empty one.
+- Dialogs that show, hide or move controls while open (Find/Replace, Find in Files,
+  Run, Column Editor, hash, Windows) create an item-less template and add controls with
+  `dialog_layout::add_controls`. Use it rather than `CreateWindowExW`: it turns
+  `WS_BORDER` into a client edge the way the dialog manager does. An edit control
+  created directly with `WS_BORDER` draws its own inner border and the skin cannot
+  frame it or center its text.
+- The skin, not the dialog, makes single-line edits, closed combo boxes and buttons the
+  same height with vertically centered text; a dialog only asks for height 14.
+- Preferences is paged: `page_controls()` lists each page's controls in template order
+  and `show_page` shows one page. Add a control to a page there, not to the template.
+- Docked panels and bars (results, projects, clipboard history, incremental search,
+  Quick Open) lay out in pixels with `dpi::Metrics` and are outside these rules.
+
+`python rust-port/tests/ui_dialog_capture.py <exe> <output dir>` opens every popup,
+saves PNGs and a `report.json` with margins, button sizes and clipped labels
+(`--only a,b` limits it, `--locale korean` and `--appearance light` switch the profile).
+Run it after layout changes (never alongside another GUI smoke test).
+
+Constraints that come from compatibility, not taste:
+
+- Dialog control IDs double as translation keys: labels come from
+  `Locale::dialog_label("<DialogName>", id, fallback)` using the original Notepad++
+  language files. Changing an ID or dialog name drops its translations.
+- Keep command IDs, tab order, accelerators, default buttons, response IDs and RTL
+  (`WS_EX_LAYOUTRTL`) behavior when restyling.
+- Windows common dialogs (file, print, color), UAC and plugin-owned windows are out of
+  scope; plugins are themed only through the explicit plugin theme API.
+- Document fonts, syntax themes and user-chosen search-result colors take precedence
+  over the component palette.
+
+### Documentation map
+
+`rust-port/README.md` is the user-facing feature and option reference. `REMAINING.md`
+is the authoritative status ledger (a design or acceptance doc alone does not mark
+work complete). `PARITY.md` is the feature checklist against the original. The other
+`rust-port/*.md` files are per-item acceptance records. Per-release notes go in
+`release-notes/<version>.md`; the version itself is `rust-port/Cargo.toml`.

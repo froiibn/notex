@@ -10,7 +10,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 pub const MAX_NAME_UNITS: usize = 128;
 
 const FIELD: i32 = 1000;
-const STATIC_ID: u16 = u16::MAX;
 
 pub enum Input<'a> {
     Text {
@@ -155,82 +154,25 @@ unsafe extern "system" fn dialog_proc(
 }
 
 fn dialog_template(caption: &str, label: &str, input: &Input<'_>, rtl: bool, accept: &str, cancel: &str) -> Vec<u32> {
-    let mut words = Vec::new();
-    write_dword(
-        &mut words,
-        WS_POPUP
-            | WS_CAPTION
-            | WS_SYSMENU
-            | DS_CENTER as u32
-            | DS_MODALFRAME as u32
-            | DS_SETFONT as u32,
-    );
-    write_dword(&mut words, if rtl { WS_EX_LAYOUTRTL | WS_EX_RTLREADING } else { 0 });
-    words.extend([4, 0, 0, 196, 67, 0, 0]);
-    write_wide(&mut words, caption);
-    words.push(9);
-    write_wide(&mut words, "Segoe UI");
-
-    let visible = WS_CHILD | WS_VISIBLE;
-    control(&mut words, visible, [8, 7, 178, 10], STATIC_ID, 0x82, label);
+    use crate::dialog_layout::*;
+    const FIELD_TOP: u16 = MARGIN + LABEL_HEIGHT + 2;
+    const SIZE: [u16; 2] = [220, FIELD_TOP + FIELD_HEIGHT + SECTION + BUTTON_HEIGHT + MARGIN];
+    let width = SIZE[0] - 2 * MARGIN;
+    let mut dialog = Template::modal(caption, SIZE, rtl);
+    dialog.control(NO_ID, STATIC, VISIBLE, [MARGIN, MARGIN, width, LABEL_HEIGHT], label);
     match input {
-        Input::Text { numeric, .. } => {
-            let number = if *numeric { ES_NUMBER as u32 } else { 0 };
-            control(
-                &mut words,
-                visible | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32 | number,
-                [8, 20, 180, 14],
-                FIELD as u16,
-                0x81,
-                "",
-            );
-        }
-        Input::Select { .. } => control(
-            &mut words,
-            visible | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
-            [8, 20, 180, 84],
+        Input::Text { numeric, .. } => dialog.control(
             FIELD as u16,
-            0x85,
+            EDIT,
+            if *numeric { NUMBER_FIELD } else { TEXT_FIELD },
+            [MARGIN, FIELD_TOP, width, FIELD_HEIGHT],
             "",
         ),
-    }
-    control(
-        &mut words,
-        visible | WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-        [86, 44, 48, 14],
-        IDOK as u16,
-        0x80,
-        accept,
-    );
-    control(
-        &mut words,
-        visible | WS_TABSTOP,
-        [140, 44, 48, 14],
-        IDCANCEL as u16,
-        0x80,
-        cancel,
-    );
-    // The Win32 dialog template and each item require DWORD alignment.
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
-}
-
-fn control(words: &mut Vec<u16>, style: u32, geometry: [u16; 4], id: u16, class: u16, label: &str) {
-    if !words.len().is_multiple_of(2) {
-        words.push(0);
-    }
-    write_dword(words, style);
-    write_dword(words, 0);
-    words.extend(geometry);
-    words.extend([id, u16::MAX, class]);
-    write_wide(words, label);
-    words.push(0);
-}
-
-fn write_dword(words: &mut Vec<u16>, value: u32) {
-    words.extend([value as u16, (value >> 16) as u16]);
+        // A combo box template height includes its drop-down list.
+        Input::Select { .. } => dialog.control(FIELD as u16, COMBO_BOX, DROP_LIST, [MARGIN, FIELD_TOP, width, 84], ""),
+    };
+    dialog.commands(SIZE, &[(IDOK as u16, accept), (IDCANCEL as u16, cancel)]);
+    dialog.finish()
 }
 
 fn write_wide(words: &mut Vec<u16>, text: &str) {

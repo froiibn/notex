@@ -506,7 +506,6 @@ const DESTINATION: i32 = 1000;
 const MODE_LINE: i32 = 1001;
 const MODE_OFFSET: i32 = 1002;
 const CURRENT: i32 = 1003;
-const STATIC_ID: u16 = u16::MAX;
 
 thread_local! {
     static GO_TO_DIALOG: Cell<HWND> = const { Cell::new(null_mut()) };
@@ -710,102 +709,16 @@ fn go_to_uses_original_numeric_prefix_and_clamps_through_scintilla() {
 }
 
 fn go_to_template() -> Vec<u32> {
-    let mut words = Vec::new();
-    dword(
-        &mut words,
-        WS_POPUP
-            | WS_CAPTION
-            | WS_SYSMENU
-            | DS_CENTER as u32
-            | DS_MODALFRAME as u32
-            | DS_SETFONT as u32,
-    );
-    dword(&mut words, 0);
-    words.extend([7, 0, 0, 212, 79, 0, 0]);
-    wide(&mut words, "Go To");
-    words.push(9);
-    wide(&mut words, "Segoe UI");
-
-    let visible = WS_CHILD | WS_VISIBLE;
-    let tab = visible | WS_TABSTOP;
-    control(
-        &mut words,
-        visible,
-        [8, 7, 196, 10],
-        CURRENT as u16,
-        0x82,
-        "",
-    );
-    control(
-        &mut words,
-        tab | WS_GROUP | BS_AUTORADIOBUTTON as u32,
-        [8, 22, 44, 12],
-        MODE_LINE as u16,
-        0x80,
-        "&Line",
-    );
-    control(
-        &mut words,
-        visible | BS_AUTORADIOBUTTON as u32,
-        [58, 22, 54, 12],
-        MODE_OFFSET as u16,
-        0x80,
-        "&Offset",
-    );
-    control(
-        &mut words,
-        visible | WS_GROUP,
-        [8, 41, 44, 10],
-        STATIC_ID,
-        0x82,
-        "&Go to:",
-    );
-    control(
-        &mut words,
-        tab | WS_BORDER | ES_NUMBER as u32 | ES_AUTOHSCROLL as u32,
-        [57, 38, 146, 14],
-        DESTINATION as u16,
-        0x81,
-        "",
-    );
-    control(
-        &mut words,
-        tab | BS_DEFPUSHBUTTON as u32,
-        [100, 57, 48, 14],
-        IDOK as u16,
-        0x80,
-        "Go",
-    );
-    control(
-        &mut words,
-        tab,
-        [155, 57, 48, 14],
-        IDCANCEL as u16,
-        0x80,
-        "Cancel",
-    );
-    words
-        .chunks(2)
-        .map(|pair| u32::from(pair[0]) | (u32::from(*pair.get(1).unwrap_or(&0)) << 16))
-        .collect()
+    use crate::dialog_layout::*;
+    const SIZE: [u16; 2] = [212, 84];
+    let mut dialog = Template::modal("Go To", SIZE, false);
+    dialog
+        .control(CURRENT as u16, STATIC, VISIBLE, [MARGIN, MARGIN, SIZE[0] - 2 * MARGIN, LABEL_HEIGHT], "")
+        .control(MODE_LINE as u16, BUTTON, RADIO | WS_TABSTOP | WS_GROUP, [MARGIN, 22, 44, CHECK_HEIGHT], "&Line")
+        .control(MODE_OFFSET as u16, BUTTON, RADIO, [58, 22, 54, CHECK_HEIGHT], "&Offset")
+        .control(NO_ID, STATIC, VISIBLE | WS_GROUP, [MARGIN, 40 + LABEL_DROP, 44, LABEL_HEIGHT], "&Go to:")
+        .control(DESTINATION as u16, EDIT, NUMBER_FIELD, [56, 40, 148, FIELD_HEIGHT], "")
+        .commands(SIZE, &[(IDOK as u16, "Go"), (IDCANCEL as u16, "Cancel")]);
+    dialog.finish()
 }
 
-fn control(words: &mut Vec<u16>, style: u32, rect: [u16; 4], id: u16, class: u16, title: &str) {
-    if !words.len().is_multiple_of(2) {
-        words.push(0);
-    }
-    dword(words, style);
-    dword(words, 0);
-    words.extend(rect);
-    words.extend([id, u16::MAX, class]);
-    wide(words, title);
-    words.push(0);
-}
-
-fn dword(words: &mut Vec<u16>, value: u32) {
-    words.extend([value as u16, (value >> 16) as u16]);
-}
-
-fn wide(words: &mut Vec<u16>, text: &str) {
-    words.extend(text.encode_utf16().chain([0]));
-}
