@@ -2,6 +2,10 @@
 
 #[path = "../src/lexer_support.rs"]
 mod lexer_support;
+#[path = "../src/sci/mod.rs"]
+mod sci;
+#[path = "sci_cell_buffer_reference.rs"]
+mod sci_cell_buffer_reference;
 
 include!(concat!(env!("OUT_DIR"), "/notex_ported_lexers.rs"));
 

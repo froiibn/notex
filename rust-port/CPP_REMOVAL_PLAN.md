@@ -46,6 +46,7 @@
 | 2026-12-12 | 기준선 빌드(GNU, 4분 41초), 기준 EXE를 `target/verification/cpp-removal/baseline/`에 보관 | 117 |
 | 2026-12-12 | `src/lexlib` 런타임, Rust 카탈로그 병합, TOML·COBOL 전환 | 115 |
 | 2026-12-12 | x64 플러그인 예외 가드를 Rust로 교체. MinGW로 빌드한 `Throwing.dll`의 실제 C++ 예외 10개 사례 통과(`language_plugin_acceptance.py`의 콜백 실패 사례와 같은 절차) | 115 |
+| 2026-12-12 | 단계 3 시작: `src/sci`에 SplitVector·Partitioning·RunStyles·SparseVector·CellBuffer(줄 벡터, UTF-16/32 줄 색인)·UndoHistory·ChangeHistory를 Rust로 옮김(제품 미연결). 원본을 오라클로 컴파일해 무작위 연산열을 비교하는 `tests/sci_cell_buffer_reference.rs` 추가 | 115 |
 
 ## 1. 결론
 

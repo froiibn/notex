@@ -514,14 +514,14 @@ impl ChangeHistory {
                 edition_set |= 1u32.wrapping_shl(ec.edition.wrapping_sub(1) as u32);
             }
         }
-        if let Some(reversions) = &self.change_log_reversions {
-            if reversions.delete_edition.value_at(pos).is_some() {
-                // If there is no saved or modified -> revertedToOrigin
-                if edition_set & (BIT_SAVED | BIT_MODIFIED) == 0 {
-                    edition_set |= BIT_REVERTED_TO_ORIGINAL;
-                } else {
-                    edition_set |= BIT_REVERTED_TO_MODIFIED;
-                }
+        if let Some(reversions) = &self.change_log_reversions
+            && reversions.delete_edition.value_at(pos).is_some()
+        {
+            // If there is no saved or modified -> revertedToOrigin
+            if edition_set & (BIT_SAVED | BIT_MODIFIED) == 0 {
+                edition_set |= BIT_REVERTED_TO_ORIGINAL;
+            } else {
+                edition_set |= BIT_REVERTED_TO_MODIFIED;
             }
         }
         edition_set

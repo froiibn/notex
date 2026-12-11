@@ -370,9 +370,11 @@ impl UndoHistory {
                 let target = self.actions.type_at(target_act);
                 // See if current action can be coalesced into previous action.
                 // Will work if both are inserts or deletes and position is same.
-                if self.current_action == self.save_point || self.current_action == self.tentative_point {
-                    coalesce = false;
-                } else if !may_coalesce || !target.may_coalesce {
+                if self.current_action == self.save_point
+                    || self.current_action == self.tentative_point
+                    || !may_coalesce
+                    || !target.may_coalesce
+                {
                     coalesce = false;
                 } else if at == ActionType::CONTAINER || target.at == ActionType::CONTAINER {
                     // A coalescible containerAction
@@ -409,10 +411,11 @@ impl UndoHistory {
         }
         *start_sequence = !coalesce;
         // Maybe close previous action
-        if self.current_action > 0 && *start_sequence {
-            if let Some(previous) = self.actions.type_at_mut(self.previous_action()) {
-                previous.may_coalesce = false;
-            }
+        if self.current_action > 0
+            && *start_sequence
+            && let Some(previous) = self.actions.type_at_mut(self.previous_action())
+        {
+            previous.may_coalesce = false;
         }
         let data_new = if length_data != 0 { Some(self.scraps.push(data)) } else { None };
         if self.current_action as isize >= self.actions.s_size() {
@@ -431,10 +434,11 @@ impl UndoHistory {
     }
 
     pub fn begin_undo_action(&mut self, may_coalesce: bool) {
-        if self.undo_sequence_depth == 0 && self.current_action > 0 {
-            if let Some(previous) = self.actions.type_at_mut(self.previous_action()) {
-                previous.may_coalesce = may_coalesce;
-            }
+        if self.undo_sequence_depth == 0
+            && self.current_action > 0
+            && let Some(previous) = self.actions.type_at_mut(self.previous_action())
+        {
+            previous.may_coalesce = may_coalesce;
         }
         self.undo_sequence_depth += 1;
     }
@@ -442,10 +446,11 @@ impl UndoHistory {
     pub fn end_undo_action(&mut self) {
         // The original only asserts depth > 0 in debug builds; release builds go negative.
         self.undo_sequence_depth -= 1;
-        if self.undo_sequence_depth == 0 && self.current_action > 0 {
-            if let Some(previous) = self.actions.type_at_mut(self.previous_action()) {
-                previous.may_coalesce = false;
-            }
+        if self.undo_sequence_depth == 0
+            && self.current_action > 0
+            && let Some(previous) = self.actions.type_at_mut(self.previous_action())
+        {
+            previous.may_coalesce = false;
         }
     }
 

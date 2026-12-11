@@ -1446,4 +1446,5 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             .compile(&format!("notex_lexer_reference_{archive}"));
     }
     super::ported_lexers::build_references(repository, &native);
+    super::sci_cell_buffer_reference::build(repository, manifest, &native);
 }

@@ -726,10 +726,10 @@ impl TextStore {
         ch = s[end];
         if ptr == end {
             ptr += 1;
-            if ch == b'\r' || ch == b'\n' {
-                self.insert_line(line_insert, position + ptr as Position, at_line_start);
-                line_insert += 1;
-            } else if unicode_line_ends && !utf8_is_ascii(ch) && utf8_is_multibyte_line_end(ch_before_prev, ch_prev, ch) {
+            if ch == b'\r'
+                || ch == b'\n'
+                || (unicode_line_ends && !utf8_is_ascii(ch) && utf8_is_multibyte_line_end(ch_before_prev, ch_prev, ch))
+            {
                 self.insert_line(line_insert, position + ptr as Position, at_line_start);
                 line_insert += 1;
             }
@@ -1346,10 +1346,10 @@ impl CellBuffer {
         let previous_step = self.uh.get_undo_step();
         // PreviousBeforeSavePoint and AfterDetachPoint are called since acting on
         // the previous action, that is currentAction-1
-        if let Some(change_history) = &mut self.change_history {
-            if self.uh.previous_before_save_point() {
-                change_history.start_reversion();
-            }
+        if let Some(change_history) = &mut self.change_history
+            && self.uh.previous_before_save_point()
+        {
+            change_history.start_reversion();
         }
         if previous_step.at == ActionType::INSERT {
             if self.text.substance.length() < previous_step.len_data {
@@ -1408,10 +1408,10 @@ impl CellBuffer {
             }
             self.text.basic_delete_chars(action_step.position, action_step.len_data);
         }
-        if let Some(change_history) = &mut self.change_history {
-            if self.uh.after_save_point() {
-                change_history.end_reversion();
-            }
+        if let Some(change_history) = &mut self.change_history
+            && self.uh.after_save_point()
+        {
+            change_history.end_reversion();
         }
         self.uh.completed_redo_step();
     }

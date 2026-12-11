@@ -77,7 +77,9 @@ impl<T: Default + PartialEq> SparseVector<T> {
     }
 
     /// Move the value currently at position out; clear and remove the position;
-    /// return the value. Doesn't remove the position at the start or end.
+    /// return the value. Doesn't remove the position at the start or end, where the
+    /// value is left empty: the original's `std::move` empties a `unique_ptr` (its
+    /// only use, the change history) but would leave a copied `int` in place.
     pub fn extract(&mut self, position: Position) -> T {
         debug_assert!(position <= self.length());
         let partition = self.element_from_position(position);
