@@ -1,6 +1,6 @@
 # 6번 UI 컴포넌트 표준화
 
-2026-11-27, notex 0.1.9 Windows x64. 기준은 [UI_DESIGN.md](UI_DESIGN.md)다.
+2026-11-27, NoteX 0.1.9 Windows x64. 기준은 [UI_DESIGN.md](UI_DESIGN.md)다.
 
 ## 적용
 

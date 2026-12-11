@@ -1,6 +1,6 @@
 # 잔여 1~3번 구현 및 검증
 
-기준: 2026-11-27, Windows x64, notex 0.1.8.
+기준: 2026-11-27, Windows x64, NoteX 0.1.8.
 현재 상태: **1~3번 구현과 Windows x64 검증 완료**.
 후속 사용자 결정(2026-11-27)으로 4번 GNU 외부 렉서는 미지원·범위 제외했다.
 나머지 5~10번 6개 묶음은 [잔여 목록](REMAINING.md)에서 계속 관리한다.
@@ -85,7 +85,7 @@
 
 ## 최종 설치파일
 
-- [notex 0.1.8 Windows x64 설치파일](target/dist/azure/notex-release-8376975dc21a4257a0ad3c28792ef4ff/notex-0.1.8-windows-x64-setup.exe)
+- [NoteX 0.1.8 Windows x64 설치파일](target/dist/azure/notex-release-8376975dc21a4257a0ad3c28792ef4ff/notex-0.1.8-windows-x64-setup.exe)
 - 설치 EXE SHA256: `815FBE2686325E075EA3F48E33A700C486F98045BBD17B2D982168BDA461497C`.
 - 최종 앱 SHA256: `670141A1679D9AD7EA69A17772B73085B3E23EE05B1C0622FB364CD20B6DBA22`.
 - 앱·설치 스크립트·설치 EXE 모두 기대한 Seizia 서명자와 Microsoft 타임스탬프로 검증했다.
@@ -99,7 +99,7 @@
 
 ```powershell
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
-rust-port/target/release/notex.exe
+rust-port/target/release/NoteX.exe
 ```
 
 `scintilla/`와 `lexilla/` 원본은 변경하지 않았다. 공개 업로드·배포는 수행하지 않는다.

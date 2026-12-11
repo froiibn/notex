@@ -1,4 +1,4 @@
-# notex
+# NoteX
 
 In a fresh clone, first run `./scripts/prepare-source.ps1` from the repository root.
 Original build inputs are pinned external dependencies in the sibling
@@ -6,7 +6,7 @@ Original build inputs are pinned external dependencies in the sibling
 `NOTEX_UPSTREAM_DIR` to override that external root for preparation and building.
 See [UPSTREAM.md](../UPSTREAM.md) for offline preparation and complete source downloads.
 
-notex is a Windows editor written in Rust. The built-in Lexilla catalogue
+NoteX is a Windows editor written in Rust. The built-in Lexilla catalogue
 registers 142 lexer IDs, all implemented in Rust, including C/C++, HTML,
 XML, PHP, Python, Perl, Ruby, Bash, SQL, Markdown and user-defined languages.
 All modes retain the existing lexer ABI. The original language-specific C++
@@ -86,7 +86,7 @@ The nested dialog changes a draft; the parent Preferences saves and applies
 the options to both editors together. Cancel or a failed settings write retains
 the previous configuration.
 
-When Windows denies a local file save, notex can request administrator permission
+When Windows denies a local file save, NoteX can request administrator permission
 for that one save. A minimal helper verifies its parent executable and the
 approved destination, then uses the existing staged replacement transaction.
 Document bytes travel through an anonymous read-only memory section, without
@@ -105,7 +105,7 @@ script and setup executable with the existing Azure CLI login. See
 [SIGNING.md](SIGNING.md) for certificate rotation policy and isolated lifecycle
 verification. The command writes only local project release artifacts.
 
-notex targets 64-bit Windows. Local builds and tests use x64. ARM64 remains
+NoteX targets 64-bit Windows. Local builds and tests use x64. ARM64 remains
 in the release matrix pending native validation.
 
 The left activity bar opens the Explorer, Find in Files, Folder as Workspace,
@@ -156,7 +156,7 @@ For routine local Windows x64 release builds, use the canonical output path:
 
 ```powershell
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
-rust-port/target/release/notex.exe
+rust-port/target/release/NoteX.exe
 ```
 
 For MSVC, use a matching Rust toolchain and Visual Studio Build Tools with the
@@ -177,12 +177,34 @@ installation requirement. The x64 and ARM64 CI releases already use static CRT.
 
 Use `-- 'C:\path\to\file.txt'` at the end of the Cargo command to open one or
 more files at launch. Add `--release` before `--` for an optimized build.
-Run the Windows setup EXE to install or update notex for the current user.
-The default destination is `%LOCALAPPDATA%\Programs\notex`. Close running
-copies before updating or removing the application. Windows Installed
-Apps removes installed files while preserving the user profile and plugins.
-For command-line setup, use `--silent` and optionally `--install-dir <path>`.
-The setup ZIP also includes the portable archive and PowerShell installer.
+Run the Windows setup EXE to install or update NoteX for all users of the PC.
+It asks for administrator approval. The default destination is
+`%ProgramFiles%\NoteX`, registered under Windows Installed apps with a shortcut in
+the common Start Menu. Close running copies before updating or removing the
+application. Removal deletes the installed files and keeps each user's profile
+and plugins. For command-line setup, use `--silent` and optionally
+`--install-dir <path>`; run it from an elevated prompt to see its output.
+The setup ZIP also includes the portable archive and PowerShell installer, which
+requests administrator rights itself when started without them. The portable ZIP
+needs no installation or administrator rights.
+
+Ordinary users cannot write to the installation folder, so an installed copy
+keeps each user's plugins in `%LOCALAPPDATA%\notex\plugins` (or under the folder
+given with `--profile`). Plugin Admin works there without administrator rights.
+`NPPM_GETPLUGINHOMEPATH` reports that folder and `NPPM_GETNPPDIRECTORY` the
+installation folder; a plugin that looks for its files under
+`<installation>\plugins` instead of beside its own DLL will not find them.
+A portable or development copy keeps plugins beside the executable.
+
+Releases up to 0.1.16 installed for one user under
+`%LOCALAPPDATA%\Programs\notex` with lowercase file names. Setup moves that
+installation when the same user runs it: it removes the files and registration
+the earlier installer owned, moves `plugins` to the profile without replacing
+anything already there, and points that user's Open with, Edit with NoteX and
+file type registrations at the new executable. Files the earlier installer did
+not own stay in the old folder. If setup is approved with a different
+administrator account, the earlier installation stays and can be removed from
+Installed apps.
 
 For local Seizia Azure Artifact Signing, use this PC's Azure CLI login (no
 certificate file or CI). From the repository root, build first, then sign:
@@ -193,7 +215,7 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 & ./scripts/sign.ps1 -VerifyOnly
 ```
 
-The script signs only `rust-port/target/release/notex.exe`, requires
+The script signs only `rust-port/target/release/NoteX.exe`, requires
 `ceo@seizia.com` in the configured tenant, and verifies Windows trust, the exact
 Seizia subject and the RFC 3161 timestamp. `-CheckOnly` checks prerequisites
 without requesting a signature. Rebuilding the EXE requires signing again.
@@ -218,7 +240,7 @@ Build the portable ZIP, setup EXE, and setup ZIP from an optimized MSVC x64
 build in a Visual Studio x64 developer shell.
 
 ```powershell
-$exe = 'rust-port/target/x86_64-pc-windows-msvc/release/notex.exe'
+$exe = 'rust-port/target/x86_64-pc-windows-msvc/release/NoteX.exe'
 $portable = & rust-port/package-portable.ps1 -Executable $exe
 & rust-port/package-setup.ps1 -PortableArchive $portable.FullName -Toolchain stable-x86_64-pc-windows-msvc -Target x86_64-pc-windows-msvc
 ```
@@ -239,7 +261,7 @@ request boundaries, while normal full/line/edit requests still compare the origi
 To compare the actual editor against a pre-migration Windows x64 build:
 
 ```powershell
-python rust-port/tests/native_remaining_lexer_smoke.py C:/path/to/baseline.exe rust-port/target/release/notex.exe --report rust-port/target/verification/remaining-live.json
+python rust-port/tests/native_remaining_lexer_smoke.py C:/path/to/baseline.exe rust-port/target/release/NoteX.exe --report rust-port/target/verification/remaining-live.json
 ```
 
 From an interactive Windows desktop, run the GUI smoke test with Python 3 and
@@ -248,20 +270,20 @@ and checks UDL import, shared views and undo, plugin buffer IDs and
 visibility messages, and restart.
 
 ```powershell
-python rust-port/tests/native_app_smoke.py rust-port/target/release/notex.exe
-python rust-port/tests/native_finder_smoke.py rust-port/target/release/notex.exe
-python rust-port/tests/native_language_preferences_smoke.py rust-port/target/release/notex.exe
+python rust-port/tests/native_app_smoke.py rust-port/target/release/NoteX.exe
+python rust-port/tests/native_finder_smoke.py rust-port/target/release/NoteX.exe
+python rust-port/tests/native_language_preferences_smoke.py rust-port/target/release/NoteX.exe
 ```
 
 To verify the native byte-conversion ABI, build the test DLL from a Visual
-Studio developer shell for the same architecture as `notex.exe`. The test
+Studio developer shell for the same architecture as `NoteX.exe`. The test
 uses the original plugin headers and isolated profiles.
 
 ```powershell
 $fixture = 'rust-port/target/verification'
 New-Item -ItemType Directory -Force $fixture | Out-Null
 cl /nologo /std:c++20 /EHsc /MT /LD /I PowerEditor/src/MISC/PluginsManager /I scintilla/include /Fo"$fixture/native_encoding_plugin.obj" rust-port/tests/native_encoding_plugin.cxx /link /DEF:rust-port/tests/native_encoding_plugin.def /OUT:"$fixture/native_encoding_plugin.dll" /IMPLIB:"$fixture/native_encoding_plugin.lib" user32.lib
-python rust-port/tests/native_encoding_smoke.py rust-port/target/release/notex.exe "$fixture/native_encoding_plugin.dll"
+python rust-port/tests/native_encoding_smoke.py rust-port/target/release/NoteX.exe "$fixture/native_encoding_plugin.dll"
 ```
 
 The other native plugin runners accept the editor and the DLL compiled from
@@ -269,7 +291,7 @@ the corresponding fixture source. Use the x64 MSVC developer shell to build
 `native_external_lexer_plugin.cxx` with the original `ILexer5` ABI.
 
 ```powershell
-$exe = 'rust-port/target/release/notex.exe'
+$exe = 'rust-port/target/release/NoteX.exe'
 python rust-port/tests/native_plugin_query_smoke.py $exe "$fixture/NativeQuery.dll"
 python rust-port/tests/native_plugin_lifecycle_smoke.py $exe "$fixture/NativeLifecycle.dll"
 python rust-port/tests/native_external_lexer_smoke.py $exe "$fixture/NativeExternal.dll"
@@ -314,13 +336,13 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   As to open the new copy in a tab.
   **View → Tab Color** assigns one of five colors to the document in both
   views and the Document List. JSON and XML sessions preserve the color.
-- **Load Session** accepts notex JSON and legacy session XML. Save with an
+- **Load Session** accepts NoteX JSON and legacy session XML. Save with an
   `.xml` extension to export XML. XML exports can keep unsaved edits in
-  sidecar backups for notex to recover on import.
+  sidecar backups for NoteX to recover on import.
   Automatic recovery also writes a Notepad++-compatible copy for text
   documents to `legacy-recovery/session.xml` inside the local profile, with
   per-document files in its `backup` folder. The previous compatible copy is
-  kept beside it. notex starts from its native JSON checkpoint, which also
+  kept beside it. NoteX starts from its native JSON checkpoint, which also
   preserves raw plugin buffers.
   Enable **Keep unavailable session files** in Preferences to keep
   read-only tabs for missing or locked local files until they return.
@@ -346,7 +368,7 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   **Edit → Character Panel** inserts characters and code representations from
   the active code page. **Edit → Clipboard History** tracks new text while
   enabled, keeps it in memory, and pastes without replacing the clipboard.
-- Run `notex.exe -export=functionList 'C:\path\to\input'` to export the
+- Run `NoteX.exe -export=functionList 'C:\path\to\input'` to export the
   function list to `input.result.json` beside the input without opening a window.
 - For `.md` files, the preview button on the right of the file path opens or
   closes Markdown Preview. **View → Markdown Preview** (`Ctrl+Shift+V`) also
@@ -423,8 +445,8 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   To run imported macros, approve the profile file using
   **Run → Validate shortcuts.xml**.
   **Macro → Saved Macro Shortcuts** changes or clears the key for a macro
-  saved by notex. Imported macros use their XML key when it is available.
-  Legacy macros that open files in a new notex instance or a browser need
+  saved by NoteX. Imported macros use their XML key when it is available.
+  Legacy macros that open files in a new NoteX instance or a browser need
   a validation that lists those launch targets. Earlier validation still
   applies to the previously supported macro actions.
   Multi-file replacements confirm the recorded scope on each playback.
@@ -466,9 +488,9 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
 - **Run** (`F5`) launches a program with arguments, expands editor and
   environment variables, and saves named commands to the profile.
   Legacy named Run commands load from the profile's `shortcuts.xml` when
-  a notex Run library has not been saved, retaining folders and shortcuts.
+  a NoteX Run library has not been saved, retaining folders and shortcuts.
   **Run → Validate shortcuts.xml** reviews the file before imported commands
-  can run. If the source changes, approve it again and restart notex to load
+  can run. If the source changes, approve it again and restart NoteX to load
   the new entries. Fresh profiles include PHP Help, Wikipedia Search, and
   Open Selected File Path in New Instance. The last command uses the
   selected file path as a single argument.
@@ -525,7 +547,7 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   legacy HTML declarations when there is no BOM and the bytes round-trip.
 - Startup options include `-nLINE -cCOLUMN`, `-pOFFSET`, `-ro`, `-notabbar`,
   `-alwaysOnTop`, `-monitor`, `-openSession`, `-openFoldersAsWorkspace`, and
-  `--profile PATH`. Run `notex.exe --help` to see the available options.
+  `--profile PATH`. Run `NoteX.exe --help` to see the available options.
   The profile remembers the normal window size and position and its maximized
   state, using the original `AppPosition` when a native placement is absent.
   Pass `-xX -yY` to position a new window explicitly.
@@ -535,9 +557,9 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
 - Pass a quoted file pattern such as `'C:\work\*.txt'` to open matching
   files. Add `-r` to search subfolders. Directory arguments open their files
   recursively when opened outside Workspace mode.
-- Run `notex.exe --register-shell` to add the current executable to the
-  Windows **Open with** list and install **Edit with notex** for your user.
-  Run `notex.exe --unregister-shell` to remove those entries.
+- Run `NoteX.exe --register-shell` to add the current executable to the
+  Windows **Open with** list and install **Edit with NoteX** for your user.
+  Run `NoteX.exe --unregister-shell` to remove those entries.
 - Regular launches with the same profile reuse the running window. Use
   `--multi-instance` for a separate window. Pass `--portable` or place a file
   named `notex.portable` next to the executable to store data in the adjacent
@@ -547,7 +569,8 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   in the profile or beside the executable.
 - Pass `--plugin 'C:\path\to\plugin.dll'` to load a trusted DLL explicitly.
   Repeat the option to load multiple plugins. Pass `--load-installed-plugins`
-  to also load trusted DLLs from `plugins/<name>/<name>.dll` beside the executable.
+  to also load trusted DLLs from `plugins/<name>/<name>.dll` beside the executable,
+  or in the profile for an installed copy.
   DLLs run in the editor process and must match its architecture.
   Pass `-pluginMessage='KEY=VALUE'` to deliver a Unicode notification to
   loaded DLLs. A running same-profile window accepts forwarded plugin text
@@ -557,7 +580,7 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   keywords, tab settings and comments.
   Open **Plugins > Plugin Admin** to browse the official catalog or open a
   local catalog. Review the selected package before staging an installation
-  or update. notex verifies the archive's SHA-256 and applies pending changes
+  or update. NoteX verifies the archive's SHA-256 and applies pending changes
   on restart. Updates replace package files and retain other files in the
   plugin folder. If an update is interrupted, the next restart can restore the
   original files or finish a committed update. Use **Restart now** to save and
@@ -580,5 +603,5 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   - Native toolbar buttons, light and dark plugin icons, menu checks,
     and the current menu-language XML filename.
 
-The bridge reports the notex version. Plugins that depend on additional icon
+The bridge reports the NoteX version. Plugins that depend on additional icon
 sets or other unsupported APIs can still be incompatible.

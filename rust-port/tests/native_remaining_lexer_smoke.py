@@ -308,7 +308,7 @@ def snapshot(editor, memory, expected):
 
 def smoke(executable, dll, folder, cases):
     folder.mkdir()
-    binary = folder / "notex.exe"
+    binary = folder / "NoteX.exe"
     shutil.copy2(executable, binary)
     request = folder / "request.txt"
     result = folder / "result.txt"

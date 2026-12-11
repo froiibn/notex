@@ -11,8 +11,8 @@ function Assert-Rejected([scriptblock] $Action, [string] $Label) {
 }
 
 Assert-NotexAzureMetadata (Join-Path $project 'metadata.json')
-$null = Assert-NotexLocalBuild $project (Join-Path $project 'rust-port/target/release/notex.exe')
-Write-Host 'PASS: approved public metadata and canonical notex build'
+$null = Assert-NotexLocalBuild $project (Join-Path $project 'rust-port/target/release/NoteX.exe')
+Write-Host 'PASS: approved public metadata and canonical NoteX build'
 Assert-Rejected { Assert-NotexLocalBuild $project $notexSignTool } 'external signed executable'
 
 . (Join-Path $project 'rust-port/release-signing.ps1')
@@ -56,7 +56,7 @@ try {
     $link = Join-Path $testRoot 'rust-port'
     $null = New-Item -ItemType Junction -Path $link -Target (Join-Path $project 'rust-port')
     try {
-        Assert-Rejected { Assert-NotexLocalBuild $testRoot (Join-Path $link 'target/release/notex.exe') } 'junction to a build outside target root'
+        Assert-Rejected { Assert-NotexLocalBuild $testRoot (Join-Path $link 'target/release/NoteX.exe') } 'junction to a build outside target root'
     } finally {
         # Delete only the junction itself, never traverse its target.
         [IO.Directory]::Delete($link)

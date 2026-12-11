@@ -24,8 +24,8 @@ $root = [IO.Path]::GetFullPath($root)
 $work = Join-Path $root ('.notex-release-' + [Guid]::NewGuid().ToString('N'))
 $null = [IO.Directory]::CreateDirectory($work)
 try {
-    $installer = Join-Path $work 'install-notex.ps1'
-    $script = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'install-notex.ps1'))
+    $installer = Join-Path $work 'Install-NoteX.ps1'
+    $script = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Install-NoteX.ps1'))
     $required = '$notexEmbeddedSignatureRequired = $false # NOTEX_SIGNING_REQUIRED'
     $publishers = '$notexEmbeddedPublisherSha256 = @() # NOTEX_SIGNING_PUBLISHERS'
     if (!$script.Contains($required) -or !$script.Contains($publishers)) { throw 'Installer policy markers are missing.' }
@@ -52,9 +52,9 @@ try {
     $checksums = Join-Path $work 'SHA256SUMS.txt'
     & (Join-Path $PSScriptRoot 'verify-release.ps1') -Architecture $architecture -Executable $source -PortableArchive $portable.FullName -SetupExecutable $setup.FullName -SetupArchive ([IO.Path]::ChangeExtension($setup.FullName, '.zip')) -Checksums $checksums -InstallerScript $installer -RequireSignature -TrustedPublisherSha256 $pins
     $destination = Join-Path $root ([IO.Path]::GetFileName($work).TrimStart('.'))
-    $scriptReport.File = Join-Path $destination 'install-notex.ps1'
+    $scriptReport.File = Join-Path $destination 'Install-NoteX.ps1'
     $setupReport.File = Join-Path $destination $setup.Name
-    $report = [ordered]@{ Schema=1; Product='notex'; Mode='Azure'; Architecture=$architecture; SignatureRequired=$true; PublisherSha256=$pins; TimestampServer=$notexTimestamp; SourceSha256=$appReport.SHA256; Signatures=@($appReport,$scriptReport,$setupReport); Files=@() }
+    $report = [ordered]@{ Schema=1; Product='NoteX'; Mode='Azure'; Architecture=$architecture; SignatureRequired=$true; PublisherSha256=$pins; TimestampServer=$notexTimestamp; SourceSha256=$appReport.SHA256; Signatures=@($appReport,$scriptReport,$setupReport); Files=@() }
     foreach ($file in (Get-ChildItem -LiteralPath $work -File)) {
         $report.Files += [ordered]@{ Name=$file.Name; Bytes=$file.Length; SHA256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash }
     }

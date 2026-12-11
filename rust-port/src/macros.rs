@@ -610,7 +610,7 @@ fn edit_saved_shortcut(owner: HWND) -> io::Result<()> {
         }
         if state.library.is_empty() {
             return Err(io::Error::other(
-                "Save a notex macro before assigning a shortcut.",
+                "Save a NoteX macro before assigning a shortcut.",
             ));
         }
         Ok(state
@@ -622,7 +622,7 @@ fn edit_saved_shortcut(owner: HWND) -> io::Result<()> {
     let Some(InputValue::Selection(index)) = prompt(
         owner,
         "Saved Macro Shortcuts",
-        "Choose a notex macro:",
+        "Choose a NoteX macro:",
         Input::Select {
             names: &names,
             selected: 0,
@@ -1147,8 +1147,8 @@ fn external_menu_target(step: &Step) -> Option<&'static str> {
         return None;
     }
     Some(match step.wparam {
-        10003 => "Moves the current view to a new notex instance",
-        10004 => "Opens the current file in a new notex instance",
+        10003 => "Moves the current view to a new NoteX instance",
+        10004 => "Opens the current file in a new NoteX instance",
         44100 => "Opens the current file in Firefox",
         44101 => "Opens the current file in Chrome",
         44102 => "Opens the current file in Edge",

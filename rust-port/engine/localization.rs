@@ -251,7 +251,7 @@ fn clean_label(label: String) -> Option<String> {
         };
         if range.start >= cursor {
             clean.push_str(&label[cursor..range.start]);
-            clean.push_str("notex");
+            clean.push_str("NoteX");
             cursor = range.end;
         }
     }

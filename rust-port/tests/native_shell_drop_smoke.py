@@ -132,7 +132,7 @@ def verify(executable, plugin):
 
         with launch(executable, plugin, root / "mixed", [folders[0], dropped]) as (process, main):
             post(main, WM_COMMAND, 22000)
-            dialog = wait_for(process, "mixed drop rejected", lambda: windows(process, class_name="#32770", title="notex"))[0]
+            dialog = wait_for(process, "mixed drop rejected", lambda: windows(process, class_name="#32770", title="NoteX"))[0]
             post(dialog, WM_CLOSE)
             wait_for(process, "mixed error dismissed", lambda: not user32.IsWindowVisible(dialog))
             assert tree(process, main) is None

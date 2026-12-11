@@ -1055,7 +1055,7 @@ impl PluginHost {
                 let path = self
                     .executable
                     .as_deref()
-                    .and_then(Path::parent)
+                    .and_then(|executable| crate::plugins::plugin_base(executable).ok())
                     .map(|root| root.join("plugins"));
                 copy_path(path.as_deref(), wparam, lparam, CopyResult::Length, false)
             },
@@ -1075,7 +1075,7 @@ impl PluginHost {
             NPPM_GETSETTINGSONCLOUDPATH => unsafe {
                 copy_wide(&[], wparam, lparam, CopyResult::Length)
             },
-            // Installed plugin discovery uses the executable directory.
+            // Installed plugins are found under `plugins::plugin_base` only.
             // The application handles theme queries before host dispatch.
             NPPM_GETAPPDATAPLUGINSALLOWED
             | NPPM_ISDARKMODEENABLED

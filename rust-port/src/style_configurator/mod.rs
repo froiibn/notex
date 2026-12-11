@@ -424,7 +424,7 @@ impl Dialog<'_> {
                 self.flush(window)?;
                 if self.drafts.iter().enumerate().any(|(index, draft)| index != self.theme && draft.as_ref().is_some_and(Catalog::has_changes)) {
                     let message = wide("Other themes have unsaved drafts. Save and Close saves the selected theme only. Continue?");
-                    if unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("notex"), MB_OKCANCEL | MB_ICONWARNING) } != IDOK { return Ok(true); }
+                    if unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("NoteX"), MB_OKCANCEL | MB_ICONWARNING) } != IDOK { return Ok(true); }
                 }
                 let xml = if self.theme != 0 || self.catalog().has_changes() {
                     let result = self.catalog().render()?;
@@ -449,14 +449,14 @@ impl Dialog<'_> {
                 self.flush(window)?;
                 if self.drafts.iter().flatten().any(Catalog::has_changes) || self.overrides != self.original_overrides {
                     let message = wide("Open Preferences and discard unsaved style previews?");
-                    if unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("notex"), MB_OKCANCEL | MB_ICONWARNING) } != IDOK { return Ok(true); }
+                    if unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("NoteX"), MB_OKCANCEL | MB_ICONWARNING) } != IDOK { return Ok(true); }
                 }
                 self.preferences_requested = true;
                 unsafe { EndDialog(window, IDCANCEL as isize) };
             }
             OVERRIDE_HELP => {
                 let message = wide("Global override applies only the properties enabled by these checkboxes to every language style. Unchecked properties retain their language-specific values. The default style supplies properties that a language does not define.");
-                unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("notex"), MB_OK | MB_ICONINFORMATION) };
+                unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("NoteX"), MB_OK | MB_ICONINFORMATION) };
             }
             FONT_NAME if matches!(code, value if value == CBN_EDITCHANGE as u16 || value == CBN_SELCHANGE as u16) => { unsafe { SetTimer(window, PREVIEW_TIMER, 140, None) }; }
             USE_FOREGROUND | USE_BACKGROUND | BOLD | ITALIC | UNDERLINE => self.flush(window)?,
@@ -531,7 +531,7 @@ unsafe extern "system" fn dialog_proc(
         Err(error) => {
             dialog.restore_selection(window);
             let message = wide(&error.to_string());
-            unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("notex"), MB_OK | MB_ICONERROR) };
+            unsafe { crate::confirmation::message_box(window, message.as_ptr(), w!("NoteX"), MB_OK | MB_ICONERROR) };
             1
         }
     }

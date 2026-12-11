@@ -1,4 +1,4 @@
-# Approved notex application icon
+# Approved NoteX application icon
 
 `notex-icon-graffiti.png` is the approved, unchanged source. Its design record is
 `notex-icon-graffiti.prompt.txt`. Do not regenerate or recolor this artwork.
@@ -27,7 +27,7 @@ Functional toolbar SVG symbols are unchanged.
 
 `package-setup.ps1` uses `icon-resources.ps1` to copy the complete embedded icon
 group from the packaged executable into setup, including all seven resolutions.
-Installer shortcuts explicitly use the installed `notex.exe,0`, as do existing
+Installer shortcuts explicitly use the installed `NoteX.exe,0`, as do existing
 uninstall and Windows shell icon registrations. ARM64 packaging uses the same
 resource extraction without executing the input PE.
 

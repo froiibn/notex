@@ -1,4 +1,4 @@
-# notex 이관 잔여 작업
+# NoteX 이관 잔여 작업
 
 정리·로컬 후속 검증: 2026-12-03, 마지막 제품 릴리스: 2026-11-29, Windows x64.
 성능 재측정·GNU 검사 진단 정리·대응표 정합성 확인을 완료했다.
@@ -23,6 +23,56 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
 9번의 로컬 창 모드·트레이·항상 위·테마·클립보드 검증은 완료 상태를 유지한다.
 다중 화면·다른 DPI·접근성·실물 프린터·OS 재부팅·최소 지원 Windows의 보류 표는
 [9번 완료·보류 기록](WINDOWS_SHELL_ENVIRONMENT.md)에 있다.
+
+## 2026-12-12 모든 사용자 설치 (Program Files)
+
+설치 범위를 사용자별에서 PC 전체로 바꿨다. 관리자 권한이 필요하고, 권한 없이 쓰려면 포터블 ZIP을 쓴다.
+
+- 설치 위치: 기본 `%ProgramFiles%\NoteX`, 제거 등록은 HKLM `Uninstall\notex`, 바로가기는 공용 시작 메뉴.
+  설치 EXE 매니페스트는 `requireAdministrator`이고, `Install-NoteX.ps1`은 관리자 권한이 없으면
+  같은 인수로 자신을 승격해 다시 실행한다(설치된 제거 명령도 같은 경로를 탄다).
+- 플러그인: 설치 폴더는 일반 사용자가 쓸 수 없으므로, 설치본(실행 파일 옆에 `.notex-install.json`이
+  있는 사본)은 `plugins`를 로컬 프로필(`%LOCALAPPDATA%\notex\plugins`, `--profile` 지정 시 그 폴더)에
+  둔다. 탐색·Plugin Admin·`NPPM_GETPLUGINHOMEPATH`·외부 렉서 정의가 `plugins::plugin_base` 하나를 쓴다.
+  포터블·개발 사본은 이전처럼 실행 파일 옆을 쓴다. `NPPM_GETNPPDIRECTORY`는 설치 폴더 그대로다.
+- 0.1.16 이하 사용자별 설치본: 같은 사용자가 설치하면 자동으로 옮긴다. 이전 설치가 소유한 파일·
+  HKCU 등록·사용자 바로가기를 지우고, `plugins`를 프로필로 옮기며(이미 있는 항목은 덮어쓰지 않음),
+  그 사용자의 연결 프로그램·`Edit with NoteX`·파일 형식 등록을 새 실행 파일로 고친다. 이전 실패는
+  설치를 실패시키지 않고 경고로 알린다.
+- 한계: 다른 관리자 계정으로 승인하면 원래 사용자의 이전 설치본·등록은 그대로 남는다. 제거는 승격한
+  사용자의 셸 등록만 지운다. `<설치 폴더>\plugins`를 직접 조합하는 플러그인은 설치본에서 자기 파일을 찾지 못한다.
+- 검증(x64 GNU, 미서명): 릴리스 빌드, 단위 242개, Clippy, `install_lifecycle.ps1`·
+  `install_all_users.ps1`(PowerShell 7·Windows PowerShell 5.1; 다른 폴더·같은 폴더 이전, 기본 경로,
+  승격 요청 인수), 실제 0.1.16 설치 스크립트로 만든 사용자별 설치본 이전, `signed_install_policy.ps1`,
+  `local_deploy.ps1` 57개, Plugin Admin 패키지 5단계(포터블 조건과 설치본 조건), 설치본·포터블 플러그인
+  로드 위치, 플러그인 수명 주기·편집기 표시 GUI 스모크, 설치 EXE 미서명 빌드의 매니페스트 확인.
+- 패키징 복구: `package-portable.ps1`·`verify-release.ps1`이 원본 구성요소의 라이선스 문구를
+  체크아웃 안의 `scintilla/`·`lexilla/`·`PowerEditor/`에서 읽고 있어, 원본 입력을 체크아웃 밖으로
+  옮긴 뒤로 패키징이 실패했다. 공용 해석기(`scripts/upstream-path.ps1`)로 외부 입력을 읽게 고쳤다.
+  미서명으로 포터블 ZIP → 설치 EXE(x64 GNU) → `verify-release.ps1`을 CI와 같은 순서로 실행해 통과했고,
+  그 ZIP으로 설치 테스트를 다시 통과했다.
+- 미검증: 실제 UAC 승인, `Program Files`·HKLM·공용 시작 메뉴에 대한 실제 설치·제거,
+  `native_setup_smoke.ps1`(관리자 세션과 NoteX가 없는 PC 필요), 서명 패키지, MSVC·ARM64 빌드, 원격 CI.
+
+## 2026-12-12 제품명 표기 NoteX
+
+사용자에게 보이는 이름을 `NoteX`로 통일했다. 창·대화상자 제목, 메시지, 메뉴, 버전 정보,
+실행 파일(`NoteX.exe`), 배포 파일(`NoteX-<버전>-windows-<아키텍처>-…`),
+설치 스크립트(`Install-NoteX.ps1`), 시작 메뉴 바로가기, 문서가 대상이다.
+규칙과 유지하는 내부 식별자는 [UI 디자인 표준](UI_DESIGN.md) 공통 규칙에 있다.
+
+- 유지: Cargo 패키지명, 창 클래스, 프로필 폴더 `%LOCALAPPDATA%\notex`, 레지스트리 키,
+  `.notex-*`·`notex.portable` 데이터 이름, `NOTEX_*` 변수, `notex-v*` 태그, 저장소 주소.
+- 0.1.16 이하 설치본: 소유권 기록·패키지를 그대로 인식하고, 같은 폴더를 갱신하면 실행 파일·
+  제거 스크립트·바로가기 이름을 새 표기로 바꾼다. 기본 경로의 설치본은 아래
+  「모든 사용자 설치」에 따라 `Program Files`로 옮겨진다.
+- 셸 등록·파일 연결의 소유 확인은 경로 대소문자를 구분하지 않는다.
+- 검증(x64 GNU, 미서명): 릴리스 빌드, 단위 241개, Clippy, 대화상자 33개 캡처 잘림 0,
+  `install_lifecycle.ps1`(PowerShell 7·Windows PowerShell 5.1, 소문자 설치본 갱신 포함),
+  실제 0.1.16 빌드·이전 설치 스크립트로 설치 후 갱신·제거, `signed_install_policy.ps1`,
+  `signing_policy.ps1`, `local_deploy.ps1` 57개, 편집기 표시·비교·검색 결과 GUI 스모크.
+- 미검증: 설치 EXE 빌드와 `native_setup_smoke.ps1`, 서명 패키지, MSVC·ARM64 빌드, 원격 CI.
+  설치 런처는 형식 검사와 리소스 컴파일만 확인했다.
 
 ## 2026-12-11 대화상자 레이아웃 표준화
 
@@ -85,7 +135,7 @@ MSVC·ARM64 빌드는 이번에 확인하지 않았다.
 - **전체 렉싱:** 8.9.9 대비 C++ 약 2.9배·Python 약 8.4배·HTML 약 2.4배 느림.
   C++는 8.4.6 대비 약 45% 빨랐으므로 버전을 구분해 평가한다.
 - **대용량 삽입·저장 메모리:** 100 MiB에서 짧은 삽입 직후 전용 커밋이 약 64 MiB 증가.
-  작업 최대 상주는 8.9.9 약 243 MiB 대비 notex 약 392 MiB. 일반 텍스트에서 관측했으며
+  작업 최대 상주는 8.9.9 약 243 MiB 대비 NoteX 약 392 MiB. 일반 텍스트에서 관측했으며
   렉서가 원인이라는 판정은 하지 않는다. 갭 버퍼/저장 과정의 할당 프로파일링이 다음 후보다.
 - **기동·열기 등:** 8.9.9 대비 기동·열기는 느렸지만 8.4.6 대비 개선된 항목이 있다.
   모든 조건에서 더 빠르거나 더 가볍다고 결론내리지 않는다.
@@ -225,13 +275,13 @@ C++ ABI·객체 수명·Windows SDK 연결과 상수 평가 호환 경계는 유
 ## 로컬 회귀 검증
 
 ```powershell
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin notex -- --test-threads=1
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -- --test-threads=1
 cargo test --locked --release --manifest-path rust-port/Cargo.toml --features native-lexer-reference-tests --test native_lexer_reference -- --test-threads=1
 # 원본 비교용 기능 빌드 후 제품 빌드를 다시 만든다.
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
 g++ -std=c++17 -shared -O2 -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -I PowerEditor/src/MISC/PluginsManager -I PowerEditor/src/WinControls/DockingWnd -I scintilla/include rust-port/tests/native_dock_plugin.cxx -o rust-port/target/verification/parity-gaps-x64/DockFixture.dll -lcomctl32 -static-libgcc -static-libstdc++
-python rust-port/tests/native_parity_gaps_smoke.py --executable rust-port/target/release/notex.exe --dock-plugin rust-port/target/verification/parity-gaps-x64/DockFixture.dll
-python rust-port/tests/native_dock_smoke.py rust-port/target/release/notex.exe rust-port/target/verification/parity-gaps-x64/DockFixture.dll
+python rust-port/tests/native_parity_gaps_smoke.py --executable rust-port/target/release/NoteX.exe --dock-plugin rust-port/target/verification/parity-gaps-x64/DockFixture.dll
+python rust-port/tests/native_dock_smoke.py rust-port/target/release/NoteX.exe rust-port/target/verification/parity-gaps-x64/DockFixture.dll
 & ./scripts/sign.ps1
 ```
 
@@ -244,7 +294,7 @@ python rust-port/tests/native_dock_smoke.py rust-port/target/release/notex.exe r
 - UDL 미리보기 32회 반복 후 임시 렉서 설정 수가 증가하지 않는 네이티브 검사 통과.
 - 실제 x64 DLL로 개별 도킹 탭·그룹 이동, 문서 목록 헤더 변경과 프로젝트 드래그 검증.
   기존 앱·언어 설정·라이트/다크 Markdown·워크벤치 회귀 검사도 통과했다.
-- 최종 `target/release/notex.exe`의 Seizia Authenticode 서명과 타임스탬프 검증 통과.
+- 최종 `target/release/NoteX.exe`의 Seizia Authenticode 서명과 타임스탬프 검증 통과.
   최종 해시는 `target/release/notex-signature.json`에 기록한다.
 - 요약은 `target/verification/parity-gaps-summary.json`, 상세 로그는 같은 폴더의
   `parity-gaps-*.log`에 있다. `scintilla/`, `lexilla/` 원본은 변경하지 않았다.

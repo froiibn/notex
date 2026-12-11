@@ -253,7 +253,7 @@ fn validate_machine(file: &mut File) -> io::Result<()> {
     if pe_machine(file)? != machine {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            format!("Choose a DLL built for {architecture}, the architecture of this notex build"),
+            format!("Choose a DLL built for {architecture}, the architecture of this NoteX build"),
         ));
     }
     file.seek(SeekFrom::Start(0))?;
@@ -349,7 +349,7 @@ fn maintenance_lock(directory: &File) -> io::Result<MaintenanceLock> {
         WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(MaintenanceLock(handle)),
         WAIT_TIMEOUT => Err(io::Error::new(
             io::ErrorKind::WouldBlock,
-            "This plugin is being changed by another notex window",
+            "This plugin is being changed by another NoteX window",
         )),
         _ => Err(io::Error::last_os_error()),
     }
@@ -792,12 +792,12 @@ fn rename_new_file(file: &File, destination: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// The folder that holds `plugins`; see [`crate::plugins::plugin_base`].
 fn installation(executable: &Path) -> io::Result<PathBuf> {
-    executable
-        .canonicalize()?
-        .parent()
-        .map(Path::to_path_buf)
-        .ok_or_else(|| invalid("The executable has no installation directory"))
+    let base = crate::plugins::plugin_base(&executable.canonicalize()?)?;
+    // An installed copy uses the profile, which a new user may not have yet.
+    fs::create_dir_all(&base)?;
+    base.canonicalize()
 }
 
 fn valid_module_name(name: &OsStr) -> bool {
@@ -1014,11 +1014,11 @@ fn install_from_dialog(owner: HWND, executable: &Path) -> io::Result<Option<&'st
         return Ok(None);
     };
     let message = format!(
-        "Install the selected DLL?\n\n{}\n\nContinue only if you trust this plugin. Loading a plugin runs its code in notex.",
+        "Install the selected DLL?\n\n{}\n\nContinue only if you trust this plugin. Loading a plugin runs its code in NoteX.",
         source.display()
     );
     let installed = install_dll(executable, &source, || confirm(owner, &message))?;
-    Ok(installed.then_some("Installed. Enable installed plugins when you next start notex."))
+    Ok(installed.then_some("Installed. Enable installed plugins when you next start NoteX."))
 }
 
 fn remove_from_dialog(
@@ -1029,7 +1029,7 @@ fn remove_from_dialog(
     if !entry.pending {
         let message = if entry.loaded {
             format!(
-                "Remove this loaded plugin at the next primary notex startup?\n\n{}",
+                "Remove this loaded plugin at the next primary NoteX startup?\n\n{}",
                 entry.path.display()
             )
         } else {
@@ -1044,7 +1044,7 @@ fn remove_from_dialog(
     }
     let status = match change_removal(executable, entry)? {
         Removal::Canceled => "Pending removal canceled.",
-        Removal::Pending => "Removal scheduled for the next primary notex startup.",
+        Removal::Pending => "Removal scheduled for the next primary NoteX startup.",
         Removal::Removed => "Plugin DLL removed.",
     };
     Ok(Some(status))
@@ -1063,12 +1063,12 @@ fn update_from_dialog(
         return Ok(None);
     };
     let message = format!(
-        "Replace the installed plugin DLL?\n\n{}\n\nContinue only if you trust this DLL. Loaded plugins are replaced on the next primary notex startup.",
+        "Replace the installed plugin DLL?\n\n{}\n\nContinue only if you trust this DLL. Loaded plugins are replaced on the next primary NoteX startup.",
         source.display()
     );
     let result = stage_update(executable, entry, &source, || confirm(owner, &message))?;
     Ok(result.map(|result| match result {
-        Update::Pending => "Replacement scheduled for the next primary notex startup.",
+        Update::Pending => "Replacement scheduled for the next primary NoteX startup.",
         Update::Replaced => "Plugin DLL replaced.",
     }))
 }

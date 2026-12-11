@@ -197,7 +197,7 @@ impl Tray {
         }
         let mut data = self.data();
         let mut tip = [0; 128];
-        for (slot, unit) in tip.iter_mut().zip("notex".encode_utf16()) {
+        for (slot, unit) in tip.iter_mut().zip("NoteX".encode_utf16()) {
             *slot = unit;
         }
         let icon = crate::svg_icons::brand_handle(crate::dpi::scale(16, crate::dpi::window_dpi(self.window)));

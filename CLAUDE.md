@@ -32,14 +32,14 @@ All Cargo commands run from the repository root against `rust-port/Cargo.toml`.
 # AGENTS.md forbids. Point at the shared external inputs before preparing or building:
 $env:NOTEX_UPSTREAM_DIR = '<absolute path of notex-upstream\<pinned revision>>'
 
-# Canonical local x64 release build; output is rust-port/target/release/notex.exe
+# Canonical local x64 release build; output is rust-port/target/release/NoteX.exe
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
 
 # Unit tests (they live in the binary crate). Always single-threaded.
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin notex -- --test-threads=1
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -- --test-threads=1
 
 # One test or one module's tests: add a name filter before `--`
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin notex dark_mode -- --test-threads=1
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX dark_mode -- --test-threads=1
 
 # Lint exactly as CI does (warnings are errors; CI runs it for debug and --release)
 cargo clippy --locked --manifest-path rust-port/Cargo.toml --all-targets -- -D warnings
@@ -57,7 +57,7 @@ cargo test --locked --release --manifest-path rust-port/Cargo.toml --features na
   either registered as `[[test]]` in `Cargo.toml` or pulled into a `src` module with
   `#[cfg(test)] #[path = "../tests/..."]` (the existing `*_tests.rs` files use the latter).
 - GUI smoke tests are Python scripts that drive a real window under a temporary
-  profile, e.g. `python rust-port/tests/native_app_smoke.py rust-port/target/release/notex.exe`.
+  profile, e.g. `python rust-port/tests/native_app_smoke.py rust-port/target/release/NoteX.exe`.
   Never run two at once; they share mouse capture and window order. Some need a
   fixture DLL built with `cl`/`g++` first (commands in `rust-port/README.md` and
   `rust-port/REMAINING.md`).
@@ -168,6 +168,40 @@ Constraints that come from compatibility, not taste:
   scope; plugins are themed only through the explicit plugin theme API.
 - Document fonts, syntax themes and user-chosen search-result colors take precedence
   over the component palette.
+
+### Product name
+
+The product is written **NoteX** wherever a person reads it: window and dialog titles,
+messages, menus, version resources, the executable (`NoteX.exe`), release assets
+(`NoteX-<version>-windows-<arch>-…`), `Install-NoteX.ps1`, the Start Menu shortcut and
+documentation. Use `identity::APP_NAME` in code rather than a literal.
+
+Identifiers that existing installations, profiles or tools depend on stay lowercase and
+must not be renamed with it: the Cargo package (`notex`), window class and `notex.*`
+window properties, the profile folder `%LOCALAPPDATA%\notex`, registry key names
+(`Applications\notex.exe`, `notex.Edit`, `notex.TextDocument`, the uninstall key),
+`.notex-*` / `notex.portable` / `notex-profile` data names, `NOTEX_*` variables,
+`--notex-elevated-save`, `notex-v*` tags and the repository URL. The installer still
+accepts ownership records and packages written with the lowercase spelling.
+
+### Installation and writable locations
+
+`rust-port/Install-NoteX.ps1` (wrapped by the setup EXE in `rust-port/setup/`) installs
+for all users: `%ProgramFiles%\NoteX`, the HKLM uninstall key `notex`, the common Start
+Menu, administrator rights (the setup EXE manifest requires them; the script elevates
+itself). It also moves an installation that releases up to 0.1.16 made per user under
+`%LOCALAPPDATA%\Programs\notex`. The portable ZIP is the option without administrator rights.
+
+The application therefore never writes beside its executable. User data goes to the
+profile (`identity::profile_dir()`), and the folder that holds `plugins` comes from
+`plugins::plugin_base(executable)`: the local profile for an installed copy (recognised by
+`.notex-install.json` beside the executable), the executable's folder for a portable or
+development copy. Do not derive a writable path from `current_exe()` directly.
+
+Installer tests (`tests/install_lifecycle.ps1`, `tests/install_all_users.ps1`, …) work in
+temporary folders and volatile registry keys. `tests/native_setup_smoke.ps1` is the
+exception: it performs a real installation for all users and needs an elevated session
+on a PC without NoteX, so run it only when asked.
 
 ### Documentation map
 

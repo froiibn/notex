@@ -1,14 +1,14 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $PortableArchive)
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '../install-notex.ps1') -PortableArchive $PortableArchive
+. (Join-Path $PSScriptRoot '../Install-NoteX.ps1') -PortableArchive $PortableArchive
 $root = Join-Path ([IO.Path]::GetTempPath()) ('notex-signed-policy-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $root
 $user = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Registry64')
 $keyName = 'Software\notex-signed-policy-' + [Guid]::NewGuid().ToString('N')
 $registry = $user.CreateSubKey($keyName, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
 $directory = Join-Path $root 'installed'
-$shortcut = Join-Path $root 'notex.lnk'
+$shortcut = Join-Path $root 'NoteX.lnk'
 $oldPin = 'A' * 64
 $nextPin = 'B' * 64
 $foreignPin = 'C' * 64
@@ -60,7 +60,7 @@ try {
     'PASS replacement publisher policy must validate the actual application signature'
     $expanded = Join-Path $root 'altered'
     [IO.Compression.ZipFile]::ExtractToDirectory((Get-Item -LiteralPath $PortableArchive).FullName, $expanded)
-    $stream = [IO.File]::Open((Join-Path $expanded 'notex.exe'), [IO.FileMode]::Append)
+    $stream = [IO.File]::Open((Join-Path $expanded 'NoteX.exe'), [IO.FileMode]::Append)
     try { $stream.WriteByte(66) } finally { $stream.Dispose() }
     $changed = Join-Path $root 'same-version.zip'
     $archive = [IO.Compression.ZipFile]::Open($changed, [IO.Compression.ZipArchiveMode]::Create)

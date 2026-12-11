@@ -1,8 +1,8 @@
-# notex
+# NoteX
 
-<img src="rust-port/assets/notex-icon-graffiti.png" width="128" alt="notex icon">
+<img src="rust-port/assets/notex-icon-graffiti.png" width="128" alt="NoteX icon">
 
-notex is a Windows text and code editor built in Rust, derived from the
+NoteX is a Windows text and code editor built in Rust, derived from the
 Notepad++ source tree. Version **0.1.16** is a preview release for **Windows x64**.
 ARM64 remains in the build matrix; physical ARM64 validation is pending.
 32-bit Windows is not supported.
@@ -10,7 +10,7 @@ ARM64 remains in the build matrix; physical ARM64 validation is pending.
 ## Download
 
 Get the Seizia-signed Windows x64 installer or portable ZIP from
-[notex 0.1.16](https://github.com/froiibn/notex/releases/tag/notex-v0.1.16).
+[NoteX 0.1.16](https://github.com/froiibn/notex/releases/tag/notex-v0.1.16).
 Release assets include SHA-256 checksums and a signature manifest. Windows
 Authenticode signatures include Microsoft timestamps. SmartScreen reputation
 may differ from signature validity.
@@ -48,7 +48,7 @@ From the repository root, build the local x64 release with:
 ```powershell
 ./scripts/prepare-source.ps1
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
-./rust-port/target/release/notex.exe
+./rust-port/target/release/NoteX.exe
 ```
 
 See [rust-port/README.md](rust-port/README.md) for architecture, tests and packaging,

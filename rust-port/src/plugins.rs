@@ -335,21 +335,53 @@ pub struct Plugins {
     rejected: Vec<(Module, Option<File>)>,
 }
 
+/// The installer's ownership record. A copy with this file beside it lives where
+/// only administrators can write.
+const INSTALL_RECORD: &str = ".notex-install.json";
+
+/// The folder that holds `plugins` for this executable. An installed copy keeps
+/// each user's plugins in the local profile, because ordinary users cannot write
+/// beside it. A portable or development copy keeps them beside the executable.
+pub fn plugin_base(executable: &Path) -> io::Result<PathBuf> {
+    plugin_base_with(executable, crate::identity::profile_anchor)
+}
+
+fn plugin_base_with(
+    executable: &Path,
+    profile: impl FnOnce() -> Option<PathBuf>,
+) -> io::Result<PathBuf> {
+    let install = executable.parent().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Executable has no parent folder",
+        )
+    })?;
+    if !install.join(INSTALL_RECORD).is_file() {
+        return Ok(install.to_path_buf());
+    }
+    let profile = profile().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            "No profile folder is available for plugins",
+        )
+    })?;
+    std::path::absolute(profile)
+}
+
 impl Plugins {
     pub fn is_empty(&self) -> bool {
         self.loaded.is_empty()
     }
 
-    /// Scan the installation beside the executable for `plugins/Name/Name.dll`.
+    /// Scan `plugins/Name/Name.dll` under [`plugin_base`].
     /// Callers must get the user's opt-in before loading any candidates.
     pub fn discover_installed(executable: &Path) -> io::Result<Vec<PathBuf>> {
-        let executable = executable.canonicalize()?;
-        let install_dir = executable.parent().ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Executable has no parent folder",
-            )
-        })?;
+        // Plugin Admin compares these paths with its own canonical root.
+        let install_dir = match plugin_base(&executable.canonicalize()?)?.canonicalize() {
+            Ok(base) => base,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
         let root = install_dir.join("plugins");
         let _root = match open_plain_directory(&root) {
             Ok(root) => root,
@@ -809,7 +841,7 @@ fn explain_bad_image(path: &Path, error: io::Error) -> io::Error {
     };
     io::Error::new(
         io::ErrorKind::Unsupported,
-        format!("Windows rejected this {image_name} DLL. notex runs as {host_name}."),
+        format!("Windows rejected this {image_name} DLL. NoteX runs as {host_name}."),
     )
 }
 
@@ -877,4 +909,30 @@ unsafe fn read_name(name: *const u16) -> Option<Vec<u16>> {
         result.push(ch);
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn installed_copy_keeps_plugins_in_the_profile() {
+        let root = std::env::temp_dir().join(format!("notex-plugin-base-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let install = root.join("Program Files").join("NoteX");
+        let profile = root.join("profile");
+        fs::create_dir_all(&install).unwrap();
+        let executable = install.join("NoteX.exe");
+
+        // A portable or development copy never consults the profile.
+        let beside = plugin_base_with(&executable, || panic!("profile consulted")).unwrap();
+        assert_eq!(beside, install);
+
+        fs::write(install.join(INSTALL_RECORD), b"{}").unwrap();
+        let installed = plugin_base_with(&executable, || Some(profile.clone())).unwrap();
+        assert_eq!(installed, profile);
+        let missing = plugin_base_with(&executable, || None).unwrap_err();
+        assert_eq!(missing.kind(), io::ErrorKind::NotFound);
+        fs::remove_dir_all(&root).unwrap();
+    }
 }

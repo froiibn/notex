@@ -279,12 +279,12 @@ impl Settings {
             && let Err(error) = self.remember(&directory)
         {
             // Remembering a location should never discard an accepted selection.
-            eprintln!("notex: could not remember the file dialog directory: {error}");
+            eprintln!("NoteX: could not remember the file dialog directory: {error}");
         }
         if let Some(append) = choice.append_extension
             && let Err(error) = self.remember_save_all_types(!append)
         {
-            eprintln!("notex: could not remember the save extension preference: {error}");
+            eprintln!("NoteX: could not remember the save extension preference: {error}");
         }
         Ok(Selection {
             paths: choice.paths,

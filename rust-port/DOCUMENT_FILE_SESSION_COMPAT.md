@@ -4,7 +4,7 @@
 0.1.11에서 완료했다. 최신 상태·설치파일은 [7번 완료 기록](DOCUMENT_MENU_SESSION_FINISH.md)을
 우선한다. UNC 실검증은 사용자 지시로 계속 보류한다.
 
-기준: 2026-11-28, notex 0.1.10, Windows x64 MSVC 정적 런타임.
+기준: 2026-11-28, NoteX 0.1.10, Windows x64 MSVC 정적 런타임.
 잔여 목록 7번 중 특수 로컬 경로, 파일 속성, 인코딩, 저장 실패와 세션 복구를
 보완했다. UNC 실검증은 승인된 공유 폴더가 없어 수행하지 않았다.
 ARM64 릴리스 구성은 유지하며 이번에 ARM64나 x86을 실행하지 않았다.
@@ -16,11 +16,11 @@ ARM64 릴리스 구성은 유지하며 이번에 ARM64나 x86을 실행하지 �
   일반 ANSI 모드 0과 실제 저장 코드페이지는 구분한다.
 - 이름 있는 세션의 텍스트 복구 백업은 문서 인코딩으로 기록한다.
   UTF-8 무 BOM 문서에 불필요한 BOM을 추가하지 않는다. 해당 코드페이지로
-  표현할 수 없는 수정 내용은 UTF-8 BOM 백업으로 보존하고, notex의 다음 저장
+  표현할 수 없는 수정 내용은 UTF-8 BOM 백업으로 보존하고, NoteX의 다음 저장
   인코딩은 원래 값으로 유지한다. 관리형 복구 미러는 기존 UTF-8 전송 형식을 유지한다.
 - 수정 중인 동일 문서를 양쪽 창으로 내보낼 때 구버전 원본이 두 개의 별도
   버퍼로 열던 문제를 수정했다. 공개 백업 참조는 첫 창에 두고 두 번째 창에는
-  notex 전용 복구 참조를 보존한다. 원본 파일이 나중에 삭제되어도 notex는
+  NoteX 전용 복구 참조를 보존한다. 원본 파일이 나중에 삭제되어도 NoteX는
   수정 내용과 두 창을 가져올 수 있다.
 - XML의 이모지 경로는 현재 원본 호스트의 UTF-8 파서가 읽는 표준 유니코드
   스칼라 참조를 유지한다. 구버전이 내보낸 UTF-16 문자 참조 쌍도 가져온다.
@@ -60,7 +60,7 @@ UTF-8→UTF-16 변환을 적용해 양쪽 창의 이모지 경로 해석을 확�
 MSVC x64 환경을 설정한 64비트 PowerShell에서:
 
 ```powershell
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin notex -- --test-threads=1
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -- --test-threads=1
 pwsh -NoProfile -File rust-port/tests/document_path_compat.ps1
 pwsh -NoProfile -File rust-port/tests/document_receipt_postcommit_fault.ps1 -Msvc
 python rust-port/tests/encoding_detector_differential.py --msvc
@@ -73,7 +73,7 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 원본 복사본에는 `langs.model.xml`, `stylers.model.xml`, `doLocalConf.xml`이 필요하다.
 
 ```powershell
-python rust-port/tests/document_compat_compare.py --root rust-port/target/verification/document-file-session-x64 --notex rust-port/target/release/notex.exe
+python rust-port/tests/document_compat_compare.py --root rust-port/target/verification/document-file-session-x64 --notex rust-port/target/release/NoteX.exe
 ```
 
 비교 스크립트는 검사 소유 프로세스만 다룬다. 잠금 실패의 원본 오류창은 해당
@@ -83,7 +83,7 @@ FILETIME 단어를 다르게 읽으므로 내보내기 시각을 전역적으로
 
 ## 알려진 차이와 미검증 항목
 
-- BOM과 지시문이 없는 ASCII+NUL 입력은 원본 8.4.6이 ANSI, notex가 UTF-8로
+- BOM과 지시문이 없는 ASCII+NUL 입력은 원본 8.4.6이 ANSI, NoteX가 UTF-8로
   판정한다. 이번 입력의 실제 읽기·저장 바이트와 Undo·수정 상태는 같지만,
   이후 비 ASCII 문자를 추가할 때 저장 인코딩의 의미가 다를 수 있다.
   메타데이터까지 동일하다고 보고하지 않는다. 비교 검사는 이 정확한 차이만
@@ -92,10 +92,10 @@ FILETIME 단어를 다르게 읽으므로 내보내기 시각을 전역적으로
   UNC 링크의 셸 열기는 실검증하지 않았다. 로컬 검사 결과로 대체하지 않는다.
 - 설치된 구버전 원본 8.4.6은 표준 XML 스칼라 참조의 이모지 경로를 다시 열지
   못한다. 반대로 구버전 전용 UTF-16 참조 쌍을 쓰면 현재 원본의 UTF-8 파서와
-  Win32 경로 변환에서 경로가 손상된다. notex는 두 형식을 모두 가져오지만
+  Win32 경로 변환에서 경로가 손상된다. NoteX는 두 형식을 모두 가져오지만
   내보내기는 현재 원본에 맞는 표준 형식을 유지한다. 한글·기호 경로의 양방향
   비교와 별도로 이모지 경로 양방향 결과를 기록하며, 이 구버전 제한은 해결 완료로
-  처리하지 않는다. notex 자체의 이모지 문서 열기·저장·복구는 통과했다.
+  처리하지 않는다. NoteX 자체의 이모지 문서 열기·저장·복구는 통과했다.
 - ADS 직접 저장 거부는 데이터 보호 정책이며 원본의 모든 스트림 동작과 동일하다는
   의미가 아니다. 세션에는 기존 64 MiB 제한이 유지된다.
 - 이번 반복에서는 실제 1 GiB 초과 UAC 검사를 재실행하지 않았다. 해당 사용자 승인·취소와
@@ -114,15 +114,15 @@ FILETIME 단어를 다르게 읽으므로 내보내기 시각을 전역적으로
 - 인코딩 원본 비교 **68,008개 입력 통과**, 테이블·비율·별칭 불일치 없음.
 - 실제 앱 핵심 비교 **18개 중 17개 완전 일치**, 1개는 위에 명시한 ASCII+NUL
   정책 차이. 알 수 없는 차이는 없으며 검사 스크립트는 추가 차이를 실패 처리한다.
-- 이모지 경로 추가 비교: **원본 8.4.6 → notex 통과**, **notex → 원본 8.4.6 제한 확인**.
-  현재 vendored 원본의 UTF-8 파서와 Win32 경로 변환은 notex 내보내기를 통과했다.
+- 이모지 경로 추가 비교: **원본 8.4.6 → NoteX 통과**, **NoteX → 원본 8.4.6 제한 확인**.
+  현재 vendored 원본의 UTF-8 파서와 Win32 경로 변환은 NoteX 내보내기를 통과했다.
 - 지정한 `cargo build --locked --release --manifest-path rust-port/Cargo.toml` 성공.
   기존 경고 43개는 이번 저장·복구 수정과 무관하며 10번 품질 검증 범위에 남긴다.
 - `scintilla/`와 `lexilla/` 변경 없음.
 
 ## 서명 설치 산출물
 
-실행 파일은 `target/release/notex.exe`, 설치파일은 다음 경로다.
+실행 파일은 `target/release/NoteX.exe`, 설치파일은 다음 경로다.
 
 ```text
 target/dist/azure/notex-release-ad325d5275df4c0b87e484f21161bf5d/notex-0.1.10-windows-x64-setup.exe

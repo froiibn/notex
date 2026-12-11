@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $notexRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$notexExecutable = Join-Path $notexRoot 'rust-port/target/release/notex.exe'
+$notexExecutable = Join-Path $notexRoot 'rust-port/target/release/NoteX.exe'
 $notexMetadata = Join-Path $notexRoot 'metadata.json'
 $notexSignTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe'
 $notexTenant = 'a3c2eb5e-9c75-49fd-a8cc-00bd7acb2b88'
@@ -18,10 +18,10 @@ $notexTimestamp = 'http://timestamp.acs.microsoft.com'
 
 function Assert-NotexLocalBuild([string] $Root, [string] $Path) {
     # Deliberately accept only the canonical application, never arbitrary files.
-    $expected = [IO.Path]::GetFullPath((Join-Path $Root 'rust-port/target/release/notex.exe'))
+    $expected = [IO.Path]::GetFullPath((Join-Path $Root 'rust-port/target/release/NoteX.exe'))
     $file = Get-Item -LiteralPath $Path -Force
     if ($file.PSIsContainer -or $file.FullName -ine $expected) {
-        throw 'Only this project''s rust-port/target/release/notex.exe may be signed.'
+        throw 'Only this project''s rust-port/target/release/NoteX.exe may be signed.'
     }
     $item = $file
     while ($null -ne $item) {
@@ -31,8 +31,8 @@ function Assert-NotexLocalBuild([string] $Root, [string] $Path) {
         # FileInfo has Directory; DirectoryInfo has Parent.
         if ($item -is [IO.FileInfo]) { $item = $item.Directory } else { $item = $item.Parent }
     }
-    if ($file.VersionInfo.ProductName -cne 'notex' -or $file.VersionInfo.OriginalFilename -cne 'notex.exe') {
-        throw 'The canonical executable must have notex product and filename metadata.'
+    if ($file.VersionInfo.ProductName -cne 'NoteX' -or $file.VersionInfo.OriginalFilename -cne 'NoteX.exe') {
+        throw 'The canonical executable must have NoteX product and filename metadata.'
     }
     Assert-NotexPeMachine $file.FullName @(0x8664, 0xAA64)
     $file.FullName

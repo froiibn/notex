@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][string] $ReleaseDirectory,
       [string] $PreviousReleaseDirectory)
 $ErrorActionPreference = 'Stop'
 $release = (Get-Item -LiteralPath $ReleaseDirectory).FullName
-$setupScriptPath = Join-Path $release 'install-notex.ps1'
+$setupScriptPath = Join-Path $release 'Install-NoteX.ps1'
 $archivePath = (Get-ChildItem -LiteralPath $release -Filter '*-portable.zip' -File | Select-Object -First 1).FullName
 if (!$archivePath) { throw 'Missing portable release.' }
 . $setupScriptPath -PortableArchive $archivePath
@@ -20,7 +20,7 @@ finally { $help.Dispose() }
 $root = Join-Path ([IO.Path]::GetTempPath()) ('notex-azure-install-' + [Guid]::NewGuid().ToString('N'))
 $null = [IO.Directory]::CreateDirectory($root)
 $directory = Join-Path $root '설치 A & B'
-$shortcut = Join-Path $root 'Menu/notex.lnk'
+$shortcut = Join-Path $root 'Menu/NoteX.lnk'
 $keyName = 'Software\notex-azure-test-' + [Guid]::NewGuid().ToString('N')
 $user = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Registry64')
 $volatile = [Microsoft.Win32.RegistryOptions]::Volatile
@@ -68,7 +68,7 @@ try {
     if ($next.Id -cne $initial.Id -or $next.PublisherSha256[0] -cne $expected -or
         [version]$next.Version -lt [version]$initial.Version) { throw 'Update changed ownership or weakened trust.' }
     if ($PreviousReleaseDirectory -and [version]$next.Version -le [version]$initial.Version) { throw 'Expected a real version increase.' }
-    $binary = Join-Path $directory 'notex.exe'
+    $binary = Join-Path $directory 'NoteX.exe'
     $null = Assert-NotexAuthenticode $binary @($expected)
     $shortcutShell = New-Object -ComObject WScript.Shell
     $installedLink = $null
@@ -96,7 +96,7 @@ try {
     Assert-Rejected { Assert-NotexAuthenticode $PSHOME\pwsh.exe @($expected) } 'not approved|signature is required'
     $expanded = Join-Path $root 'tampered'
     [IO.Compression.ZipFile]::ExtractToDirectory($archivePath, $expanded)
-    $modified = Join-Path $expanded 'notex.exe'
+    $modified = Join-Path $expanded 'NoteX.exe'
     $bytes = [IO.File]::ReadAllBytes($modified)
     $pe = [BitConverter]::ToInt32($bytes, 0x3c)
     $section = $pe + 24 + [BitConverter]::ToUInt16($bytes, $pe + 20)

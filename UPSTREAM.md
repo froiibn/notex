@@ -1,6 +1,6 @@
 # External build inputs and source availability
 
-This repository contains the notex port, adapters, tests, assets and packaging.
+This repository contains the NoteX port, adapters, tests, assets and packaging.
 The full upstream source tree and upstream Git commit history are not included.
 Existing copyright and license notices in derivative code remain intact.
 
@@ -36,7 +36,9 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 
 `scripts/upstream-path.ps1`, `rust-port/upstream.rs` and the native Python fixture
 helper use the same default and override. Cargo exports the resolved path for
-embedded language data and native comparison fixtures. `prepare-source.ps1
+embedded language data and native comparison fixtures. `rust-port/package-portable.ps1`
+and `rust-port/verify-release.ps1` read the Scintilla, Lexilla, Boost and uchardet
+license texts from the same location, so packaging needs the prepared inputs too. `prepare-source.ps1
 -SourceRoot '<absolute external path>'` can prepare an explicit location without
 changing the shell environment; also set `NOTEX_UPSTREAM_DIR` when building there.
 
@@ -51,7 +53,7 @@ from [revision d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e](https://github.com/note
 The public archive SHA-256 is
 `405bf4335019a1bbfc2006acce9578f95b3abc3a419ad08ff87fc8c8c8389361`.
 Both downloads are available without charge. The archive contains all four external
-input directories and their original licenses; the notex source includes build and
+input directories and their original licenses; the NoteX source includes build and
 installation scripts. Cargo dependencies are pinned in `rust-port/Cargo.lock`.
 
 Local deployment uses `prepare-source.ps1 -AllowGitLineEndings` to accept verified

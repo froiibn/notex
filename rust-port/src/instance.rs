@@ -294,7 +294,7 @@ impl Instance {
         if pid != unsafe { GetCurrentProcessId() } || !is_notex_window(window) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "Primary window is not owned by notex",
+                "Primary window is not owned by NoteX",
             ));
         }
         if unsafe { SetPropW(window, self.property.as_ptr(), PRESENT) } == 0 {
@@ -343,9 +343,9 @@ impl Instance {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
                     if rejected {
-                        "The primary notex window did not queue the startup request"
+                        "The primary NoteX window did not queue the startup request"
                     } else {
-                        "Could not find the primary notex window for this profile"
+                        "Could not find the primary NoteX window for this profile"
                     },
                 ));
             }
@@ -434,7 +434,7 @@ impl Candidate {
             return if error.raw_os_error() == Some(0) {
                 Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    "The primary notex window did not acknowledge the request",
+                    "The primary NoteX window did not acknowledge the request",
                 ))
             } else {
                 Err(error)

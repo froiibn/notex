@@ -98,7 +98,7 @@ def verify(executable):
                 wait_for(process, "nested pending change", lambda: not user32.IsWindowVisible(advanced))
                 post(preferences, WM_COMMAND, 1)
                 error = wait_for(process, "settings persistence failure", lambda:
-                    windows(process, class_name="#32770", title="notex"))[0]
+                    windows(process, class_name="#32770", title="NoteX"))[0]
                 dismiss_error(process, error)
                 assert verify_native([editor])
                 assert (profile / "editor-settings.json").read_bytes() == checkpoint

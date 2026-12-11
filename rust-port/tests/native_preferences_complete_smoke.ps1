@@ -1,4 +1,4 @@
-param([string]$Exe=(Join-Path $PSScriptRoot '../target/release/notex.exe'),[ValidateSet('english','arabic')][string]$Locale='english')
+param([string]$Exe=(Join-Path $PSScriptRoot '../target/release/NoteX.exe'),[ValidateSet('english','arabic')][string]$Locale='english')
 $ErrorActionPreference='Stop'
 $scriptDirectory=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot ../target/verification/preferences-functional))
 New-Item -ItemType Directory -Path $scriptDirectory -Force | Out-Null

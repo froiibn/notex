@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 if (!$PreviousArchive) { $PreviousArchive = Join-Path $PSScriptRoot '../target/dist/azure/notex-release-690610d59cd148c789012950f53f04fb/notex-0.1.6-windows-x64-portable.zip' }
 if (!$Evidence) { $Evidence = Join-Path $PSScriptRoot '../target/verification/installer-legacy-schema/report.json' }
 $PreviousArchive = (Get-Item -LiteralPath $PreviousArchive).FullName
-. (Join-Path $PSScriptRoot '../install-notex.ps1') -PortableArchive $PreviousArchive
+. (Join-Path $PSScriptRoot '../Install-NoteX.ps1') -PortableArchive $PreviousArchive
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('notex-legacy-schema-' + [Guid]::NewGuid().ToString('N'))
 $null = [IO.Directory]::CreateDirectory($fixtureRoot)
@@ -17,7 +17,7 @@ $registryRoot = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Regis
 $registry = $registryRoot.CreateSubKey($registryName, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Microsoft.Win32.RegistryOptions]::Volatile)
 $volatile = [Microsoft.Win32.RegistryOptions]::Volatile
 $directory = Join-Path $fixtureRoot '설치 A & B'
-$shortcut = Join-Path $fixtureRoot 'Menu/notex.lnk'
+$shortcut = Join-Path $fixtureRoot 'Menu/NoteX.lnk'
 $copyOriginal = (Get-Command Copy-NotexAtomic).ScriptBlock
 $repairOriginal = (Get-Command Repair-NotexPending).ScriptBlock
 $checks = [Collections.Generic.List[string]]::new()
@@ -151,7 +151,7 @@ try {
     Remove-NotexInstall $directory $registry $shortcut $registry
     Remove-NotexInstall $directory $registry $shortcut $registry
     Assert-True ([IO.File]::ReadAllText($private) -ceq 'private legacy uninstall data') 'Legacy uninstall removed an unowned new-name file.'
-    Assert-True (!(Test-Path -LiteralPath $manifestPath) -and !(Test-Path -LiteralPath (Join-Path $directory 'notex.exe'))) 'Legacy uninstall retained owned files.'
+    Assert-True (!(Test-Path -LiteralPath $manifestPath) -and !(Test-Path -LiteralPath (Join-Path $directory 'NoteX.exe'))) 'Legacy uninstall retained owned files.'
     $checks.Add('current and legacy repeated uninstall preserve files outside the recorded ownership set')
 
     if ($RunExistingLifecycle) {

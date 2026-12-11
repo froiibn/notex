@@ -2,7 +2,7 @@
 
 Build native_external_lexer_plugin.cxx and lexilla/lexlib/DefaultLexer.cxx into
 NativeExternal.dll, exporting CreateLexer, GetLexerCount, and GetLexerName.
-Pass the MSVC notex.exe and the DLL path to this script.
+Pass the MSVC NoteX.exe and the DLL path to this script.
 """
 
 import argparse
@@ -70,7 +70,7 @@ def finish(process, main):
 def verify(exe, fixture):
     with TemporaryDirectory(prefix="notex-external-lexer-") as name:
         root = Path(name)
-        binary = root / "notex.exe"
+        binary = root / "NoteX.exe"
         dll = root / "NativeExternal.dll"
         shutil.copy2(exe, binary)
         shutil.copy2(fixture, dll)

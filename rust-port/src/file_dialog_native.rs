@@ -660,7 +660,7 @@ fn report_save_error(dialog: Interface, error: &io::Error) {
     if let Ok(window) = dialog_window(dialog) {
         crate::app::show_error(window, "Could not approve the save destination", error);
     } else {
-        eprintln!("notex: could not approve the save destination: {error}");
+        eprintln!("NoteX: could not approve the save destination: {error}");
     }
 }
 
@@ -914,7 +914,7 @@ unsafe extern "system" fn file_ok(this: Interface, dialog: Interface) -> HRESULT
                 // Veto the provisional name. The next submission validates
                 // and confirms the actual destination through the shell.
                 if let Err(error) = save.redirect(dialog, &name) {
-                    eprintln!("notex: could not append the save extension: {error}");
+                    eprintln!("NoteX: could not append the save extension: {error}");
                 }
                 return S_FALSE;
             }

@@ -15,7 +15,7 @@ pub const DEBUG: u16 = 47012;
 const INFO: i32 = 1900;
 const COPY: u16 = 1901;
 
-const HELP: &str = "notex [options] [files]\r\n\r\n\
+const HELP: &str = "NoteX [options] [files]\r\n\r\n\
     -nLINE -cCOLUMN or -pOFFSET\tGo to a line and column or byte offset\r\n\
     -lLANGUAGE or -udl=NAME\tSet the document language\r\n\
     -LLANGUAGE\tUse the specified menu language for this launch\r\n\
@@ -43,7 +43,7 @@ const HELP: &str = "notex [options] [files]\r\n\r\n\
 
 pub fn about(owner: HWND) {
     let message = wide(concat!(
-        "notex ",
+        "NoteX ",
         env!("CARGO_PKG_VERSION"),
         "\n\nWindows editor\n\nLicensed under the GNU General Public License, version 3. See LICENSE and the engine notices in the distribution."
     ));
@@ -51,14 +51,14 @@ pub fn about(owner: HWND) {
         crate::confirmation::message_box(
             owner,
             message.as_ptr(),
-            w!("About notex"),
+            w!("About NoteX"),
             MB_OK | MB_ICONINFORMATION,
         )
     };
 }
 
 pub fn arguments(owner: HWND) -> io::Result<()> {
-    show(owner, "notex Command Line Arguments", HELP)
+    show(owner, "NoteX Command Line Arguments", HELP)
 }
 
 pub fn loading(
@@ -78,7 +78,7 @@ pub fn loading(
         )
         .unwrap();
     }
-    show(owner, "notex Loading Time", &text)
+    show(owner, "NoteX Loading Time", &text)
 }
 
 pub fn debug<'a>(
@@ -93,7 +93,7 @@ pub fn debug<'a>(
         "GNU"
     };
     let mut text = format!(
-        "notex {} ({arch}, {compiler})\r\n",
+        "NoteX {} ({arch}, {compiler})\r\n",
         env!("CARGO_PKG_VERSION")
     );
     if let Some((major, minor, build)) = crate::plugin_api::windows_build() {
@@ -113,7 +113,7 @@ pub fn debug<'a>(
     for path in plugins {
         write!(text, "  {}\r\n", path.display()).unwrap();
     }
-    show(owner, "notex Debug Info", &text)
+    show(owner, "NoteX Debug Info", &text)
 }
 
 fn show(owner: HWND, title: &str, text: &str) -> io::Result<()> {

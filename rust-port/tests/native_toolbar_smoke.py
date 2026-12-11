@@ -51,7 +51,7 @@ def verify_custom(work, executable, plugin):
 def verify(source, plugin):
     with tempfile.TemporaryDirectory(prefix="notex-toolbar-") as temporary:
         work = Path(temporary)
-        executable = work / "notex.exe"
+        executable = work / "NoteX.exe"
         shutil.copyfile(source, executable)
         profile = work / "profile"
         profile.mkdir()

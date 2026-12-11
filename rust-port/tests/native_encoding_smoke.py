@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 def verify(source, dll):
     with tempfile.TemporaryDirectory(prefix="notex-raw-plugin-") as directory:
         work = Path(directory)
-        exe = work / "notex.exe"
+        exe = work / "NoteX.exe"
         shutil.copyfile(source, exe)
         original = b"\xff\xfe" + "A\0가🙂\r\nZ".encode("utf-16le")
         mutated = b"\xff\xfe" + "B\0가🙂\r\nZ".encode("utf-16le")

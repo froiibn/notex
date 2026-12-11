@@ -1,13 +1,13 @@
 """Capture every app-owned dialog and measure it against rust-port/UI_DESIGN.md.
 
-Starts notex under a temporary profile, opens each dialog through its command,
+Starts NoteX under a temporary profile, opens each dialog through its command,
 saves a PNG and records control geometry in dialog units. The report lists
 labels that do not fit their control and deviations from the layout standard,
 so a layout change can be compared before and after without opening each
 dialog by hand. Run from an interactive Windows desktop; do not run together
 with another GUI smoke test.
 
-    python rust-port/tests/ui_dialog_capture.py rust-port/target/release/notex.exe OUTPUT_DIR
+    python rust-port/tests/ui_dialog_capture.py rust-port/target/release/NoteX.exe OUTPUT_DIR
 """
 
 import argparse

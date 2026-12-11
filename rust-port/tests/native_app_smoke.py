@@ -139,7 +139,7 @@ def verify_visibility_messages(main):
 def verify(executable):
     with TemporaryDirectory(prefix="notex-native-smoke-") as directory:
         root = Path(directory)
-        copy = root / "notex.exe"
+        copy = root / "NoteX.exe"
         profile = root / "profile"
         document = root / "sample.fixtureudl"
         definition = root / "fixture.xml"
@@ -156,7 +156,7 @@ def verify(executable):
             processes.append(process)
             main = wait_for(
                 process, "the editor window",
-                lambda: windows(process, title=f"{document.name} - notex"),
+                lambda: windows(process, title=f"{document.name} - NoteX"),
             )[0]
             return process, main
 

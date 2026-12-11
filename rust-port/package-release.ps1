@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Development', 'Production')][string] $Mode = 'Development',
-    [string] $Executable = (Join-Path $PSScriptRoot 'target/release/notex.exe'),
+    [string] $Executable = (Join-Path $PSScriptRoot 'target/release/NoteX.exe'),
     [ValidateSet('x86_64-pc-windows-msvc', 'x86_64-pc-windows-gnu', 'aarch64-pc-windows-msvc')]
     [string] $Target = 'x86_64-pc-windows-gnu',
     [string] $Toolchain = $(rustup show active-toolchain).Split(' ')[0],
@@ -34,10 +34,10 @@ $work = Join-Path $root ('.notex-release-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $work
 try {
     $source = (Get-Item -LiteralPath $Executable).FullName
-    $editor = Join-Path $work 'notex.exe'
-    $installer = Join-Path $work 'install-notex.ps1'
+    $editor = Join-Path $work 'NoteX.exe'
+    $installer = Join-Path $work 'Install-NoteX.ps1'
     Copy-Item -LiteralPath $source -Destination $editor
-    $script = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'install-notex.ps1'))
+    $script = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Install-NoteX.ps1'))
     if ($production) {
         $required = '$notexEmbeddedSignatureRequired = $false # NOTEX_SIGNING_REQUIRED'
         $publishers = '$notexEmbeddedPublisherSha256 = @() # NOTEX_SIGNING_PUBLISHERS'
@@ -49,7 +49,7 @@ try {
     [IO.File]::WriteAllText($installer, $script, [Text.UTF8Encoding]::new($true))
     if (!$production) {
         # Keep byte-exact development script payloads for existing package fixtures.
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install-notex.ps1') -Destination $installer -Force
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-NoteX.ps1') -Destination $installer -Force
     }
     if ($production) {
         $signing = @{ SignTool=$SignTool; CertificateThumbprint=$CertificateThumbprint; StoreLocation=$CertificateStore; TimestampServer=$TimestampServer; PublisherSha256=$pins }
@@ -63,7 +63,7 @@ try {
     $checksums = Join-Path $work 'SHA256SUMS.txt'
     & (Join-Path $PSScriptRoot 'verify-release.ps1') -Architecture $architecture -Executable $editor -PortableArchive $portable.FullName -SetupExecutable $setup.FullName -SetupArchive ([IO.Path]::ChangeExtension($setup.FullName, '.zip')) -Checksums $checksums -InstallerScript $installer -RequireSignature:$production -TrustedPublisherSha256 $pins
     # The signed inputs and archives are published together only after all checks.
-    $report = [ordered]@{ Schema=1; Product='notex'; Mode=$Mode; Architecture=$architecture; SignatureRequired=$production; PublisherSha256=$pins; TimestampServer=$(if ($production) { $TimestampServer } else { $null }); SourceSha256=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash; Files=@() }
+    $report = [ordered]@{ Schema=1; Product='NoteX'; Mode=$Mode; Architecture=$architecture; SignatureRequired=$production; PublisherSha256=$pins; TimestampServer=$(if ($production) { $TimestampServer } else { $null }); SourceSha256=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash; Files=@() }
     foreach ($file in @($portable, $setup, (Get-Item -LiteralPath ([IO.Path]::ChangeExtension($setup.FullName, '.zip'))), (Get-Item -LiteralPath $editor), (Get-Item -LiteralPath $installer))) {
         $report.Files += [ordered]@{ Name=$file.Name; Bytes=$file.Length; Sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash }
     }

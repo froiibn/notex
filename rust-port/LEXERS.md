@@ -1,4 +1,4 @@
-# notex 렉서 전환 현황
+# NoteX 렉서 전환 현황
 
 기준: 2026-11-23, Windows x64. 등록 ID와 원본 소스 단위는 서로 다르다. 한 원본이 여러 언어 변형을 제공할 수 있다.
 
@@ -191,4 +191,4 @@ C++에는 기존 플러그인/Scintilla ABI 어댑터, 정적 언어·스타일�
 
 검증 로그: `target/verification/lexer-native-final.log`, `target/verification/lexer-all66-final.log`.
 
-최종 실행 파일: `target/release/notex.exe`. 실앱 비교: `target/verification/remaining-lexers-complete-x64/live-all66.json`.
+최종 실행 파일: `target/release/NoteX.exe`. 실앱 비교: `target/verification/remaining-lexers-complete-x64/live-all66.json`.

@@ -16,7 +16,7 @@ fn main() {
         assert_eq!(
             std::env::var("CARGO_CFG_TARGET_POINTER_WIDTH").as_deref(),
             Ok("64"),
-            "notex requires a 64-bit Windows target"
+            "NoteX requires a 64-bit Windows target"
         );
     }
     println!("cargo:rerun-if-changed=notex.rc");

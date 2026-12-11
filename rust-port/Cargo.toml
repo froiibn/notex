@@ -5,6 +5,11 @@ autotests = false
 edition = "2024"
 license-file = "../LICENSE"
 
+# The executable carries the product name; the package keeps its lowercase id.
+[[bin]]
+name = "NoteX"
+path = "src/main.rs"
+
 [features]
 native-lexer-reference-tests = []
 filesystem-acceptance-tests = []

@@ -1,6 +1,6 @@
-# Contributing to notex
+# Contributing to NoteX
 
-notex supports Windows x64 and ARM64. Use x64 for local validation and skip x86.
+NoteX supports Windows x64 and ARM64. Use x64 for local validation and skip x86.
 Read AGENTS.md and rust-port/README.md before changing code. Prepare the pinned
 external build inputs with scripts/prepare-source.ps1 in a fresh clone.
 Inputs are stored outside the checkout in `../notex-upstream/<revision>/`;

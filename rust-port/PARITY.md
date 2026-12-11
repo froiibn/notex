@@ -1,4 +1,4 @@
-# notex Windows parity checklist
+# NoteX Windows parity checklist
 
 The reference is the vendored upstream revision d87f8bd8d. The original
 [command IDs](../PowerEditor/src/menuCmdID.h), [menus and accelerators](../PowerEditor/src/Notepad_plus.rc),
@@ -85,7 +85,7 @@ Unchecked entries identify a missing or unverified parity requirement. The
 release gate requires behavior and compatibility evidence, including error and
 cancel paths.
 
-The notex support policy covers 64-bit Windows. Local validation uses x64,
+The NoteX support policy covers 64-bit Windows. Local validation uses x64,
 and the release matrix includes ARM64 pending native verification. The x86
 results below are historical evidence from before this policy.
 
@@ -108,13 +108,13 @@ requirements.
   reopen/conversion, line-ending preservation/conversion, staged replacement,
   and a file identity and state check before replacing an approved direct
   Save target.
-- [x] Restore notex's own session, per-view selections, pane ratio, and
+- [x] Restore NoteX's own session, per-view selections, pane ratio, and
   periodic unsaved-edit checkpoints. The current session cap is 64 MiB.
 - [x] Recovery preferences, promptless exit after a successful snapshot,
   and simple/timestamped backups before Save. Windows fixtures cover a
   locked snapshot, retry, separate profiles, and plugin shutdown order.
 - [x] Save a Copy As, rename and confirmed delete for named files, tab pinning,
-  close-by-position/state, and named notex session save/load. Windows GUI
+  close-by-position/state, and named NoteX session save/load. Windows GUI
   fixtures verify save/copy distinction, delete cancel, and session import.
 - [x] Windows Print, Print Selection and Page Setup. Virtual PDF tests cover
   page ranges, selected styles, and single lines that wrap across pages.
@@ -143,7 +143,7 @@ requirements.
   and the writable destination allowed by Save As and Save a Copy As.
 - [x] Configurable large-file restrictions based on raw file size. Windows
   checks cover the inclusive threshold, unstyled views and clones, live
-  feature exceptions, backup policy and Preferences. notex keeps its
+  feature exceptions, backup policy and Preferences. NoteX keeps its
   bounded dirty recovery snapshots for these documents.
 - [x] Same-volume rename to a vacant or explicitly confirmed destination.
   Native x86/x64 checks cover changed or replaced targets, hard links,
@@ -153,7 +153,7 @@ requirements.
   inactive and cloned views, missing files, and retention of unsaved edits.
 - [x] Validate implemented File-menu groups on Windows x64: new/open, save,
   Save As/copy, close/exit, rename, Recycle Bin, recent files, reload and
-  print-now/page setup. Item 7 recorded 57 notex cases and three original-host
+  print-now/page setup. Item 7 recorded 57 NoteX cases and three original-host
   reload comparisons, including actual Recycle Bin restoration and PDF jobs.
   Local special-path coverage is recorded separately; physical printing and
   approved UNC operations remain in the environment checklist.
@@ -200,7 +200,7 @@ replacement, and process termination during recovery.
   of selected text. Native x86/x64 checks intercept clipboard messages and
   verify actual line deletion, Undo, read-only behavior, and restart.
 - [x] Record and replay native Scintilla actions, run a fixed number of
-  repetitions and save named macros to the notex profile. Playback groups undo.
+  repetitions and save named macros to the NoteX profile. Playback groups undo.
 - [x] Port 47 edit commands covering line changes, case, whitespace and
   sorting. Native fixtures exercise Unicode selections, mixed line endings,
   validation errors, and one-step undo.
@@ -439,7 +439,7 @@ reference with equal input and options.
 - [x] New document encoding, newline and language defaults. Windows verifies
   a UTF-8 BOM on disk, lexer selection and preserved session line endings.
 - [x] Caret width, block style and blink, scroll past the last line, and
-  virtual space. Native x64 and x86 checks cover legacy and older notex
+  virtual space. Native x64 and x86 checks cover legacy and older NoteX
   profiles, both panes, cancellation and restart.
 - [x] Wrapped line indentation and optional right-click selection retention.
   Native x64 and x86 checks cover both panes, legacy migration and restart.
@@ -505,7 +505,7 @@ results in both panes. Run the original Function List expected-output corpus.
 
 - [x] Native window, tab controls, resizable two-view layout, menu/status UI,
   and fixed-edge native plugin panels.
-- [x] Branded `notex.exe` and Windows version metadata, `notex` window class,
+- [x] Branded `NoteX.exe` and Windows version metadata, `notex` window class,
   and profile location. Verified GNU and MSVC executable properties.
 - [x] Native fullscreen, Post-It, distraction-free, synchronized scrolling and
   zoom, and per-view folding. Validated Windows placement and mode restoration.
@@ -655,7 +655,7 @@ Use the original [export/struct declarations](../PowerEditor/src/MISC/PluginsMan
 and [handler](../PowerEditor/src/NppBigSwitch.cpp). The Rust implementations
 are [loader and callbacks](src/plugins.rs), [host services](src/plugin_api.rs)
 and [document dispatch](src/app.rs). The present loader accepts same-architecture
-Unicode DLLs specified via --plugin PATH and reports notex's actual version.
+Unicode DLLs specified via --plugin PATH and reports NoteX's actual version.
 
 - [x] Local Plugin Admin install, remove and replacement. Native checks cover
   deferred replacement of a loaded DLL, declined and cancelled updates,
@@ -735,7 +735,7 @@ style parity for native requests that fail to terminate. Logs are
 `target/verification/lexer-native-final.log` and
 `target/verification/lexer-all66-final.log`.
 
-The canonical Windows x64 release at `target/release/notex.exe` passed
+The canonical Windows x64 release at `target/release/NoteX.exe` passed
 155 application regression tests. An original-header helper DLL activated
 all 66 migrated IDs in the actual editor; their 198 full/edit/undo snapshots
 matched the pre-migration executable's byte styles, folds, line states,
@@ -868,13 +868,15 @@ passed 154 app tests and 159 native reference tests. Logs are under
 - [x] Rust native UTF conversion and character case mapping. The Windows
   differential includes exhaustive Unicode scalar lookups and malformed
   UTF-8/UTF-16 input alongside the editor's existing Unicode fixtures.
-- [x] Opt-in per-user Open with and Edit with notex registration. A Windows
+- [x] Opt-in per-user Open with and Edit with NoteX registration. A Windows
   fixture tests repeated registration and removal in an isolated volatile
   registry key.
-- [x] Per-user installer and uninstaller for portable releases. Isolated
+- [x] Installer and uninstaller for portable releases. Isolated
   PowerShell 5.1 and 7 fixtures cover install, launch, same-architecture
   upgrades, interrupted update rollback, and removal with profile retention.
-- [x] Windows x64 setup EXE, setup ZIP and portable ZIP with notex version
+  Since the release after 0.1.16 it installs for all users under Program Files
+  and moves an earlier per-user installation; fixtures cover that move.
+- [x] Windows x64 setup EXE, setup ZIP and portable ZIP with NoteX version
   metadata and bundled license notices. The release verifier checks the
   executable architecture, archived bytes, embedded setup payload and
   SHA-256 release manifest.
@@ -930,7 +932,7 @@ and [CI test steps](../.github/workflows/CI_build.yml#L253).
   independent groups in the same column. Windows x64 fixtures cover mouse
   and keyboard activation, pinning, drag order, shared edits and undo,
   closing a single view, workspace coexistence, and session restore.
-- [x] Use SVG for notex toolbar and file icons, close and pin buttons,
+- [x] Use SVG for NoteX toolbar and file icons, close and pin buttons,
   dirty indicators, panel glyphs and the application brand. The build
   generates the EXE resource and setup derives its icon from the EXE.
   Profile artwork and native plugin icons still load in their defined formats.
@@ -1215,7 +1217,7 @@ through an edit and XML save, the Workspace context menu, and Finder
 bulk folding with archived groups. Four Windows builds matched 480
 whole-line move scenarios. Both packages passed UDL import, shared views
 and undo, plugin encoding, and cloned recovery. Both PE version resources
-report product and internal name `notex` and original filename `notex.exe`.
+report product and internal name `NoteX` and original filename `NoteX.exe`.
 
 The 16:06 Korea time checkpoint passed 104 app tests and 116 native
 reference tests on GNU x64 and MSVC x86, plus strict GNU Clippy. Both
@@ -1382,7 +1384,7 @@ tests verified periodic generation, continued JSON writes while the mirror
 was locked, retention, clean checkpoint behavior, and preservation of
 imported originals. A private original Notepad++ 8.4.6 startup restored the
 exact unsaved Korean text from the generated XML and backup. Raw plugin
-buffers remain recoverable by notex. The protected-save transaction was
+buffers remain recoverable by NoteX. The protected-save transaction was
 verified separately in six x64 NTFS scenarios. It has no elevated entry point
 in the unsigned per-user release.
 

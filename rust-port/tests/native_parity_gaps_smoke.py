@@ -127,7 +127,7 @@ def verify_udl(executable, root):
             set_text(dialog, field(dialog, "Style · KEYWORDS1"), "fgColor=0000FF\nbgColor=FFFFFF\nfontStyle=0")
             wait_for(process, "preview before rejected persistence", lambda: all(send(pane, SCI_STYLEGETFORE, 4) == 0xFF0000 for pane in editors))
             post(dialog, WM_COMMAND, 1)
-            error = wait_for(process, "catalog lock error", lambda: windows(process, class_name="#32770", title="notex"))[0]
+            error = wait_for(process, "catalog lock error", lambda: windows(process, class_name="#32770", title="NoteX"))[0]
             wait_for(process, "failed save restores original preview", lambda: all(send(pane, SCI_STYLEGETFORE, 4) == 0x00FF00 for pane in editors))
             dismiss_error(process, error)
         assert (profile / "user-languages.json").read_bytes() == saved

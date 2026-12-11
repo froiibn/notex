@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 # Load only pure helpers in a child scope: installer parameter defaults must
 # never overwrite the calling package script's production switches or pins.
 $notexSigningFunctions = & {
-    . (Join-Path $PSScriptRoot 'install-notex.ps1') -PortableArchive 'notex-functions-only.zip'
+    . (Join-Path $PSScriptRoot 'Install-NoteX.ps1') -PortableArchive 'notex-functions-only.zip'
     $exports = @{}
     foreach ($name in @('Get-NotexCertificateSha256', 'ConvertTo-NotexPublisherPins', 'Assert-NotexAuthenticode', 'Get-NotexItem', 'Assert-NotexPlainPath')) {
         $exports[$name] = (Get-Command $name -CommandType Function).ScriptBlock
@@ -50,7 +50,7 @@ function Invoke-NotexAuthenticodeSign(
         throw 'Production signing requires an HTTPS RFC 3161 timestamp service URL.'
     }
     $arguments = @('sign', '/fd', 'SHA256', '/sha1', $CertificateThumbprint, '/s', 'My',
-        '/tr', $TimestampServer, '/td', 'SHA256', '/d', 'notex')
+        '/tr', $TimestampServer, '/td', 'SHA256', '/d', 'NoteX')
     if ($StoreLocation -ceq 'LocalMachine') { $arguments += '/sm' }
     $arguments += (Get-Item -LiteralPath $Path).FullName
     & $SignTool @arguments | ForEach-Object { Write-Host $_ }

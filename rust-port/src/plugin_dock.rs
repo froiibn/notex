@@ -1452,7 +1452,7 @@ impl State {
             .encode_utf16()
             .chain([0])
             .collect();
-        unsafe { crate::confirmation::message_box(self.owner, text.as_ptr(), w!("notex"), MB_OK | MB_ICONERROR) };
+        unsafe { crate::confirmation::message_box(self.owner, text.as_ptr(), w!("NoteX"), MB_OK | MB_ICONERROR) };
     }
 
     fn request_resize(&self) {

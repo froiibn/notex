@@ -122,7 +122,7 @@ def test_comparison_tab(exe, theme):
             wait_for(process, 'unsaved comparison edit', lambda: editor_bytes(views[1]) == b'!' + texts[1])
             post(listings()[0], WM_MBUTTONUP, 0, row_point(listings()[0], 1))
             dialog, = wait_for(process, 'closing a modified comparison file asks to save', lambda:
-                               windows(process, class_name='#32770', title='notex'))
+                               windows(process, class_name='#32770', title='NoteX'))
             post(dialog, WM_COMMAND, 2)  # IDCANCEL
             wait_for(process, 'cancel keeps the DIFF tab and both files', lambda:
                      not user32.IsWindowVisible(dialog) and user32.IsWindowVisible(close)

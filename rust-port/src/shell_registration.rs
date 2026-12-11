@@ -8,6 +8,7 @@ use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_SUCCESS, HANDLE, WAIT_ABANDONED,
     WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
+use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
 use windows_sys::Win32::Storage::FileSystem::DELETE;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
@@ -65,7 +66,7 @@ pub fn apply(action: Action) -> io::Result<()> {
 
 fn register(root: HKEY, executable: &Path, options: REG_OPEN_CREATE_OPTIONS) -> io::Result<()> {
     let application = Key::create(root, APPLICATION, options)?;
-    application.set(Some("FriendlyAppName"), "notex")?;
+    application.set(Some("FriendlyAppName"), "NoteX")?;
     let command = command_line(executable);
     let open = Key::create(application.0, r"shell\open\command", options)?;
     open.set(None, &command)?;
@@ -74,7 +75,7 @@ fn register(root: HKEY, executable: &Path, options: REG_OPEN_CREATE_OPTIONS) -> 
         types.set(Some(extension), "")?;
     }
     let explorer = Key::create(root, EXPLORER_VERB, options)?;
-    explorer.set(None, "Edit with notex")?;
+    explorer.set(None, "Edit with NoteX")?;
     let mut icon = OsString::from("\"");
     icon.push(executable);
     icon.push("\",0");
@@ -127,8 +128,16 @@ fn owns_command(root: HKEY, path: &str, expected: &[u16]) -> io::Result<bool> {
     };
     match status {
         ERROR_FILE_NOT_FOUND | ERROR_MORE_DATA => Ok(false),
-        ERROR_SUCCESS => Ok(bytes == size && command == expected),
+        // Windows paths ignore case, and the executable was named notex.exe
+        // before it became NoteX.exe; the same path in either spelling is ours.
+        ERROR_SUCCESS => Ok(bytes == size && same_command(&command, expected)),
         _ => Err(io::Error::from_raw_os_error(status as i32)),
+    }
+}
+
+fn same_command(left: &[u16], right: &[u16]) -> bool {
+    unsafe {
+        CompareStringOrdinal(left.as_ptr(), left.len() as i32, right.as_ptr(), right.len() as i32, 1) == CSTR_EQUAL
     }
 }
 
@@ -269,7 +278,8 @@ mod tests {
         unregister(root.0, other).unwrap();
         bytes = size_of_val(&value) as u32;
         assert_eq!(read(&mut value, &mut bytes), ERROR_SUCCESS);
-        unregister(root.0, executable).unwrap();
+        // The executable renamed to NoteX.exe still owns what notex.exe registered.
+        unregister(root.0, Path::new(r"C:\Program Files\notex\NoteX.exe")).unwrap();
         unregister(root.0, executable).unwrap();
         assert_eq!(read(&mut value, &mut bytes), ERROR_FILE_NOT_FOUND);
     }

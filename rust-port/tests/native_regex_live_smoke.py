@@ -79,7 +79,7 @@ def build_helper(repository,folder,compiler):
 
 
 def smoke(executable,dll,folder,selected,timeout):
-    folder.mkdir();binary=folder/"notex.exe";shutil.copy2(executable,binary)
+    folder.mkdir();binary=folder/"NoteX.exe";shutil.copy2(executable,binary)
     request=folder/"request.tsv";result=folder/"result.tsv";document=folder/"fixture.txt";document.write_bytes(b"")
     with request.open("w",encoding="ascii",newline="\n") as output:
         for index,case in enumerate(selected):

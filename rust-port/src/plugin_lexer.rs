@@ -342,10 +342,7 @@ fn read_config(module: &Path) -> io::Result<String> {
     let file_name = file_name
         .file_name()
         .ok_or_else(|| invalid("Invalid lexer module path"))?;
-    let executable = std::env::current_exe()?;
-    let install = executable
-        .parent()
-        .ok_or_else(|| invalid("Missing installation folder"))?;
+    let install = crate::plugins::plugin_base(&std::env::current_exe()?)?;
     let relative = Path::new("plugins").join("Config").join(file_name);
     let file = match File::open(install.join(&relative)) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {

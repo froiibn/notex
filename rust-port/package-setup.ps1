@@ -7,7 +7,7 @@ param(
     [string] $Target,
     [string] $Toolchain = $(rustup show active-toolchain).Split(' ')[0],
     [string] $OutputDirectory = (Join-Path $PSScriptRoot 'target/dist'),
-    [string] $InstallerScript = (Join-Path $PSScriptRoot 'install-notex.ps1'),
+    [string] $InstallerScript = (Join-Path $PSScriptRoot 'Install-NoteX.ps1'),
     [switch] $RequireSignature,
     [string[]] $TrustedPublisherSha256 = @()
 )
@@ -24,9 +24,9 @@ if ($RequireSignature) {
 }
 $archive = Get-Item -LiteralPath $PortableArchive
 $architecture = if ($Target -eq 'aarch64-pc-windows-msvc') { 'arm64' } else { 'x64' }
-$pattern = '^notex-(?<version>\d+\.\d+\.\d+)-windows-' + $architecture + '-portable\.zip$'
+$pattern = '^NoteX-(?<version>\d+\.\d+\.\d+)-windows-' + $architecture + '-portable\.zip$'
 if ($archive.PSIsContainer -or $archive.Name -cnotmatch $pattern) {
-    throw "Expected a notex portable archive for $architecture."
+    throw "Expected a NoteX portable archive for $architecture."
 }
 $version = $Matches.version
 $versionNumbers = $version.Replace('.', ',') + ',0'
@@ -78,12 +78,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 try {
     $portable = [IO.Compression.ZipFile]::OpenRead($archive.FullName)
     try {
-        $editor = $portable.GetEntry('notex.exe')
+        $editor = $portable.GetEntry('NoteX.exe')
         if ($null -eq $editor -or $null -eq $portable.GetEntry('notex.portable')) {
-            throw 'Archive is missing the notex executable or portable marker.'
+            throw 'Archive is missing the NoteX executable or portable marker.'
         }
         Assert-NotexMachine ($editor.Open())
-        $editorPath = Join-Path $work 'notex.exe'
+        $editorPath = Join-Path $work 'NoteX.exe'
         [IO.Compression.ZipFileExtensions]::ExtractToFile($editor, $editorPath)
         if ($RequireSignature) { $null = Assert-NotexAuthenticode $editorPath $TrustedPublisherSha256 }
     } finally {
@@ -92,7 +92,7 @@ try {
 
     . (Join-Path $PSScriptRoot 'icon-resources.ps1')
     Export-NotexIconGroup $editorPath (Join-Path $work 'notex.ico')
-    Copy-Item -LiteralPath $InstallerScript -Destination (Join-Path $work 'install-notex.ps1')
+    Copy-Item -LiteralPath $InstallerScript -Destination (Join-Path $work 'Install-NoteX.ps1')
     Copy-Item -LiteralPath $archive.FullName -Destination (Join-Path $work 'portable.zip')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'setup/notex-setup.manifest') -Destination $work
     $resource = @(
@@ -116,7 +116,7 @@ try {
             $linker = [Environment]::GetEnvironmentVariable($variable)
             if (![string]::IsNullOrWhiteSpace($linker)) { $linkArgs += @('-C', "linker=$linker") }
         }
-        if ($LASTEXITCODE -ne 0) { throw 'Could not compile notex setup resources.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Could not compile NoteX setup resources.' }
         $source = Join-Path $PSScriptRoot 'setup/launcher.rs'
         $compilerArgs = @(
             '--edition=2024', '--crate-name', 'notex_setup', '--target', $Target,
@@ -126,14 +126,14 @@ try {
         )
         if ($RequireSignature) { $compilerArgs += @('--cfg', 'notex_signed_release') }
         & rustup run $Toolchain rustc @compilerArgs @linkArgs
-        if ($LASTEXITCODE -ne 0) { throw 'Could not build the notex setup executable.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Could not build the NoteX setup executable.' }
     } finally {
         Pop-Location
     }
 
     $setupExe = Get-Item -LiteralPath (Join-Path $work "$setupName.exe")
     Assert-NotexMachine ($setupExe.OpenRead())
-    if ($setupExe.VersionInfo.ProductName -cne 'notex' -or $setupExe.VersionInfo.ProductVersion -cne $version) {
+    if ($setupExe.VersionInfo.ProductName -cne 'NoteX' -or $setupExe.VersionInfo.ProductVersion -cne $version) {
         throw 'The setup executable has incorrect product metadata.'
     }
     $setupZip = Join-Path $work "$setupName.zip"
@@ -141,7 +141,7 @@ try {
     try {
         $files = [ordered]@{}
         $files[$archive.Name] = Join-Path $work 'portable.zip'
-        $files['install-notex.ps1'] = Join-Path $work 'install-notex.ps1'
+        $files['Install-NoteX.ps1'] = Join-Path $work 'Install-NoteX.ps1'
         $files['INSTALL.txt'] = Join-Path $PSScriptRoot 'INSTALL.txt'
         foreach ($name in $files.Keys) {
             $entry = $zip.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)

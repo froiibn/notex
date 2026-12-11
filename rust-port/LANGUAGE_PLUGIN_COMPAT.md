@@ -1,6 +1,6 @@
 # 8번 언어·플러그인 실사용 호환 검증
 
-2026-11-28, notex **0.1.12**, Windows x64 MSVC 정적 런타임.
+2026-11-28, NoteX **0.1.12**, Windows x64 MSVC 정적 런타임.
 이번 요청 범위의 구현과 로컬 검증을 완료했다. GNU 외부 렉서 DLL은 제외한다.
 실제 ARM64 실행과 전체 빌드 행렬 검증은 기존 9·10번 범위로 유지한다.
 
@@ -86,7 +86,7 @@ ComparePlugin은 이번 실제 DLL 검사 대상에 포함하지 않았다.
 NUL 포함 삽입·삭제 알림, 추가 알림 플래그, 콜백 중 호스트 조회와 포인터 내용의
 수명을 확인했다. `SCN_MODIFIED` 안의 재귀 편집은 원본 Scintilla와 같이 거부된다.
 8.4.6은 새 `NPPM_ADDSCNMODIFIEDFLAGS`가 없으므로 원본 비교에서는 동일한
-Scintilla 알림 마스크를 직접 설정했고, notex에서는 새 API 자체를 확인했다.
+Scintilla 알림 마스크를 직접 설정했고, NoteX에서는 새 API 자체를 확인했다.
 
 기존 원본 헤더 API 쿼리, 파일·저장·복제·닫기·정상 종료 알림 및 실제 MSVC
 `ILexer5` DLL 검사도 통과했다. 외부 DLL은 XML 설정 우선순위, 스타일·키워드·접기,
@@ -99,7 +99,7 @@ x64 MSVC 개발 환경과 정적 CRT 설정에서 실행한다.
 
 ```powershell
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin notex -- --test-threads=1
+cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -- --test-threads=1
 ```
 
 릴리스 빌드와 **230개 단위 검사 통과, 실패 0개, 기존 1개 무시**.
@@ -118,10 +118,10 @@ DefaultLexer·LexerBase·LexerModule·LexerSimple·LexAccessor·Accessor·PropSe
 WordList·StyleContext·CharacterSet·CharacterCategory·InList를 함께 컴파일한다.
 
 ```powershell
-python rust-port/tests/language_plugin_acceptance.py --root rust-port/target/verification/language-plugin-compat-x64 --reference-root rust-port/target/verification/document-file-session-x64 --notex rust-port/target/release/notex.exe --mode all
-python rust-port/tests/native_plugin_query_smoke.py rust-port/target/release/notex.exe rust-port/target/verification/language-plugin-compat-x64/Query.dll --workspace rust-port/target/verification/language-plugin-compat-x64
-python rust-port/tests/native_plugin_lifecycle_smoke.py rust-port/target/release/notex.exe rust-port/target/verification/language-plugin-compat-x64/Lifecycle.dll
-python rust-port/tests/native_external_lexer_smoke.py rust-port/target/release/notex.exe rust-port/target/verification/language-plugin-compat-x64/NativeExternal.dll
+python rust-port/tests/language_plugin_acceptance.py --root rust-port/target/verification/language-plugin-compat-x64 --reference-root rust-port/target/verification/document-file-session-x64 --notex rust-port/target/release/NoteX.exe --mode all
+python rust-port/tests/native_plugin_query_smoke.py rust-port/target/release/NoteX.exe rust-port/target/verification/language-plugin-compat-x64/Query.dll --workspace rust-port/target/verification/language-plugin-compat-x64
+python rust-port/tests/native_plugin_lifecycle_smoke.py rust-port/target/release/NoteX.exe rust-port/target/verification/language-plugin-compat-x64/Lifecycle.dll
+python rust-port/tests/native_external_lexer_smoke.py rust-port/target/release/NoteX.exe rust-port/target/verification/language-plugin-compat-x64/NativeExternal.dll
 ```
 
 개인 프로필·파일·DLL 사본만 사용한다. 시간 초과 시 해당 검사 프로세스만
@@ -130,7 +130,7 @@ python rust-port/tests/native_external_lexer_smoke.py rust-port/target/release/n
 
 ## 서명·설치 결과
 
-최종 제품은 `rust-port/target/release/notex.exe`다. Seizia Azure로 앱·설치 스크립트·
+최종 제품은 `rust-port/target/release/NoteX.exe`다. Seizia Azure로 앱·설치 스크립트·
 설치 EXE에 SHA-256 서명과 Microsoft 타임스탬프를 붙였고 검증을 통과했다.
 서명자는 `CN=Seizia, O=Seizia, L=Cheongju-si, S=North Chungcheong, C=KR`다.
 세부 결과와 해시는

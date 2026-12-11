@@ -1,6 +1,6 @@
 # 7번 잔여 호환 작업 완료
 
-2026-11-28, **notex 0.1.11 / Windows x64 MSVC 정적 런타임**.
+2026-11-28, **NoteX 0.1.11 / Windows x64 MSVC 정적 런타임**.
 구버전 이모지 세션 호환과 문서·파일 메뉴의 남은 조합 검증을 완료했다.
 **UNC 실검증은 사용자 지시로 보류**한다. 로컬 경로·속성·인코딩·저장 실패·기본
 세션 복구의 앞선 증거는 [0.1.10 기록](DOCUMENT_FILE_SESSION_COMPAT.md)에 유지한다.
@@ -16,14 +16,14 @@ XML 스칼라 참조를 사용한다. 이를 자동 추측하거나 기본 형�
 명시적인 선택을 추가했다. 구버전 옵션은 기본적으로 꺼져 있으며 그 저장에만 적용된다.
 선택하면 파일 확장자와 관계없이 XML을 기록하므로 `.xml` 이름을 권장한다.
 최신 원본이나 표준 XML 도구에서는 옵션을 끈 기본 형식을 사용한다.
-notex 자체는 두 형식을 모두 가져온다. 자동 복구 미러와 기존 플러그인 API의 기본
+NoteX 자체는 두 형식을 모두 가져온다. 자동 복구 미러와 기존 플러그인 API의 기본
 내보내기는 현재 형식을 유지한다.
 
 실제 설치 원본 **8.4.6.0**을 별도 검사 디렉터리에 복사하여 다음을 검증했다.
 
 - 한글·이모지·공백·`&`가 있는 경로의 깨끗한 문서와 수정 중 문서 모두 다시 열림.
 - 두 창의 정확한 내용, 공유 Scintilla 문서 포인터와 버퍼 ID, 북마크 복원.
-- 원본 디스크 파일의 바이트 보존과 notex의 두 형식 재가져오기.
+- 원본 디스크 파일의 바이트 보존과 NoteX의 두 형식 재가져오기.
 - 기본 형식은 현재 vendored 원본 파서의 실제 UTF-8 설정과 Win32 경로 변환 통과.
 - 단위 검사에서 원본 파일, 수정 내용·NUL·이모지, 복제 창, 잠긴 내보내기 대상 보존.
 
@@ -33,11 +33,11 @@ notex 자체는 두 형식을 모두 가져온다. 자동 복구 미러와 기�
 
 ## 재로딩 수정
 
-수정 중인 문서에서 **Reload from Disk**를 실행했을 때 notex는 저장 확인창을
+수정 중인 문서에서 **Reload from Disk**를 실행했을 때 NoteX는 저장 확인창을
 재사용하여 ‘예’가 현재 수정 내용을 디스크에 저장하고 있었다. 원본처럼 재로딩을
 확인하는 별도 Yes/No 창을 사용하도록 수정했다. ‘예’는 저장하지 않고 디스크에서
 다시 읽으며, ‘아니요’ 또는 취소는 수정 내용·Undo를 유지한다. 복구된 pending-save
-문서도 확인 대상에 포함한다. notex는 안전한 기본 선택으로 No를 사용한다.
+문서도 확인 대상에 포함한다. NoteX는 안전한 기본 선택으로 No를 사용한다.
 동일 문서를 양쪽 창에 둔 상태의 승인·거절·취소를 원본과 각각 비교했다.
 
 ## Windows x64 검증 결과
@@ -52,7 +52,7 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 검증한 1 GiB 초과 검사의 반복 제외다. 이번 변경으로 무시한 실패는 없다.
 기존 빌드 경고 43개는 10번 품질 검증에 유지한다.
 
-파일 메뉴의 **60개 조합**은 notex 57개와 원본 재로딩 대조 3개다. 추가 세션
+파일 메뉴의 **60개 조합**은 NoteX 57개와 원본 재로딩 대조 3개다. 추가 세션
 가져오기와 현재 원본 XML 파서 검사는 각 사례에 포함된 후속 검증이다.
 
 | 명령군 | 조합 수 | 확인 내용 |
@@ -65,7 +65,7 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 | 이름 변경 | 5 | 새 경로·대소문자 변경·취소·덮어쓰기 승인·거절, 수정 문서·복제 창·Undo 유지 |
 | 휴지통 | 2 | 취소·실제 이동, 해당 검사 파일만 휴지통에서 복원하여 저장 바이트 확인 |
 | 최근 파일 | 2 | 모두 열기·닫힌 탭 다시 열기·목록 비우기·없는 파일 처리·JSON 지속성 |
-| 재로딩 | 6 | notex와 원본 각각 승인·거절·취소, 디스크 바이트·공유 문서·Undo |
+| 재로딩 | 6 | NoteX와 원본 각각 승인·거절·취소, 디스크 바이트·공유 문서·Undo |
 | 인쇄 | 9 | 전체·페이지 범위·선택 영역의 출력·취소, 즉시 인쇄, 페이지 설정 승인·취소 |
 
 인쇄는 실제 **Microsoft Print to PDF** 드라이버로 출력했다. 기본 프린터가 이
@@ -106,7 +106,7 @@ MSVC x64로 `tests/file_menu_probe.cxx`를 기존 `tests/native_encoding_plugin.
 `DocumentProbe.dll`, 현재 파서 검사 EXE는 0.1.10 검사 루트를 재사용한다.
 
 ```powershell
-python rust-port/tests/file_menu_acceptance.py --root rust-port/target/verification/document-menu-session-x64 --reference-root rust-port/target/verification/document-file-session-x64 --notex rust-port/target/release/notex.exe
+python rust-port/tests/file_menu_acceptance.py --root rust-port/target/verification/document-menu-session-x64 --reference-root rust-port/target/verification/document-file-session-x64 --notex rust-port/target/release/NoteX.exe
 ```
 
 Windows 11에서는 `WAIT_SYSTEM_PRINT`가 표시되면 실제 시스템 인쇄창에서 승인·취소하고,

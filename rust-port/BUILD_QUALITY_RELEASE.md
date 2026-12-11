@@ -1,6 +1,6 @@
 # 10번 빌드·품질·릴리스 검증
 
-검증 기간: 2026-11-28~29, notex **0.1.14**. **10번의 로컬 Windows x64 범위를
+검증 기간: 2026-11-28~29, NoteX **0.1.14**. **10번의 로컬 Windows x64 범위를
 완료했다.** 최종 실행파일·서명 설치파일과 설치 수명 검증을 확정했다.
 근거는 `target/verification/build-quality-release-x64/acceptance.json`에 있다.
 
@@ -88,7 +88,7 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 
 위 명령은 x64 MSVC 개발 환경에서 실행한다. GNU 검사는 GNU 툴체인과 명시적
 `--target x86_64-pc-windows-gnu`를 사용해 별도 표준 target 하위 경로에 둔다.
-최종 제품과 로컬 패키징은 항상 `rust-port/target/release/notex.exe`를 사용한다.
+최종 제품과 로컬 패키징은 항상 `rust-port/target/release/NoteX.exe`를 사용한다.
 
 ## CI·ARM64·실환경의 구분
 
@@ -114,7 +114,7 @@ GNU 외부 렉서는 범위 제외이며 x86 빌드·패키징·검증은 하지
 - [서명·파일별 해시](target/dist/azure/notex-release-87cd1daf1c804e74aaf739cbb1c1a2f4/RELEASE.json), [SHA-256 목록](target/dist/azure/notex-release-87cd1daf1c804e74aaf739cbb1c1a2f4/SHA256SUMS.txt)
 - [전체 최종 검사 결과](target/verification/build-quality-release-x64/acceptance.json)
 
-정규 제품은 `rust-port/target/release/notex.exe`이며 테스트 기능 없는 지정 명령으로
+정규 제품은 `rust-port/target/release/NoteX.exe`이며 테스트 기능 없는 지정 명령으로
 빌드했다. 실행 파일·설치 스크립트·설치 EXE의 Authenticode 상태가 모두 `Valid`다.
 서명자는 모두 `CN=Seizia, O=Seizia, L=Cheongju-si, S=North Chungcheong, C=KR`이고,
 Microsoft 타임스탬프가 붙어 있다. 앱과 설치 EXE를 x64 `signtool verify /pa /v`로
@@ -122,7 +122,7 @@ Microsoft 타임스탬프가 붙어 있다. 앱과 설치 EXE를 x64 `signtool v
 
 | 파일 | SHA-256 |
 | --- | --- |
-| notex.exe | `598946506B0CF0E5234B7A278C44F00ADA03E67DFA7DB32457CD9EE2576B7E12` |
+| NoteX.exe | `598946506B0CF0E5234B7A278C44F00ADA03E67DFA7DB32457CD9EE2576B7E12` |
 | notex-0.1.14-windows-x64-setup.exe | `55D38E3CDD1D7E3104A5F2028DF23B44CE82A385FFD49ED77ADBCF15C11F308C` |
 
 검증 결과:
@@ -137,7 +137,7 @@ Microsoft 타임스탬프가 붙어 있다. 앱과 설치 EXE를 x64 `signtool v
 - 변조·허용되지 않은 서명자·타임스탬프 누락 거부, 업데이트 신뢰 유지·버전 재사용
   거부·실패 시 쓰기 전 차단, 서명된 설치 EXE의 `--silent --help` 통과.
 
-기존 사용자 notex 설치가 있어 설치 수명 검사는 개인 격리 폴더·전용 volatile HKCU
+기존 사용자 NoteX 설치가 있어 설치 수명 검사는 개인 격리 폴더·전용 volatile HKCU
 키와 바로가기를 사용했다. 설치 ZIP을 처리하는 실제 서명 설치 함수로 검증했고,
 설치 EXE 자체는 비변경 진입점·서명·봉투/페이로드 무결성을 검증했다. 전역 등록을
 대체하는 `native_setup_smoke.ps1` 실행과 기존 사용자 설치 교체는 하지 않았다.

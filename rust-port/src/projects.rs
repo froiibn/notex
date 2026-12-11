@@ -641,7 +641,7 @@ impl PanelState {
             crate::confirmation::message_box(
                 GetParent(window),
                 w!("Save changes to this project workspace?"),
-                w!("notex"),
+                w!("NoteX"),
                 MB_YESNOCANCEL | MB_ICONQUESTION,
             )
         };
@@ -668,7 +668,7 @@ impl PanelState {
                         crate::confirmation::message_box(
                             owner,
                             w!("The workspace file changed on disk. Overwrite it?"),
-                            w!("notex"),
+                            w!("NoteX"),
                             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
                         )
                     } != IDYES

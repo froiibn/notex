@@ -450,7 +450,7 @@ def main():
     args = parser.parse_args()
     if os.name != 'nt' or ct.sizeof(ct.c_void_p) != 8:
         parser.error('Use Windows x64 Python')
-    canonical = Path(__file__).resolve().parents[1] / 'target/release/notex.exe'
+    canonical = Path(__file__).resolve().parents[1] / 'target/release/NoteX.exe'
     if args.notex.resolve() != canonical:
         parser.error('Use the canonical local release executable')
     if args.rounds < 1:

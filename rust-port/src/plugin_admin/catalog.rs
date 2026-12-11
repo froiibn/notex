@@ -488,7 +488,7 @@ unsafe extern "system" fn dialog_proc(
         RESTART if view.worker.is_none() && view.can_restart() => {
             if confirm(
                 window,
-                "Restart notex now to apply the pending plugin changes?",
+                "Restart NoteX now to apply the pending plugin changes?",
             ) {
                 unsafe { EndDialog(window, IDRETRY as isize) };
             }

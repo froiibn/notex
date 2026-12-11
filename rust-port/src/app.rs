@@ -3251,7 +3251,7 @@ impl App {
                 (OPEN_WORKSPACE_POWERSHELL, w!("Open PowerShell Here")),
             ],
             ContextTarget::File => &[
-                (OPEN_FILE, w!("Open in notex")),
+                (OPEN_FILE, w!("Open in NoteX")),
                 (OPEN_DEFAULT_APPLICATION, w!("Open in Default Application")),
                 (COPY_PATH, w!("Copy Full Path")),
                 (COPY_NAME, w!("Copy File Name")),
@@ -5837,7 +5837,7 @@ impl App {
             })
             .collect();
         if let Err(error) = self.external_changes.request(targets) {
-            eprintln!("notex: could not check file status: {error}");
+            eprintln!("NoteX: could not check file status: {error}");
         }
     }
 
@@ -6874,7 +6874,7 @@ impl App {
         }
         if locale.is_some_and(|locale| locale.id != self.ui_locale.id) {
             unsafe { crate::confirmation::message_box(self.window,
-                w!("Restart notex to apply the menu language."), APP_NAME_W,
+                w!("Restart NoteX to apply the menu language."), APP_NAME_W,
                 MB_OK | MB_ICONINFORMATION); }
         }
         if open_styles
@@ -10989,7 +10989,7 @@ impl App {
             unsafe {
                 crate::confirmation::message_box(
                     self.window,
-                    w!("Restart notex to apply the menu language."),
+                    w!("Restart NoteX to apply the menu language."),
                     APP_NAME_W,
                     MB_OK | MB_ICONINFORMATION,
                 )
@@ -11568,7 +11568,7 @@ pub fn run() -> io::Result<()> {
             startup.language.as_deref(),
             startup.user_language.as_deref(),
         ) {
-            eprintln!("notex: could not export Function List: {error}");
+            eprintln!("NoteX: could not export Function List: {error}");
             std::process::exit(1);
         }
         return Ok(());
@@ -14544,7 +14544,7 @@ fn install_help_menu(menu: HMENU, locale: &Locale) -> io::Result<()> {
     for (command, fallback) in [
         (app_info::ARGUMENTS, "Command Line Arguments…"),
         (app_info::DEBUG, "Debug Info…"),
-        (app_info::ABOUT, "About notex"),
+        (app_info::ABOUT, "About NoteX"),
     ] {
         let label = wide(locale.command_label(command).unwrap_or(fallback));
         help.append(MF_STRING, command.into(), label.as_ptr())?;

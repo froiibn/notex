@@ -28,7 +28,7 @@ const MB_ICONINFORMATION: u32 = 0x0040;
 const MB_YESNO: u32 = 0x0004;
 const MB_DEFBUTTON2: u32 = 0x0100;
 const IDYES: i32 = 6;
-const USAGE: &str = "notex setup\n\nDouble-click to install or update for this user.\n\nOptions\n  --install-dir <path>\n  --silent\n  --uninstall\n  --help";
+const USAGE: &str = "NoteX setup\n\nDouble-click to install or update for all users of this PC.\nAdministrator approval is required.\n\nOptions\n  --install-dir <path>\n  --silent\n  --uninstall\n  --help";
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -229,7 +229,7 @@ fn system_directory() -> io::Result<PathBuf> {
 
 fn invoke_installer(options: &Options) -> io::Result<Output> {
     let mut stage = Stage::create()?;
-    let script = stage.write("install-notex.ps1", resource(INSTALL_SCRIPT)?)?;
+    let script = stage.write("Install-NoteX.ps1", resource(INSTALL_SCRIPT)?)?;
     let system = system_directory()?;
     let mut child = Command::new(system.join("WindowsPowerShell/v1.0/powershell.exe"));
     child
@@ -269,7 +269,7 @@ fn message(text: &str, style: u32) -> i32 {
         MessageBoxW(
             null_mut(),
             wide(text).as_ptr(),
-            wide("notex setup").as_ptr(),
+            wide("NoteX setup").as_ptr(),
             style,
         )
     }
@@ -305,20 +305,24 @@ fn run(options: &Options) -> io::Result<()> {
     #[cfg(notex_signed_release)]
     signature::verify_current_executable()?;
     if !options.silent {
+        // Matches the installer script's default. A 32-bit host reports the
+        // x86 folder in ProgramFiles.
         let destination = options.install_dir.clone().or_else(|| {
-            std::env::var_os("LOCALAPPDATA").map(|root| Path::new(&root).join("Programs/notex"))
+            std::env::var_os("ProgramW6432")
+                .or_else(|| std::env::var_os("ProgramFiles"))
+                .map(|root| Path::new(&root).join("NoteX"))
         });
         let action = if options.uninstall {
-            "Remove notex"
+            "Remove NoteX"
         } else {
-            "Install or update notex"
+            "Install or update NoteX"
         };
         let destination = destination.as_deref().map_or_else(
-            || String::from("your default per-user folder"),
+            || String::from("the default program folder"),
             |path| path.display().to_string(),
         );
         if message(
-            &format!("{action} for this user?\n\n{destination}"),
+            &format!("{action} for all users of this PC?\n\n{destination}"),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         ) != IDYES
         {
@@ -336,7 +340,7 @@ fn run(options: &Options) -> io::Result<()> {
         };
         let details: String = details.chars().take(6000).collect();
         return Err(io::Error::other(format!(
-            "notex setup failed ({}).\n\n{details}",
+            "NoteX setup failed ({}).\n\n{details}",
             output.status
         )));
     }

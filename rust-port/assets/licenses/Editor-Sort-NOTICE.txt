@@ -1,5 +1,5 @@
-notex editor selection sort compatibility adaptation
-Modified and translated to Rust for notex on 2026-11-24.
+NoteX editor selection sort compatibility adaptation
+Modified and translated to Rust for NoteX on 2026-11-24.
 
 Affected project source:
   rust-port/src/scintilla_editor_sort.rs

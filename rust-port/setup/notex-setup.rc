@@ -3,7 +3,7 @@
 1 24 "notex-setup.manifest"
 101 ICON "notex.ico"
 1000 RCDATA "portable.zip"
-1001 RCDATA "install-notex.ps1"
+1001 RCDATA "Install-NoteX.ps1"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION NOTEX_VERSION_NUM
@@ -18,11 +18,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "notex setup"
+            VALUE "FileDescription", "NoteX setup"
             VALUE "FileVersion", NOTEX_VERSION_TEXT
-            VALUE "InternalName", "notex-setup"
-            VALUE "OriginalFilename", "notex-setup.exe"
-            VALUE "ProductName", "notex"
+            VALUE "InternalName", "NoteX-setup"
+            VALUE "OriginalFilename", "NoteX-setup.exe"
+            VALUE "ProductName", "NoteX"
             VALUE "ProductVersion", NOTEX_VERSION_TEXT
         END
     END

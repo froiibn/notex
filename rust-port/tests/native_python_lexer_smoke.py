@@ -62,13 +62,15 @@ def snapshot(editor, content):
 
 def capture(executable, root):
     root.mkdir()
-    binary = root / "notex.exe"
+    binary = root / "NoteX.exe"
     path = root / "test-python.py"
     original = SOURCE.encode("utf-8")
     path.write_bytes(original)
     if executable.suffix.lower() == ".zip":
         with ZipFile(executable) as archive:
-            binary.write_bytes(archive.read("notex.exe"))
+            # Archives from before the NoteX spelling name the member notex.exe.
+            member = next(name for name in archive.namelist() if name.lower() == "notex.exe")
+            binary.write_bytes(archive.read(member))
     else:
         shutil.copy2(executable, binary)
     process = subprocess.Popen(

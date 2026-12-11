@@ -45,7 +45,7 @@ def build(repository,folder,compiler):
 
 
 def smoke(executable,dll,folder,selected,timeout):
-    folder.mkdir();binary=folder/"notex.exe";shutil.copy2(executable,binary);document=folder/"fixture.txt";document.write_bytes(b"");request=folder/"request.tsv";result=folder/"result.tsv"
+    folder.mkdir();binary=folder/"NoteX.exe";shutil.copy2(executable,binary);document=folder/"fixture.txt";document.write_bytes(b"");request=folder/"request.tsv";result=folder/"result.tsv"
     with request.open("w",encoding="ascii",newline="\n")as out:
         for index,case in enumerate(selected):
             fields=[index,*[case[key]for key in("cp","technology","options","order","ignore","behaviour","auto_hide","width","height","separator","typesep","entered")],case["list"].hex(),case["prefix"].hex(),case["document"].hex()]

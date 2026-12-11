@@ -23,7 +23,7 @@ ARM64 구성은 유지하지만 이 로컬 명령은 x64만 빌드·배포한다
   외부 config include는 거부한다. 호출 셸의 환경 변수는 실행 후 복원한다.
 - 같은 `notex-v<버전>` 태그나 초안·공개 릴리스가 이미 있으면 시작 단계에서 거부한다.
   **기존 0.1.14를 덮어쓰지 않는다.** 자동 버전 변경·커밋·소스 푸시는 하지 않는다.
-  기존 notex 릴리스보다 낮거나 같은 버전의 게시도 거부한다.
+  기존 NoteX 릴리스보다 낮거나 같은 버전의 게시도 거부한다.
 
 ```powershell
 # x64 Developer PowerShell에서 실행. 노트 파일은 실제 작성한 파일을 지정한다.
@@ -93,7 +93,7 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 사용하며, 실제 설치된 `Azure.CodeSigning.Dlib.dll`을 검색하고 x64인지 검사한다.
 필요하면 검색으로 확인한 경로를 `-DlibPath '<실제 DLL 경로>'`로 지정할 수 있다.
 
-`scripts/sign.ps1`의 서명 대상은 이 프로젝트의 `rust-port/target/release/notex.exe` 하나로 제한한다.
+`scripts/sign.ps1`의 서명 대상은 이 프로젝트의 `rust-port/target/release/NoteX.exe` 하나로 제한한다.
 다른 파일 경로를 받지 않으며, 연결 경로와 다른 제품의 실행 파일은 거부한다.
 끝점 `https://krc.codesigning.azure.net/`, 계정 `seizia-signing`, 프로필
 `seizia-public`을 사용한다. `/fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256`
@@ -125,7 +125,7 @@ CN=Seizia, O=Seizia, L=Cheongju-si, S=North Chungcheong, C=KR
 
 인증서 파일이나 저장소 개인 키 없이 같은 Azure CLI 인증으로 앱, 새로 생성한 설치
 스크립트, 새로 빌드한 설치 EXE를 서명한다. 입력 실행 파일과 출력 경로를 임의로
-지정하는 인자는 없으며 정규 `target/release/notex.exe`와 프로젝트 내부
+지정하는 인자는 없으며 정규 `target/release/NoteX.exe`와 프로젝트 내부
 `target/dist/azure/notex-release-*`만 사용한다. 업로드·메일·공개 릴리스를 실행하지 않는다.
 포터블 ZIP·설치 ZIP, 체크섬, 서명 기록을 포함한 `RELEASE.json`을 함께 만든다.
 실패 시 완성본 디렉터리를 생성하지 않고 제한된 임시 스테이지만 정리한다.
@@ -140,7 +140,7 @@ Microsoft Identity Verification Root Certificate Authority 2020의 SHA-256이다
 루트 SHA-256: 5367F20C7ADE0E2BCA790915056D086B720C33C1FA2A2661ACF787E3292E1270
 ```
 
-위 값은 승인된 로컬 Azure 요청으로 서명하고 검증한 기존 notex 실행 파일에서 확인한
+위 값은 승인된 로컬 Azure 요청으로 서명하고 검증한 기존 NoteX 실행 파일에서 확인한
 공개 식별값이다. 수신 패키지에서 발급자 신뢰를 자동 등록하지 않는다. 이 정책은 설치
 기록에 보존되며 호출자의 다른 지문으로 덮어쓸 수 없다. 프로필을 삭제·재생성하거나
 Microsoft 루트가 교체될 때는 기존 신뢰로 인증한 정책 교체가 필요하다. Azure 설정을
@@ -168,7 +168,7 @@ Microsoft 루트가 교체될 때는 기존 신뢰로 인증한 정책 교체가
 ## 빌드와 패키징 순서
 
 1. `cargo build --locked --release --manifest-path rust-port/Cargo.toml`로 로컬 x64 실행 파일을 빌드하고 기능 검증을 마친다.
-2. 검증된 `target/release/notex.exe`를 임시 릴리스 디렉터리로 복사한다. 원본 실행 파일은 변경하지 않는다.
+2. 검증된 `target/release/NoteX.exe`를 임시 릴리스 디렉터리로 복사한다. 원본 실행 파일은 변경하지 않는다.
 3. 복사한 앱을 Authenticode SHA-256으로 서명하고 RFC 3161 SHA-256 타임스탬프를 붙인다.
 4. 설치 스크립트 복사본에 서명 필수 정책과 승인된 인증서 SHA-256 목록을 넣고 서명한다.
 5. 서명된 앱으로 포터블 ZIP을 만들고, 서명된 스크립트와 ZIP을 설치 EXE에 포함한다.

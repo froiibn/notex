@@ -79,8 +79,8 @@ const VARIABLES: &[(&str, &str)] = &[
     ("NAME_PART", "File name without extension"),
     ("EXT_PART", "File extension with the dot"),
     ("CURRENT_WORD", "Selection or word under the caret"),
-    ("NOTEX_DIRECTORY", "notex executable directory"),
-    ("NOTEX_FULL_FILE_PATH", "Full path to notex"),
+    ("NOTEX_DIRECTORY", "NoteX executable directory"),
+    ("NOTEX_FULL_FILE_PATH", "Full path to NoteX"),
     ("CURRENT_LINE", "Zero-based caret line"),
     ("CURRENT_COLUMN", "Zero-based caret column"),
     ("CURRENT_LINESTR", "Current line text"),
@@ -608,7 +608,7 @@ fn review_legacy_shortcuts(owner: HWND) -> io::Result<()> {
             .map(|entry| format!("Run: {} = {}", entry.name, entry.command)),
     );
     let mut review = format!(
-        "{}\n\nReview the source file and the supported entries below. Approve these exact bytes? Restart notex if the source changed.\n",
+        "{}\n\nReview the source file and the supported entries below. Approve these exact bytes? Restart NoteX if the source changed.\n",
         snapshot.description()
     );
     'entries: for entry in entries {

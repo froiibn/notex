@@ -10,13 +10,20 @@ param(
     [string] $SetupExecutable,
     [string] $SetupArchive,
     [string] $Checksums,
-    [string] $InstallerScript = (Join-Path $PSScriptRoot 'install-notex.ps1'),
+    [string] $InstallerScript = (Join-Path $PSScriptRoot 'Install-NoteX.ps1'),
     [switch] $RequireSignature,
     [string[]] $TrustedPublisherSha256 = @()
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+# License texts of the original components come from the pinned external build
+# inputs, which stay outside the checkout (UPSTREAM.md).
+. (Join-Path $repo 'scripts/upstream-path.ps1')
+$upstream = Get-NotexUpstreamRoot -ProjectRoot $repo
+if (!(Test-Path -LiteralPath (Join-Path $upstream 'scintilla/License.txt') -PathType Leaf)) {
+    throw "The original build inputs are missing at $upstream. Run scripts/prepare-source.ps1 first."
+}
 
 function Get-ReleasePeArchitecture([IO.FileInfo] $File) {
     $reader = [IO.BinaryReader]::new($File.OpenRead())
@@ -109,7 +116,7 @@ function Get-ReleaseReference([string] $Path) {
 
 function Get-PackagedReadmeReference {
     $readme = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'README.md'))
-    $noticeSource = Join-Path $repo 'PowerEditor/src/uchardet/uchardet.cpp'
+    $noticeSource = Join-Path $upstream 'PowerEditor/src/uchardet/uchardet.cpp'
     $encoding = [Text.Encoding]::UTF8
     $source = [IO.File]::ReadAllText($noticeSource, $encoding)
     $notice = [regex]::Match($source, '(?s)/\* \*{5} BEGIN LICENSE BLOCK \*{5}.*?\*{5} END LICENSE BLOCK \*{5} \*/')
@@ -217,10 +224,10 @@ if ($RequireSignature) {
     $null = Assert-NotexAuthenticode $InstallerScript $TrustedPublisherSha256
     if (!$SetupExecutable) { throw 'Production release verification requires the signed setup executable.' }
 }
-if ($app.Name -cne 'notex.exe' -or $app.VersionInfo.ProductName -cne 'notex' -or
-    $app.VersionInfo.OriginalFilename -cne 'notex.exe' -or
+if ($app.Name -cne 'NoteX.exe' -or $app.VersionInfo.ProductName -cne 'NoteX' -or
+    $app.VersionInfo.OriginalFilename -cne 'NoteX.exe' -or
     (Get-ReleasePeArchitecture $app) -cne $Architecture) {
-    throw "The release executable product or architecture does not match notex Windows $Architecture."
+    throw "The release executable product or architecture does not match NoteX Windows $Architecture."
 }
 $productVersion = $app.VersionInfo
 $version = '{0}.{1}.{2}' -f $productVersion.ProductMajorPart, $productVersion.ProductMinorPart,
@@ -233,20 +240,20 @@ if ($cargoVersion -cne $version -or $productVersion.ProductPrivatePart -ne 0 -or
     throw 'The Cargo version and executable version resource differ.'
 }
 
-$prefix = "notex-$version-windows-$Architecture"
+$prefix = "NoteX-$version-windows-$Architecture"
 $portable = Get-Item -LiteralPath $PortableArchive
 if ($portable.Name -cne "$prefix-portable.zip") {
     throw "The portable filename does not match $prefix."
 }
 $releaseFiles = @($portable)
 Test-ReleaseZip $portable @{
-    'notex.exe' = Get-ReleaseReference $app.FullName
+    'NoteX.exe' = Get-ReleaseReference $app.FullName
     'notex.portable' = $null
     'README.md' = Get-PackagedReadmeReference
     'LICENSE' = Get-ReleaseReference (Join-Path $repo 'LICENSE')
-    'licenses/Scintilla.txt' = Get-ReleaseReference (Join-Path $repo 'scintilla/License.txt')
-    'licenses/Lexilla.txt' = Get-ReleaseReference (Join-Path $repo 'lexilla/License.txt')
-    'licenses/Boost.txt' = Get-ReleaseReference (Join-Path $repo 'scintilla/test/unit/LICENSE_1_0.txt')
+    'licenses/Scintilla.txt' = Get-ReleaseReference (Join-Path $upstream 'scintilla/License.txt')
+    'licenses/Lexilla.txt' = Get-ReleaseReference (Join-Path $upstream 'lexilla/License.txt')
+    'licenses/Boost.txt' = Get-ReleaseReference (Join-Path $upstream 'scintilla/test/unit/LICENSE_1_0.txt')
     'licenses/Editor-Sort-NOTICE.txt' = Get-ReleaseReference (Join-Path $PSScriptRoot 'assets/licenses/Editor-Sort-NOTICE.txt')
     'licenses/GCC-GPL-3.0.txt' = Get-ReleaseReference (Join-Path $PSScriptRoot 'assets/licenses/GCC-GPL-3.0.txt')
     'licenses/GCC-Runtime-Exception-3.1.txt' = Get-ReleaseReference (Join-Path $PSScriptRoot 'assets/licenses/GCC-Runtime-Exception-3.1.txt')
@@ -257,7 +264,7 @@ if ($SetupExecutable) {
     $setup = Get-Item -LiteralPath $SetupExecutable
     if ($RequireSignature) { $null = Assert-NotexAuthenticode $setup.FullName $TrustedPublisherSha256 }
     if ($setup.Name -cne "$prefix-setup.exe" -or (Get-ReleasePeArchitecture $setup) -cne $Architecture -or
-        $setup.VersionInfo.ProductName -cne 'notex' -or $setup.VersionInfo.OriginalFilename -cne 'notex-setup.exe' -or
+        $setup.VersionInfo.ProductName -cne 'NoteX' -or $setup.VersionInfo.OriginalFilename -cne 'NoteX-setup.exe' -or
         $setup.VersionInfo.ProductVersion -cne $cargoVersion -or $setup.VersionInfo.FileVersion -cne $cargoVersion) {
         throw "The setup executable does not match $prefix."
     }
@@ -274,7 +281,7 @@ if ($SetupArchive) {
     }
     Test-ReleaseZip $setupZip @{
         $portable.Name = Get-ReleaseReference $portable.FullName
-        'install-notex.ps1' = Get-ReleaseReference $InstallerScript
+        'Install-NoteX.ps1' = Get-ReleaseReference $InstallerScript
         'INSTALL.txt' = Get-ReleaseReference (Join-Path $PSScriptRoot 'INSTALL.txt')
     }
     $releaseFiles += $setupZip
@@ -286,4 +293,4 @@ if ($Checksums) {
     }
     [IO.File]::WriteAllText([IO.Path]::GetFullPath($Checksums), (($lines -join "`n") + "`n"), [Text.Encoding]::ASCII)
 }
-Write-Host "PASS Windows $Architecture notex $version release package integrity"
+Write-Host "PASS Windows $Architecture NoteX $version release package integrity"

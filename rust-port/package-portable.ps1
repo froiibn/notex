@@ -13,8 +13,8 @@ if ($RequireSignature) {
     . (Join-Path $PSScriptRoot 'release-signing.ps1')
     $null = Assert-NotexAuthenticode $app.FullName $TrustedPublisherSha256
 }
-if ($app.Name -cne 'notex.exe' -or $app.VersionInfo.ProductName -cne 'notex') {
-    throw 'Expected a compiled notex.exe with notex product metadata.'
+if ($app.Name -cne 'NoteX.exe' -or $app.VersionInfo.ProductName -cne 'NoteX') {
+    throw 'Expected a compiled NoteX.exe with NoteX product metadata.'
 }
 
 $pe = [IO.BinaryReader]::new($app.OpenRead())
@@ -26,7 +26,7 @@ try {
     $architecture = switch ($pe.ReadUInt16()) {
         0x8664 { 'x64' }
         0xaa64 { 'arm64' }
-        default { throw 'notex portable packages require a Windows x64 or ARM64 executable.' }
+        default { throw 'NoteX portable packages require a Windows x64 or ARM64 executable.' }
     }
 } finally {
     $pe.Dispose()
@@ -35,17 +35,24 @@ try {
 $null = New-Item -ItemType Directory -Force -Path $OutputDirectory
 $destination = (Get-Item -LiteralPath $OutputDirectory).FullName
 $version = $app.VersionInfo
-$name = "notex-$($version.ProductMajorPart).$($version.ProductMinorPart).$($version.ProductBuildPart)-windows-$architecture-portable.zip"
+$name = "NoteX-$($version.ProductMajorPart).$($version.ProductMinorPart).$($version.ProductBuildPart)-windows-$architecture-portable.zip"
 $output = Join-Path $destination $name
 $staging = Join-Path $destination ("." + $name + "." + [Guid]::NewGuid().ToString("N"))
 $repo = Split-Path -Parent $PSScriptRoot
+# License texts of the original components come from the pinned external build
+# inputs, which stay outside the checkout (UPSTREAM.md).
+. (Join-Path $repo 'scripts/upstream-path.ps1')
+$upstream = Get-NotexUpstreamRoot -ProjectRoot $repo
+if (!(Test-Path -LiteralPath (Join-Path $upstream 'scintilla/License.txt') -PathType Leaf)) {
+    throw "The original build inputs are missing at $upstream. Run scripts/prepare-source.ps1 first."
+}
 $files = [ordered]@{
-    'notex.exe' = $app.FullName
+    'NoteX.exe' = $app.FullName
     'README.md' = Join-Path $PSScriptRoot 'README.md'
     'LICENSE' = Join-Path $repo 'LICENSE'
-    'licenses/Scintilla.txt' = Join-Path $repo 'scintilla/License.txt'
-    'licenses/Lexilla.txt' = Join-Path $repo 'lexilla/License.txt'
-    'licenses/Boost.txt' = Join-Path $repo 'scintilla/test/unit/LICENSE_1_0.txt'
+    'licenses/Scintilla.txt' = Join-Path $upstream 'scintilla/License.txt'
+    'licenses/Lexilla.txt' = Join-Path $upstream 'lexilla/License.txt'
+    'licenses/Boost.txt' = Join-Path $upstream 'scintilla/test/unit/LICENSE_1_0.txt'
     'licenses/Editor-Sort-NOTICE.txt' = Join-Path $PSScriptRoot 'assets/licenses/Editor-Sort-NOTICE.txt'
     'licenses/GCC-GPL-3.0.txt' = Join-Path $PSScriptRoot 'assets/licenses/GCC-GPL-3.0.txt'
     'licenses/GCC-Runtime-Exception-3.1.txt' = Join-Path $PSScriptRoot 'assets/licenses/GCC-Runtime-Exception-3.1.txt'
@@ -67,7 +74,7 @@ try {
                 try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
             } finally { $inputStream.Dispose() }
         }
-        $source = [IO.File]::ReadAllText((Join-Path $repo 'PowerEditor/src/uchardet/uchardet.cpp'))
+        $source = [IO.File]::ReadAllText((Join-Path $upstream 'PowerEditor/src/uchardet/uchardet.cpp'))
         $notice = [regex]::Match($source, '(?s)/\* \*{5} BEGIN LICENSE BLOCK \*{5}.*?\*{5} END LICENSE BLOCK \*{5} \*/')
         if (!$notice.Success) { throw 'The uchardet license notice could not be located.' }
         $readme = $archive.CreateEntry('README.md', [IO.Compression.CompressionLevel]::Optimal)

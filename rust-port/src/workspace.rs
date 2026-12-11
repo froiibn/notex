@@ -317,7 +317,7 @@ impl Workspace {
     }
 
     pub fn pick_folder(owner: HWND) -> io::Result<Option<PathBuf>> {
-        Self::pick_folder_with_title(owner, "Select a folder to add to the notex workspace")
+        Self::pick_folder_with_title(owner, "Select a folder to add to the NoteX workspace")
     }
 
     pub fn pick_folder_with_title(owner: HWND, title: &str) -> io::Result<Option<PathBuf>> {

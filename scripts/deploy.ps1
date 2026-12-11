@@ -109,15 +109,15 @@ function Assert-NotexDeployDestination([string] $Repository, [string] $Tag, [str
 function New-NotexDeployAssets {
     param([string] $ReleaseDirectory, [string] $Destination, [string] $Version,
           [string] $Root, [string] $Repository, [string] $Commit)
-    $prefix = "notex-$Version-windows-x64"
-    $names = @('install-notex.ps1', "$prefix-portable.zip", "$prefix-setup.exe", "$prefix-setup.zip", 'RELEASE.json', 'SHA256SUMS.txt')
+    $prefix = "NoteX-$Version-windows-x64"
+    $names = @('Install-NoteX.ps1', "$prefix-portable.zip", "$prefix-setup.exe", "$prefix-setup.zip", 'RELEASE.json', 'SHA256SUMS.txt')
     $files = @(Get-ChildItem -LiteralPath $ReleaseDirectory -File)
     if (@(Compare-Object ($names | Sort-Object) ($files.Name | Sort-Object) -CaseSensitive).Count) { throw 'Unexpected signed release file set.' }
     $report = Get-Content -LiteralPath (Join-Path $ReleaseDirectory 'RELEASE.json') -Raw | ConvertFrom-Json
-    if ($report.Product -cne 'notex' -or $report.Mode -cne 'Azure' -or $report.Architecture -cne 'x64' -or $report.SignatureRequired -ne $true) {
+    if ($report.Product -cne 'NoteX' -or $report.Mode -cne 'Azure' -or $report.Architecture -cne 'x64' -or $report.SignatureRequired -ne $true) {
         throw 'Expected a verified Azure-signed x64 package manifest.'
     }
-    $canonical = (Get-FileHash -LiteralPath (Join-Path $Root 'rust-port/target/release/notex.exe') -Algorithm SHA256).Hash
+    $canonical = (Get-FileHash -LiteralPath (Join-Path $Root 'rust-port/target/release/NoteX.exe') -Algorithm SHA256).Hash
     if ($canonical -cne $report.SourceSha256) { throw 'Canonical executable changed after signing.' }
     if (@($report.Files).Count -ne 5 -or @($report.Files.Name | Select-Object -Unique).Count -ne 5) { throw 'Incomplete signed file inventory.' }
     foreach ($entry in $report.Files) {
@@ -149,7 +149,7 @@ function Publish-NotexDeployAssets {
     param([string] $Repository, [string] $Tag, [string] $Commit,
           [string] $Assets, [string] $NotesFile, [switch] $Prerelease)
     $arguments = @('release', 'create', $Tag, '--repo', $Repository, '--target', $Commit,
-        '--title', "notex $($Tag.Substring(7)) - Windows x64", '--notes-file', $NotesFile, '--draft')
+        '--title', "NoteX $($Tag.Substring(7)) - Windows x64", '--notes-file', $NotesFile, '--draft')
     if ($Prerelease) { $arguments += '--prerelease' }
     Invoke-NotexDeployCommand gh $arguments
     try {
@@ -235,7 +235,7 @@ function Invoke-NotexLocalDeploy {
             Invoke-NotexDeployCommand cargo @('build', '--locked', '--release', '--manifest-path', 'rust-port/Cargo.toml')
             Assert-NotexPeMachine $notexExecutable @(0x8664)
             $packageOutput = @(& (Join-Path $root 'rust-port/package-azure.ps1') -DlibPath $dlib)
-            $setup = @($packageOutput | Where-Object { $_ -is [IO.FileInfo] -and $_.Name -ceq "notex-$version-windows-x64-setup.exe" })
+            $setup = @($packageOutput | Where-Object { $_ -is [IO.FileInfo] -and $_.Name -ceq "NoteX-$version-windows-x64-setup.exe" })
             if ($setup.Count -ne 1) { throw 'Azure packaging did not return exactly one version-matched setup.' }
             $releaseDirectory = $setup[0].DirectoryName
             & (Join-Path $root 'rust-port/tests/azure_install_lifecycle.ps1') -ReleaseDirectory $releaseDirectory -PreviousReleaseDirectory $PreviousReleaseDirectory

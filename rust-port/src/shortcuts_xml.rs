@@ -46,7 +46,7 @@ impl LegacyOrigin {
         let denied = || {
             io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "Legacy shortcuts.xml is unapproved or has changed. Use Run > Validate shortcuts.xml, then restart notex if the file changed.",
+                "Legacy shortcuts.xml is unapproved or has changed. Use Run > Validate shortcuts.xml, then restart NoteX if the file changed.",
             )
         };
         let approval = File::open(profile.join(APPROVAL_FILE)).map_err(|_| denied())?;

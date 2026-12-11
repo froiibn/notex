@@ -1,4 +1,4 @@
-name: notex Windows
+name: NoteX Windows
 
 on:
   push:
@@ -104,7 +104,7 @@ jobs:
         id: release
         run: |
           $directory = "rust-port/target/dist/$env:NOTEX_TARGET"
-          $executable = "rust-port/target/$env:NOTEX_TARGET/release/notex.exe"
+          $executable = "rust-port/target/$env:NOTEX_TARGET/release/NoteX.exe"
           $portable = & rust-port/package-portable.ps1 -Executable $executable -OutputDirectory $directory
           $setup = & rust-port/package-setup.ps1 -PortableArchive $portable.FullName -Toolchain $env:NOTEX_TOOLCHAIN -Target $env:NOTEX_TARGET -OutputDirectory $directory
           $setupArchive = [IO.Path]::ChangeExtension($setup.FullName, '.zip')
@@ -120,19 +120,20 @@ jobs:
           NOTEX_PORTABLE_ARCHIVE: ${{ steps.release.outputs.portable }}
         run: |
           $ErrorActionPreference = 'Stop'
-          & rust-port/tests/signing_policy.ps1 -Executable "rust-port/target/$env:NOTEX_TARGET/release/notex.exe"
+          & rust-port/tests/signing_policy.ps1 -Executable "rust-port/target/$env:NOTEX_TARGET/release/NoteX.exe"
           & rust-port/tests/signed_install_policy.ps1 -PortableArchive $env:NOTEX_PORTABLE_ARCHIVE
-      - name: Verify the per-user installer lifecycle
+      - name: Verify the installer lifecycle
         if: matrix.architecture == 'x64'
         env:
           NOTEX_PORTABLE_ARCHIVE: ${{ steps.release.outputs.portable }}
           NOTEX_SETUP_EXECUTABLE: ${{ steps.release.outputs.setup }}
         run: |
-          & rust-port/tests/install_lifecycle.ps1 -PortableArchive $env:NOTEX_PORTABLE_ARCHIVE -SetupScript rust-port/install-notex.ps1 -SkipLaunch
+          & rust-port/tests/install_lifecycle.ps1 -PortableArchive $env:NOTEX_PORTABLE_ARCHIVE -SetupScript rust-port/Install-NoteX.ps1 -SkipLaunch
+          & rust-port/tests/install_all_users.ps1 -PortableArchive $env:NOTEX_PORTABLE_ARCHIVE -SetupScript rust-port/Install-NoteX.ps1
           & rust-port/tests/native_setup_smoke.ps1 -Setup $env:NOTEX_SETUP_EXECUTABLE -SkipLaunch
       - uses: actions/upload-artifact@v7
         with:
-          name: notex-${{ matrix.target }}
+          name: NoteX-${{ matrix.target }}
           path: |
             ${{ steps.release.outputs.portable }}
             ${{ steps.release.outputs.setup }}

@@ -62,7 +62,7 @@ def run(executable, library, profile, phase, *flags, load=True):
 def verify(executable, library):
     with TemporaryDirectory(prefix="notex-dock-") as temp:
         root = Path(temp)
-        binary = root / "notex.exe"
+        binary = root / "NoteX.exe"
         dll = root / "DockFixture.dll"
         shutil.copy2(executable, binary)
         shutil.copy2(library, dll)

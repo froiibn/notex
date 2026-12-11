@@ -16,7 +16,7 @@ if ($PSVersionTable.PSEdition -eq 'Desktop') {
     $env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
 }
 $setupScript = $PSCommandPath
-$uninstallerName = 'install-notex.ps1'
+$uninstallerName = 'Install-NoteX.ps1'
 $manifestName = '.notex-install.json'
 $pendingName = '.notex-install-pending.json'
 $packageFiles = [ordered]@{
@@ -29,7 +29,7 @@ $packageFiles = [ordered]@{
     'licenses/GCC-GPL-3.0.txt' = 4MB
     'licenses/GCC-Runtime-Exception-3.1.txt' = 4MB
     'licenses/Microsoft-STL-Apache-LLVM.txt' = 4MB
-    'notex.exe' = 256MB
+    'NoteX.exe' = 256MB
 }
 $ownedFiles = @($packageFiles.Keys) + $uninstallerName
 $sortLicenseFiles = @('licenses/Editor-Sort-NOTICE.txt', 'licenses/GCC-GPL-3.0.txt',
@@ -40,6 +40,10 @@ foreach ($name in $packageFiles.Keys) {
     if ($name -cnotin $sortLicenseFiles) { $legacyPackageFiles[$name] = $packageFiles[$name] }
 }
 $legacyOwnedFiles = @($legacyPackageFiles.Keys) + $uninstallerName
+# Releases up to 0.1.16 spelled the product and these two files in lowercase.
+# Their ownership records stay valid; the files are the same directory entries.
+$legacyProduct = 'notex'
+$legacyFileNames = @{ 'notex.exe' = 'NoteX.exe'; 'install-notex.ps1' = 'Install-NoteX.ps1' }
 $uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $utf8 = [Text.UTF8Encoding]::new($false)
 # Replaced only in the production script copy, before that copy is signed.
@@ -108,6 +112,26 @@ function Get-NotexItem([string] $Path) {
     catch [System.Management.Automation.ItemNotFoundException] { $null }
 }
 
+# The name a file has in its directory, which may differ from $Path by case.
+function Get-NotexDiskName([string] $Path) {
+    $parent = [IO.Path]::GetDirectoryName($Path)
+    if (![IO.Directory]::Exists($parent)) { return $null }
+    foreach ($file in [IO.Directory]::GetFiles($parent, [IO.Path]::GetFileName($Path))) {
+        return [IO.Path]::GetFileName($file)
+    }
+    $null
+}
+
+# Replacing a file keeps the directory entry an earlier release created, so an
+# updated installation would keep showing notex.exe. The rename is cosmetic and
+# runs after the installation is committed; a failure leaves a working install.
+function Set-NotexDiskName([string] $Path) {
+    $actual = Get-NotexDiskName $Path
+    if ($null -eq $actual -or $actual -ceq [IO.Path]::GetFileName($Path)) { return }
+    try { [IO.File]::Move((Join-Path ([IO.Path]::GetDirectoryName($Path)) $actual), $Path) }
+    catch [IO.IOException], [UnauthorizedAccessException] { }
+}
+
 function Assert-NotexPlainPath([string] $Path, [bool] $Directory) {
     $item = Get-NotexItem $Path
     if ($null -ne $item -and (
@@ -139,28 +163,29 @@ function Get-NotexHash([string] $Path) {
 function Read-NotexJson([string] $Path) {
     $item = Assert-NotexPlainPath $Path $false
     if ($null -eq $item) { return $null }
-    if ($item.Length -gt 128KB) { throw "Invalid notex installation record at $Path" }
+    if ($item.Length -gt 128KB) { throw "Invalid NoteX installation record at $Path" }
     [IO.File]::ReadAllText($Path, $utf8) | ConvertFrom-Json
 }
 
 function Assert-NotexManifest($Manifest, [string] $Directory) {
     # Legacy x86 records stay readable so those installations can be removed.
-    if ($null -eq $Manifest -or $Manifest.Schema -ne 1 -or $Manifest.Product -cne 'notex' -or
+    if ($null -eq $Manifest -or $Manifest.Schema -ne 1 -or $Manifest.Product -cnotin @('NoteX', $legacyProduct) -or
         $Manifest.Directory -ne $Directory -or $Manifest.Id -cnotmatch '^[a-f0-9]{32}$' -or
         $Manifest.Architecture -cnotin @('x86', 'x64', 'arm64') -or
         $Manifest.Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$') {
-        throw "Invalid notex ownership record for $Directory"
+        throw "Invalid NoteX ownership record for $Directory"
     }
     $names = @($Manifest.Files.PSObject.Properties.Name)
     $expected = if ($names.Count -eq $ownedFiles.Count) { $ownedFiles }
         elseif ($names.Count -eq $legacyOwnedFiles.Count) { $legacyOwnedFiles }
-        else { throw "Invalid notex file ownership record for $Directory" }
+        else { throw "Invalid NoteX file ownership record for $Directory" }
     foreach ($name in $names) {
-        if ($name -cnotin $expected) { throw "Invalid notex file ownership record for $name" }
+        $current = if ($legacyFileNames.ContainsKey($name)) { $legacyFileNames[$name] } else { $name }
+        if ($current -cnotin $expected) { throw "Invalid NoteX file ownership record for $name" }
     }
     foreach ($name in $expected) {
         if ($Manifest.Files.$name -cnotmatch '^[A-F0-9]{64}$') {
-            throw "Invalid notex file ownership record for $name"
+            throw "Invalid NoteX file ownership record for $name"
         }
     }
     $signatureFlag = $Manifest.PSObject.Properties['SignatureRequired']
@@ -185,40 +210,41 @@ function Assert-NotexExecutableIdle([string] $Path) {
         )
         $stream.Dispose()
     } catch [IO.IOException] {
-        throw "Close notex and release any file locks before changing the installation at $Path"
+        throw "Close NoteX and release any file locks before changing the installation at $Path"
     }
 }
 
 function Get-NotexExecutable([string] $Path) {
     $app = Get-Item -LiteralPath $Path
-    if ($app.VersionInfo.ProductName -cne 'notex' -or
-        $app.VersionInfo.OriginalFilename -cne 'notex.exe') {
-        throw 'The archive does not contain a branded notex executable.'
+    # A release from before the NoteX spelling is still this product.
+    $brand = $app.VersionInfo.ProductName + '|' + $app.VersionInfo.OriginalFilename
+    if ($brand -cnotin @('NoteX|NoteX.exe', ($legacyProduct + '|notex.exe'))) {
+        throw 'The archive does not contain a branded NoteX executable.'
     }
     $reader = [IO.BinaryReader]::new($app.OpenRead())
     try {
         if ($reader.BaseStream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5a4d) {
-            throw 'Invalid notex executable header.'
+            throw 'Invalid NoteX executable header.'
         }
         $reader.BaseStream.Position = 0x3c
         $offset = $reader.ReadUInt32()
         if ($offset -lt 64 -or $offset -gt ($reader.BaseStream.Length - 26)) {
-            throw 'Invalid notex PE offset.'
+            throw 'Invalid NoteX PE offset.'
         }
         $reader.BaseStream.Position = $offset
-        if ($reader.ReadUInt32() -ne 0x4550) { throw 'Invalid notex PE signature.' }
+        if ($reader.ReadUInt32() -ne 0x4550) { throw 'Invalid NoteX PE signature.' }
         $architecture = switch ($reader.ReadUInt16()) {
             0x8664 { 'x64' }
             0xaa64 { 'arm64' }
-            default { throw 'notex installation requires a Windows x64 or ARM64 executable.' }
+            default { throw 'NoteX installation requires a Windows x64 or ARM64 executable.' }
         }
         $reader.BaseStream.Position = $offset + 22
-        if ($reader.ReadUInt16() -band 0x2000) { throw 'Expected notex.exe, not a DLL.' }
+        if ($reader.ReadUInt16() -band 0x2000) { throw 'Expected NoteX.exe, not a DLL.' }
         $nativeMachine = $env:PROCESSOR_ARCHITEW6432
         if (!$nativeMachine) { $nativeMachine = $env:PROCESSOR_ARCHITECTURE }
         if (![Environment]::Is64BitOperatingSystem -or
             ($nativeMachine -eq 'AMD64' -and $architecture -eq 'arm64')) {
-            throw "The $architecture notex package is incompatible with this Windows installation."
+            throw "The $architecture NoteX package is incompatible with this Windows installation."
         }
     } finally {
         $reader.Dispose()
@@ -239,19 +265,21 @@ function Expand-NotexPackage([string] $Archive, [string] $Stage) {
         $expectedFiles = if ($zip.Entries.Count -eq ($packageFiles.Count + 1)) { $packageFiles }
             elseif ($zip.Entries.Count -eq ($legacyPackageFiles.Count + 1)) { $legacyPackageFiles }
             else {
-            throw 'Expected the files from a notex portable ZIP.'
+            throw 'Expected the files from a NoteX portable ZIP.'
         }
         $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         $buffer = [byte[]]::new(64KB)
         foreach ($entry in $zip.Entries) {
             $name = $entry.FullName
-            if (!$seen.Add($name)) { throw "Duplicate package member $name" }
+            # Packages from before the NoteX spelling carry notex.exe.
+            $member = if ($name -ceq 'notex.exe') { $legacyFileNames[$name] } else { $name }
+            if (!$seen.Add($member)) { throw "Duplicate package member $name" }
             if ($name -ceq 'notex.portable' -and $entry.Length -eq 0) { continue }
-            if ($name -cnotin $expectedFiles.Keys -or $entry.Length -le 0 -or
-                $entry.Length -gt $expectedFiles[$name]) {
+            if ($member -cnotin $expectedFiles.Keys -or $entry.Length -le 0 -or
+                $entry.Length -gt $expectedFiles[$member]) {
                 throw "Unexpected package member $name"
             }
-            $destination = Join-Path $Stage $name
+            $destination = Join-Path $Stage $member
             $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
             $inputFile = $entry.Open()
             try {
@@ -312,27 +340,27 @@ function Repair-NotexPending([string] $Directory) {
     if ($null -eq $journal) { return }
     if ($journal.Stage -cnotmatch '^\.notex-stage-[a-f0-9]{32}$' -or
         $journal.NextHash -cnotmatch '^[A-F0-9]{64}$') {
-        throw 'The pending notex installation record is invalid.'
+        throw 'The pending NoteX installation record is invalid.'
     }
     Assert-NotexManifest $journal.Next $Directory
     if ($null -ne $journal.Previous) {
         Assert-NotexManifest $journal.Previous $Directory
         if ($journal.Previous.Id -cne $journal.Next.Id -or
             $journal.PreviousHash -cnotmatch '^[A-F0-9]{64}$') {
-            throw 'The pending notex installation does not match the installed owner.'
+            throw 'The pending NoteX installation does not match the installed owner.'
         }
     }
     $stage = Join-Path ([IO.Path]::GetDirectoryName($Directory)) $journal.Stage
     $stageItem = Assert-NotexPlainPath $stage $true
     if ($null -ne $stageItem -and
         (Get-NotexHash (Join-Path $stage $pendingName)) -cne (Get-NotexHash $pending)) {
-        throw 'The notex staging directory does not match this pending installation.'
+        throw 'The NoteX staging directory does not match this pending installation.'
     }
     $manifestPath = Join-Path $Directory $manifestName
     $installedHash = Get-NotexHash $manifestPath
     if ($installedHash -cne $journal.NextHash) {
         if ($installedHash -cne $journal.PreviousHash) {
-            throw 'The notex ownership record changed during the pending installation.'
+            throw 'The NoteX ownership record changed during the pending installation.'
         }
         $restore = @()
         foreach ($name in $ownedFiles) {
@@ -341,11 +369,11 @@ function Repair-NotexPending([string] $Directory) {
             $old = if ($null -ne $journal.Previous) { $journal.Previous.Files.$name }
             if ($current -ceq $old) { continue }
             if ($current -cne $journal.Next.Files.$name) {
-                throw "The file changed during the pending notex installation at $destination"
+                throw "The file changed during the pending NoteX installation at $destination"
             }
             $backup = Join-Path (Join-Path $stage 'previous') $name
             if ($null -ne $old -and (Get-NotexHash $backup) -cne $old) {
-                throw "The notex rollback copy is unavailable at $backup"
+                throw "The NoteX rollback copy is unavailable at $backup"
             }
             $restore += [PSCustomObject]@{ Destination = $destination; Backup = $backup; Old = $old }
         }
@@ -368,7 +396,7 @@ function Open-NotexRegistry(
         ($location -ne $Manifest.Directory -and !($AllowForeign -and $null -eq $location))) {
         $key.Dispose()
         if ($AllowForeign) { return $null }
-        throw 'An existing per-user notex registration belongs to another installation.'
+        throw 'An existing NoteX registration belongs to another installation.'
     }
     $key
 }
@@ -379,7 +407,8 @@ function Remove-NotexRegistryValue(
     $key = $Root.OpenSubKey($Path, $true)
     if ($null -eq $key) { return }
     try {
-        if ($key.GetValue($Name) -ceq $Expected) {
+        # The values written before the NoteX spelling differ only by case.
+        if ($key.GetValue($Name) -eq $Expected) {
             $key.DeleteValue($Name, $false)
         }
     } finally { $key.Dispose() }
@@ -398,7 +427,7 @@ function Remove-NotexShellRegistration([Microsoft.Win32.RegistryKey] $Root, [str
     $application = 'Software\Classes\Applications\notex.exe'
     $open = "$application\shell\open\command"
     $verb = 'Software\Classes\*\shell\notex.Edit'
-    # These are the names written by notex --register-shell.
+    # These are the names written by NoteX --register-shell.
     foreach ($entry in @($open, "$verb\command")) {
         $key = $Root.OpenSubKey($entry, $true)
         if ($null -eq $key) { continue }
@@ -406,7 +435,7 @@ function Remove-NotexShellRegistration([Microsoft.Win32.RegistryKey] $Root, [str
             if ($key.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $command -or
                 $key.GetValueKind('') -ne [Microsoft.Win32.RegistryValueKind]::String) { continue }
             if ($entry -eq $open) {
-                Remove-NotexRegistryValue $Root $application 'FriendlyAppName' 'notex'
+                Remove-NotexRegistryValue $Root $application 'FriendlyAppName' 'NoteX'
                 foreach ($extension in @(
                     '.txt', '.log', '.md', '.csv', '.ini', '.cfg', '.properties', '.json', '.xml',
                     '.yaml', '.yml', '.toml', '.diff', '.patch', '.rs', '.c', '.cpp', '.h',
@@ -415,7 +444,7 @@ function Remove-NotexShellRegistration([Microsoft.Win32.RegistryKey] $Root, [str
                     Remove-NotexRegistryValue $Root "$application\SupportedTypes" $extension ''
                 }
             } else {
-                Remove-NotexRegistryValue $Root $verb '' 'Edit with notex'
+                Remove-NotexRegistryValue $Root $verb '' 'Edit with NoteX'
                 Remove-NotexRegistryValue $Root $verb 'Icon' ('"' + $Executable + '",0')
             }
             $key.DeleteValue('', $false)
@@ -441,9 +470,9 @@ function Get-NotexRegistryValues($Manifest) {
     [ordered]@{
         NotexInstallId = $Manifest.Id
         InstallLocation = $directory
-        DisplayName = 'notex'
+        DisplayName = 'NoteX'
         DisplayVersion = $Manifest.Version
-        DisplayIcon = '"' + (Join-Path $directory 'notex.exe') + '",0'
+        DisplayIcon = '"' + (Join-Path $directory 'NoteX.exe') + '",0'
         UninstallString = $command
         QuietUninstallString = $command
         NoModify = 1
@@ -463,6 +492,15 @@ function Register-NotexInstall(
         foreach ($value in (Get-NotexRegistryValues $Manifest).GetEnumerator()) {
             $key.SetValue($value.Key, $value.Value)
         }
+        # Earlier releases created notex.lnk. Replace it only while it is still
+        # the unmodified shortcut this installer recorded.
+        $shortcutName = Get-NotexDiskName $Shortcut
+        $shortcutHash = $key.GetValue('NotexShortcutHash')
+        if ($null -ne $shortcutName -and $shortcutName -cne [IO.Path]::GetFileName($Shortcut) -and
+            $null -ne (Assert-NotexPlainPath $Shortcut $false) -and
+            $shortcutHash -and (Get-NotexHash $Shortcut) -ceq $shortcutHash) {
+            [IO.File]::Delete($Shortcut)
+        }
         if ($null -eq (Assert-NotexPlainPath $Shortcut $false)) {
             $parentDirectory = [IO.Path]::GetDirectoryName($Shortcut)
             $null = [IO.Directory]::CreateDirectory($parentDirectory)
@@ -470,10 +508,10 @@ function Register-NotexInstall(
             try {
                 $shell = New-Object -ComObject WScript.Shell
                 $link = $shell.CreateShortcut($stagedShortcut)
-                $link.TargetPath = Join-Path $Manifest.Directory 'notex.exe'
+                $link.TargetPath = Join-Path $Manifest.Directory 'NoteX.exe'
                 $link.IconLocation = $link.TargetPath + ',0'
                 $link.WorkingDirectory = $Manifest.Directory
-                $link.Description = 'notex'
+                $link.Description = 'NoteX'
                 $link.Save()
                 $hash = Get-NotexHash $stagedShortcut
                 [IO.File]::Move($stagedShortcut, $Shortcut)
@@ -512,7 +550,7 @@ function Install-NotexPackage(
     if ($null -ne (Get-NotexItem (Join-Path $Directory 'notex.portable'))) {
         throw 'This directory contains a portable profile marker. Choose a separate installation directory.'
     }
-    if ($null -ne $old) { Assert-NotexExecutableIdle (Join-Path $Directory 'notex.exe') }
+    if ($null -ne $old) { Assert-NotexExecutableIdle (Join-Path $Directory 'NoteX.exe') }
     foreach ($name in $ownedFiles) {
         $current = Get-NotexHash (Join-Path $Directory $name)
         $previous = if ($null -ne $old) { $old.Files.$name }
@@ -528,12 +566,12 @@ function Install-NotexPackage(
     $journalWritten = $false
     try {
         Expand-NotexPackage $Archive $stage
-        $metadata = Get-NotexExecutable (Join-Path $stage 'notex.exe')
+        $metadata = Get-NotexExecutable (Join-Path $stage 'NoteX.exe')
         if ($signed) {
-            $null = Assert-NotexAuthenticode (Join-Path $stage 'notex.exe') $pins
+            $null = Assert-NotexAuthenticode (Join-Path $stage 'NoteX.exe') $pins
             # The same valid signature can match both a leaf pin and a profile
             # pin. Verify the next policy itself when transitioning formats.
-            try { $null = Assert-NotexAuthenticode (Join-Path $stage 'notex.exe') $nextPins }
+            try { $null = Assert-NotexAuthenticode (Join-Path $stage 'NoteX.exe') $nextPins }
             catch { throw 'The next release policy must retain its active publisher.' }
         }
         if ($null -ne $old -and (
@@ -542,14 +580,14 @@ function Install-NotexPackage(
             throw 'An update must use the installed architecture and the same or a newer version.'
         }
         if ($oldSigned -and [version]$old.Version -eq [version]$metadata.Version -and
-            (Get-NotexHash (Join-Path $stage 'notex.exe')) -cne $old.Files.'notex.exe') {
+            (Get-NotexHash (Join-Path $stage 'NoteX.exe')) -cne $old.Files.'NoteX.exe') {
             throw 'A signed update with different executable bytes requires a newer version.'
         }
         $files = [ordered]@{}
         foreach ($name in $ownedFiles) {
             $hash = Get-NotexHash (Join-Path $stage $name)
             if ($null -eq $hash -and $name -cin $sortLicenseFiles) { continue }
-            if ($null -eq $hash) { throw "Missing staged notex file $name" }
+            if ($null -eq $hash) { throw "Missing staged NoteX file $name" }
             $files[$name] = $hash
             if ($null -ne $old) {
                 $source = Join-Path $Directory $name
@@ -564,7 +602,7 @@ function Install-NotexPackage(
         }
         $next = [PSCustomObject]@{
             Schema = 1
-            Product = 'notex'
+            Product = 'NoteX'
             Directory = $Directory
             Id = if ($null -eq $old) { [Guid]::NewGuid().ToString('N') } else { $old.Id }
             Architecture = $metadata.Architecture
@@ -573,7 +611,7 @@ function Install-NotexPackage(
         }
         Assert-NotexManifest $next $Directory
         if ($null -ne $old -and @($old.Files.PSObject.Properties).Count -gt $files.Count) {
-            throw 'An update cannot remove required notex package files.'
+            throw 'An update cannot remove required NoteX package files.'
         }
         if ($signed) {
             $next | Add-Member -NotePropertyName SignatureRequired -NotePropertyValue $true
@@ -604,7 +642,7 @@ function Install-NotexPackage(
                 }
             }
             if ((Get-NotexHash $manifestPath) -cne $journal.PreviousHash) {
-                throw 'The notex ownership record changed during installation.'
+                throw 'The NoteX ownership record changed during installation.'
             }
             Copy-NotexAtomic $stagedManifest $manifestPath ($null -ne $old)
         } catch {
@@ -613,11 +651,35 @@ function Install-NotexPackage(
             throw $failure
         }
         Repair-NotexPending $Directory
+        foreach ($name in $files.Keys) { Set-NotexDiskName (Join-Path $Directory $name) }
         Register-NotexInstall $Registry $next $Shortcut $RegistryOptions
         $next
     } finally {
         if (!$journalWritten) { Remove-NotexStage $stage }
     }
+}
+
+# Removes the shortcut and the uninstall values this installation registered.
+function Remove-NotexRegistration([Microsoft.Win32.RegistryKey] $Registry, $Manifest, [string] $Shortcut) {
+    $key = Open-NotexRegistry $Registry $Manifest -AllowForeign
+    if ($null -eq $key) { return }
+    try {
+        $hash = $key.GetValue('NotexShortcutHash')
+        if ($hash -and (Get-NotexHash $Shortcut) -ceq $hash) { [IO.File]::Delete($Shortcut) }
+        if ($hash -cmatch '^[A-F0-9]{64}$') { $key.DeleteValue('NotexShortcutHash', $false) }
+        foreach ($value in (Get-NotexRegistryValues $Manifest).GetEnumerator()) {
+            if ($value.Key -cin @('NotexInstallId', 'InstallLocation')) { continue }
+            # An installation written before the NoteX spelling holds the
+            # same values in lowercase.
+            if ($key.GetValue($value.Key) -eq $value.Value) {
+                $key.DeleteValue($value.Key, $false)
+            }
+        }
+        $key.DeleteValue('InstallLocation', $false)
+        $key.DeleteValue('NotexInstallId', $false)
+        $removeRegistryKey = $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0
+    } finally { $key.Dispose() }
+    if ($removeRegistryKey) { $Registry.DeleteSubKey('notex', $false) }
 }
 
 function Remove-NotexInstall(
@@ -630,35 +692,15 @@ function Remove-NotexInstall(
     $manifest = Read-NotexJson $manifestPath
     if ($null -eq $manifest) { return }
     Assert-NotexManifest $manifest $Directory
-    Assert-NotexExecutableIdle (Join-Path $Directory 'notex.exe')
-    $key = Open-NotexRegistry $Registry $manifest -AllowForeign
-    $removeRegistryKey = $false
-    try {
-        foreach ($name in @('notex.exe') + @($manifest.Files.PSObject.Properties.Name | Where-Object { $_ -ne 'notex.exe' -and $_ -ne $uninstallerName })) {
-            $path = Join-Path $Directory $name
-            if ((Get-NotexHash $path) -ceq $manifest.Files.$name) { [IO.File]::Delete($path) }
-        }
-        if ($null -ne $ShellRegistry) {
-            Remove-NotexShellRegistration $ShellRegistry (Join-Path $Directory 'notex.exe')
-        }
-        if ($null -ne $key) {
-            $hash = $key.GetValue('NotexShortcutHash')
-            if ($hash -and (Get-NotexHash $Shortcut) -ceq $hash) { [IO.File]::Delete($Shortcut) }
-            if ($hash -cmatch '^[A-F0-9]{64}$') { $key.DeleteValue('NotexShortcutHash', $false) }
-            foreach ($value in (Get-NotexRegistryValues $manifest).GetEnumerator()) {
-                if ($value.Key -cin @('NotexInstallId', 'InstallLocation')) { continue }
-                if ($key.GetValue($value.Key) -ceq $value.Value) {
-                    $key.DeleteValue($value.Key, $false)
-                }
-            }
-            $key.DeleteValue('InstallLocation', $false)
-            $key.DeleteValue('NotexInstallId', $false)
-            $removeRegistryKey = $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0
-        }
-    } finally {
-        if ($null -ne $key) { $key.Dispose() }
+    Assert-NotexExecutableIdle (Join-Path $Directory 'NoteX.exe')
+    foreach ($name in @('NoteX.exe') + @($manifest.Files.PSObject.Properties.Name | Where-Object { $_ -ne 'NoteX.exe' -and $_ -ne $uninstallerName })) {
+        $path = Join-Path $Directory $name
+        if ((Get-NotexHash $path) -ceq $manifest.Files.$name) { [IO.File]::Delete($path) }
     }
-    if ($removeRegistryKey) { $Registry.DeleteSubKey('notex', $false) }
+    if ($null -ne $ShellRegistry) {
+        Remove-NotexShellRegistration $ShellRegistry (Join-Path $Directory 'NoteX.exe')
+    }
+    Remove-NotexRegistration $Registry $manifest $Shortcut
     $scriptPath = Join-Path $Directory $uninstallerName
     if ((Get-NotexHash $scriptPath) -ceq $manifest.Files.$uninstallerName) { [IO.File]::Delete($scriptPath) }
     [IO.File]::Delete($manifestPath)
@@ -666,11 +708,137 @@ function Remove-NotexInstall(
     Remove-NotexEmptyDirectory $Directory
 }
 
+# Releases up to 0.1.16 installed for one user, under that user's registry and
+# Start Menu. Returns that installation when its registration and its ownership
+# record agree, otherwise nothing.
+function Get-NotexUserInstall([Microsoft.Win32.RegistryKey] $Registry) {
+    $key = $Registry.OpenSubKey('notex')
+    if ($null -eq $key) { return $null }
+    try {
+        $location = $key.GetValue('InstallLocation')
+        $id = $key.GetValue('NotexInstallId')
+    } finally { $key.Dispose() }
+    if ($location -isnot [string] -or $id -isnot [string]) { return $null }
+    try {
+        $directory = [IO.Path]::GetFullPath($location).TrimEnd('\', '/')
+        $manifest = Read-NotexJson (Join-Path $directory $manifestName)
+        if ($null -eq $manifest) { return $null }
+        Assert-NotexManifest $manifest $directory
+    } catch { return $null }
+    if ($manifest.Id -cne $id) { return $null }
+    [PSCustomObject]@{ Directory = $directory; Manifest = $manifest }
+}
+
+# Open with, Edit with NoteX and file type registrations belong to the user and
+# name the executable. They keep working by naming the new one; a value that
+# names anything else is left alone.
+function Move-NotexShellRegistration(
+    [Microsoft.Win32.RegistryKey] $Root, [string] $OldExecutable, [string] $NewExecutable
+) {
+    $application = 'Software\Classes\Applications\notex.exe'
+    $verb = 'Software\Classes\*\shell\notex.Edit'
+    $values = @(
+        @("$application\shell\open\command", '', '"{0}" -- "%1"'),
+        @("$verb\command", '', '"{0}" -- "%1"'),
+        @($verb, 'Icon', '"{0}",0'),
+        @('Software\Classes\notex.TextDocument\shell\open\command', '', '"{0}" -- "%1"'),
+        # The labels follow only where the earlier release wrote them.
+        @($application, 'FriendlyAppName', 'notex', 'NoteX'),
+        @($verb, '', 'Edit with notex', 'Edit with NoteX')
+    )
+    foreach ($value in $values) {
+        $key = $Root.OpenSubKey($value[0], $true)
+        if ($null -eq $key) { continue }
+        try {
+            $current = $key.GetValue($value[1], $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            if ($current -isnot [string] -or
+                $key.GetValueKind($value[1]) -ne [Microsoft.Win32.RegistryValueKind]::String) { continue }
+            if ($value.Count -eq 4) {
+                if ($current -ceq $value[2]) { $key.SetValue($value[1], $value[3]) }
+            } elseif ($current -eq ($value[2] -f $OldExecutable)) {
+                $key.SetValue($value[1], ($value[2] -f $NewExecutable))
+            }
+        } finally { $key.Dispose() }
+    }
+}
+
+# An installed copy loads each user's plugins from the profile, because its own
+# folder can be changed only by administrators. Plugins kept beside the earlier
+# executable move there. Nothing already in the profile is replaced.
+function Move-NotexUserPlugins([string] $Source, [string] $Destination) {
+    if ($null -eq (Assert-NotexPlainPath $Source $true)) { return }
+    $null = [IO.Directory]::CreateDirectory($Destination)
+    $null = Assert-NotexPlainPath $Destination $true
+    foreach ($entry in [IO.Directory]::GetFileSystemEntries($Source)) {
+        $item = Get-NotexItem $entry
+        if ($null -eq $item -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        $target = Join-Path $Destination $item.Name
+        if ($null -eq (Get-NotexItem $target)) {
+            if ($item.PSIsContainer) { [IO.Directory]::Move($entry, $target) } else { [IO.File]::Move($entry, $target) }
+        } elseif ($item.PSIsContainer -and $item.Name -eq 'Config') {
+            # Definition files join the plugin settings the profile already holds.
+            Move-NotexUserPlugins $entry $target
+        }
+    }
+    Remove-NotexEmptyDirectory $Source
+}
+
+# After the installation for all users is in place: carry over what belongs to
+# the user, then remove the files and registration the earlier one owned.
+function Move-NotexUserInstall(
+    $Previous, [string] $Directory, [Microsoft.Win32.RegistryKey] $Registry, [string] $Shortcut,
+    [Microsoft.Win32.RegistryKey] $ShellRegistry, [string] $PluginRoot
+) {
+    $oldExecutable = Join-Path $Previous.Directory 'NoteX.exe'
+    $newExecutable = Join-Path $Directory 'NoteX.exe'
+    if ($oldExecutable -ne $newExecutable) {
+        Move-NotexShellRegistration $ShellRegistry $oldExecutable $newExecutable
+    }
+    Move-NotexUserPlugins (Join-Path $Previous.Directory 'plugins') $PluginRoot
+    if ($Previous.Directory -eq $Directory) {
+        Remove-NotexRegistration $Registry $Previous.Manifest $Shortcut
+    } else {
+        Remove-NotexInstall $Previous.Directory $Registry $Shortcut $null
+    }
+}
+
+function Test-NotexAdministrator {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    try {
+        ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } finally { $identity.Dispose() }
+}
+
+# Starts this script again with administrator rights and returns its exit code.
+# The request travels as an encoded command, so no path needs command-line quoting.
+function Start-NotexElevated {
+    $literal = { param($Value) "'" + ([string]$Value -replace "'", "''") + "'" }
+    $command = '& ' + (& $literal $setupScript)
+    if ($Uninstall) { $command += ' -Uninstall' }
+    else { $command += ' -PortableArchive ' + (& $literal (Get-Item -LiteralPath $PortableArchive).FullName) }
+    $command += ' -InstallDirectory ' + (& $literal $InstallDirectory)
+    if ($RequireSignature) { $command += ' -RequireSignature' }
+    if ($TrustedPublisherSha256.Count -gt 0) {
+        $command += ' -TrustedPublisherSha256 ' + (@($TrustedPublisherSha256 | ForEach-Object { & $literal $_ }) -join ',')
+    }
+    $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-EncodedCommand',
+        [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command)))
+    $powerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    try {
+        $process = Start-Process -FilePath $powerShell -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -PassThru -Wait
+    } catch {
+        throw 'Administrator approval is required to change the NoteX installation for all users.'
+    }
+    try { $process.ExitCode } finally { $process.Dispose() }
+}
+
 if ($MyInvocation.InvocationName -eq '.') { return }
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 if ([string]::IsNullOrWhiteSpace($InstallDirectory)) {
-    $InstallDirectory = Join-Path $env:LOCALAPPDATA 'Programs\notex'
+    # A 32-bit host reports the x86 folder in ProgramFiles.
+    $programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+    $InstallDirectory = Join-Path $programFiles 'NoteX'
 }
 $InstallDirectory = [IO.Path]::GetFullPath($InstallDirectory)
 if ($InstallDirectory -eq [IO.Path]::GetPathRoot($InstallDirectory)) {
@@ -680,33 +848,63 @@ $InstallDirectory = $InstallDirectory.TrimEnd('\', '/')
 $profileDirectory = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'notex'))
 if ($InstallDirectory -eq $profileDirectory -or
     $InstallDirectory.StartsWith(($profileDirectory + '\'), [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Choose an installation directory separate from the notex profile.'
+    throw 'Choose an installation directory separate from the NoteX profile.'
 }
-$action = if ($Uninstall) { 'Uninstall notex for this user' } else { 'Install notex for this user' }
+$action = if ($Uninstall) { 'Uninstall NoteX for all users' } else { 'Install NoteX for all users' }
 if (!$PSCmdlet.ShouldProcess($InstallDirectory, $action)) { return }
 
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-try { $lockId = $identity.User.Value } finally { $identity.Dispose() }
-$lock = [Threading.Mutex]::new($false, ('Local\notex-setup-' + $lockId))
+if (!(Test-NotexAdministrator)) {
+    # Program Files, the machine registry and the common Start Menu need
+    # administrator rights. The elevated copy cannot write to this console.
+    $exitCode = Start-NotexElevated
+    if ($exitCode -ne 0) {
+        throw "The elevated NoteX installer stopped with exit code $exitCode. Run this script from an elevated PowerShell to see the reason."
+    }
+    if ($Uninstall) { "Removed owned NoteX files from $InstallDirectory" } else { "Installed NoteX at $InstallDirectory" }
+    return
+}
+
+$lock = [Threading.Mutex]::new($false, 'Global\notex-setup')
 $acquired = $false
 try {
     try { $acquired = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $acquired = $true }
-    if (!$acquired) { throw 'Another notex installer is running for this user.' }
+    if (!$acquired) { throw 'Another NoteX installer is running.' }
     $view = if ([Environment]::Is64BitOperatingSystem) { 'Registry64' } else { 'Registry32' }
+    $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
     $user = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', $view)
     try {
-        $registry = $user.CreateSubKey($uninstallKey)
+        $registry = $machine.CreateSubKey($uninstallKey)
+        $userRegistry = $user.CreateSubKey($uninstallKey)
         try {
-            $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'notex.lnk'
+            $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'NoteX.lnk'
+            $userShortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'NoteX.lnk'
+            $previous = Get-NotexUserInstall $userRegistry
+            if ($null -ne $previous) { Assert-NotexExecutableIdle (Join-Path $previous.Directory 'NoteX.exe') }
             if ($Uninstall) {
                 Remove-NotexInstall $InstallDirectory $registry $shortcut $user
-                "Removed owned notex files from $InstallDirectory"
+                if ($null -ne $previous) {
+                    if ($previous.Directory -eq $InstallDirectory) {
+                        Remove-NotexRegistration $userRegistry $previous.Manifest $userShortcut
+                    } else {
+                        Remove-NotexInstall $previous.Directory $userRegistry $userShortcut $user
+                    }
+                }
+                "Removed owned NoteX files from $InstallDirectory"
             } else {
                 $manifest = Install-NotexPackage $PortableArchive $InstallDirectory $registry $shortcut -SignatureRequired:$RequireSignature -PublisherSha256 $TrustedPublisherSha256
-                "Installed notex $($manifest.Version) at $InstallDirectory"
+                "Installed NoteX $($manifest.Version) at $InstallDirectory"
+                if ($null -ne $previous) {
+                    # The new installation is complete either way.
+                    try {
+                        Move-NotexUserInstall $previous $InstallDirectory $userRegistry $userShortcut $user (Join-Path $profileDirectory 'plugins')
+                        "Moved the earlier installation for this user from $($previous.Directory)"
+                    } catch {
+                        "The earlier installation for this user remains at $($previous.Directory): $_"
+                    }
+                }
             }
-        } finally { $registry.Dispose() }
-    } finally { $user.Dispose() }
+        } finally { $registry.Dispose(); $userRegistry.Dispose() }
+    } finally { $machine.Dispose(); $user.Dispose() }
 } finally {
     if ($acquired) { $lock.ReleaseMutex() }
     $lock.Dispose()

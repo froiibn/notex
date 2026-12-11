@@ -33,7 +33,7 @@ are excluded from the product.
 - Legacy seven-member packages/ownership records and the new eleven-member format
   have exact-set compatibility and rollback checks in PowerShell 7 and 5.1.
 
-Canonical signed executable: `target/release/notex.exe`.
+Canonical signed executable: `target/release/NoteX.exe`.
 Unsigned immutable runtime SHA256: `E8F5DBCCC5D85C18DC15C7BF5E3B7D203A7B94FE4202EC4477F00E9469AA0B25`.
 Signed canonical SHA256: `12281C33ECDE0D3D9874B50905F6F593E3B75D87605E09CAABCD8A526B13C579`.
 Local signed installer: `target/dist/azure/notex-release-0bf63f214eb140cd94bd45846bc0bb5c/notex-0.1.7-windows-x64-setup.exe`.

@@ -215,7 +215,7 @@ def verify_hover(binary, appearance):
 def verify(binary):
     with TemporaryDirectory(prefix='notex-sidebar-') as temp:
         directory = Path(temp)
-        program = directory / 'notex.exe'
+        program = directory / 'NoteX.exe'
         shutil.copyfile(binary, program)
         files = [directory / name for name in ('README.md', '코드.py', 'settings.json')]
         for index, file in enumerate(files, 1):

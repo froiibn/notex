@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([string] $Executable)
 $ErrorActionPreference = 'Stop'
-if (!$Executable) { $Executable = Join-Path $PSScriptRoot '../target/release/notex.exe' }
+if (!$Executable) { $Executable = Join-Path $PSScriptRoot '../target/release/NoteX.exe' }
 $repository = Split-Path -Parent $PSScriptRoot
 . (Join-Path $repository 'release-signing.ps1')
 $root = Join-Path ([IO.Path]::GetTempPath()) ('notex-signing-test-' + [Guid]::NewGuid().ToString('N'))

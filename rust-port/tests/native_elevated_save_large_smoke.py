@@ -161,7 +161,7 @@ def assert_views(panes, document_id, length, modified=None, undo=None):
 
 def signature_preflight(executable):
     repo = Path(__file__).resolve().parents[2]
-    assert executable == (repo / "rust-port/target/release/notex.exe").resolve(strict=True), "Use the canonical release executable"
+    assert executable == (repo / "rust-port/target/release/NoteX.exe").resolve(strict=True), "Use the canonical release executable"
     with executable.open("rb") as file:
         file.seek(0x3C)
         pe = struct.unpack("<I", file.read(4))[0]

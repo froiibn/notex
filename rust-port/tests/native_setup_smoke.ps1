@@ -7,10 +7,22 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $setupExe = (Get-Item -LiteralPath $Setup).FullName
-$registration = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/notex'
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'notex.lnk'
+# Setup installs for all users, so this test changes the machine registration and
+# the common Start Menu. It needs an elevated session and a PC without NoteX.
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+try {
+    if (!([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'The native setup smoke requires an elevated PowerShell session.'
+    }
+} finally { $identity.Dispose() }
+$registration = 'HKLM:/Software/Microsoft/Windows/CurrentVersion/Uninstall/notex'
+$shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'NoteX.lnk'
 if ((Test-Path -LiteralPath $registration) -or (Test-Path -LiteralPath $shortcut)) {
-    throw 'The native setup smoke requires an unused per-user notex registration and shortcut.'
+    throw 'The native setup smoke requires an unused NoteX registration and shortcut.'
+}
+# Setup would move an earlier installation made for this user.
+if (Test-Path -LiteralPath 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/notex') {
+    throw 'The native setup smoke requires a user without an earlier NoteX installation.'
 }
 
 function Invoke-NotexProgram([string] $FilePath, [string[]] $Arguments, [string] $RawArguments) {
@@ -48,7 +60,7 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ('notex-setup-smoke-' + [Guid]::New
 $target = Join-Path $root ('설치 A & B')
 $profile = Join-Path $root 'profile'
 $document = Join-Path $root 'sample.txt'
-$binary = Join-Path $target 'notex.exe'
+$binary = Join-Path $target 'NoteX.exe'
 $app = $null
 $startedInstall = $false
 $null = New-Item -ItemType Directory -Path $root
@@ -69,7 +81,7 @@ try {
     $record = Get-ItemProperty -LiteralPath $registration
     $version = (Get-Item -LiteralPath $setupExe).VersionInfo
     $expectedVersion = "$($version.ProductMajorPart).$($version.ProductMinorPart).$($version.ProductBuildPart).$($version.ProductPrivatePart)"
-    if ($record.InstallLocation -cne $target -or $record.DisplayName -cne 'notex' -or
+    if ($record.InstallLocation -cne $target -or $record.DisplayName -cne 'NoteX' -or
         $record.DisplayVersion -cne $expectedVersion -or
         !(Test-Path -LiteralPath $shortcut -PathType Leaf) -or
         !(Test-Path -LiteralPath $binary -PathType Leaf)) {
@@ -96,7 +108,7 @@ try {
     }
 
     if (!$SkipLaunch) {
-        [IO.File]::WriteAllText($document, 'notex setup smoke test')
+        [IO.File]::WriteAllText($document, 'NoteX setup smoke test')
         $info = [Diagnostics.ProcessStartInfo]::new($binary)
         $info.UseShellExecute = $false
         foreach ($argument in @('--multi-instance', '--no-session', '--profile', $profile, '--', $document)) {
@@ -119,7 +131,7 @@ try {
 
     $registeredCommand = [regex]::Match($record.UninstallString, '^"([^"]+)" (.+)$')
     $powerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $installedScript = Join-Path $target 'install-notex.ps1'
+    $installedScript = Join-Path $target 'Install-NoteX.ps1'
     $expected = '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' + $installedScript +
         '" -Uninstall -InstallDirectory "' + $target + '"'
     if (!$registeredCommand.Success -or $registeredCommand.Groups[1].Value -cne $powerShell -or

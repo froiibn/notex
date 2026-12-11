@@ -29,17 +29,17 @@ Assert-DeployRejected { Assert-NotexDeployBuildConfiguration $fixture } 'does no
 [IO.File]::WriteAllText($cargoConfig, "[net]`noffline = true`n")
 Assert-NotexDeployBuildConfiguration $fixture
 Copy-Item -LiteralPath (Join-Path $root 'scripts/upstream-source.json') -Destination (Join-Path $fixture 'scripts/upstream-source.json')
-$canonical = Join-Path $fixture 'rust-port/target/release/notex.exe'
+$canonical = Join-Path $fixture 'rust-port/target/release/NoteX.exe'
 [IO.File]::WriteAllText($canonical, 'fixture application; not an executable')
-$prefix = 'notex-0.1.15-windows-x64'
-$names = @('install-notex.ps1', "$prefix-portable.zip", "$prefix-setup.exe", "$prefix-setup.zip", 'SHA256SUMS.txt')
+$prefix = 'NoteX-0.1.15-windows-x64'
+$names = @('Install-NoteX.ps1', "$prefix-portable.zip", "$prefix-setup.exe", "$prefix-setup.zip", 'SHA256SUMS.txt')
 $inventory = @()
 foreach ($name in $names) {
     $file = Join-Path $signed $name
     [IO.File]::WriteAllText($file, ('fixture:' + $name))
     $inventory += @{ Name=$name; Bytes=(Get-Item $file).Length; SHA256=(Get-FileHash $file -Algorithm SHA256).Hash }
 }
-$manifest = @{ Product='notex'; Mode='Azure'; Architecture='x64'; SignatureRequired=$true
+$manifest = @{ Product='NoteX'; Mode='Azure'; Architecture='x64'; SignatureRequired=$true
     SourceSha256=(Get-FileHash $canonical -Algorithm SHA256).Hash; Files=$inventory
     Signatures=@(@{File=$canonical;Status='Valid'},@{File=(Join-Path $signed "$prefix-setup.exe");Status='Valid'}) }
 $manifestPath = Join-Path $signed 'RELEASE.json'
@@ -167,7 +167,7 @@ Assert-DeployRejected { & (Join-Path $prepareRoot 'scripts/prepare-source.ps1') 
 Copy-Item (Join-Path $root 'scripts/deploy.ps1') (Join-Path $fixture 'scripts/deploy.ps1')
 @'
 param([string]$DlibPath,[switch]$CheckOnly,[switch]$VerifyOnly)
-$notexMetadata='fixture';$notexSignTool='fixture';$notexExecutable=Join-Path $PSScriptRoot '../rust-port/target/release/notex.exe'
+$notexMetadata='fixture';$notexSignTool='fixture';$notexExecutable=Join-Path $PSScriptRoot '../rust-port/target/release/NoteX.exe'
 $script:signCheckOnly=[bool]$CheckOnly
 function Assert-NotexAzureMetadata { }
 function Assert-NotexAzureLogin { }
@@ -223,7 +223,7 @@ $script:fullRun = $true; $script:stages.Clear()
 @'
 param($DlibPath)
 if($DlibPath -cne 'fixture-dlib'){throw 'Dlib option was lost'}
-Get-Item -LiteralPath (Join-Path $PSScriptRoot '../signed/notex-0.1.15-windows-x64-setup.exe')
+Get-Item -LiteralPath (Join-Path $PSScriptRoot '../signed/NoteX-0.1.15-windows-x64-setup.exe')
 '@ | Set-Content (Join-Path $fixture 'rust-port/package-azure.ps1')
 $null = New-Item -ItemType Directory -Path (Join-Path $fixture 'rust-port/tests')
 @'

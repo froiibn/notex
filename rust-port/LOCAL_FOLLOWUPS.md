@@ -1,6 +1,6 @@
 # 로컬 후속 작업 완료 — 성능·GNU 진단·대응표
 
-2026-12-03, notex **0.1.14**, Windows x64. 요청한 세 후속 작업을 완료했다.
+2026-12-03, NoteX **0.1.14**, Windows x64. 요청한 세 후속 작업을 완료했다.
 제품 실행 코드는 수정하지 않았으며 기존 Seizia 서명 실행파일과 설치파일을 유지한다.
 정규식·전체 렉싱과 대용량 편집 메모리의 성능 문제를 측정으로 확인했으며,
 성능 최적화가 완료됐다는 판정은 하지 않는다.
@@ -53,9 +53,9 @@ AMD Ryzen 5 5600X(6코어/12스레드), 물리 메모리 약 64 GiB, Windows 11 
 
 ## 8.9.9 대비 속도
 
-단위 ms, **중앙값(P90)**. 배수는 notex/원본이며 낮을수록 좋다.
+단위 ms, **중앙값(P90)**. 배수는 NoteX/원본이며 낮을수록 좋다.
 
-| 항목 | 원본 8.9.9 | notex | 배수 |
+| 항목 | 원본 8.9.9 | NoteX | 배수 |
 | --- | ---: | ---: | ---: |
 | 빈 창 응답 | 193.75 (200.44) | 235.17 (360.42) | 1.21× |
 | 10 MiB 열기 | 37.78 (188.24) | 77.49 (144.00) | 2.05× |
@@ -74,7 +74,7 @@ AMD Ryzen 5 5600X(6코어/12스레드), 물리 메모리 약 64 GiB, Windows 11 
 
 단위 MiB, 중앙값. 검색·편집·저장 전 상태이며 아래 작업 피크와 구분한다.
 
-| 입력 | 원본 전용 커밋 | notex 전용 커밋 | 원본 상주 | notex 상주 |
+| 입력 | 원본 전용 커밋 | NoteX 전용 커밋 | 원본 상주 | NoteX 상주 |
 | --- | ---: | ---: | ---: | ---: |
 | 빈 창 | 9.15 | 3.56 | 28.77 | 22.93 |
 | 일반 텍스트 10 MiB | 32.21 | 23.95 | 52.95 | 43.91 |
@@ -95,7 +95,7 @@ AMD Ryzen 5 5600X(6코어/12스레드), 물리 메모리 약 64 GiB, Windows 11 
 
 별도 100 MiB 2회/앱 확인, 전용 커밋 중앙값(MiB).
 
-| 단계 | 원본 8.9.9 | notex |
+| 단계 | 원본 8.9.9 | NoteX |
 | --- | ---: | ---: |
 | 열기 후 | 219.46 | 208.03 |
 | 문자열 검색 후 | 219.28 | 208.03 |
@@ -112,10 +112,10 @@ AMD Ryzen 5 5600X(6코어/12스레드), 물리 메모리 약 64 GiB, Windows 11 
 
 ## 설치된 8.4.6과 보조 비교
 
-핵심 3개 조건, 4회/앱 중앙값. 주 비교의 notex 수치와 섞지 않고 해당 보조 실행의
-notex 값을 사용한다. 작은 표본이며 버전/기본 설정 차이를 포함한다.
+핵심 3개 조건, 4회/앱 중앙값. 주 비교의 NoteX 수치와 섞지 않고 해당 보조 실행의
+NoteX 값을 사용한다. 작은 표본이며 버전/기본 설정 차이를 포함한다.
 
-| 항목 | 원본 8.4.6 | notex | 배수 |
+| 항목 | 원본 8.4.6 | NoteX | 배수 |
 | --- | ---: | ---: | ---: |
 | 빈 창 응답(ms) | 266.07 | 215.47 | 0.81× |
 | 유휴 전용 커밋(MiB) | 10.37 | 3.55 | 0.34× |
@@ -181,14 +181,14 @@ notex 값을 사용한다. 작은 표본이며 버전/기본 설정 차이를 �
 ## 재현과 산출물
 
 ```powershell
-python rust-port/tests/performance_acceptance.py --upstream rust-port/target/verification/performance-x64/upstream-8.9.9 --notex rust-port/target/release/notex.exe --output rust-port/target/verification/new-performance-run --rounds 8 --matched
+python rust-port/tests/performance_acceptance.py --upstream rust-port/target/verification/performance-x64/upstream-8.9.9 --notex rust-port/target/release/NoteX.exe --output rust-port/target/verification/new-performance-run --rounds 8 --matched
 cargo test --locked --release --manifest-path rust-port/Cargo.toml --target x86_64-pc-windows-gnu --features native-lexer-reference-tests --test native_lexer_reference -- --test-threads=1
 python rust-port/tests/gnu_reference_diagnostics.py --log rust-port/target/verification/local-followups-x64/gnu-native.log --output rust-port/target/verification/new-gnu-audit.json --require-tests --baseline rust-port/tests/gnu_reference_diagnostics_baseline.json
 ```
 
 측정할 때 컴파일 작업과 다른 GUI 검증을 동시에 실행하지 않는다. 출력 디렉터리는
 새 경로를 지정한다. 원본 폴더에는 검증한 x64 배포본을 제공하고, 앱 실행 파일은
-반드시 `rust-port/target/release/notex.exe`를 사용한다. MSVC/GNU 개발 환경과
+반드시 `rust-port/target/release/NoteX.exe`를 사용한다. MSVC/GNU 개발 환경과
 사용한 도구 버전은 [환경 기록](target/verification/local-followups-x64/environment.json)에 있다.
 
 - [통합 Windows x64 결과](target/verification/local-followups-x64/acceptance.json)
