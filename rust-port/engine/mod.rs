@@ -720,7 +720,11 @@ pub fn build() {
     let plugin_callbacks = Path::new(&manifest).join("engine/plugin_callbacks.cxx");
     println!("cargo:rerun-if-changed={}", plugin_callbacks.display());
     println!("cargo:rerun-if-changed={}", repository.join("PowerEditor/src/MISC/PluginsManager/PluginInterface.h").display());
-    native.file(plugin_callbacks);
+    // x64 stops plugin C++ exceptions in Rust (src/plugin_ffi.rs); ARM64 keeps
+    // the native guard until the Rust one is validated there.
+    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") {
+        native.file(plugin_callbacks);
+    }
     native.file(images_adapter);
     native.files(unicode_trim_adapters);
     native.files(storage_adapters);

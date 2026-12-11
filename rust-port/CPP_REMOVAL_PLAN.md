@@ -14,7 +14,13 @@
   렉서는 하나씩 교체할 수 있으므로 렉서 단위로 바로 C++ 어댑터를 지운다.
 - 원본 비교용 opt-in 테스트(`native-lexer-reference-tests`)는 원본 C++을 오라클로
   계속 컴파일한다. 제품 빌드의 C++만 0으로 만든다.
-- 플러그인 예외 처리(5.4절): 단계 1 실험 결과로 정한다. 그 전까지 `plugin_callbacks.cxx`는 둔다.
+- 플러그인 예외 처리(5.4절): x64는 Rust로 대체했다(`src/plugin_ffi.rs`). 어셈블리 프레임
+  하나에 구조적 예외 처리기를 달고, MSVC(0xE06D7363)·GCC(0x20474343) C++ 예외이면
+  `RtlUnwindEx`로 그 프레임까지 되감아 0을 돌려준다. 접근 위반 같은 다른 SEH 예외는
+  예전처럼 그대로 올라간다. 차이: 예외 객체를 C++ 런타임이 해제하지 않으므로 객체 하나만큼
+  메모리가 남고, 플러그인 런타임의 `std::uncaught_exceptions()` 값이 줄지 않는다
+  (콜백 밖으로 예외를 던지는 플러그인 버그에서만 생긴다). ARM64는 실기 검증 전까지
+  `plugin_callbacks.cxx`를 계속 컴파일한다.
 
 ### 렉서 계층의 이관 방식
 
@@ -39,6 +45,7 @@
 | --- | --- | --- |
 | 2026-12-12 | 기준선 빌드(GNU, 4분 41초), 기준 EXE를 `target/verification/cpp-removal/baseline/`에 보관 | 117 |
 | 2026-12-12 | `src/lexlib` 런타임, Rust 카탈로그 병합, TOML·COBOL 전환 | 115 |
+| 2026-12-12 | x64 플러그인 예외 가드를 Rust로 교체. MinGW로 빌드한 `Throwing.dll`의 실제 C++ 예외 10개 사례 통과(`language_plugin_acceptance.py`의 콜백 실패 사례와 같은 절차) | 115 |
 
 ## 1. 결론
 
