@@ -27,6 +27,11 @@ All Cargo commands run from the repository root against `rust-port/Cargo.toml`.
 # another location; follow it instead of assuming a path.
 ./scripts/prepare-source.ps1
 
+# In a git worktree below the main checkout (for example .claude/worktrees/<name>),
+# the default sibling location would resolve inside the main checkout, which
+# AGENTS.md forbids. Point at the shared external inputs before preparing or building:
+$env:NOTEX_UPSTREAM_DIR = '<absolute path of notex-upstream\<pinned revision>>'
+
 # Canonical local x64 release build; output is rust-port/target/release/notex.exe
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
 
