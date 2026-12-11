@@ -85,11 +85,23 @@ fn title<'a>(locale:&Locale,page:&'a catalog::Page)->&'a str{
     let translated=locale.dialog_label(&format!("Preference/{}",page.tag),0,"");
     if translated.is_empty(){&page.title}else{translated}
 }
+// Catalog captions use Win32 access-key escapes, while list/combo items are
+// literal data. Decode captions only; preference values and paths stay intact.
+fn list_label(caption:&str)->String{
+    let mut plain=String::with_capacity(caption.len());
+    let mut chars=caption.chars();
+    while let Some(ch)=chars.next(){
+        if ch=='&'{if let Some(ch)=chars.next(){plain.push(ch);}}
+        else{plain.push(ch);}
+    }
+    plain
+}
+fn property_row(caption:&str,value:&str)->String{format!("{}\t{}",list_label(caption),value)}
 fn refresh(window:HWND,dialog:&Dialog){
     super::send(window,VALUES,LB_RESETCONTENT,0,0);
     for field in &catalog::pages()[dialog.category].fields{
         let display=match field.target.as_str(){"special"|"help"=>String::from("…"),_=>dialog.draft.get(field).map(|v|field.display(&v)).unwrap_or_else(|e|e.to_string())};
-        let text=super::wide(&format!("{}\t{}",label(dialog.locale,&catalog::pages()[dialog.category],field),display));
+        let text=super::wide(&property_row(label(dialog.locale,&catalog::pages()[dialog.category],field),&display));
         super::send(window,VALUES,LB_ADDSTRING,0,text.as_ptr()as isize);
     }
     super::send(window,VALUES,LB_SETCURSEL,0,0);
@@ -185,6 +197,15 @@ fn template(locale:&Locale)->Vec<u32>{
 
 #[cfg(test)]mod tests{
     use super::*;
+    #[test]fn localized_property_captions_hide_access_keys_without_changing_values(){
+        assert_eq!(property_row("&Hide (use Alt or F10 key to toggle)","Off"),"Hide (use Alt or F10 key to toggle)\tOff");
+        assert_eq!(property_row("Hide &right shortcuts ＋ ▼ ✕","On"),"Hide right shortcuts ＋ ▼ ✕\tOn");
+        assert_eq!(property_row("Hi&de","Off"),"Hide\tOff");
+        assert_eq!(property_row("검색(&S)","C:\\R&D\\a&&b.txt"),"검색(S)\tC:\\R&D\\a&&b.txt");
+        assert_eq!(property_row("Search && Replace","A&B"),"Search & Replace\tA&B");
+        assert_eq!(list_label("A&&&B"),"A&B");
+        assert_eq!(list_label("末尾&"),"末尾");
+    }
     #[test]fn all_typed_control_paths_and_choices_match_the_runtime_models(){
         let editor=serde_json::to_value(EditorSettings::default()).unwrap();let recovery=serde_json::to_value(Recovery::default()).unwrap();let extra=serde_json::to_value(extra::Settings::default()).unwrap();
         for page in catalog::pages(){for field in &page.fields{let model=match field.target.as_str(){"editor"=>&editor,"recovery"=>&recovery,"extra"=>&extra,_=>continue};assert!(catalog::value(model,&field.path).is_some(),"{} {} missing",page.tag,field.path);for choice in &field.choices{let mut value=model.clone();catalog::put(&mut value,&field.path,choice.value.clone()).unwrap();let valid=match field.target.as_str(){"editor"=>serde_json::from_value::<EditorSettings>(value).map(|_|()),"recovery"=>serde_json::from_value::<Recovery>(value).map(|_|()),_=>serde_json::from_value::<extra::Settings>(value).map(|_|())};assert!(valid.is_ok(),"{} {} {:?}: {:?}",page.tag,field.path,choice.value,valid);}}}

@@ -2,7 +2,7 @@
 use std::ptr::null;
 
 use windows_sys::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     Graphics::Gdi::*,
     UI::{
         Controls::*,
@@ -382,21 +382,22 @@ fn group(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dpi
     } else {
         unsafe { SelectObject(dc, font) }
     };
-    let mut extent = SIZE::default();
+    let mut extent = RECT::default();
     unsafe {
-        GetTextExtentPoint32W(dc, text.as_ptr(), length as i32, &mut extent);
+        DrawTextW(dc, text.as_ptr(), length as i32, &mut extent, DT_CALCRECT | DT_SINGLELINE);
         SelectObject(dc, old_font);
     }
     let caption = RECT {
-        left: if rtl(window){(bounds.right-extent.cx-unit*2).max(0)}else{unit},
+        left: if rtl(window){(bounds.right-extent.right-unit*2).max(0)}else{unit},
         top: 0,
-        right: if rtl(window){bounds.right-unit}else{(extent.cx + unit * 2).min(bounds.right)},
-        bottom: extent.cy.max(unit * 2),
+        right: if rtl(window){bounds.right-unit}else{(extent.right + unit * 2).min(bounds.right)},
+        bottom: extent.bottom.max(unit * 2),
     };
     let outline = RECT { left: if rtl(window){0}else{caption.right+unit}, top: caption.bottom / 2,
         right: if rtl(window){caption.left-unit}else{bounds.right}, bottom: caption.bottom / 2 + 1 };
     workbench::fill(dc, outline, palette.border);
-    workbench::label(
+    button_caption(
+        window,
         dc,
         font,
         &text[..length],
@@ -450,9 +451,28 @@ fn radio(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dpi
     let mut text = [0_u16; 256];
     let length = title(window, &mut text);
     let text_bounds = if rtl(window){RECT{right:x-scale(6),..bounds}}else{RECT{left:size+scale(6),..bounds}};
-    workbench::label(dc, font, &text[..length], text_bounds, color, if rtl(window){DT_RIGHT|DT_RTLREADING}else{DT_LEFT});
+    button_caption(window, dc, font, &text[..length], text_bounds, color, if rtl(window){DT_RIGHT|DT_RTLREADING}else{DT_LEFT});
     if state & BST_FOCUS != 0 && send(window, WM_QUERYUISTATE, 0, 0) as u32 & UISF_HIDEFOCUS == 0 {
         frame(dc, &text_bounds, palette.accent);
+    }
+}
+
+// Button captions contain native Alt access-key markers. The workbench label
+// renderer intentionally uses DT_NOPREFIX for filenames and other literal data.
+fn button_caption(window: HWND, dc: HDC, font: HFONT, text: &[u16], mut bounds: RECT, color: u32, alignment: u32) {
+    if bounds.right <= bounds.left || bounds.bottom <= bounds.top { return; }
+    let mnemonic = if send(window, WM_QUERYUISTATE, 0, 0) as u32 & UISF_HIDEACCEL != 0 {
+        DT_HIDEPREFIX
+    } else { 0 };
+    unsafe {
+        let old_font = SelectObject(dc, if font.is_null() { GetStockObject(DEFAULT_GUI_FONT) } else { font });
+        let old_mode = SetBkMode(dc, TRANSPARENT as i32);
+        let old_color = SetTextColor(dc, color);
+        DrawTextW(dc, text.as_ptr(), text.len() as i32, &mut bounds,
+            alignment | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | mnemonic);
+        SetTextColor(dc, old_color);
+        SetBkMode(dc, old_mode);
+        SelectObject(dc, old_font);
     }
 }
 

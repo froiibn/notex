@@ -1,7 +1,80 @@
 //! Real native controls exercise the shared skin without a running app instance.
 use super::*;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetGuiResources, GR_GDIOBJECTS};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows_sys::Win32::UI::Shell::GetWindowSubclass;
+
+#[test]
+fn dialog_radio_and_group_captions_follow_native_mnemonic_rules() {
+    unsafe {
+        let parent = CreateWindowExW(0, w!("STATIC"), w!("Caption verification"), WS_OVERLAPPED,
+            0, 0, 500, 300, null_mut(), null_mut(), null_mut(), null());
+        assert!(!parent.is_null());
+        let dc = CreateCompatibleDC(null_mut());
+        let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: 300, biHeight: -48,
+            biPlanes: 1, biBitCount: 32, biCompression: BI_RGB, ..Default::default() },
+            ..Default::default() };
+        let mut bits = null_mut();
+        let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+        assert!(!bitmap.is_null() && !bits.is_null());
+        let previous = SelectObject(dc, bitmap);
+        for dark in [false, true] {
+            let theme = Theme { mode: if dark { Mode::Dark } else { Mode::Light },
+                system: SystemAppearance { dark, high_contrast: false } };
+            theme.apply_main_window(parent);
+            for (extended, pixels) in [(0, 12), (0, 18), (0, 24),
+                (WS_EX_LAYOUTRTL, 12), (WS_EX_LAYOUTRTL, 18), (WS_EX_LAYOUTRTL, 24)] {
+            for style in [BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_AUTOCHECKBOX, BS_PUSHBUTTON] {
+                let window = CreateWindowExW(extended, w!("BUTTON"), w!(""), WS_CHILD | style as u32,
+                    0, 0, 300, 48, parent, null_mut(), null_mut(), null());
+                assert!(!window.is_null());
+                style_dialog(parent);
+                let font = CreateFontW(-pixels, 0, 0, 0, FW_NORMAL as i32, 0, 0, 0, DEFAULT_CHARSET.into(),
+                    OUT_DEFAULT_PRECIS.into(), CLIP_DEFAULT_PRECIS.into(), CLEARTYPE_QUALITY.into(),
+                    DEFAULT_PITCH.into(), w!("Segoe UI"));
+                assert!(!font.is_null());
+                SendMessageW(window, WM_SETFONT, font as usize, 0);
+                // Compare complete native rasters, including the group's measured
+                // caption gap. Hidden access-key markers must consume no pixels.
+                SendMessageW(window, WM_UPDATEUISTATE,
+                    UIS_SET as usize | ((UISF_HIDEACCEL | UISF_HIDEFOCUS) as usize) << 16, 0);
+                let render = |text: &str| {
+                    let text: Vec<_> = text.encode_utf16().chain(Some(0)).collect();
+                    SetWindowTextW(window, text.as_ptr());
+                    std::ptr::write_bytes(bits, 0, 300 * 48 * 4);
+                    SendMessageW(window, WM_PRINTCLIENT, dc as usize, PRF_CLIENT as isize);
+                    GdiFlush();
+                    std::slice::from_raw_parts(bits as *const u8, 300 * 48 * 4).to_vec()
+                };
+                for (marked, visible) in [("N&ormal", "Normal"), ("E&xtended", "Extended"),
+                    ("일반(&N)", "일반(N)"), ("&검색", "검색")] {
+                    assert!(render(marked) == render(visible), "hidden mnemonic: {marked}, style {style}, dark {dark}");
+                    render(marked);
+                    let title: Vec<_> = marked.encode_utf16().chain(Some(0)).collect();
+                    let mut actual = [0; 64];
+                    let length = GetWindowTextW(window, actual.as_mut_ptr(), actual.len() as i32) as usize;
+                    assert_eq!(&actual[..length], &title[..title.len() - 1]);
+                }
+                let hidden = render("N&ormal");
+                SendMessageW(window, WM_UPDATEUISTATE, UIS_CLEAR as usize | (UISF_HIDEACCEL as usize) << 16, 0);
+                assert!(render("N&ormal") != hidden, "Alt access-key underline must be visible");
+                SendMessageW(window, WM_UPDATEUISTATE, UIS_SET as usize | (UISF_HIDEACCEL as usize) << 16, 0);
+                assert!(render("Save && Close") != render("Save & Close"), "escaped literal ampersand must survive");
+                EnableWindow(window, 0);
+                assert!(render("E&xtended") == render("Extended"), "disabled caption");
+                DestroyWindow(window);
+                DeleteObject(font);
+            }
+            }
+        }
+        SelectObject(dc, previous);
+        DeleteObject(bitmap);
+        DeleteDC(dc);
+        DestroyWindow(parent);
+        DIALOG_DARK.store(false, Ordering::Relaxed);
+    }
+}
 
 #[test]
 fn dialog_icons_use_the_app_resource_and_follow_dpi_without_leaking_handles() {
