@@ -1,7 +1,12 @@
 //! MSSQL styling based on Filip Yaghob's vendored Lexilla lexer.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor as Styler,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -33,20 +38,101 @@ const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_mssql_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_mssql_lead(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_mssql_paint(accessor: *mut c_void, position: isize, style: i32);
-    fn notex_mssql_word(words: *const c_void, index: usize, token: *const u8) -> bool;
-    fn notex_mssql_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_mssql_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_mssql_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_mssql_line_state(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_mssql_set_line_state(accessor: *mut c_void, line: isize, state: i32);
-    fn notex_mssql_indent(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_mssql_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_mssql_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `accessor` is a
+// runtime `Accessor` (`Styler` here) and `words` the keyword list array.
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Styler {
+    unsafe { &mut *accessor.cast::<Styler>() }
 }
+
+unsafe fn notex_mssql_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_mssql_lead(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { styler(accessor) }.is_lead_byte(byte)
+}
+
+unsafe fn notex_mssql_paint(accessor: *mut c_void, position: isize, style: i32) {
+    unsafe { styler(accessor) }.colour_to(position as usize, style);
+}
+
+unsafe fn notex_mssql_word(words: *const c_void, index: usize, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().add(index) }.in_list_cstr(token)
+}
+
+unsafe fn notex_mssql_style(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a char.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_mssql_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_mssql_line_start(accessor: *mut c_void, line: isize) -> isize {
+    unsafe { styler(accessor) }.line_start(line)
+}
+
+unsafe fn notex_mssql_line_state(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.get_line_state(line)
+}
+
+unsafe fn notex_mssql_set_line_state(accessor: *mut c_void, line: isize, state: i32) {
+    unsafe { styler(accessor) }.set_line_state(line, state);
+}
+
+unsafe fn notex_mssql_indent(accessor: *mut c_void, line: isize) -> i32 {
+    let mut flags = 0;
+    unsafe { styler(accessor) }.indent_amount(line, Some(&mut flags), None)
+}
+
+unsafe fn notex_mssql_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_mssql_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+fn lex_mssql(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let fold = accessor.get_property_int(b"fold", 0) != 0;
+    let accessor: *mut Styler = accessor;
+    unsafe { notex_mssql_lex(accessor.cast(), words_pointer(words), first, first + length, initial, fold) };
+}
+
+fn fold_mssql(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let comment = accessor.get_property_int(b"fold.comment", 0) != 0;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Styler = accessor;
+    unsafe { notex_mssql_fold(accessor.cast(), first, first + length, comment, compact) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 55, // SCLEX_MSSQL
+    name: c"mssql",
+    create: Create::Functions { lexer: lex_mssql, folder: Some(fold_mssql), classes: &[] },
+    word_list_descriptions: Some(&[
+        c"Statements",
+        c"Data Types",
+        c"System tables",
+        c"Global variables",
+        c"Functions",
+        c"System Stored Procedures",
+        c"Operators",
+    ]),
+};
 
 fn word_start(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
@@ -140,8 +226,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_mssql_lex(
+unsafe fn notex_mssql_lex(
     handle: *mut c_void,
     words: *const c_void,
     start: isize,
@@ -289,8 +374,7 @@ unsafe extern "C-unwind" fn notex_mssql_lex(
     lexer.paint(end - 1, lexer.state);
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_mssql_fold(
+unsafe fn notex_mssql_fold(
     handle: *mut c_void,
     start: isize,
     end: isize,

@@ -2,6 +2,12 @@
 //! Based on lexilla/lexers/LexForth.cxx, Copyright 1998-2003 by Neil Hodgson.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -30,12 +36,83 @@ struct Cursor {
     flags: i32,
 }
 
-// Native IDocument calls may raise C++ exceptions.
-unsafe extern "C-unwind" {
-    fn notex_forth_forward(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_forth_state(context: *mut c_void, style: i32, paint: i32);
-    fn notex_forth_words(context: *mut c_void, words: *const c_void) -> u32;
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext` and `words` the keyword list array.
+fn cursor_of(context: &StyleContext) -> Cursor {
+    Cursor {
+        state: context.state,
+        previous: context.ch_prev,
+        current: context.ch,
+        next: context.ch_next,
+        flags: if context.at_line_start { LINE_START } else { 0 }
+            | if context.match_line_end() { LINE_END } else { 0 }
+            | if context.more() { MORE } else { 0 },
+    }
 }
+
+unsafe fn context<'a>(context: *mut c_void) -> &'a mut StyleContext {
+    unsafe { &mut *context.cast::<StyleContext>() }
+}
+
+unsafe fn notex_forth_forward(native: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { context(native) };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = cursor_of(context) };
+}
+
+unsafe fn notex_forth_state(native: *mut c_void, style: i32, paint: i32) {
+    let context = unsafe { context(native) };
+    if paint != 0 {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_forth_words(native: *mut c_void, words: *const c_void) -> u32 {
+    let context = unsafe { context(native) };
+    let mut word = [0u8; 100];
+    unsafe { context.get_current_lowered_into(word.as_mut_ptr(), word.len()) };
+    let words = words.cast::<*const WordList>();
+    let mut matches = 0;
+    for slot in 0..6 {
+        if unsafe { &**words.add(slot) }.in_list_cstr(&word) {
+            matches |= 1u32 << slot;
+        }
+    }
+    matches
+}
+
+fn lex_forth(start: usize, length: isize, style: i32, keywords: Keywords, styler: &mut Accessor) {
+    let size = styler.length() as usize;
+    if start <= size && length >= 0 && length as usize <= size - start {
+        let styler: *mut Accessor = styler;
+        let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+        let mut cursor = cursor_of(&context);
+        unsafe { notex_forth_lex((&raw mut context).cast(), &mut cursor, words_pointer(keywords)) };
+        context.complete();
+    }
+}
+
+fn fold_forth(_: usize, _: isize, _: i32, _: Keywords, _: &mut Accessor) {}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 52, // SCLEX_FORTH
+    name: c"forth",
+    create: Create::Functions { lexer: lex_forth, folder: Some(fold_forth), classes: &[] },
+    word_list_descriptions: Some(&[
+        c"control keywords",
+        c"keywords",
+        c"definition words",
+        c"prewords with one argument",
+        c"prewords with two arguments",
+        c"string definition keywords",
+    ]),
+};
 
 struct Context<'a> {
     native: *mut c_void,
@@ -157,8 +234,7 @@ fn begin_token(context: &mut Context<'_>) {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_forth_lex(
+unsafe fn notex_forth_lex(
     native: *mut c_void,
     cursor: &mut Cursor,
     words: *const c_void,

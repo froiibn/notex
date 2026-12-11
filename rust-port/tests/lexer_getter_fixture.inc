@@ -6,11 +6,9 @@ struct Accessor{
  template<class F>int IndentAmount(ptrdiff_t line,int*flags,F predicate){events.push_back({3,line});const bool comment=predicate(*this,line,indentLength);*flags=17;return comment?101:303;}
 };
 #ifdef NOTEX_GETTER_PORT
-#include "notex_lexer_getter_po_range.inc"
 #include "notex_lexer_getter_python_range.inc"
 #include "notex_lexer_getter_python_comment.inc"
 #else
-#include "notex_reference_lexer_getter_po_range.inc"
 #include "notex_reference_lexer_getter_python_range.inc"
 #include "notex_reference_lexer_getter_python_comment.inc"
 #endif

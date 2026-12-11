@@ -28,26 +28,13 @@ pub fn generate(input: &Path, manifest: &Path, out: &Path) -> PathBuf {
 }
 
 pub fn prepare_tests(repository: &Path, out: &Path) {
+    // The AVE, GAP and Csound adapters moved to Rust; their entry points call
+    // notex_lexer_initial_style, so the test retains only the actual vendor guards.
+    let header = super::port_dir().join("engine/lexer_initial_style_ffi.h");
+    println!("cargo:rerun-if-changed={}", header.display());
+    fs::copy(header, out.join("notex_lexer_initial_style_ffi.h")).unwrap();
     let mut profiles = String::new();
-    for (file, name, language) in [("ave", "Ave", "AVE"), ("gap", "Gap", "GAP"), ("csound", "Csound", "CSOUND")] {
-        let path = super::port_dir().join(format!("engine/{file}_lexer.cxx"));
-        println!("cargo:rerun-if-changed={}", path.display());
-        let source = fs::read_to_string(path).unwrap().replace("\r\n", "\n");
-        let start = source.find(&format!("void Lex{name}(")).unwrap();
-        let open = start + source[start..].find('{').unwrap();
-        let mut depth = 1;
-        let mut end = open + 1;
-        while depth != 0 {
-            match source.as_bytes()[end] { b'{' => depth += 1, b'}' => depth -= 1, _ => {} }
-            end += 1;
-        }
-        let original = &source[start..end];
-        assert!(original.contains(&format!("style == SCE_{language}_STRINGEOL")));
-        profiles.push_str(&original.replace(&format!("Lex{name}("), &format!("Original{name}(")));
-        profiles.push('\n');
-        profiles.push_str(&transform(original).replace(&format!("Lex{name}("), &format!("Port{name}(")));
-        profiles.push('\n');
-        // Independently retain the actual vendor guard, rather than duplicating Rust constants.
+    for (name, language) in [("Ave", "AVE"), ("Gap", "GAP"), ("Csound", "CSOUND")] {
         let vendor_name = if language == "CSOUND" { "Csound" } else { language };
         let vendor_path = repository.join(format!("lexilla/lexers/Lex{vendor_name}.cxx"));
         println!("cargo:rerun-if-changed={}", vendor_path.display());

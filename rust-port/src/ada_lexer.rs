@@ -1,6 +1,12 @@
 //! Ada styling based on the vendored Lexilla lexer. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const WORD: i32 = 1;
@@ -24,12 +30,70 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_ada_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_ada_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_ada_word(words: *const c_void, token: *const u8) -> bool;
-    fn notex_ada_set_line_state(accessor: *mut c_void, line: isize, state: bool);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` an `Accessor` and `words` a `WordList`.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        previous: context.ch_prev,
+        next: context.ch_next,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+unsafe fn notex_ada_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_ada_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_ada_word(words: *const c_void, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &*words.cast::<WordList>() }.in_list_cstr(token)
+}
+
+unsafe fn notex_ada_set_line_state(accessor: *mut c_void, line: isize, state: bool) {
+    unsafe { &mut *accessor.cast::<Accessor>() }.set_line_state(line, i32::from(state));
+}
+
+fn lex_ada(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Accessor) {
+    let size = accessor.length() as usize;
+    if start > size || length < 0 || length as usize > size - start {
+        return;
+    }
+    let styler: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, initial, styler) };
+    let mut cursor = snapshot(&context);
+    let accessor = unsafe { &mut *styler };
+    let line = accessor.get_line(start as isize);
+    let attribute = (accessor.get_line_state(line) & 1) != 0;
+    let keywords: *const WordList = words[0];
+    unsafe {
+        notex_ada_lex((&raw mut context).cast(), styler.cast(), &mut cursor, keywords.cast(), line, attribute)
+    };
+    context.complete();
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 20, // SCLEX_ADA
+    name: c"ada",
+    create: Create::Functions { lexer: lex_ada, folder: None, classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};
 
 fn ascii(value: i32) -> u8 {
     u8::try_from(value).unwrap_or_default()
@@ -234,8 +298,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_ada_lex(
+unsafe fn notex_ada_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: &mut Cursor,

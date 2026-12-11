@@ -1,6 +1,11 @@
 //! Scriptol styling based on the vendored Lexilla lexer. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor as Styler,
+    module::{Create, Keywords, LexerModule, valid_range},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT_LINE: i32 = 2;
@@ -20,18 +25,86 @@ const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_scriptol_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_scriptol_lead(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_scriptol_start(accessor: *mut c_void, position: isize);
-    fn notex_scriptol_paint(accessor: *mut c_void, position: isize, style: i32);
-    fn notex_scriptol_word(words: *const c_void, token: *const u8) -> bool;
-    fn notex_scriptol_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_scriptol_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_scriptol_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_scriptol_indent(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_scriptol_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `accessor` is a
+// runtime `Accessor` (`Styler` here) and `words` a `WordList`.
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Styler {
+    unsafe { &mut *accessor.cast::<Styler>() }
 }
+
+unsafe fn notex_scriptol_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_scriptol_lead(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { styler(accessor) }.is_lead_byte(byte)
+}
+
+unsafe fn notex_scriptol_start(accessor: *mut c_void, position: isize) {
+    let accessor = unsafe { styler(accessor) };
+    accessor.start_at(position as usize);
+    accessor.start_segment(position as usize);
+}
+
+unsafe fn notex_scriptol_paint(accessor: *mut c_void, position: isize, style: i32) {
+    unsafe { styler(accessor) }.colour_to(position as usize, style);
+}
+
+unsafe fn notex_scriptol_word(words: *const c_void, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &*words.cast::<WordList>() }.in_list_cstr(token)
+}
+
+unsafe fn notex_scriptol_style(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a char.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_scriptol_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_scriptol_line_start(accessor: *mut c_void, line: isize) -> isize {
+    unsafe { styler(accessor) }.line_start(line)
+}
+
+unsafe fn notex_scriptol_indent(accessor: *mut c_void, line: isize) -> i32 {
+    let mut flags = 0;
+    let mut is_comment = |styler: &mut Styler, position: isize, length: isize| unsafe {
+        notex_scriptol_is_comment((styler as *mut Styler).cast(), position, length)
+    };
+    unsafe { styler(accessor) }.indent_amount(line, Some(&mut flags), Some(&mut is_comment))
+}
+
+unsafe fn notex_scriptol_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+fn lex_scriptol(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let keywords: *const WordList = words[0];
+    let accessor: *mut Styler = accessor;
+    unsafe { notex_scriptol_lex(accessor.cast(), keywords.cast(), first, first + length, initial) };
+}
+
+fn fold_scriptol(start: usize, length: isize, initial: i32, _: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let accessor: *mut Styler = accessor;
+    unsafe { notex_scriptol_fold(accessor.cast(), first, first + length, initial) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 33, // SCLEX_SCRIPTOL
+    name: c"scriptol",
+    create: Create::Functions { lexer: lex_scriptol, folder: Some(fold_scriptol), classes: &[] },
+    word_list_descriptions: None,
+};
 
 fn word_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_')
@@ -115,8 +188,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_scriptol_lex(
+unsafe fn notex_scriptol_lex(
     handle: *mut c_void,
     words: *const c_void,
     start: isize,
@@ -246,8 +318,7 @@ unsafe extern "C-unwind" fn notex_scriptol_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_scriptol_is_comment(
+unsafe fn notex_scriptol_is_comment(
     handle: *mut c_void,
     position: isize,
     length: isize,
@@ -260,8 +331,7 @@ unsafe extern "C-unwind" fn notex_scriptol_is_comment(
                 && matches!(accessor.byte(position + 1), b'/' | b'*'))
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_scriptol_fold(
+unsafe fn notex_scriptol_fold(
     handle: *mut c_void,
     start: isize,
     end: isize,

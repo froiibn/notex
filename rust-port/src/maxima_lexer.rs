@@ -2,6 +2,10 @@
 //! Original copyright 2018 by Gunter Königsmann, based on the Lisp lexer by
 //! Alexey Yutkin and Neil Hodgson. See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule},
+};
 use std::ffi::c_void;
 
 const OPERATOR: i32 = 0;
@@ -13,11 +17,43 @@ const COMMAND: i32 = 5;
 const VARIABLE: i32 = 6;
 const UNKNOWN: i32 = 7;
 
-unsafe extern "C-unwind" {
-    fn notex_maxima_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_maxima_lead(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_maxima_style(accessor: *mut c_void, end: isize, style: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `accessor` is an
+// `Accessor`.
+unsafe fn notex_maxima_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { &mut *accessor.cast::<Accessor>() }.safe_get_char_at(position, b' ')
 }
+
+unsafe fn notex_maxima_lead(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { &*accessor.cast::<Accessor>() }.is_lead_byte(byte)
+}
+
+unsafe fn notex_maxima_style(accessor: *mut c_void, end: isize, style: i32) {
+    let accessor = unsafe { &mut *accessor.cast::<Accessor>() };
+    // The token loop can finish just beyond its last byte. The document has
+    // no style storage beyond its text, even when a partial span allows it.
+    let last = end.min(accessor.length() - 1);
+    if last >= 0 && last as usize >= accessor.get_start_segment() {
+        accessor.colour_to(last as usize, style);
+    }
+}
+
+fn lex_maxima(start: usize, length: isize, style: i32, _: Keywords, accessor: &mut Accessor) {
+    let size = accessor.length() as usize;
+    if start > size || length < 0 || length as usize > size - start {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_maxima_lex(accessor.cast(), start as isize, start as isize + length, style) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 123, // SCLEX_MAXIMA
+    name: c"maxima",
+    create: Create::Functions { lexer: lex_maxima, folder: None, classes: &[] },
+    word_list_descriptions: None,
+};
 
 struct Lexer {
     accessor: *mut c_void,
@@ -166,9 +202,8 @@ fn operator(byte: u8) -> bool {
     )
 }
 
-// The Lexilla adapter owns and validates the Accessor and the input span.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_maxima_lex(
+// `lex_maxima` owns and validates the Accessor and the input span.
+unsafe fn notex_maxima_lex(
     accessor: *mut c_void,
     start: isize,
     end: isize,

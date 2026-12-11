@@ -1,7 +1,14 @@
 //! MetaPost styling based on the vendored Lexilla lexer by Hans Hagen.
 //! Copyright 1998–2003 Neil Hodgson. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor as Styler,
+    lexer::KEYWORDSET_MAX,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const SPECIAL: i32 = 1;
@@ -24,16 +31,112 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_metapost_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_metapost_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_metapost_token(context: *mut c_void, buffer: *mut u8, length: usize);
-    fn notex_metapost_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_metapost_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_metapost_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_metapost_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_metapost_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` a runtime `Accessor` (`Styler` here) and `words`
+// the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        length: context.length_current(),
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Styler {
+    unsafe { &mut *accessor.cast::<Styler>() }
+}
+
+unsafe fn notex_metapost_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_metapost_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_metapost_token(context: *mut c_void, buffer: *mut u8, length: usize) {
+    unsafe { (*context.cast::<StyleContext>()).get_current_into(buffer, length) };
+}
+
+unsafe fn notex_metapost_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    index >= 0
+        && index as usize <= KEYWORDSET_MAX
+        && unsafe { &**words.cast::<*const WordList>().add(index as usize) }
+            .in_list_cstr(unsafe { CStr::from_ptr(token.cast()) }.to_bytes())
+}
+
+unsafe fn notex_metapost_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_metapost_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_metapost_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_metapost_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+fn lex_metapost(start: usize, length: isize, _: i32, words: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let styler: *mut Styler = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, 5, styler) }; // SCE_METAPOST_TEXT
+    let mut cursor = snapshot(&context);
+    let accessor = unsafe { &*styler };
+    let process_comment = accessor.get_property_int(b"lexer.metapost.comment.process", 0) == 1;
+    let interface = accessor.get_property_int(b"lexer.metapost.interface.default", 1);
+    unsafe {
+        notex_metapost_lex(
+            (&raw mut context).cast(),
+            styler.cast(),
+            &mut cursor,
+            words_pointer(words),
+            start as isize + length,
+            process_comment,
+            interface,
+        )
+    };
+    context.complete();
+}
+
+fn fold_metapost(start: usize, length: isize, _: i32, words: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Styler = accessor;
+    unsafe { notex_metapost_fold(accessor.cast(), words_pointer(words), first, first + length, compact) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 50, // SCLEX_METAPOST
+    name: c"metapost",
+    create: Create::Functions { lexer: lex_metapost, folder: Some(fold_metapost), classes: &[] },
+    word_list_descriptions: Some(&[c"MetaPost", c"MetaFun"]),
+};
 
 struct Accessor(*mut c_void);
 
@@ -225,8 +328,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_metapost_lex(
+unsafe fn notex_metapost_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: &mut Cursor,
@@ -260,8 +362,7 @@ unsafe extern "C-unwind" fn notex_metapost_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_metapost_fold(
+unsafe fn notex_metapost_fold(
     accessor: *mut c_void,
     words: *const c_void,
     start: isize,

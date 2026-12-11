@@ -936,8 +936,6 @@ fn native_lexer_tail_batch22_matches_original(){assert!(unsafe { notex_compare_l
 #[test]
 fn native_lexer_front_batch22_matches_original(){assert!(unsafe { notex_compare_lexer_front_reference() });}
 #[test]
-fn native_lexer_front_helpers_batch22_matches_original(){assert!(unsafe { notex_compare_lexer_front_helpers_reference() });}
-#[test]
 fn native_lexer_derived_properties_batch22_matches_original(){assert_eq!(unsafe { notex_compare_lexer_derived_properties_reference() }, 0);}
 #[test]
 fn native_lexer_getter_batch22_matches_original(){assert!(unsafe { notex_compare_lexer_getter_reference() });}
@@ -1416,7 +1414,6 @@ unsafe extern "C" {
     fn notex_compare_lexer_span_reference() -> bool;
     fn notex_compare_lexer_tail_reference() -> bool;
     fn notex_compare_lexer_front_reference() -> bool;
-    fn notex_compare_lexer_front_helpers_reference() -> bool;
     fn notex_compare_lexer_derived_properties_reference() -> std::ffi::c_int;
     fn notex_compare_lexer_getter_reference() -> bool;
     fn notex_compare_lexer_metadata_extras_reference() -> std::ffi::c_int;

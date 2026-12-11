@@ -1,7 +1,12 @@
 //! Bullant lexer based on the vendored Lexilla implementation.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -17,16 +22,68 @@ const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_bullant_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_bullant_lead_byte(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_bullant_segment(accessor: *mut c_void) -> isize;
-    fn notex_bullant_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_bullant_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_bullant_set_level(accessor: *mut c_void, line: isize, level: i32);
-    fn notex_bullant_paint(accessor: *mut c_void, end: isize, style: i32);
-    fn notex_bullant_keyword(words: *const c_void, word: *const u8) -> bool;
+// The native adapter's callbacks over the Rust lexer runtime; `accessor` is an
+// `Accessor` and `words` a `WordList`.
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
 }
+
+unsafe fn notex_bullant_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_bullant_lead_byte(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { styler(accessor) }.is_lead_byte(byte)
+}
+
+unsafe fn notex_bullant_segment(accessor: *mut c_void) -> isize {
+    unsafe { styler(accessor) }.get_start_segment() as isize
+}
+
+unsafe fn notex_bullant_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_bullant_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_bullant_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+unsafe fn notex_bullant_paint(accessor: *mut c_void, end: isize, style: i32) {
+    let accessor = unsafe { styler(accessor) };
+    if end as usize > accessor.get_start_segment() {
+        accessor.colour_to((end - 1) as usize, style);
+    }
+}
+
+unsafe fn notex_bullant_keyword(words: *const c_void, word: *const u8) -> bool {
+    let word = unsafe { CStr::from_ptr(word.cast()) }.to_bytes();
+    unsafe { &*words.cast::<WordList>() }.in_list_cstr(word)
+}
+
+fn lex_bullant(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let fold = accessor.get_property_int(b"fold", 0) != 0;
+    let keywords: *const WordList = words[0];
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_bullant_lex(accessor.cast(), first, first + length, style, keywords.cast(), fold) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 27, // SCLEX_BULLANT
+    name: c"bullant",
+    create: Create::Functions { lexer: lex_bullant, folder: None, classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};
 
 struct Document(*mut c_void);
 
@@ -81,8 +138,7 @@ fn operator(byte: u8) -> bool {
     b"%^&*()-+=|{}[]:;<>,/?!.~".contains(&byte)
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_bullant_lex(
+unsafe fn notex_bullant_lex(
     accessor: *mut c_void,
     start: isize,
     end: isize,

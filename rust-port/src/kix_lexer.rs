@@ -1,6 +1,12 @@
 //! KiXtart lexer state machine, based on the vendored Lexilla implementation.
 //! Original lexer Copyright 2004 by Manfred Becker. See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -27,11 +33,68 @@ struct Cursor {
     flags: i32,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_kix_forward(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_kix_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_kix_words(context: *mut c_void, words: *const c_void, macro_token: bool) -> u32;
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext` and `words` the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        state: context.state,
+        previous: context.ch_prev,
+        current: context.ch,
+        next: context.ch_next,
+        flags: if context.at_line_end { AT_LINE_END } else { 0 } | if context.more() { MORE } else { 0 },
+    }
 }
+
+unsafe fn notex_kix_forward(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_kix_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_kix_words(context: *mut c_void, words: *const c_void, macro_token: bool) -> u32 {
+    let context = unsafe { &*context.cast::<StyleContext>() };
+    let words = words.cast::<*const WordList>();
+    let mut word = [0u8; 100];
+    unsafe { context.get_current_lowered_into(word.as_mut_ptr(), word.len()) };
+    let list = |slot: usize| unsafe { &**words.add(slot) };
+    if macro_token {
+        return if list(2).in_list_cstr(&word[1..]) { 4 } else { 0 };
+    }
+    u32::from(list(0).in_list_cstr(&word)) | if list(1).in_list_cstr(&word) { 2 } else { 0 }
+}
+
+fn lex_kix(start: usize, length: isize, style: i32, words: Keywords, styler: &mut Accessor) {
+    let size = styler.length() as usize;
+    if start > size || length < 0 || length as usize > size - start {
+        return;
+    }
+    styler.start_at(start);
+    let styler: *mut Accessor = styler;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+    let mut cursor = snapshot(&context);
+    unsafe { notex_kix_lex((&raw mut context).cast(), &mut cursor, words_pointer(words)) };
+    context.complete();
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 57, // SCLEX_KIX
+    name: c"kix",
+    create: Create::Functions { lexer: lex_kix, folder: None, classes: &[] },
+    word_list_descriptions: None,
+};
 
 struct Context<'a> {
     native: *mut c_void,
@@ -117,8 +180,7 @@ fn operator(value: i32) -> bool {
 
 /// # Safety
 /// The caller provides live Lexilla objects and the cursor for the current lex request.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_kix_lex(
+unsafe fn notex_kix_lex(
     native: *mut c_void,
     cursor: *mut Cursor,
     words: *const c_void,

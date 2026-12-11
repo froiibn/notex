@@ -330,7 +330,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let lexer_span_batch22_harness=manifest.join("tests/native_lexer_span_reference.cxx");
     let lexer_tail_batch22_harness=manifest.join("tests/native_lexer_tail_reference.cxx");
     let lexer_front_batch22_harness=manifest.join("tests/native_lexer_front_reference.cxx");
-    let lexer_front_helpers_batch22_harness=manifest.join("tests/native_lexer_front_helpers_reference.cxx");
     let lexer_derived_properties_batch22_harness=manifest.join("tests/native_lexer_derived_properties_reference.cxx");
     let lexer_getter_batch22_harness=manifest.join("tests/native_lexer_getter_reference.cxx");
     let lexer_metadata_extras_batch22_harness=manifest.join("tests/native_lexer_metadata_extras_reference.cxx");
@@ -764,7 +763,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         &lexer_span_batch22_harness,
         &lexer_tail_batch22_harness,
         &lexer_front_batch22_harness,
-        &lexer_front_helpers_batch22_harness,
         &lexer_derived_properties_batch22_harness,
         &lexer_getter_batch22_harness,
         &lexer_metadata_extras_batch22_harness,
@@ -1164,7 +1162,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             lexer_span_batch22_harness,
             lexer_tail_batch22_harness,
             lexer_front_batch22_harness,
-            lexer_front_helpers_batch22_harness,
             lexer_derived_properties_batch22_harness,
             lexer_getter_batch22_harness,
             lexer_metadata_extras_batch22_harness,
