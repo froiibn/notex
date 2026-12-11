@@ -154,6 +154,7 @@ mod legacy_settings;
 mod lexlib;
 #[cfg(target_os = "windows")]
 mod native_regex_policy;
+mod sci;
 #[cfg(target_os = "windows")]
 mod scintilla_cell_styles;
 #[cfg(target_os = "windows")]

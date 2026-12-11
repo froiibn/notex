@@ -1,5 +1,10 @@
 #![cfg(all(windows, feature = "native-lexer-reference-tests"))]
 
+#[path = "../src/sci/mod.rs"]
+mod sci;
+#[path = "sci_cell_buffer_reference.rs"]
+mod sci_cell_buffer_reference;
+
 include!(concat!(env!("OUT_DIR"), "/notex_ported_lexers.rs"));
 
 #[path = "lexer_fixtures/reference.rs"]

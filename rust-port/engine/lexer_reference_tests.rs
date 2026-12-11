@@ -1357,6 +1357,7 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             .compile(&format!("notex_lexer_reference_{archive}"));
     }
     super::ported_lexers::build_references(repository, &native);
+    super::sci_cell_buffer_reference::build(repository, manifest, &native);
     // The original lexers, the original catalogue and the harnesses share one
     // copy of the original Lexilla support library. The product has none, so it
     // keeps its namespace; MinGW resolves archives in order, so it comes last.
