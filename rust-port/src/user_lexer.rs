@@ -233,9 +233,9 @@ impl Config {
             // Line-comment closers are not number delimiters in the original.
             Vec::new()
         };
-        for n in 0..8 {
+        for (n, open) in self.open.iter().enumerate() {
             if mask & (1 << n) != 0 {
-                out.push(&self.open[n]);
+                out.push(open);
             }
         }
         if mask & 0x100 != 0 {

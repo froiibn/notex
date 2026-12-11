@@ -126,8 +126,8 @@ impl Traits {
                 )
             };
             if count > 0 && count < 256 {
-                for index in count as usize..256 {
-                    value.narrow_lower[index] = index as u8;
+                for (index, lower) in value.narrow_lower.iter_mut().enumerate().skip(count as usize) {
+                    *lower = index as u8;
                 }
             }
         }

@@ -297,22 +297,22 @@ impl Comments {
             forward: [(false, 0); 3],
             current: comment(source, fixed, line),
         };
-        for i in 0..3 {
+        for (i, back) in result.back.iter_mut().enumerate() {
             let other = line - i as isize - 1;
             if other < 0 {
                 break;
             }
-            result.back[i] = comment(source, fixed, other);
-            if !result.back[i].0 {
+            *back = comment(source, fixed, other);
+            if !back.0 {
                 break;
             }
         }
-        for i in 0..3 {
+        for (i, forward) in result.forward.iter_mut().enumerate() {
             let other = line + i as isize + 1;
             if other >= total {
                 break;
             }
-            result.forward[i] = comment(source, fixed, other)
+            *forward = comment(source, fixed, other)
         }
         result
     }
