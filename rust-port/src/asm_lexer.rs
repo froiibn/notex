@@ -147,6 +147,7 @@ unsafe fn notex_asm_lex(
 fn stream(style: i32) -> bool {
     matches!(style, COMMENT_DIRECTIVE | 11)
 }
+#[expect(clippy::too_many_arguments, reason = "the former native adapter's argument list")]
 unsafe fn notex_asm_fold(
     raw: *mut c_void,
     words: *const c_void,
