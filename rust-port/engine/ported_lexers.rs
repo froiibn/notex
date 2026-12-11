@@ -401,6 +401,13 @@ pub fn sources(repository: &Path, manifest: &Path, output: &Path) -> Vec<PathBuf
         "inline const Lexilla::LexerModule *NotexPortedReference(std::string_view name) {\n",
     );
     let mut sources = Vec::new();
+    let rust_list = manifest.join("engine/rust_lexer_modules.txt");
+    let rust_modules = fs::read_to_string(&rust_list).expect("read Rust lexer module list");
+    let in_rust = |symbol: &str| {
+        rust_modules
+            .lines()
+            .any(|line| line.split_whitespace().next() == Some(symbol))
+    };
     for port in PORTS {
         let original = repository.join("lexilla/lexers").join(port.original);
         let rust = manifest.join("src").join(format!("{}.rs", port.module));
@@ -412,12 +419,20 @@ pub fn sources(repository: &Path, manifest: &Path, output: &Path) -> Vec<PathBuf
             port.module
         )
         .unwrap();
-        let source = if let Some(adapter) = port.adapter {
+        let converted = port.lexers.iter().filter(|(_, symbol)| in_rust(symbol)).count();
+        assert!(
+            converted == 0 || converted == port.lexers.len(),
+            "move every module of {} to Rust together",
+            port.original
+        );
+        let source = if converted != 0 {
+            None
+        } else if let Some(adapter) = port.adapter {
             let adapter = manifest.join("engine").join(adapter);
             println!("cargo:rerun-if-changed={}", adapter.display());
-            adapter
+            Some(adapter)
         } else {
-            match port.module {
+            Some(match port.module {
                 "asm_lexer" => asm_lexer::generate(&original, output),
                 "baan_lexer" => baan_lexer::generate(&original, output),
                 "escseq_lexer" => escseq_lexer::generate(&original, output),
@@ -428,9 +443,9 @@ pub fn sources(repository: &Path, manifest: &Path, output: &Path) -> Vec<PathBuf
                 "errorlist_lexer" => errorlist_lexer::generate(&original, output),
                 "markdown_lexer" => markdown_lexer::generate(&original, output),
                 _ => panic!("Missing ABI generator for {}", port.module),
-            }
+            })
         };
-        sources.push(source);
+        sources.extend(source);
         for &(name, symbol) in port.lexers {
             writeln!(
                 references,

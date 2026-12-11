@@ -491,6 +491,8 @@ mod scintilla_edit_view_layout;
 mod scintilla_edit_view_styled;
 #[path = "../src/lexer_catalogue.rs"]
 mod lexer_catalogue;
+#[path = "../src/lexlib/mod.rs"]
+mod lexlib;
 
 #[test]
 fn native_base_extra_batch4_matches_original() { assert!(unsafe { notex_compare_base_extra_reference() }); }

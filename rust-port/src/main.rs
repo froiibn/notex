@@ -155,6 +155,7 @@ mod legacy_settings;
 mod lexilla_support;
 #[cfg(target_os = "windows")]
 mod lexilla_word_list;
+mod lexlib;
 #[cfg(target_os = "windows")]
 mod lexer_base;
 #[cfg(target_os = "windows")]
