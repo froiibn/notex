@@ -85,7 +85,8 @@ impl PropSet {
     }
     pub fn get_int(&self, key: &[u8], default_value: i32) -> i32 {
         let value = self.get(key);
-        if value.is_empty() { default_value } else { c_atoi(value) }
+        // Like `GetInt`, which reads the stored C string: empty up to its first NUL.
+        if value.first().is_none_or(|&byte| byte == 0) { default_value } else { c_atoi(value) }
     }
 }
 

@@ -1,26 +1,9 @@
 #![cfg(all(windows, feature = "native-lexer-reference-tests"))]
 
-#[path = "../src/lexer_support.rs"]
-mod lexer_support;
-
 include!(concat!(env!("OUT_DIR"), "/notex_ported_lexers.rs"));
 
 #[path = "lexer_fixtures/reference.rs"]
 mod ported_lexer_reference;
-#[path = "../src/lexilla_support.rs"]
-mod lexilla_support;
-#[path = "../src/lexilla_word_list.rs"]
-mod lexilla_word_list;
-#[path = "../src/lexer_base.rs"]
-mod lexer_base;
-#[path = "../src/lexer_access.rs"]
-mod lexer_access;
-#[path = "../src/lexer_options.rs"]
-mod lexer_options;
-#[path = "../src/lexer_character_set.rs"]
-mod lexer_character_set;
-#[path = "../src/lexer_shared.rs"]
-mod lexer_shared;
 #[path = "../src/native_regex_policy.rs"]
 mod native_regex_policy;
 #[path = "../src/scintilla_cell_styles.rs"]
@@ -65,10 +48,6 @@ mod scintilla_base_extra;
 mod scintilla_cell_position_residual;
 #[path = "../src/scintilla_document_last_child_control.rs"]
 mod scintilla_document_last_child_control;
-#[path = "../src/lexer_sparse_control.rs"]
-mod lexer_sparse_control;
-#[path = "../src/lexer_constructor_extras.rs"]
-mod lexer_constructor_extras;
 #[path = "../src/lexer_initial_style.rs"]
 mod lexer_initial_style;
 #[path = "../src/scintilla_document_count_stream.rs"]
@@ -77,24 +56,6 @@ mod scintilla_document_count_stream;
 mod scintilla_editor_dispatch_math;
 #[path = "../src/scintilla_wrap_adapter_control.rs"]
 mod scintilla_wrap_adapter_control;
-#[path = "../src/native_lexer_span.rs"]
-mod native_lexer_span;
-#[path = "../src/lexer_tail_controllers.rs"]
-mod lexer_tail_controllers;
-#[path = "../src/lexer_front_controllers.rs"]
-mod lexer_front_controllers;
-#[path = "../src/lexer_front_helpers.rs"]
-mod lexer_front_helpers;
-#[path = "../src/lexer_derived_properties.rs"]
-mod lexer_derived_properties;
-#[path = "../src/lexer_getter_residual.rs"]
-mod lexer_getter_residual;
-#[path = "../src/lexer_metadata_extras.rs"]
-mod lexer_metadata_extras;
-#[path = "../src/lexer_support_remaining.rs"]
-mod lexer_support_remaining;
-#[path = "../src/lexer_substyles_control.rs"]
-mod lexer_substyles_control;
 #[path = "../src/scintilla_document_boundary_control.rs"]
 mod scintilla_document_boundary_control;
 #[path = "../src/scintilla_run_adapter_control.rs"]
@@ -121,16 +82,6 @@ mod scintilla_position_residual;
 mod scintilla_document_small;
 #[path = "../src/scintilla_selection_defaults.rs"]
 mod scintilla_selection_defaults;
-#[path = "../src/native_lexer_inline.rs"]
-mod native_lexer_inline;
-#[path = "../src/native_lexer_access_controller.rs"]
-mod native_lexer_access_controller;
-#[path = "../src/native_lexer_base_controller.rs"]
-mod native_lexer_base_controller;
-#[path = "../src/native_wordlist_controller.rs"]
-mod native_wordlist_controller;
-#[path = "../src/native_lexer_keyword_extra.rs"]
-mod native_lexer_keyword_extra;
 #[path = "../src/scintilla_loader_cache_control.rs"]
 mod scintilla_loader_cache_control;
 #[path = "../src/scintilla_change_log_control.rs"]
@@ -161,8 +112,6 @@ mod scintilla_geometry_header;
 mod scintilla_windows_platform_cursor;
 #[path = "../src/scintilla_editor_ensure_visible.rs"]
 mod scintilla_editor_ensure_visible;
-#[path = "../src/native_lexer_policy.rs"]
-mod native_lexer_policy;
 #[path = "../src/scintilla_small_state_headers.rs"]
 mod scintilla_small_state_headers;
 #[path = "../src/scintilla_call_tip_control.rs"]
@@ -493,6 +442,123 @@ mod scintilla_edit_view_styled;
 mod lexer_catalogue;
 #[path = "../src/lexlib/mod.rs"]
 mod lexlib;
+
+/// C entry points through which tests/native_lexlib_reference.cxx drives the
+/// Rust lexer runtime next to the original Lexilla classes.
+mod lexlib_reference_shims {
+    use crate::lexlib::{accessor::PropSet, support, word_list::WordList};
+    use std::ffi::{CStr, c_char, c_void};
+
+    unsafe fn bytes<'a>(text: *const c_char, length: usize) -> &'a [u8] {
+        if length == 0 { &[] } else { unsafe { std::slice::from_raw_parts(text.cast(), length) } }
+    }
+    unsafe fn words<'a>(list: *const c_void) -> &'a WordList {
+        unsafe { &*list.cast::<WordList>() }
+    }
+    unsafe fn words_mut<'a>(list: *mut c_void) -> &'a mut WordList {
+        unsafe { &mut *list.cast::<WordList>() }
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn notex_test_word_list_new(only_line_ends: bool) -> *mut c_void {
+        Box::into_raw(Box::new(WordList::new(only_line_ends))).cast()
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_free(list: *mut c_void) {
+        drop(unsafe { Box::from_raw(list.cast::<WordList>()) });
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_set(list: *mut c_void, text: *const c_char, lower: bool) -> bool {
+        let text = unsafe { CStr::from_ptr(text) }.to_bytes().to_vec();
+        unsafe { words_mut(list) }.set(&text, lower)
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_empty(list: *const c_void) -> bool {
+        unsafe { words(list) }.is_empty()
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_length(list: *const c_void) -> i32 {
+        unsafe { words(list) }.length()
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_word(list: *const c_void, index: i32, length: *mut usize) -> *const c_char {
+        let word = unsafe { words(list) }.word_at(index as usize);
+        unsafe { *length = word.len() };
+        word.as_ptr().cast()
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_contains(list: *const c_void, text: *const c_char) -> bool {
+        unsafe { words(list) }.in_list_cstr(unsafe { CStr::from_ptr(text) }.to_bytes())
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_contains_view(list: *const c_void, text: *const c_char, length: usize) -> bool {
+        unsafe { words(list) }.in_list(unsafe { bytes(text, length) })
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_abbreviated(list: *const c_void, text: *const c_char, marker: c_char) -> bool {
+        unsafe { words(list) }.in_list_abbreviated(unsafe { CStr::from_ptr(text) }.to_bytes(), marker as u8)
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_abridged(list: *const c_void, text: *const c_char, marker: c_char) -> bool {
+        unsafe { words(list) }.in_list_abridged(unsafe { CStr::from_ptr(text) }.to_bytes(), marker as u8)
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_equal(list: *const c_void, other: *const c_void) -> bool {
+        unsafe { words(list) == words(other) }
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_word_list_clear(list: *mut c_void) {
+        unsafe { words_mut(list) }.clear();
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn notex_test_properties_new() -> *mut c_void {
+        Box::into_raw(Box::new(PropSet::default())).cast()
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_properties_free(properties: *mut c_void) {
+        drop(unsafe { Box::from_raw(properties.cast::<PropSet>()) });
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_properties_set(
+        properties: *mut c_void,
+        key: *const c_char,
+        key_length: usize,
+        value: *const c_char,
+        value_length: usize,
+    ) -> bool {
+        // The key or value may point into a stored value; copy before mutating.
+        let key = unsafe { bytes(key, key_length) }.to_vec();
+        let value = unsafe { bytes(value, value_length) }.to_vec();
+        unsafe { &mut *properties.cast::<PropSet>() }.set(&key, &value)
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_properties_get(properties: *const c_void, key: *const c_char, key_length: usize) -> *const c_char {
+        unsafe { &*properties.cast::<PropSet>() }.get_terminated(unsafe { bytes(key, key_length) })
+    }
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn notex_test_properties_integer(
+        properties: *const c_void,
+        key: *const c_char,
+        key_length: usize,
+        fallback: i32,
+    ) -> i32 {
+        unsafe { &*properties.cast::<PropSet>() }.get_int(unsafe { bytes(key, key_length) }, fallback)
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn notex_test_category(character: i32) -> i32 {
+        support::category(character)
+    }
+    #[unsafe(no_mangle)]
+    extern "C" fn notex_test_xid_start(character: i32) -> bool {
+        support::xid_start(character)
+    }
+    #[unsafe(no_mangle)]
+    extern "C" fn notex_test_xid_continue(character: i32) -> bool {
+        support::xid_continue(character)
+    }
+}
 
 #[test]
 fn native_base_extra_batch4_matches_original() { assert!(unsafe { notex_compare_base_extra_reference() }); }
@@ -881,8 +947,6 @@ fn native_windows_platform_cursor_batch20_matches_original() { assert!(unsafe { 
 fn native_windows_cursor_policy_batch20_matches_original() { assert!(unsafe { notex_compare_windows_cursor_policy_reference() }); }
 #[test]
 fn native_editor_ensure_visible_batch20_matches_original() { assert!(unsafe { notex_compare_editor_ensure_visible_reference() }); }
-#[test]
-fn native_lexer_adapter_policy_batch20_matches_original() { assert!(unsafe { notex_compare_lexer_adapter_policy_reference() }); }
 
 #[test]
 fn native_loader_cache_control_batch20_matches_original() { assert!(unsafe { notex_compare_loader_cache_control_reference() }); }
@@ -911,10 +975,6 @@ fn native_engine_pointer_batch21_matches_original() { assert!(unsafe { notex_com
 #[test]
 fn native_engine_selectors_batch21_matches_original() { assert!(unsafe { notex_compare_engine_selectors_reference() }); }
 #[test]
-fn native_lexer_inline_batch21_matches_original() { assert!(unsafe { notex_compare_lexer_inline_reference() }); }
-#[test]
-fn native_lexer_base_controller_batch21_matches_original() { assert!(unsafe { notex_compare_lexer_base_controller_reference() }); }
-#[test]
 fn native_view_constructor_batch21_matches_original() { assert!(unsafe { notex_compare_view_constructor_reference() }); }
 #[test]
 fn native_position_residual_batch21_matches_original() { assert!(unsafe { notex_compare_position_residual_reference() }); }
@@ -922,32 +982,10 @@ fn native_position_residual_batch21_matches_original() { assert!(unsafe { notex_
 fn native_document_small_batch21_matches_original() { assert!(unsafe { notex_compare_document_small_reference() }); }
 #[test]
 fn native_selection_defaults_batch21_matches_original() { assert!(unsafe { notex_compare_selection_defaults_reference() }); }
-#[test]
-fn native_lexer_keyword_extra_batch21_matches_original() { assert!(unsafe { notex_compare_lexer_keyword_extra_reference() }); }
 
 #[test]
 fn native_wrap_adapter_batch22_matches_original(){assert!(unsafe { notex_compare_wrap_adapter_reference() });}
-#[test]
-fn native_lexer_span_batch22_matches_original(){assert!(unsafe { notex_compare_lexer_span_reference() });}
-#[test]
-fn native_lexer_tail_batch22_matches_original(){assert!(unsafe { notex_compare_lexer_tail_reference() });}
-#[test]
-fn native_lexer_front_batch22_matches_original(){assert!(unsafe { notex_compare_lexer_front_reference() });}
-#[test]
-fn native_lexer_derived_properties_batch22_matches_original(){assert_eq!(unsafe { notex_compare_lexer_derived_properties_reference() }, 0);}
-#[test]
-fn native_lexer_metadata_extras_batch22_matches_original(){assert_eq!(unsafe { notex_compare_lexer_metadata_extras_reference() }, 0);}
-#[test]
-fn native_lexer_support_remaining_batch22_matches_original(){assert_eq!(unsafe { notex_compare_lexer_support_remaining_reference() }, 0);}
-#[test]
-fn native_lexer_substyles_control_batch22_matches_original(){assert_eq!(unsafe { notex_compare_lexer_substyles_control_reference() }, 0);}
-#[test]
-fn native_lexer_front_defaults_batch22_matches_original(){assert!(unsafe { notex_compare_lexer_front_defaults_reference() });}
 
-#[test]
-fn native_lexer_sparse_control_batch23_matches_original(){assert_eq!(unsafe { notex_compare_lexer_sparse_control_reference() }, 0);}
-#[test]
-fn native_lexer_constructor_extras_batch23_matches_original(){assert_eq!(unsafe { notex_compare_lexer_constructor_extras_reference() }, 0);}
 #[test]
 fn native_lexer_initial_style_batch23_matches_original(){assert!(unsafe { notex_compare_lexer_initial_style_reference() });}
 #[test]
@@ -961,28 +999,8 @@ fn native_cell_position_residual_batch23_matches_original(){assert!(unsafe { not
 fn native_document_last_child_control_batch23_matches_original(){assert_eq!(unsafe { notex_compare_document_last_child_control_reference() },0);}
 
 #[test]
-fn lexer_base_module_and_catalogue_match_original() {
-    assert!(unsafe { notex_compare_lexer_base_reference() });
-}
-
-#[test]
-fn lexer_document_access_and_cursor_match_original() {
-    assert!(unsafe { notex_compare_lexer_access_reference() });
-}
-
-#[test]
-fn lexer_option_registration_and_updates_match_original() {
-    assert!(unsafe { notex_compare_lexer_options_reference() });
-}
-
-#[test]
-fn lexer_character_sets_match_original() {
-    assert!(unsafe { notex_compare_character_set_reference() });
-}
-
-#[test]
-fn lexer_shared_headers_match_original() {
-    assert!(unsafe { notex_compare_lexer_shared_reference() });
+fn lexer_catalogue_matches_original() {
+    assert!(unsafe { notex_compare_lexer_catalogue_reference() });
 }
 
 #[test]
@@ -1032,16 +1050,11 @@ fn native_document_clock_matches_original() { assert!(unsafe { notex_compare_doc
 fn native_base_input_policy_matches_original() { assert!(unsafe { notex_compare_base_policy_reference() }); }
 
 #[test]
-fn lexilla_property_and_string_helpers_match_original() {
-    assert!(unsafe { notex_compare_lexilla_support_reference() });
+fn rust_lexer_runtime_matches_original() {
+    assert!(unsafe { notex_compare_lexlib_reference() });
 }
 
-#[test]
-fn lexilla_word_list_matches_original() {
-    assert!(unsafe { notex_compare_lexilla_word_list_reference() });
-}
-
-// Link the Rust callbacks used by the same native catalogue as the app.
+// The Rust lexers behind the catalogue, as the app links them.
 #[path = "../src/a68k_lexer.rs"]
 mod a68k_lexer;
 #[path = "../src/ada_lexer.rs"]
@@ -1401,20 +1414,10 @@ enum Mode {
 unsafe extern "C" {
     fn notex_compare_cell_position_residual_reference() -> bool;
     fn notex_compare_document_last_child_control_reference() -> std::ffi::c_int;
-    fn notex_compare_lexer_sparse_control_reference() -> std::ffi::c_int;
-    fn notex_compare_lexer_constructor_extras_reference() -> std::ffi::c_int;
     fn notex_compare_lexer_initial_style_reference() -> bool;
     fn notex_compare_document_count_stream_reference() -> std::ffi::c_int;
     fn notex_compare_editor_dispatch_math_reference() -> std::ffi::c_int;
     fn notex_compare_wrap_adapter_reference() -> bool;
-    fn notex_compare_lexer_span_reference() -> bool;
-    fn notex_compare_lexer_tail_reference() -> bool;
-    fn notex_compare_lexer_front_reference() -> bool;
-    fn notex_compare_lexer_derived_properties_reference() -> std::ffi::c_int;
-    fn notex_compare_lexer_metadata_extras_reference() -> std::ffi::c_int;
-    fn notex_compare_lexer_support_remaining_reference() -> std::ffi::c_int;
-    fn notex_compare_lexer_substyles_control_reference() -> std::ffi::c_int;
-    fn notex_compare_lexer_front_defaults_reference() -> bool;
     fn notex_compare_document_boundary_control_reference() -> bool;
     fn notex_compare_run_adapter_control_reference() -> bool;
     fn notex_compare_per_line_markers_reference() -> bool;
@@ -1427,13 +1430,10 @@ unsafe extern "C" {
     fn notex_compare_engine_defaults_reference() -> bool;
     fn notex_compare_engine_pointer_reference() -> bool;
     fn notex_compare_engine_selectors_reference() -> bool;
-    fn notex_compare_lexer_inline_reference() -> bool;
-    fn notex_compare_lexer_base_controller_reference() -> bool;
     fn notex_compare_view_constructor_reference() -> bool;
     fn notex_compare_position_residual_reference() -> bool;
     fn notex_compare_document_small_reference() -> bool;
     fn notex_compare_selection_defaults_reference() -> bool;
-    fn notex_compare_lexer_keyword_extra_reference() -> bool;
     fn notex_compare_loader_cache_control_reference() -> bool;
     fn notex_compare_change_log_control_reference() -> bool;
     fn notex_compare_change_log_sequence_reference() -> bool;
@@ -1452,7 +1452,6 @@ unsafe extern "C" {
     fn notex_compare_windows_platform_cursor_reference() -> bool;
     fn notex_compare_windows_cursor_policy_reference() -> bool;
     fn notex_compare_editor_ensure_visible_reference() -> bool;
-    fn notex_compare_lexer_adapter_policy_reference() -> bool;
     fn notex_compare_small_state_headers_reference() -> bool;
     fn notex_compare_call_tip_control_reference() -> bool;
     fn notex_compare_style_font_defaults_reference() -> bool;
@@ -1639,11 +1638,7 @@ unsafe extern "C" {
     fn notex_compare_regex_format_reference() -> bool;
     fn notex_compare_cell_styles_reference() -> bool;
     fn notex_compare_regex_policy_reference() -> bool;
-    fn notex_compare_lexer_shared_reference() -> bool;
-    fn notex_compare_character_set_reference() -> bool;
-    fn notex_compare_lexer_options_reference() -> bool;
-    fn notex_compare_lexer_access_reference() -> bool;
-    fn notex_compare_lexer_base_reference() -> bool;
+    fn notex_compare_lexer_catalogue_reference() -> bool;
     fn notex_compare_html_lexer_family() -> bool;
     fn notex_compare_python_options_reference() -> bool;
     fn notex_compare_python_reference(text: *const c_char, length: usize) -> bool;
@@ -1716,8 +1711,7 @@ unsafe extern "C" {
     fn notex_compare_selection_reference() -> bool;
     fn notex_compare_undo_policy_reference() -> bool;
     fn notex_compare_byte_reference() -> bool;
-    fn notex_compare_lexilla_support_reference() -> bool;
-    fn notex_compare_lexilla_word_list_reference() -> bool;
+    fn notex_compare_lexlib_reference() -> bool;
     fn notex_compare_character_reference() -> bool;
     fn notex_compare_case_reference() -> bool;
     fn notex_compare_change_history_reference() -> bool;

@@ -80,3 +80,63 @@ unsafe extern "C" fn notex_core_category_for(
 }
 #[unsafe(no_mangle)]
 extern "C" fn notex_core_category_size(count:i32)->i32 { count.clamp(256,0x110000) }
+
+// ASCII predicates and case conversion of Scintilla's CharacterType.h, called
+// from the generated header (engine/scintilla_core_character_header_sources.rs).
+#[unsafe(no_mangle)]
+extern "C" fn notex_character_predicate(operation: u32, ch: i32, base: i32) -> bool {
+    let digit = (b'0' as i32..=b'9' as i32).contains(&ch);
+    let lower = (b'a' as i32..=b'z' as i32).contains(&ch);
+    let upper = (b'A' as i32..=b'Z' as i32).contains(&ch);
+    match operation {
+        0 | 11 => ch == 32 || (9..=13).contains(&ch),
+        1 => matches!(ch, 32 | 9),
+        2 => digit,
+        3 => digit || (65..=70).contains(&ch) || (97..=102).contains(&ch),
+        4 => (48..=55).contains(&ch),
+        5 => {
+            if base <= 10 {
+                ch >= 48 && ch < 48_i32.wrapping_add(base)
+            } else {
+                digit
+                    || (ch >= 65 && ch < 65_i32.wrapping_add(base).wrapping_sub(10))
+                    || (ch >= 97 && ch < 97_i32.wrapping_add(base).wrapping_sub(10))
+            }
+        }
+        6 => (0..=127).contains(&ch),
+        7 => lower,
+        8 => upper,
+        9 => lower || upper,
+        10 => digit || lower || upper,
+        12 => digit || lower || upper || matches!(ch, 46 | 95),
+        13 => digit || lower || upper || ch == 95,
+        14 => {
+            !(digit || lower || upper)
+                && b"%^&*()-+=|{}[]:;<>,/?! .~".contains(&(ch as u8))
+                && (0..=255).contains(&ch)
+                && ch != 32
+        }
+        15 => (33..=126).contains(&ch),
+        _ => false,
+    }
+}
+#[unsafe(no_mangle)]
+extern "C" fn notex_character_case_signed(ch: i64, upper: bool) -> i64 {
+    if upper && (97..=122).contains(&ch) {
+        ch - 32
+    } else if !upper && (65..=90).contains(&ch) {
+        ch + 32
+    } else {
+        ch
+    }
+}
+#[unsafe(no_mangle)]
+extern "C" fn notex_character_case_unsigned(ch: u64, upper: bool) -> u64 {
+    if upper && (97..=122).contains(&ch) {
+        ch - 32
+    } else if !upper && (65..=90).contains(&ch) {
+        ch + 32
+    } else {
+        ch
+    }
+}

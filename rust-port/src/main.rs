@@ -151,21 +151,7 @@ mod language_menu_editor;
 mod large_utf8_loader;
 #[cfg(target_os = "windows")]
 mod legacy_settings;
-#[cfg(target_os = "windows")]
-mod lexilla_support;
-#[cfg(target_os = "windows")]
-mod lexilla_word_list;
 mod lexlib;
-#[cfg(target_os = "windows")]
-mod lexer_base;
-#[cfg(target_os = "windows")]
-mod lexer_access;
-#[cfg(target_os = "windows")]
-mod lexer_options;
-#[cfg(target_os = "windows")]
-mod lexer_character_set;
-#[cfg(target_os = "windows")]
-mod lexer_shared;
 #[cfg(target_os = "windows")]
 mod native_regex_policy;
 #[cfg(target_os = "windows")]
@@ -211,10 +197,6 @@ mod scintilla_cell_position_residual;
 #[cfg(target_os = "windows")]
 mod scintilla_document_last_child_control;
 #[cfg(target_os = "windows")]
-mod lexer_sparse_control;
-#[cfg(target_os = "windows")]
-mod lexer_constructor_extras;
-#[cfg(target_os = "windows")]
 mod lexer_initial_style;
 #[cfg(target_os = "windows")]
 mod scintilla_document_count_stream;
@@ -222,26 +204,6 @@ mod scintilla_document_count_stream;
 mod scintilla_editor_dispatch_math;
 #[cfg(target_os = "windows")]
 mod scintilla_wrap_adapter_control;
-#[cfg(target_os = "windows")]
-mod native_lexer_span;
-#[cfg(target_os = "windows")]
-mod lexer_tail_controllers;
-#[cfg(target_os = "windows")]
-mod lexer_front_controllers;
-#[cfg(target_os = "windows")]
-mod lexer_front_helpers;
-#[cfg(target_os = "windows")]
-mod lexer_derived_properties;
-#[cfg(target_os = "windows")]
-mod lexer_getter_residual;
-#[cfg(target_os = "windows")]
-mod lexer_metadata_extras;
-#[cfg(target_os = "windows")]
-mod lexer_support_remaining;
-#[cfg(target_os = "windows")]
-mod lexer_support;
-#[cfg(target_os = "windows")]
-mod lexer_substyles_control;
 #[cfg(target_os = "windows")]
 mod scintilla_document_boundary_control;
 #[cfg(target_os = "windows")]
@@ -268,16 +230,6 @@ mod scintilla_position_residual;
 mod scintilla_document_small;
 #[cfg(target_os = "windows")]
 mod scintilla_selection_defaults;
-#[cfg(target_os = "windows")]
-mod native_lexer_inline;
-#[cfg(target_os = "windows")]
-mod native_lexer_access_controller;
-#[cfg(target_os = "windows")]
-mod native_lexer_base_controller;
-#[cfg(target_os = "windows")]
-mod native_wordlist_controller;
-#[cfg(target_os = "windows")]
-mod native_lexer_keyword_extra;
 #[cfg(target_os = "windows")]
 mod scintilla_loader_cache_control;
 #[cfg(target_os = "windows")]
@@ -308,8 +260,6 @@ mod scintilla_geometry_header;
 mod scintilla_windows_platform_cursor;
 #[cfg(target_os = "windows")]
 mod scintilla_editor_ensure_visible;
-#[cfg(target_os = "windows")]
-mod native_lexer_policy;
 #[cfg(target_os = "windows")]
 mod scintilla_small_state_headers;
 #[cfg(target_os = "windows")]

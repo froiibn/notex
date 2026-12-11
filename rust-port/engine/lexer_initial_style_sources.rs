@@ -1,35 +1,8 @@
-use std::{fs, path::{Path, PathBuf}};
-
-fn transform(source: &str) -> String {
-    let mut source = source.to_owned();
-    for (language, kind) in [("AVE", 0), ("GAP", 1)] {
-        source = source.replace(
-            &format!("style == SCE_{language}_STRINGEOL ? SCE_{language}_DEFAULT : style"),
-            &format!("notex_lexer_initial_style({kind},style)"),
-        );
-    }
-    source = source.replace(
-        "if (style == SCE_CSOUND_STRINGEOL)\n\t\tstyle = SCE_CSOUND_DEFAULT;",
-        "style = notex_lexer_initial_style(2,style);",
-    );
-    source
-}
-
-pub fn generate(input: &Path, manifest: &Path, out: &Path) -> PathBuf {
-    let source = fs::read_to_string(input).unwrap().replace("\r\n", "\n");
-    let port = transform(&source);
-    if source == port { return input.to_path_buf(); }
-    let header = manifest.join("engine/lexer_initial_style_ffi.h");
-    println!("cargo:rerun-if-changed={}", header.display());
-    fs::copy(header, out.join("notex_lexer_initial_style_ffi.h")).unwrap();
-    let output = out.join(format!("notex_initial_{}", input.file_name().unwrap().to_string_lossy()));
-    fs::write(&output, format!("#include \"notex_lexer_initial_style_ffi.h\"\n{port}")).unwrap();
-    output
-}
+use std::{fs, path::Path};
 
 pub fn prepare_tests(repository: &Path, out: &Path) {
-    // The AVE, GAP and Csound adapters moved to Rust; their entry points call
-    // notex_lexer_initial_style, so the test retains only the actual vendor guards.
+    // The Rust AVE, GAP and Csound lexers call notex_lexer_initial_style; the
+    // test compares it with the vendor guards cut from the original lexers.
     let header = super::port_dir().join("engine/lexer_initial_style_ffi.h");
     println!("cargo:rerun-if-changed={}", header.display());
     fs::copy(header, out.join("notex_lexer_initial_style_ffi.h")).unwrap();

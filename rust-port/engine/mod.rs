@@ -16,10 +16,6 @@ use quick_xml::{
 mod keyword_classes;
 mod lexer_reference_tests;
 mod lexer_catalogue;
-mod lexer_access_sources;
-mod lexer_options_sources;
-mod lexer_character_set_sources;
-mod lexer_shared_sources;
 mod encoding_model_sources;
 mod regex_policy_sources;
 mod localization;
@@ -50,23 +46,11 @@ mod scintilla_base_sources;
 mod scintilla_base_extra_sources;
 mod scintilla_cell_position_residual_sources;
 mod scintilla_document_last_child_control_sources;
-mod lexer_sparse_control_sources;
-mod lexer_constructor_extras_sources;
 mod lexer_initial_style_sources;
 mod scintilla_document_count_stream_sources;
 mod scintilla_editor_dispatch_math_sources;
 mod scintilla_wrap_adapter_control_sources;
 mod scintilla_dead_helpers_sources;
-mod lexer_span_policy_sources;
-mod lexer_tail_controllers_sources;
-mod lexer_front_controllers_sources;
-mod lexer_front_helpers_sources;
-mod lexer_derived_properties_sources;
-mod lexer_getter_residual_sources;
-mod lexer_metadata_extras_sources;
-mod lexer_support_remaining_sources;
-mod lexer_substyles_control_sources;
-mod lexer_front_defaults_sources;
 mod scintilla_document_boundary_control_sources;
 mod scintilla_run_adapter_control_sources;
 mod scintilla_per_line_markers_sources;
@@ -80,11 +64,6 @@ mod scintilla_view_constructor_sources;
 mod scintilla_position_residual_sources;
 mod scintilla_document_small_sources;
 mod scintilla_selection_defaults_sources;
-mod lexer_inline_header_sources;
-mod lexer_access_controller_sources;
-mod lexer_base_controller_sources;
-mod wordlist_controller_sources;
-mod lexer_keyword_extra_sources;
 mod scintilla_loader_cache_control_sources;
 mod scintilla_change_log_control_sources;
 mod scintilla_images_controller_sources;
@@ -100,7 +79,6 @@ mod scintilla_windows_d2d_layout_sources;
 mod scintilla_geometry_header_sources;
 mod scintilla_windows_platform_cursor_sources;
 mod scintilla_editor_ensure_visible_sources;
-mod native_lexer_policy_sources;
 mod scintilla_small_state_header_sources;
 mod scintilla_call_tip_control_sources;
 mod scintilla_scaled_vector_control_sources;
@@ -475,27 +453,11 @@ pub fn build() {
     let include = scintilla.join("include");
     let core = scintilla.join("src");
     let windows = scintilla.join("win32");
-    let lexer_access_headers = lexer_access_sources::prepare(repository, &output);
-    lexer_options_sources::prepare(repository, Path::new(&manifest), &lexer_access_headers);
-    lexer_character_set_sources::prepare(repository, Path::new(&manifest), &lexer_access_headers);
-    lexer_shared_sources::prepare(repository, Path::new(&manifest), &lexer_access_headers);
-    lexer_inline_header_sources::postprocess(repository,Path::new(&manifest),&lexer_access_headers);
-    lexer_support_remaining_sources::header(repository,Path::new(&manifest),&lexer_access_headers);
-    lexer_substyles_control_sources::header(Path::new(&manifest),&lexer_access_headers);
-    lexer_sparse_control_sources::header(Path::new(&manifest),&lexer_access_headers);
-    // Generated TUs and reference harnesses search OUT before the owned ABI
-    // headers; publish the fully composed OptionSet there as the common view.
-    fs::copy(lexer_access_headers.join("OptionSet.h"),output.join("OptionSet.h"))
-        .expect("publish final option policy header");
     scintilla_editor_dispatch_math_sources::postprocess(&editor);
     scintilla_document_last_child_control_sources::postprocess(&document,Path::new(&manifest),&output);
     scintilla_cell_position_residual_sources::postprocess(&cell_buffer,&position_layout,repository,Path::new(&manifest),&output);
     scintilla_dead_helpers_sources::postprocess(&editor,&document,&position_layout,&output);
-    let lexer_include = lexilla.join("include");
-    let lexer_support = lexilla.join("lexlib");
-    let lexers = lexilla.join("lexers");
-    let lexer_core = lexilla.join("src");
-    let additional_lexers = ported_lexers::sources(repository, Path::new(&manifest), &output);
+    ported_lexers::generate(repository, Path::new(&manifest), &output);
     let count_stream_adapter=scintilla_document_count_stream_sources::generate(Path::new(&manifest),&output);
     let core_adapters = [
         "scintilla_dbcs.cxx",
@@ -521,88 +483,7 @@ pub fn build() {
         let source = Path::new(&manifest).join("engine").join(header);
         println!("cargo:rerun-if-changed={}", source.display());
     }
-    let rust_lexers = [
-        "asn1_lexer.cxx",
-        "batch_lexer.cxx",
-        "cmake_lexer.cxx",
-        "conf_lexer.cxx",
-        "crontab_lexer.cxx",
-        "csound_lexer.cxx",
-        "diff_lexer.cxx",
-        "escript_lexer.cxx",
-        "plm_lexer.cxx",
-        "lout_lexer.cxx",
-        "lisp_lexer.cxx",
-        "eiffel_lexer.cxx",
-        "bibtex_lexer.cxx",
-        "bullant_lexer.cxx",
-        "stata_lexer.cxx",
-        "ave_lexer.cxx",
-        "gap_lexer.cxx",
-        "asy_lexer.cxx",
-        "apdl_lexer.cxx",
-        "sas_lexer.cxx",
-        "avs_lexer.cxx",
-        "gui4cli_lexer.cxx",
-        "dmis_lexer.cxx",
-        "specman_lexer.cxx",
-        "dmap_lexer.cxx",
-        "pov_lexer.cxx",
-        "opal_lexer.cxx",
-        "sml_lexer.cxx",
-        "edifact_lexer.cxx",
-        "sinex_lexer.cxx",
-        "metapost_lexer.cxx",
-        "tal_lexer.cxx",
-        "sttxt_lexer.cxx",
-        "vb_lexer.cxx",
-        "cil_lexer.cxx",
-        "scriptol_lexer.cxx",
-        "flagship_lexer.cxx",
-        "tcl_lexer.cxx",
-        "a68k_lexer.cxx",
-        "ps_lexer.cxx",
-        "x12_lexer.cxx",
-        "ada_lexer.cxx",
-        "mssql_lexer.cxx",
-        "rebol_lexer.cxx",
-        "search_result_lexer.cxx",
-        "forth_lexer.cxx",
-        "inno_lexer.cxx",
-        "json_lexer.cxx",
-        "kix_lexer.cxx",
-        "lot_lexer.cxx",
-        "make_lexer.cxx",
-        "maxima_lexer.cxx",
-        "mmixal_lexer.cxx",
-        "plain_lexer.cxx",
-        "po_lexer.cxx",
-        "powershell_lexer.cxx",
-        "props_lexer.cxx",
-        "r_lexer.cxx",
-        "registry_lexer.cxx",
-        "smalltalk_lexer.cxx",
-        "sorcus_lexer.cxx",
-        "spice_lexer.cxx",
-        "yaml_lexer.cxx",
-    ]
-    .map(|name| Path::new(&manifest).join("engine").join(name));
-    // An adapter moved to Rust is deleted; the catalogue fails to link if its
-    // module is neither here nor in engine/rust_lexer_modules.txt.
-    let rust_lexers: Vec<_> = rust_lexers.into_iter().filter(|path| path.exists()).collect();
-    for lexer in &rust_lexers {
-        println!("cargo:rerun-if-changed={}", lexer.display());
-    }
-    for directory in [
-        &include,
-        &core,
-        &windows,
-        &boost,
-        &lexer_include,
-        &lexer_support,
-        &lexers,
-        &lexer_core,
-    ] {
+    for directory in [&include, &core, &windows, &boost] {
         println!("cargo:rerun-if-changed={}", directory.display());
     }
 
@@ -622,11 +503,7 @@ pub fn build() {
         .include(&core)
         .include(&windows)
         .include(&boost)
-        .include(lexer_include)
-        .include(&lexer_access_headers)
-        .include(&lexer_support)
         .define("SCI_OWNREGEX", None)
-        .define("LEXILLA_NO_EXPORT", None)
         .define("NDEBUG", None)
         .warnings(false);
 
@@ -787,140 +664,17 @@ pub fn build() {
     println!("cargo:rerun-if-changed={}", regex_adapter.display());
     println!("cargo:rerun-if-changed={}", Path::new(&manifest).join("engine/rust_regex_ffi.h").display());
     native.file(regex_adapter);
-    native.files(cxx_sources(&lexer_support).into_iter().filter(|source| {
-        !matches!(source.file_name().and_then(|name| name.to_str()),
-            Some("PropSetSimple.cxx" | "CharacterSet.cxx" | "InList.cxx" | "CharacterCategory.cxx" | "WordList.cxx"
-                | "LexerBase.cxx" | "DefaultLexer.cxx" | "LexerModule.cxx" | "LexerSimple.cxx"
-                | "Accessor.cxx" | "LexAccessor.cxx" | "StyleContext.cxx"))
-    }));
-    let support_adapter = Path::new(&manifest).join("engine/lexilla_support.cxx");
-    println!("cargo:rerun-if-changed={}", support_adapter.display());
-    native.file(support_adapter);
+    // The Rust lexers use Scintilla's category table for Lexilla's categories.
     word_boundary_table::verify_lexilla_equivalence(
-        &core.join("CharacterCategoryMap.cxx"), &lexer_support.join("CharacterCategory.cxx"));
-    let category_adapter = lexer_support_remaining_sources::character(Path::new(&manifest),&output);
-    println!("cargo:rerun-if-changed={}", category_adapter.display());
-    native.file(category_adapter);
-    let word_list_adapter = wordlist_controller_sources::generate(Path::new(&manifest),&output);
-    println!("cargo:rerun-if-changed={}", word_list_adapter.display());
-    native.file(word_list_adapter);
-    let lexer_base_adapter = lexer_base_controller_sources::generate(Path::new(&manifest),&output);
-    println!("cargo:rerun-if-changed={}", lexer_base_adapter.display());
-    native.file(lexer_base_adapter);
-    let lexer_access_adapter = lexer_access_controller_sources::generate(Path::new(&manifest),&output);
-    println!("cargo:rerun-if-changed={}", lexer_access_adapter.display());
-    native.file(lexer_access_adapter);
-    // These catalogue entries are supplied by the Rust lexer adapters.
-    let original_lexers: Vec<_> = cxx_sources(&lexers)
-        .into_iter()
-        .filter(|path| {
-            if ported_lexers::contains(path) {
-                return false;
-            }
-            path.file_name().is_none_or(|name| {
-                name != "LexCPP.cxx"
-                    && name != "LexHTML.cxx"
-                    && name != "LexPython.cxx"
-                    && name != "LexAsn1.cxx"
-                    && name != "LexBatch.cxx"
-                    && name != "LexCmake.cxx"
-                    && name != "LexConf.cxx"
-                    && name != "LexDiff.cxx"
-                    && name != "LexForth.cxx"
-                    && name != "LexInno.cxx"
-                    && name != "LexIndent.cxx"
-                    && name != "LexJSON.cxx"
-                    && name != "LexKix.cxx"
-                    && name != "LexMake.cxx"
-                    && name != "LexMaxima.cxx"
-                    && name != "LexNull.cxx"
-                    && name != "LexPO.cxx"
-                    && name != "LexPowerShell.cxx"
-                    && name != "LexProps.cxx"
-                    && name != "LexR.cxx"
-                    && name != "LexRegistry.cxx"
-                    && name != "LexRust.cxx"
-                    && name != "LexSmalltalk.cxx"
-                    && name != "LexSorcus.cxx"
-                    && name != "LexSpice.cxx"
-                    && name != "LexCrontab.cxx"
-                    && name != "LexMPT.cxx"
-                    && name != "LexMMIXAL.cxx"
-                    && name != "LexCsound.cxx"
-                    && name != "LexEScript.cxx"
-                    && name != "LexPLM.cxx"
-                    && name != "LexLout.cxx"
-                    && name != "LexLisp.cxx"
-                    && name != "LexEiffel.cxx"
-                    && name != "LexBibTeX.cxx"
-                    && name != "LexBullant.cxx"
-                    && name != "LexStata.cxx"
-                    && name != "LexAVE.cxx"
-                    && name != "LexGAP.cxx"
-                    && name != "LexASY.cxx"
-                    && name != "LexAPDL.cxx"
-                    && name != "LexSAS.cxx"
-                    && name != "LexAVS.cxx"
-                    && name != "LexGui4Cli.cxx"
-                    && name != "LexDMIS.cxx"
-                    && name != "LexSpecman.cxx"
-                    && name != "LexDMAP.cxx"
-                    && name != "LexPOV.cxx"
-                    && name != "LexOpal.cxx"
-                    && name != "LexSML.cxx"
-                    && name != "LexCaml.cxx"
-                    && name != "LexEDIFACT.cxx"
-                    && name != "LexSINEX.cxx"
-                    && name != "LexMetapost.cxx"
-                    && name != "LexTAL.cxx"
-                    && name != "LexTACL.cxx"
-                    && name != "LexSTTXT.cxx"
-                    && name != "LexVB.cxx"
-                    && name != "LexCIL.cxx"
-                    && name != "LexScriptol.cxx"
-                    && name != "LexFlagship.cxx"
-                    && name != "LexTCL.cxx"
-                    && name != "LexA68k.cxx"
-                    && name != "LexPS.cxx"
-                    && name != "LexX12.cxx"
-                    && name != "LexAda.cxx"
-                    && name != "LexMSSQL.cxx"
-                    && name != "LexRebol.cxx"
-                    && name != "LexSearchResult.cxx"
-                    && name != "LexTOML.cxx"
-                    && name != "LexYAML.cxx"
-            })
-        })
-        .collect();
-    assert!(
-        original_lexers.is_empty(),
-        "Unported production lexer sources: {original_lexers:?}"
-    );
-    let rewrite_lexer=|path:&Path|{
-        let path=native_lexer_policy_sources::generate(path,Path::new(&manifest),&output);
-        let path=lexer_keyword_extra_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_span_policy_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_front_controllers_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_tail_controllers_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_front_helpers_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_derived_properties_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_getter_residual_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_metadata_extras_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_front_defaults_sources::generate(&path,Path::new(&manifest),&output);
-        let path=lexer_constructor_extras_sources::generate(&path,Path::new(&manifest),&output);
-        
-        lexer_initial_style_sources::generate(&path,Path::new(&manifest),&output)
-    };
-    let rust_lexers=rust_lexers.into_iter().map(|path|rewrite_lexer(&path)).collect::<Vec<_>>();
-    let additional_lexers=additional_lexers.into_iter().map(|path|rewrite_lexer(&path)).collect::<Vec<_>>();
-    native.file(lexer_catalogue::generate(repository, Path::new(&manifest), &output));
+        &core.join("CharacterCategoryMap.cxx"), &lexilla.join("lexlib/CharacterCategory.cxx"));
+    lexer_catalogue::generate(repository, Path::new(&manifest), &output);
     encoding_model_sources::verify(repository, Path::new(&manifest));
     let product_sources=native.get_files().map(|path|path.to_string_lossy().into_owned()).collect::<Vec<_>>();
     fs::write(output.join("notex_product_sources.txt"),product_sources.join("\n")).expect("write active native source inventory");
     // The product's native translation units may only decrease while the
     // C++ engine is removed (CPP_REMOVAL_PLAN.md). Lower the limit in every
     // change that removes units; ARM64 still compiles the plugin guard.
-    const NATIVE_UNIT_LIMIT: usize = 64;
+    const NATIVE_UNIT_LIMIT: usize = 55;
     let limit = NATIVE_UNIT_LIMIT + usize::from(env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64"));
     assert!(
         product_sources.len() <= limit,

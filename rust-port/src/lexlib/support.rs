@@ -1,7 +1,6 @@
-//! The document and cursor access of `crate::lexer_support`, implemented on
-//! the Rust lexer runtime instead of the native `Accessor` and
-//! `StyleContext`. A lexer moves to Rust by importing this module in place of
-//! `crate::lexer_support`; the API is the same.
+//! Document and cursor access for the lexers, on the Rust lexer runtime's
+//! `Accessor` and `StyleContext`. The API keeps the shape the lexers had while
+//! the native `Accessor` and `StyleContext` still served them.
 //!
 //! The opaque pointers keep their roles: a source is an [`Accessor`], a word
 //! list set is an array of `*const WordList` indexed by slot, and a classifier
@@ -14,7 +13,24 @@ use super::{
 };
 use std::{ffi::c_void, ops::Deref};
 
-pub use crate::lexer_support::Cursor;
+/// The `StyleContext` fields a lexer reads, copied out after every move.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Cursor {
+    pub current_pos: usize,
+    pub current_line: isize,
+    pub line_end: isize,
+    pub line_start_next: isize,
+    pub width: isize,
+    pub width_next: isize,
+    pub ch_prev: i32,
+    pub ch: i32,
+    pub ch_next: i32,
+    pub state: i32,
+    pub at_line_start: bool,
+    pub at_line_end: bool,
+    pub more: bool,
+}
 
 #[derive(Clone, Copy)]
 pub struct Source(pub *mut c_void);
@@ -71,7 +87,10 @@ pub fn xid_continue(ch: i32) -> bool {
     unsafe { notex_scintilla_xid_continue(ch) }
 }
 
-pub use crate::lexer_support::operator;
+/// Lexilla's `IsOperator`.
+pub fn operator(ch: i32) -> bool {
+    (0..=127).contains(&ch) && b"%^&*()-+=|{}[]:;<>,/?!.~".contains(&(ch as u8))
+}
 
 impl Source {
     /// The source of an accessor, for lexers that start from one.

@@ -1,11 +1,6 @@
-use std::{
-    collections::BTreeSet,
-    fmt::Write,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeSet, fmt::Write, fs, path::Path};
 
-pub fn generate(repository: &Path, manifest: &Path, output: &Path) -> PathBuf {
+pub fn generate(repository: &Path, manifest: &Path, output: &Path) {
     let original = repository.join("lexilla/src/Lexilla.cxx");
     println!("cargo:rerun-if-changed={}", original.display());
     let text = fs::read_to_string(&original).expect("read original catalogue inventory");
@@ -52,70 +47,21 @@ pub fn generate(repository: &Path, manifest: &Path, output: &Path) -> PathBuf {
     }
     registry.push_str("];\n");
     fs::write(output.join("notex_rust_lexer_registry.rs"), registry).expect("write Rust lexer registry");
-    let rust_modules: Vec<String> = rust_modules.into_iter().map(|(symbol, _)| symbol).collect();
     let mut order = String::from("/// Lexilla's catalogue order.\npub const CATALOGUE_ORDER: [&str; 142] = [\n");
     for symbol in &symbols {
         writeln!(order, "    {symbol:?},").unwrap();
     }
     order.push_str("];\n");
     fs::write(output.join("notex_lexer_catalogue_order.rs"), order).expect("write catalogue order");
-    let symbols: Vec<_> = symbols
-        .into_iter()
-        .filter(|symbol| !rust_modules.iter().any(|rust| rust == symbol))
+    // The product compiles no lexer: every catalogue module must be in Rust.
+    let missing: Vec<_> = symbols
+        .iter()
+        .filter(|symbol| !rust_modules.iter().any(|(rust, _)| rust == *symbol))
         .collect();
-    let mut source = String::from(
-        r#"// Generated registration metadata only; Rust owns the runtime catalogue.
-#include <cstddef>
-#include <string>
-#include <string_view>
-#include "ILexer.h"
-#include "LexerModule.h"
-using namespace Lexilla;
-struct NotexLexerEntry {
-    int identifier;
-    const char *name;
-    const LexerModule *module;
-    LexerFactoryFunction factory;
-};
-// Form a base-class member pointer from a permitted protected-access scope.
-// Apply it to the real LexerModule without downcasting or assuming its layout.
-class NotexModuleFactoryAccess : public LexerModule {
-public:
-    static auto FactoryMember() noexcept { return &NotexModuleFactoryAccess::fnFactory; }
-};
-static NotexLexerEntry Entry(const LexerModule *module) noexcept {
-    return {module->GetLanguage(), module->languageName, module, module->*NotexModuleFactoryAccess::FactoryMember()};
-}
-"#,
+    assert!(missing.is_empty(), "catalogue modules without a Rust lexer: {missing:?}");
+    assert_eq!(
+        rust_modules.iter().map(|(symbol, _)| symbol).collect::<BTreeSet<_>>().len(),
+        rust_modules.len(),
+        "duplicate Rust lexer module"
     );
-    for symbol in &symbols {
-        writeln!(source, "extern const LexerModule {symbol};").unwrap();
-    }
-    source.push_str("extern \"C\" const NotexLexerEntry *notex_lexer_catalogue_builtins(size_t *count) {\n    static const NotexLexerEntry entries[] = {\n");
-    for symbol in &symbols {
-        writeln!(source, "        Entry(&{symbol}),").unwrap();
-    }
-    source.push_str(
-        r#"    };
-    *count = sizeof(entries) / sizeof(entries[0]);
-    return entries;
-}
-extern "C" bool notex_lexer_catalogue_module_present(const void *) noexcept;
-extern "C" Scintilla::ILexer5 *notex_lexer_catalogue_create(const LexerModule *module) noexcept {
-    // Never unwind a C++ exception through a Rust FFI frame.
-    try { if (notex_lexer_catalogue_module_present(module)) return module->Create(); } catch (...) {}
-    return nullptr;
-}
-extern "C" void notex_lexer_catalogue_add(const NotexLexerEntry *entry);
-void AddStaticLexerModule(const LexerModule *module) {
-    if (notex_lexer_catalogue_module_present(module)) {
-        const auto entry = Entry(module);
-        notex_lexer_catalogue_add(&entry);
-    }
-}
-"#,
-    );
-    let destination = output.join("notex_lexer_catalogue.cxx");
-    fs::write(&destination, source).expect("write catalogue ABI metadata");
-    destination
 }

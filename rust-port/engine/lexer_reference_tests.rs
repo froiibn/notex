@@ -8,17 +8,15 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let _ = super::regex_policy_sources::prepare(repository, manifest, output);
     super::rust_regex_reference_sources::prepare(repository, manifest, output);
     super::scintilla_editor_dispatch_oracle::prepare(repository, output);
-    super::lexer_derived_properties_sources::prepare_tests(repository,manifest,output);
-    super::lexer_metadata_extras_sources::prepare_tests(repository,manifest,output);
-    super::lexer_constructor_extras_sources::prepare_tests(repository,output);
     super::lexer_initial_style_sources::prepare_tests(repository,output);
     super::scintilla_editor_dispatch_math_sources::prepare_tests(repository,output);
-    let category_original_batch22=super::lexer_support_remaining_sources::prepare_reference(repository,output);
     let undo_original_batch21=super::scintilla_undo_remaining_sources::prepare_reference(repository,output);
     let d2d_original_batch19=super::scintilla_windows_d2d_reference_sources::prepare(repository, output);
     let lexilla = repository.join("lexilla");
     let tests = lexilla.join("test");
     let harness = manifest.join("tests/native_lexer_reference.cxx");
+    let catalogue_harness = manifest.join("tests/native_lexer_catalogue_reference.cxx");
+    let lexlib_harness = manifest.join("tests/native_lexlib_reference.cxx");
     let html_harness = manifest.join("tests/native_html_lexer_reference.cxx");
     let python_harness = manifest.join("tests/native_python_lexer_reference.cxx");
     let unicode_harness = manifest.join("tests/native_unicode_reference.cxx");
@@ -33,13 +31,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let change_history_harness = manifest.join("tests/native_change_history_reference.cxx");
     let character_harness = manifest.join("tests/native_character_reference.cxx");
     let byte_harness = manifest.join("tests/native_byte_reference.cxx");
-    let lexilla_support_harness = manifest.join("tests/native_lexilla_support_reference.cxx");
-    let lexilla_word_list_harness = manifest.join("tests/native_lexilla_word_list_reference.cxx");
-    let lexer_base_harness = manifest.join("tests/native_lexer_base_reference.cxx");
-    let lexer_access_harness = manifest.join("tests/native_lexer_access_reference.cxx");
-    let lexer_options_harness = manifest.join("tests/native_lexer_options_reference.cxx");
-    let character_set_harness = manifest.join("tests/native_character_set_reference.cxx");
-    let shared_lexer_harness = manifest.join("tests/native_lexer_shared_reference.cxx");
     let regex_policy_harness = manifest.join("tests/native_regex_policy_reference.cxx");
     let cell_styles_harness = manifest.join("tests/native_cell_styles_reference.cxx");
     let line_index_harness = manifest.join("tests/native_line_index_reference.cxx");
@@ -300,7 +291,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let windows_platform_cursor_batch20_harness = manifest.join("tests/native_windows_platform_cursor_reference.cxx");
     let windows_cursor_policy_batch20_harness = manifest.join("tests/native_windows_cursor_policy_reference.cxx");
     let editor_ensure_visible_batch20_harness = manifest.join("tests/native_editor_ensure_visible_reference.cxx");
-    let lexer_adapter_policy_batch20_harness = manifest.join("tests/native_lexer_adapter_policy_reference.cxx");
     let batch20_fixture_0 = manifest.join("tests/images_controller_class_fixture.inc");
     let batch20_fixture_1 = manifest.join("tests/windows_d2d_clusters_fixture.inc");
     let loader_cache_batch20_harness=manifest.join("tests/native_loader_cache_control_reference.cxx");
@@ -316,32 +306,14 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let engine_defaults_batch21_harness=manifest.join("tests/native_engine_defaults_reference.cxx");
     let engine_pointer_batch21_harness=manifest.join("tests/native_engine_pointer_reference.cxx");
     let engine_selectors_batch21_harness=manifest.join("tests/native_engine_selectors_reference.cxx");
-    let lexer_inline_batch21_harness=manifest.join("tests/native_lexer_inline_reference.cxx");
-    let lexer_base_controller_batch21_harness=manifest.join("tests/native_lexer_base_controller_reference.cxx");
     let view_constructor_batch21_harness=manifest.join("tests/native_view_constructor_reference.cxx");
     let position_residual_batch21_harness=manifest.join("tests/native_position_residual_reference.cxx");
     let document_small_batch21_harness=manifest.join("tests/native_document_small_reference.cxx");
     let selection_defaults_batch21_harness=manifest.join("tests/native_selection_defaults_reference.cxx");
-    let lexer_keyword_extra_batch21_harness=manifest.join("tests/native_lexer_keyword_extra_reference.cxx");
     let batch21_fixture_0=manifest.join("tests/windows_d2d_global_fixture.inc");
     let batch21_fixture_1=manifest.join("tests/position_residual_fixture.inc");
     let wrap_adapter_batch22_harness=manifest.join("tests/native_wrap_adapter_reference.cxx");
-    let lexer_span_batch22_harness=manifest.join("tests/native_lexer_span_reference.cxx");
-    let lexer_tail_batch22_harness=manifest.join("tests/native_lexer_tail_reference.cxx");
-    let lexer_front_batch22_harness=manifest.join("tests/native_lexer_front_reference.cxx");
-    let lexer_derived_properties_batch22_harness=manifest.join("tests/native_lexer_derived_properties_reference.cxx");
-    let lexer_metadata_extras_batch22_harness=manifest.join("tests/native_lexer_metadata_extras_reference.cxx");
-    let lexer_support_remaining_batch22_harness=manifest.join("tests/native_lexer_support_remaining_reference.cxx");
-    let lexer_substyles_control_batch22_harness=manifest.join("tests/native_lexer_substyles_control_reference.cxx");
-    let lexer_front_defaults_batch22_harness=manifest.join("tests/native_lexer_front_defaults_reference.cxx");
     let batch22_fixture_0=manifest.join("tests/wrap_adapter_fixture.inc");
-    let batch22_fixture_1=manifest.join("tests/lexer_tail_fixture.inc");
-    let batch22_fixture_2=manifest.join("tests/lexer_tail_cases.inc");
-    let batch22_fixture_3=manifest.join("tests/lexer_tail_flag_cases.inc");
-    let batch22_fixture_4=manifest.join("tests/lexer_front_fixture.inc");
-    let batch22_fixture_5=manifest.join("tests/lexer_front_cases.inc");
-    let lexer_sparse_control_batch23_harness=manifest.join("tests/native_lexer_sparse_control_reference.cxx");
-    let lexer_constructor_extras_batch23_harness=manifest.join("tests/native_lexer_constructor_extras_reference.cxx");
     let lexer_initial_style_batch23_harness=manifest.join("tests/native_lexer_initial_style_reference.cxx");
     let document_count_stream_batch23_harness=manifest.join("tests/native_document_count_stream_reference.cxx");
     let editor_dispatch_math_batch23_harness=manifest.join("tests/native_editor_dispatch_math_reference.cxx");
@@ -450,8 +422,12 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let document = tests.join("TestDocument.cxx");
     for source in [
         &harness,
+        &catalogue_harness,
+        &lexlib_harness,
         &html_harness,
         &python_harness,
+        &lexilla.join("lexlib"),
+        &lexilla.join("src/Lexilla.cxx"),
         &unicode_harness,
         &case_harness,
         &brace_overlay_harness,
@@ -463,13 +439,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         &change_history_harness,
         &character_harness,
         &byte_harness,
-        &lexilla_support_harness,
-        &lexilla_word_list_harness,
-        &lexer_base_harness,
-        &lexer_access_harness,
-        &lexer_options_harness,
-        &character_set_harness,
-        &shared_lexer_harness,
         &regex_policy_harness,
         &cell_styles_harness,
         &line_index_harness,
@@ -730,7 +699,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         &windows_platform_cursor_batch20_harness,
         &windows_cursor_policy_batch20_harness,
         &editor_ensure_visible_batch20_harness,
-        &lexer_adapter_policy_batch20_harness,
         &batch20_fixture_0,
         &batch20_fixture_1,
         &loader_cache_batch20_harness,
@@ -746,32 +714,14 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         &engine_defaults_batch21_harness,
         &engine_pointer_batch21_harness,
         &engine_selectors_batch21_harness,
-        &lexer_inline_batch21_harness,
-        &lexer_base_controller_batch21_harness,
         &view_constructor_batch21_harness,
         &position_residual_batch21_harness,
         &document_small_batch21_harness,
         &selection_defaults_batch21_harness,
-        &lexer_keyword_extra_batch21_harness,
         &batch21_fixture_0,
         &batch21_fixture_1,
         &wrap_adapter_batch22_harness,
-        &lexer_span_batch22_harness,
-        &lexer_tail_batch22_harness,
-        &lexer_front_batch22_harness,
-        &lexer_derived_properties_batch22_harness,
-        &lexer_metadata_extras_batch22_harness,
-        &lexer_support_remaining_batch22_harness,
-        &lexer_substyles_control_batch22_harness,
-        &lexer_front_defaults_batch22_harness,
         &batch22_fixture_0,
-        &batch22_fixture_1,
-        &batch22_fixture_2,
-        &batch22_fixture_3,
-        &batch22_fixture_4,
-        &batch22_fixture_5,
-        &lexer_sparse_control_batch23_harness,
-        &lexer_constructor_extras_batch23_harness,
         &lexer_initial_style_batch23_harness,
         &document_count_stream_batch23_harness,
         &editor_dispatch_math_batch23_harness,
@@ -888,18 +838,17 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         .include(manifest.join("engine"))
         .include(repository.join("boostregex"))
         .include(lexilla.join("include"))
-        .include(output.join("lexilla-port"))
         .include(lexilla.join("lexlib"))
         .include(&tests);
     if native.get_compiler().is_like_msvc() {
         native.flag("/utf-8").flag("/EHsc");
     }
 
-    // Keep this archive and the reference lexers before the production archive
-    // so MinGW resolves both sets of Lexilla references in one link pass.
+    // Keep the harnesses and the reference lexers before the original Lexilla
+    // support archive so MinGW resolves their references in one link pass.
     native
         .clone()
-        .files([harness, document, html_harness, python_harness])
+        .files([harness, document, html_harness, python_harness, catalogue_harness, lexlib_harness])
         .compile("notex_lexer_reference_harness");
     native
         .clone()
@@ -916,13 +865,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             change_history_harness,
             character_harness,
             byte_harness,
-            lexilla_support_harness,
-            lexilla_word_list_harness,
-            lexer_base_harness,
-            lexer_access_harness,
-            lexer_options_harness,
-            character_set_harness,
-            shared_lexer_harness,
             regex_policy_harness,
             cell_styles_harness,
             line_index_harness,
@@ -1129,7 +1071,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             windows_platform_cursor_batch20_harness,
             windows_cursor_policy_batch20_harness,
             editor_ensure_visible_batch20_harness,
-            lexer_adapter_policy_batch20_harness,
             loader_cache_batch20_harness,
             document_boundary_control_batch21_harness,
             run_adapter_control_batch21_harness,
@@ -1143,26 +1084,12 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             engine_defaults_batch21_harness,
             engine_pointer_batch21_harness,
             engine_selectors_batch21_harness,
-            lexer_inline_batch21_harness,
-            lexer_base_controller_batch21_harness,
             view_constructor_batch21_harness,
             position_residual_batch21_harness,
             document_small_batch21_harness,
             selection_defaults_batch21_harness,
-            lexer_keyword_extra_batch21_harness,
             undo_original_batch21,
             wrap_adapter_batch22_harness,
-            lexer_span_batch22_harness,
-            lexer_tail_batch22_harness,
-            lexer_front_batch22_harness,
-            lexer_derived_properties_batch22_harness,
-            lexer_metadata_extras_batch22_harness,
-            lexer_support_remaining_batch22_harness,
-            lexer_substyles_control_batch22_harness,
-            lexer_front_defaults_batch22_harness,
-            category_original_batch22,
-            lexer_sparse_control_batch23_harness,
-            lexer_constructor_extras_batch23_harness,
             lexer_initial_style_batch23_harness,
             document_count_stream_batch23_harness,
             editor_dispatch_math_batch23_harness,
@@ -1258,18 +1185,13 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         ])
         .files(byte_originals)
         .compile("notex_unicode_reference_original");
-    native.clone().define("Lexilla", "NotexReferenceLexilla")
-        .files(["PropSetSimple.cxx", "CharacterSet.cxx", "InList.cxx", "CharacterCategory.cxx", "WordList.cxx",
-            "Accessor.cxx", "LexAccessor.cxx", "StyleContext.cxx", "LexerBase.cxx", "DefaultLexer.cxx", "LexerModule.cxx", "LexerSimple.cxx"]
-            .map(|name| lexilla.join("lexlib").join(name)))
-        .compile("notex_lexilla_support_original");
     let mut catalogue_original = native.clone();
     for name in ["GetLexerCount", "GetLexerName", "GetLexerFactory", "CreateLexer", "LexerNameFromID",
         "GetLibraryPropertyNames", "SetLibraryProperty", "GetNameSpace", "AddStaticLexerModule"] {
         catalogue_original.define(name, format!("NotexReference{name}").as_str());
     }
-    // Modules implemented in Rust have no native product symbol; the original
-    // catalogue refers to the original modules the reference build renamed.
+    // The product catalogue is Rust; the original catalogue refers to the
+    // original modules the reference build renamed.
     let rust_modules = fs::read_to_string(manifest.join("engine/rust_lexer_modules.txt"))
         .expect("read Rust lexer module list");
     for symbol in rust_modules.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')) {
@@ -1435,4 +1357,11 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             .compile(&format!("notex_lexer_reference_{archive}"));
     }
     super::ported_lexers::build_references(repository, &native);
+    // The original lexers, the original catalogue and the harnesses share one
+    // copy of the original Lexilla support library. The product has none, so it
+    // keeps its namespace; MinGW resolves archives in order, so it comes last.
+    native
+        .clone()
+        .files(super::cxx_sources(&lexilla.join("lexlib")))
+        .compile("notex_lexilla_original");
 }
