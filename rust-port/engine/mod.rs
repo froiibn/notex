@@ -607,10 +607,12 @@ pub fn build() {
         "smalltalk_lexer.cxx",
         "sorcus_lexer.cxx",
         "spice_lexer.cxx",
-        "toml_lexer.cxx",
         "yaml_lexer.cxx",
     ]
     .map(|name| Path::new(&manifest).join("engine").join(name));
+    // An adapter moved to Rust is deleted; the catalogue fails to link if its
+    // module is neither here nor in engine/rust_lexer_modules.txt.
+    let rust_lexers: Vec<_> = rust_lexers.into_iter().filter(|path| path.exists()).collect();
     for lexer in &rust_lexers {
         println!("cargo:rerun-if-changed={}", lexer.display());
     }
@@ -941,7 +943,7 @@ pub fn build() {
     native.file(cpp_source);
     native.file(html_source);
     native.file(python_source);
-    native.file(lexer_catalogue::generate(repository, &output));
+    native.file(lexer_catalogue::generate(repository, Path::new(&manifest), &output));
     encoding_model_sources::verify(repository, Path::new(&manifest));
     let product_sources=native.get_files().map(|path|path.to_string_lossy().into_owned()).collect::<Vec<_>>();
     fs::write(output.join("notex_product_sources.txt"),product_sources.join("\n")).expect("write active native source inventory");

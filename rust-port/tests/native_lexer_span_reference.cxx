@@ -213,12 +213,6 @@ void owned_sml_paint(StyleContext *context, Accessor *accessor, Sci_Position end
 int owned_sml_white(Accessor *accessor, Sci_Position end) {
 #include "notex_lexer_span_sml_white_body.inc"
 }
-#define notex_toml_read original_toml_read
-#include "notex_reference_lexer_span_toml_read.inc"
-#undef notex_toml_read
-void owned_toml_read(Accessor *styler, Sci_PositionU start, Sci_PositionU count, unsigned char *text) {
-#include "notex_lexer_span_toml_read_body.inc"
-}
 #define notex_yaml_colour_to original_yaml_colour
 #include "notex_reference_lexer_span_yaml_colour.inc"
 #undef notex_yaml_colour_to
@@ -262,7 +256,7 @@ case 25:if(owned){return static_cast<ptrdiff_t>(owned_rust_keyword(owned?wb.data
 case 26:if(owned){return static_cast<ptrdiff_t>(owned_search_marks(owned?&marksB:&marksA,seed%18-3));}else{return static_cast<ptrdiff_t>(original_search_marks(owned?&marksB:&marksA,seed%18-3));}
 case 27:if(owned){owned_sml_paint(c,m,end,seed%31);return ptrdiff_t(0);}else{original_sml_paint(c,m,end,seed%31);return ptrdiff_t(0);}
 case 28:if(owned){return static_cast<ptrdiff_t>(owned_sml_white(m,end));}else{return static_cast<ptrdiff_t>(original_sml_white(m,end));}
-case 29:if(owned){owned_toml_read(m,start,count,t);return ptrdiff_t(0);}else{original_toml_read(m,start,count,t);return ptrdiff_t(0);}
+case 29:return ptrdiff_t(0);// TOML reads moved into the Rust lexer runtime.
 case 30:if(owned){owned_yaml_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_yaml_colour(m,end,seed%256);return ptrdiff_t(0);}
 case 31:if(owned){owned_yaml_read(m,start,count,t);return ptrdiff_t(0);}else{original_yaml_read(m,start,count,t);return ptrdiff_t(0);}
 }return ptrdiff_t(0);};try{ra=run(false);}catch(...){ea=true;}try{rb=run(true);}catch(...){eb=true;}if(ea!=eb||ra!=rb||widthA!=widthB||a.events!=b.events||a.segment!=b.segment||ca.state!=cb.state||ta!=tb||sa!=sb){std::fprintf(stderr,"lexer span mismatch seed=%d kind=%d fail=%d errors=%d/%d return=%lld/%lld width=%lld/%lld events=%zu/%zu\n",seed,kind,fail,ea,eb,static_cast<long long>(ra),static_cast<long long>(rb),static_cast<long long>(widthA),static_cast<long long>(widthB),a.events.size(),b.events.size());return false;}++cases;}

@@ -2,6 +2,12 @@
 //! Based on lexilla/lexers/LexTOML.cxx by Zufu Liu and Jiri Techet.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -44,18 +50,127 @@ struct Cursor {
     flags: i32,
 }
 
-// Native IDocument calls may raise C++ exceptions.
-unsafe extern "C-unwind" {
-    fn notex_toml_forward(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_toml_state(context: *mut c_void, style: i32, paint: i32);
-    fn notex_toml_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8);
-    fn notex_toml_keyword(context: *mut c_void, keywords: *const c_void) -> i32;
-    fn notex_toml_line(styler: *mut c_void, position: isize) -> isize;
-    fn notex_toml_line_state(styler: *mut c_void, line: isize) -> i32;
-    fn notex_toml_set_line_state(styler: *mut c_void, line: isize, state: i32);
-    fn notex_toml_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_toml_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and a `WordList`.
+fn cursor_of(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos,
+        line: context.current_line,
+        next_line_start: context.line_start_next as usize,
+        state: context.state,
+        previous: context.ch_prev,
+        current: context.ch,
+        next: context.ch_next,
+        flags: i32::from(context.at_line_start)
+            | if context.at_line_end { LINE_END } else { 0 }
+            | if context.more() { MORE } else { 0 },
+    }
 }
+
+unsafe fn notex_toml_forward(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = cursor_of(context) };
+}
+
+unsafe fn notex_toml_state(context: *mut c_void, style: i32, paint: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint != 0 {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_toml_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8) {
+    let styler = unsafe { &*styler.cast::<Accessor>() };
+    let size = styler.length() as usize;
+    let available = if start < size { count.min(size - start) } else { 0 };
+    if available != 0 {
+        unsafe {
+            styler
+                .multi_byte_access()
+                .get_char_range(text, start as isize, available as isize)
+        };
+    }
+    unsafe { std::ptr::write_bytes(text.add(available), 0, count - available) };
+}
+
+unsafe fn notex_toml_keyword(context: *mut c_void, keywords: *const c_void) -> i32 {
+    let context = unsafe { &*context.cast::<StyleContext>() };
+    let mut word = [0u8; 8];
+    unsafe { context.get_current_lowered_into(word.as_mut_ptr(), word.len()) };
+    i32::from(unsafe { &*keywords.cast::<WordList>() }.in_list_cstr(&word))
+}
+
+unsafe fn notex_toml_line(styler: *mut c_void, position: isize) -> isize {
+    unsafe { &*styler.cast::<Accessor>() }.get_line(position)
+}
+
+unsafe fn notex_toml_line_state(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { &*styler.cast::<Accessor>() }.get_line_state(line)
+}
+
+unsafe fn notex_toml_set_line_state(styler: *mut c_void, line: isize, state: i32) {
+    unsafe { &mut *styler.cast::<Accessor>() }.set_line_state(line, state);
+}
+
+unsafe fn notex_toml_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { &*styler.cast::<Accessor>() }.level_at(line)
+}
+
+unsafe fn notex_toml_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { &mut *styler.cast::<Accessor>() }.set_level(line, level);
+}
+
+fn lex_toml(start: usize, length: isize, style: i32, keywords: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let styler: *mut Accessor = styler;
+        let style = if style == STRING_EOL { DEFAULT } else { style };
+        let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+        let mut cursor = cursor_of(&context);
+        let keywords: *const WordList = keywords[0];
+        unsafe {
+            notex_toml_lex(
+                (&raw mut context).cast(),
+                styler.cast(),
+                &mut cursor,
+                keywords.cast(),
+            )
+        };
+        context.complete();
+    }
+}
+
+fn fold_toml(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let document_end = styler.length();
+        let styler: *mut Accessor = styler;
+        unsafe {
+            notex_toml_fold(
+                styler.cast(),
+                start as isize,
+                start as isize + length,
+                document_end,
+            )
+        };
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 136, // SCLEX_TOML
+    name: c"toml",
+    create: Create::Functions {
+        lexer: lex_toml,
+        folder: Some(fold_toml),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};
 
 struct Context<'a> {
     native: *mut c_void,
@@ -435,8 +550,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_toml_lex(
+unsafe fn notex_toml_lex(
     native: *mut c_void,
     styler: *mut c_void,
     cursor: &mut Cursor,
@@ -480,8 +594,7 @@ unsafe extern "C-unwind" fn notex_toml_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_toml_fold(
+unsafe fn notex_toml_fold(
     styler: *mut c_void,
     start: isize,
     end: isize,
