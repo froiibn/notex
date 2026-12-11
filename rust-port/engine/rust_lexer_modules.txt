@@ -137,3 +137,6 @@ lmR r_lexer::MODULE
 lmRegistry registry_lexer::MODULE
 lmJSON json_lexer::MODULE
 lmCIL cil_lexer::MODULE
+lmCPP cpp_lexer::MODULE
+lmCPPNoCase cpp_lexer::MODULE_NO_CASE
+lmRust rust_lexer::MODULE

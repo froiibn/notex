@@ -883,8 +883,6 @@ fn native_windows_cursor_policy_batch20_matches_original() { assert!(unsafe { no
 fn native_editor_ensure_visible_batch20_matches_original() { assert!(unsafe { notex_compare_editor_ensure_visible_reference() }); }
 #[test]
 fn native_lexer_adapter_policy_batch20_matches_original() { assert!(unsafe { notex_compare_lexer_adapter_policy_reference() }); }
-#[test]
-fn native_cpp_adapter_policy_batch20_matches_original() { assert!(unsafe { notex_compare_cpp_adapter_policy_reference() }); }
 
 #[test]
 fn native_loader_cache_control_batch20_matches_original() { assert!(unsafe { notex_compare_loader_cache_control_reference() }); }
@@ -1458,7 +1456,6 @@ unsafe extern "C" {
     fn notex_compare_windows_cursor_policy_reference() -> bool;
     fn notex_compare_editor_ensure_visible_reference() -> bool;
     fn notex_compare_lexer_adapter_policy_reference() -> bool;
-    fn notex_compare_cpp_adapter_policy_reference() -> bool;
     fn notex_compare_small_state_headers_reference() -> bool;
     fn notex_compare_call_tip_control_reference() -> bool;
     fn notex_compare_style_font_defaults_reference() -> bool;

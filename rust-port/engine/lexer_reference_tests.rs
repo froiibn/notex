@@ -301,7 +301,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let windows_cursor_policy_batch20_harness = manifest.join("tests/native_windows_cursor_policy_reference.cxx");
     let editor_ensure_visible_batch20_harness = manifest.join("tests/native_editor_ensure_visible_reference.cxx");
     let lexer_adapter_policy_batch20_harness = manifest.join("tests/native_lexer_adapter_policy_reference.cxx");
-    let cpp_adapter_policy_batch20_harness = manifest.join("tests/native_cpp_adapter_policy_reference.cxx");
     let batch20_fixture_0 = manifest.join("tests/images_controller_class_fixture.inc");
     let batch20_fixture_1 = manifest.join("tests/windows_d2d_clusters_fixture.inc");
     let loader_cache_batch20_harness=manifest.join("tests/native_loader_cache_control_reference.cxx");
@@ -734,7 +733,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         &windows_cursor_policy_batch20_harness,
         &editor_ensure_visible_batch20_harness,
         &lexer_adapter_policy_batch20_harness,
-        &cpp_adapter_policy_batch20_harness,
         &batch20_fixture_0,
         &batch20_fixture_1,
         &loader_cache_batch20_harness,
@@ -1136,7 +1134,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             windows_cursor_policy_batch20_harness,
             editor_ensure_visible_batch20_harness,
             lexer_adapter_policy_batch20_harness,
-            cpp_adapter_policy_batch20_harness,
             loader_cache_batch20_harness,
             document_boundary_control_batch21_harness,
             run_adapter_control_batch21_harness,

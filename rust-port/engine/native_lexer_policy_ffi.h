@@ -11,10 +11,4 @@ extern "C" NotexKeywordResult notex_lexer_keywords(char*,const NotexKeyword*,siz
 extern "C" unsigned int notex_lexer_word_bits(const char*,unsigned int,const void*,NotexKeywordLookup)noexcept;
 extern "C" int notex_lexer_word_delta(const char*,int,int,const void*,NotexKeywordLookup)noexcept;
 extern "C" int notex_dmis_word_policy(char*,bool*,const int*,const void*,NotexKeywordLookup)noexcept;
-struct NotexLexerPolicyFrame{const char*text;size_t length;};
-using NotexLexerPolicyCallback=bool(*)(void*,unsigned int,ptrdiff_t,NotexLexerPolicyFrame*,ptrdiff_t*)noexcept;
-extern "C" ptrdiff_t notex_cpp_adapter_policy(void*,unsigned int,ptrdiff_t,const char*,NotexLexerPolicyCallback)noexcept;
-extern "C" unsigned int notex_cpp_lex_flags(const unsigned int*)noexcept;
-struct NotexCppFold{unsigned int flags;const char*start;const char*end;};
-extern "C" void notex_cpp_fold_flags(const unsigned int*,const char*,size_t,const char*,size_t,NotexCppFold*)noexcept;
 #endif

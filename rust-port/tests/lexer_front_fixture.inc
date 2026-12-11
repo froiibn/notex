@@ -149,8 +149,6 @@ template<class...A>void notex_cil_lex(A&&...a){NativeCall(Hash("notex_cil_lex"),
 template<class...A>void notex_cmake_fold(A&&...a){NativeCall(Hash("notex_cmake_fold"),std::forward<A>(a)...);}
 template<class...A>void notex_cmake_lex(A&&...a){NativeCall(Hash("notex_cmake_lex"),std::forward<A>(a)...);}
 template<class...A>void notex_conf_lex(A&&...a){NativeCall(Hash("notex_conf_lex"),std::forward<A>(a)...);}
-template<class...A>void notex_cpp_fold(A&&...a){NativeCall(Hash("notex_cpp_fold"),std::forward<A>(a)...);}
-template<class...A>bool notex_cpp_lex(A&&...a){NativeCall(Hash("notex_cpp_lex"),std::forward<A>(a)...);return scenario&1;}
 template<class...A>void notex_crontab_lex(A&&...a){NativeCall(Hash("notex_crontab_lex"),std::forward<A>(a)...);}
 template<class...A>void notex_csound_fold(A&&...a){NativeCall(Hash("notex_csound_fold"),std::forward<A>(a)...);}
 template<class...A>void notex_d_fold(A&&...a){NativeCall(Hash("notex_d_fold"),std::forward<A>(a)...);}
@@ -192,8 +190,6 @@ template<class...A>void notex_metapost_fold(A&&...a){NativeCall(Hash("notex_meta
 template<class...A>void notex_metapost_lex(A&&...a){NativeCall(Hash("notex_metapost_lex"),std::forward<A>(a)...);}
 template<class...A>void notex_mssql_fold(A&&...a){NativeCall(Hash("notex_mssql_fold"),std::forward<A>(a)...);}
 template<class...A>void notex_mssql_lex(A&&...a){NativeCall(Hash("notex_mssql_lex"),std::forward<A>(a)...);}
-struct LexerCPP{SubStyles subStyles;WordList wordLists[16];};
-template<class...A>void notex_cpp_colour_to(A&&...a){NativeCall(Hash("notex_cpp_colour_to"),std::forward<A>(a)...);}
 template<class...A>ptrdiff_t notex_bibtex_start(A&&...a){NativeCall(Hash("notex_bibtex_start"),std::forward<A>(a)...);return linePosition;}
 template<class...A>ptrdiff_t notex_dmap_lex_start(A&&...a){NativeCall(Hash("notex_dmap_lex_start"),std::forward<A>(a)...);return linePosition;}
 template<class...A>void notex_eiffel_fold_indent(A&&...a){NativeCall(Hash("notex_eiffel_fold_indent"),std::forward<A>(a)...);}
