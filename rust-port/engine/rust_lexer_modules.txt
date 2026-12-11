@@ -1,0 +1,6 @@
+# Catalogue modules implemented in Rust: `<catalogue symbol> <static path from the crate root>`.
+# The build leaves these out of the native catalogue and generates the Rust
+# registry (src/lexlib/registry.rs) from this list. List every module of a
+# multi-module lexer together. Order does not matter.
+lmTOML toml_lexer::MODULE
+lmCOBOL cobol_lexer::MODULE

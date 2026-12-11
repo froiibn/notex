@@ -2,3 +2,4 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+rust-port/engine/rust_lexer_modules.txt merge=union
