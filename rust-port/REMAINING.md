@@ -29,11 +29,10 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
 사용자가 제품의 C++ 제거를 지시했다. 계획·결정·진행은
 [CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) 0절이 기준이다. **아직 완료가 아니다.**
 
-- 제품이 컴파일하는 C++ 번역 단위: 188 → 66(x64). `engine/mod.rs`의
+- 제품이 컴파일하는 C++ 번역 단위: 188 → 55(x64). 남은 것은 Scintilla 편집기 코어, Win32 플랫폼, 정규식 검색이다. `engine/mod.rs`의
   `NATIVE_UNIT_LIMIT`가 늘어나는 변경을 막는다(ARM64는 플러그인 예외 가드 1개 추가).
-- 렉서: `src/lexlib`(Lexilla lexlib의 Rust 판, `ILexer5` vtable 포함) 위로 142개 모듈 중 135개를
-  옮겼다. C++ 렉서 어댑터는 0개, C++·HTML·Python·Rust 브리지 렉서와 Lexilla 지원 단위가 남았다.
-  원본 C++ 렉서 비교 410개 통과(x64 GNU, 출력 폴더를 비운 빌드).
+- 렉서(단계 2 완료): Lexilla 142개 모듈 모두 `src/lexlib`(Lexilla lexlib의 Rust 판, `ILexer5` vtable 포함)에서
+  돈다. Lexilla C++는 제품에 없다. 원본 C++ 렉서 비교 389개 통과(x64 GNU, 출력 폴더를 비운 빌드).
 - 플러그인 C++ 예외: x64는 Rust 가드로 교체. 실제 예외 10사례 통과(MinGW 빌드 DLL).
   MSVC 빌드 플러그인·ARM64는 **미확인**.
 - 이 PC에는 MSVC 컴파일러가 없어 모든 검증은 x64 GNU다. MSVC 구성은 미확인.
