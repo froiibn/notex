@@ -1,7 +1,13 @@
 //! BibTeX lexer based on the vendored Lexilla implementation.
 //! Copyright 2008–2010 Sergiu Dotenco. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const ENTRY: i32 = 1;
@@ -24,23 +30,68 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_bibtex_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_bibtex_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_bibtex_complete(context: *mut c_void);
-    fn notex_bibtex_keyword(words: *const c_void, word: *const u8) -> bool;
-    fn notex_bibtex_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_bibtex_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_bibtex_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_bibtex_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and a `WordList`.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        previous: context.ch_prev,
+        current: context.ch,
+        state: context.state,
+        position: context.current_pos as isize,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
+}
+
+unsafe fn notex_bibtex_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_bibtex_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_bibtex_complete(context: *mut c_void) {
+    unsafe { &mut *context.cast::<StyleContext>() }.complete();
+}
+
+unsafe fn notex_bibtex_keyword(words: *const c_void, word: *const u8) -> bool {
+    let word = unsafe { CStr::from_ptr(word.cast()) }.to_bytes();
+    unsafe { &*words.cast::<WordList>() }.in_list_cstr(word)
+}
+
+unsafe fn notex_bibtex_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { &mut *accessor.cast::<Accessor>() }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_bibtex_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { &*accessor.cast::<Accessor>() }.get_line(position)
+}
+
+unsafe fn notex_bibtex_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { &*accessor.cast::<Accessor>() }.level_at(line)
+}
+
+unsafe fn notex_bibtex_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { &mut *accessor.cast::<Accessor>() }.set_level(line, level);
 }
 
 fn entry_start(previous: u8, current: u8) -> bool {
     previous != b'\\' && current == b'@'
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_bibtex_start(accessor: *mut c_void, mut start: isize) -> isize {
+unsafe fn notex_bibtex_start(accessor: *mut c_void, mut start: isize) -> isize {
     let byte = |position| unsafe { notex_bibtex_byte(accessor, position) };
     while start > 0 && !entry_start(byte(start - 1), byte(start)) {
         start -= 1;
@@ -239,8 +290,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_bibtex_lex(
+unsafe fn notex_bibtex_lex(
     context: *mut c_void,
     cursor: *mut Cursor,
     accessor: *mut c_void,
@@ -264,3 +314,43 @@ unsafe extern "C-unwind" fn notex_bibtex_lex(
     let flags = lexer.level_at(lexer.line) & !FOLD_MASK;
     lexer.set_level(lexer.line, lexer.previous_level | flags);
 }
+
+fn lex_bibtex(start: usize, length: isize, _: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let pointer: *mut Accessor = accessor;
+    let first = unsafe { notex_bibtex_start(pointer.cast(), start as isize) };
+    let end = start as isize + length;
+    accessor.start_at(first as usize);
+    accessor.start_segment(first as usize);
+    let line = accessor.get_line(first);
+    let level = accessor.level_at(line) & FOLD_MASK;
+    let pointer: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(first as usize, (end - first) as usize, DEFAULT, pointer) };
+    let mut cursor = snapshot(&context);
+    let compact = unsafe { &*pointer }.get_property_int(b"fold.compact", 1) != 0;
+    let keywords: *const WordList = words[0];
+    unsafe {
+        notex_bibtex_lex(
+            (&raw mut context).cast(),
+            &mut cursor,
+            pointer.cast(),
+            keywords.cast(),
+            line,
+            level,
+            compact,
+        )
+    };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 116, // SCLEX_BIBTEX
+    name: c"bib",
+    create: Create::Functions {
+        lexer: lex_bibtex,
+        folder: None,
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Entry Names"]),
+};

@@ -1,7 +1,13 @@
 //! PostScript styling and folding based on the Lexilla lexer by Nigel Hathaway.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -35,20 +41,89 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_ps_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_ps_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_ps_token(context: *mut c_void, buffer: *mut u8, size: usize);
-    fn notex_ps_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_ps_relative(context: *mut c_void, offset: isize) -> i32;
-    fn notex_ps_colour(accessor: *mut c_void, position: isize, style: i32);
-    fn notex_ps_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_ps_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_ps_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_ps_line_state(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_ps_set_line_state(accessor: *mut c_void, line: isize, state: i32);
-    fn notex_ps_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_ps_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and the module's `WordList *` array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos as isize,
+        current: context.ch,
+        previous: context.ch_prev,
+        next: context.ch_next,
+        state: context.state,
+        line_start: context.at_line_start,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
+}
+
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_ps_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_ps_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_ps_token(context: *mut c_void, buffer: *mut u8, size: usize) {
+    unsafe { (*context.cast::<StyleContext>()).get_current_into(buffer, size) };
+}
+
+unsafe fn notex_ps_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+unsafe fn notex_ps_relative(context: *mut c_void, offset: isize) -> i32 {
+    unsafe { &mut *context.cast::<StyleContext>() }.get_relative(offset)
+}
+
+unsafe fn notex_ps_colour(accessor: *mut c_void, position: isize, style: i32) {
+    unsafe { accessor_of(accessor) }.colour_to(position as usize, style);
+}
+
+unsafe fn notex_ps_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_ps_style(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a `char`.
+    i32::from(unsafe { accessor_of(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_ps_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_ps_line_state(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.get_line_state(line)
+}
+
+unsafe fn notex_ps_set_line_state(accessor: *mut c_void, line: isize, state: i32) {
+    unsafe { accessor_of(accessor) }.set_line_state(line, state);
+}
+
+unsafe fn notex_ps_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.level_at(line)
+}
+
+unsafe fn notex_ps_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
 }
 
 fn byte(ch: i32) -> u8 {
@@ -304,8 +379,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_ps_lex(
+unsafe fn notex_ps_lex(
     context: *mut c_void,
     cursor: &mut Cursor,
     accessor: *mut c_void,
@@ -343,8 +417,7 @@ unsafe extern "C-unwind" fn notex_ps_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_ps_fold(
+unsafe fn notex_ps_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -395,3 +468,43 @@ unsafe extern "C-unwind" fn notex_ps_fold(
         style = next_style;
     }
 }
+
+fn lex_ps(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let pointer: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, initial, pointer) };
+    let mut cursor = snapshot(&context);
+    let level = unsafe { &*pointer }.get_property_int(b"ps.level", 3);
+    unsafe { notex_ps_lex((&raw mut context).cast(), &mut cursor, pointer.cast(), words_pointer(words), level) };
+    context.complete();
+}
+
+fn fold_ps(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) || length == 0 {
+        return;
+    }
+    let first = start as isize;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let at_else = accessor.get_property_int(b"fold.at.else", 0) != 0;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_ps_fold(accessor.cast(), first, first + length, compact, at_else) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 42, // SCLEX_PS
+    name: c"ps",
+    create: Create::Functions {
+        lexer: lex_ps,
+        folder: Some(fold_ps),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[
+        c"PS Level 1 operators",
+        c"PS Level 2 operators",
+        c"PS Level 3 operators",
+        c"RIP-specific operators",
+        c"User-defined operators",
+    ]),
+};

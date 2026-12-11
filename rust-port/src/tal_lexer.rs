@@ -2,7 +2,12 @@
 //! le Tynevez, Simon Steele, Mathias Rauen, and Rod Falck.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor as Styler,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -25,17 +30,52 @@ const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_tal_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_tal_lead(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_tal_paint(accessor: *mut c_void, position: isize, style: i32);
-    fn notex_tal_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_tal_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_tal_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_tal_line_state(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_tal_set_line_state(accessor: *mut c_void, line: isize, state: i32);
-    fn notex_tal_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_tal_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are an `Accessor` and the module's `WordList *` array.
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Styler {
+    unsafe { &mut *accessor.cast::<Styler>() }
+}
+
+unsafe fn notex_tal_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_tal_lead(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { accessor_of(accessor) }.is_lead_byte(byte)
+}
+
+unsafe fn notex_tal_paint(accessor: *mut c_void, position: isize, style: i32) {
+    unsafe { accessor_of(accessor) }.colour_to(position as usize, style);
+}
+
+unsafe fn notex_tal_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+unsafe fn notex_tal_style(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a `char`.
+    i32::from(unsafe { accessor_of(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_tal_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_tal_line_state(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.get_line_state(line)
+}
+
+unsafe fn notex_tal_set_line_state(accessor: *mut c_void, line: isize, state: i32) {
+    unsafe { accessor_of(accessor) }.set_line_state(line, state);
+}
+
+unsafe fn notex_tal_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.level_at(line)
+}
+
+unsafe fn notex_tal_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
 }
 
 #[derive(Clone, Copy)]
@@ -195,8 +235,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_tal_lex(
+unsafe fn notex_tal_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: isize,
@@ -328,8 +367,8 @@ unsafe extern "C-unwind" fn notex_tal_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_tal_fold(
+#[allow(clippy::too_many_arguments)] // The former C ABI entry point keeps its parameter list.
+unsafe fn notex_tal_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -437,3 +476,77 @@ unsafe extern "C-unwind" fn notex_tal_fold(
     }
     accessor.set_level(line, previous_level | (accessor.level(line) & !FOLD_MASK));
 }
+
+fn lex_tal_dialect(tacl: bool, start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let document_length = accessor.length();
+    let accessor: *mut Styler = accessor;
+    unsafe {
+        notex_tal_lex(
+            accessor.cast(),
+            words_pointer(words),
+            first,
+            first + length,
+            document_length,
+            initial,
+            tacl,
+        )
+    };
+}
+
+fn fold_tal_dialect(tacl: bool, start: usize, length: isize, initial: i32, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let comments = accessor.get_property_int(b"fold.comment", 0) != 0;
+    let preprocessor = accessor.get_property_int(b"fold.preprocessor", 0) != 0;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Styler = accessor;
+    unsafe {
+        notex_tal_fold(accessor.cast(), first, first + length, initial, tacl, comments, preprocessor, compact)
+    };
+}
+
+fn lex_tal(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Styler) {
+    lex_tal_dialect(false, start, length, initial, words, accessor);
+}
+
+fn fold_tal(start: usize, length: isize, initial: i32, _: Keywords, accessor: &mut Styler) {
+    fold_tal_dialect(false, start, length, initial, accessor);
+}
+
+fn lex_tacl(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Styler) {
+    lex_tal_dialect(true, start, length, initial, words, accessor);
+}
+
+fn fold_tacl(start: usize, length: isize, initial: i32, _: Keywords, accessor: &mut Styler) {
+    fold_tal_dialect(true, start, length, initial, accessor);
+}
+
+pub static MODULE_TAL: LexerModule = LexerModule {
+    language: 91, // SCLEX_TAL
+    name: c"TAL",
+    create: Create::Functions {
+        lexer: lex_tal,
+        folder: Some(fold_tal),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Keywords", c"Builtins"]),
+};
+
+pub static MODULE_TACL: LexerModule = LexerModule {
+    language: 93, // SCLEX_TACL
+    name: c"TACL",
+    create: Create::Functions {
+        lexer: lex_tacl,
+        folder: Some(fold_tacl),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Builtins", c"Labels", c"Commands"]),
+};

@@ -1,6 +1,10 @@
 //! SINEX styling based on the vendored Lexilla lexer by Franck Reinquin.
 //! Copyright 1998–2002 Neil Hodgson. See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor as Styler,
+    module::{Create, Keywords, LexerModule, valid_range},
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -12,14 +16,39 @@ const NUMBER: i32 = 5;
 const FOLD_MASK: i32 = 0x0fff;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_sinex_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_sinex_paint(accessor: *mut c_void, end: isize, style: i32);
-    fn notex_sinex_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_sinex_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_sinex_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_sinex_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_sinex_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointer is a lexer runtime `Accessor`.
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Styler {
+    unsafe { &mut *accessor.cast::<Styler>() }
+}
+
+unsafe fn notex_sinex_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_sinex_paint(accessor: *mut c_void, end: isize, style: i32) {
+    unsafe { styler(accessor) }.colour_to(end as usize, style);
+}
+
+unsafe fn notex_sinex_style(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a `char`.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_sinex_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_sinex_line_start(accessor: *mut c_void, line: isize) -> isize {
+    unsafe { styler(accessor) }.line_start(line)
+}
+
+unsafe fn notex_sinex_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_sinex_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
 }
 
 fn space(byte: u8) -> bool {
@@ -134,8 +163,7 @@ impl Accessor {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_sinex_lex(accessor: *mut c_void, start: isize, end: isize) {
+unsafe fn notex_sinex_lex(accessor: *mut c_void, start: isize, end: isize) {
     let accessor = Accessor(accessor);
     let mut line = start;
     for position in start..end {
@@ -149,8 +177,7 @@ unsafe extern "C-unwind" fn notex_sinex_lex(accessor: *mut c_void, start: isize,
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_sinex_fold(
+unsafe fn notex_sinex_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -210,3 +237,35 @@ unsafe extern "C-unwind" fn notex_sinex_fold(
     }
     accessor.set_level(line, next | (accessor.level(line) & !FOLD_MASK));
 }
+
+fn lex_sinex(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let accessor: *mut Styler = accessor;
+    unsafe { notex_sinex_lex(accessor.cast(), first, first + length) };
+}
+
+fn fold_sinex(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Styler) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let comments = accessor.get_property_int(b"fold.comment", 0) != 0;
+    let accessor: *mut Styler = accessor;
+    unsafe { notex_sinex_fold(accessor.cast(), first, first + length, comments) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 141, // SCLEX_SINEX
+    name: c"sinex",
+    create: Create::Functions {
+        lexer: lex_sinex,
+        folder: Some(fold_sinex),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"SNX"]),
+};

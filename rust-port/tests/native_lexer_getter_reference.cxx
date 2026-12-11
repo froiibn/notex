@@ -37,16 +37,9 @@ static bool Run(){int count=0;events.reserve(100);uint64_t seed=9743;auto next=[
   Original::Accessor a;Port::Accessor b;a.text[7]=b.text[7]=static_cast<char>(byte);a.failRead=b.failRead=fault;
   events.clear();bool x=false;int ex=0;try{x=Original::IsComment(a,7,length);}catch(Fault f){ex=f.operation;}auto trace=events;
   events.clear();bool y=false;int ey=0;try{y=Port::IsComment(b,7,length);}catch(Fault f){ey=f.operation;}
-  CHECK(x==y&&ex==ey&&trace==events&&a.reads==b.reads);
-  a.indentLength=b.indentLength=length;events.clear();int ix=-1;ex=0;try{ix=Original::notex_vb_indent(&a,7);}catch(Fault f){ex=f.operation;}trace=events;
-  events.clear();int iy=-1;ey=0;try{iy=Port::notex_vb_indent(&b,7);}catch(Fault f){ey=f.operation;}
-  CHECK(ix==iy&&ex==ey&&trace==events);count++;
+  CHECK(x==y&&ex==ey&&trace==events&&a.reads==b.reads);count++;
  }
- for(int flags=0;flags<4;flags++)for(const char*name:{"fold","lexer.edifact.highlight.un.all","FOLD","fold ","","lexer.edifact.highlight.un.allX","\x80"})for(size_t initial:{size_t(0),size_t(7),size_t(128),size_t(4096)}){
-  Original::Edifact a;Port::Edifact b;a.fold=b.fold=flags&1;a.highlightAllUN=b.highlightAllUN=flags&2;a.propertyValue=b.propertyValue=std::string(initial,'x');a.propertyValue.reserve(8192);b.propertyValue.reserve(8192);
-  CHECK(Text(a.DescribeProperty(name),b.DescribeProperty(name)));const char*x=a.PropertyGet(name);const char*y=b.PropertyGet(name);CHECK(Text(x,y)&&a.propertyValue==b.propertyValue&&a.propertyValue.capacity()==b.propertyValue.capacity()&&x==a.propertyValue.c_str()&&y==b.propertyValue.c_str());
-  Original::X12 c;Port::X12 d;CHECK(Text(c.DescribeProperty(name),d.DescribeProperty(name)));count++;
- }
+ // The VB indent comment, EDIFACT and X12 property getters moved into the Rust lexer runtime.
  Original::Verilog a;Port::Verilog b;
  for(int n=0;n<100000;n++){
   int style=static_cast<int>(next());events.clear();int x=a.StyleFromSubStyle(style);auto trace=events;events.clear();int y=b.StyleFromSubStyle(style);CHECK(x==y&&trace==events&&Original::Verilog::MaskActive(style)==Port::Verilog::MaskActive(style));count++;

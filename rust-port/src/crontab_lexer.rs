@@ -1,7 +1,12 @@
 //! nnCrontab lexer based on the vendored Lexilla implementation.
 //! Original copyright 1998–2001 by Neil Hodgson. See lexilla/License.txt.
 
-use std::ffi::{c_char, c_void};
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, words_pointer},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -13,11 +18,36 @@ const STRING: i32 = 8;
 const ENVIRONMENT: i32 = 9;
 const IDENTIFIER: i32 = 10;
 
-unsafe extern "C-unwind" {
-    fn notex_crontab_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_crontab_lead(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_crontab_style(accessor: *mut c_void, end: isize, style: i32);
-    fn notex_crontab_word(words: *const c_void, word: *const c_char) -> i32;
+const KEYWORD: i32 = 4;
+const MODIFIER: i32 = 5;
+
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are an `Accessor` and the module's `WordList *` array.
+unsafe fn notex_crontab_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { &mut *accessor.cast::<Accessor>() }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_crontab_lead(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { &*accessor.cast::<Accessor>() }.is_lead_byte(byte)
+}
+
+unsafe fn notex_crontab_style(accessor: *mut c_void, end: isize, style: i32) {
+    let accessor = unsafe { &mut *accessor.cast::<Accessor>() };
+    let last = end.min(accessor.length() - 1);
+    if last >= 0 && last as usize >= accessor.get_start_segment() {
+        accessor.colour_to(last as usize, style);
+    }
+}
+
+unsafe fn notex_crontab_word(words: *const c_void, word: *const c_char) -> i32 {
+    let word = unsafe { CStr::from_ptr(word) }.to_bytes();
+    let words = words.cast::<*const WordList>();
+    for (slot, style) in [SECTION, KEYWORD, MODIFIER].into_iter().enumerate() {
+        if unsafe { &**words.add(slot) }.in_list_cstr(word) {
+            return style;
+        }
+    }
+    DEFAULT
 }
 
 struct Lexer {
@@ -129,8 +159,7 @@ impl Lexer {
 
 /// # Safety
 /// The accessor and three word lists remain valid for the styling pass.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_crontab_lex(
+unsafe fn notex_crontab_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: isize,
@@ -138,3 +167,30 @@ unsafe extern "C-unwind" fn notex_crontab_lex(
 ) {
     Lexer { accessor, words }.lex(start, end);
 }
+
+fn lex_crontab(start: usize, length: isize, _: i32, words: Keywords, accessor: &mut Accessor) {
+    let size = accessor.length() as usize;
+    if start > size || length < 0 || length as usize > size - start {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_crontab_lex(accessor.cast(), words_pointer(words), first, first + length) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 26, // SCLEX_NNCRONTAB
+    name: c"nncrontab",
+    create: Create::Functions {
+        lexer: lex_crontab,
+        folder: None,
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[
+        c"Section keywords and Forth words",
+        c"nnCrontab keywords",
+        c"Modifiers",
+    ]),
+};

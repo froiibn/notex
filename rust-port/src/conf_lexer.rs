@@ -1,22 +1,77 @@
 //! Apache Configuration lexer based on Lexilla's original by Ahmad Zawawi.
 //! Copyright 1998–2001 by Neil Hodgson. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, words_pointer},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
 const NUMBER: i32 = 2;
+const DIRECTIVE: i32 = 9;
+const PARAMETER: i32 = 5;
 const EXTENSION: i32 = 4;
 const STRING: i32 = 6;
 const OPERATOR: i32 = 7;
 const IP: i32 = 8;
 
-unsafe extern "C-unwind" {
-    fn notex_conf_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_conf_lead(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_conf_style(accessor: *mut c_void, end: isize, style: i32);
-    fn notex_conf_word(words: *const c_void, word: *const u8) -> i32;
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are an `Accessor` and the module's `WordList *` array.
+unsafe fn notex_conf_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { &mut *accessor.cast::<Accessor>() }.safe_get_char_at(position, b' ')
 }
+
+unsafe fn notex_conf_lead(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { &*accessor.cast::<Accessor>() }.is_lead_byte(byte)
+}
+
+unsafe fn notex_conf_style(accessor: *mut c_void, end: isize, style: i32) {
+    unsafe { &mut *accessor.cast::<Accessor>() }.colour_to(end as usize, style);
+}
+
+unsafe fn notex_conf_word(words: *const c_void, word: *const u8) -> i32 {
+    let word = unsafe { CStr::from_ptr(word.cast()) }.to_bytes();
+    let words = words.cast::<*const WordList>();
+    if unsafe { &**words }.in_list_cstr(word) {
+        return DIRECTIVE;
+    }
+    if unsafe { &**words.add(1) }.in_list_cstr(word) {
+        return PARAMETER;
+    }
+    DEFAULT
+}
+
+fn lex_conf(start: usize, length: isize, _: i32, words: Keywords, accessor: &mut Accessor) {
+    let size = accessor.length() as usize;
+    if start > size || length <= 0 || length as usize > size - start {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let accessor: *mut Accessor = accessor;
+    unsafe {
+        notex_conf_lex(
+            accessor.cast(),
+            start as isize,
+            (start as isize).wrapping_add(length),
+            words_pointer(words),
+        )
+    };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 17, // SCLEX_CONF
+    name: c"conf",
+    create: Create::Functions {
+        lexer: lex_conf,
+        folder: None,
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Directives", c"Parameters"]),
+};
 
 #[derive(Clone, Copy)]
 enum State {
@@ -129,8 +184,7 @@ impl Lexer {
 }
 
 // The adapter validates the document range and owns both keyword lists.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_conf_lex(
+unsafe fn notex_conf_lex(
     accessor: *mut c_void,
     start: isize,
     end: isize,

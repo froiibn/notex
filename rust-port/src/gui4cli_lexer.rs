@@ -2,7 +2,13 @@
 //! Original author d. Keletsekis. Copyright 1998–2002 Neil Hodgson.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT_LINE: i32 = 1;
@@ -24,16 +30,73 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_gui4cli_advance(context: *mut c_void, cursor: *mut Cursor);
-    fn notex_gui4cli_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_gui4cli_paint(context: *mut c_void, accessor: *mut c_void, offset: isize, style: i32);
-    fn notex_gui4cli_word(token: *const u8, words: *const c_void) -> i32;
-    fn notex_gui4cli_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_gui4cli_style_at(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_gui4cli_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_gui4cli_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_gui4cli_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and the module's `WordList *` array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        more: context.more(),
+    }
+}
+
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_gui4cli_advance(context: *mut c_void, cursor: *mut Cursor) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    context.forward();
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_gui4cli_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_gui4cli_paint(context: *mut c_void, accessor: *mut c_void, offset: isize, style: i32) {
+    let position = unsafe { &*context.cast::<StyleContext>() }.current_pos;
+    unsafe { accessor_of(accessor) }.colour_to(position.wrapping_add(offset as usize), style);
+}
+
+unsafe fn notex_gui4cli_word(token: *const u8, words: *const c_void) -> i32 {
+    // SCE_GC_GLOBAL, EVENT, ATTRIBUTE, CONTROL, COMMAND.
+    const STYLES: [i32; 5] = [3, 4, 5, 6, 7];
+    let word = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    let words = words.cast::<*const WordList>();
+    for index in [0, 2, 3, 4, 1] {
+        if unsafe { &**words.add(index) }.in_list_cstr(word) {
+            return STYLES[index];
+        }
+    }
+    DEFAULT
+}
+
+unsafe fn notex_gui4cli_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_gui4cli_style_at(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a `char`.
+    i32::from(unsafe { accessor_of(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_gui4cli_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_gui4cli_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.level_at(line)
+}
+
+unsafe fn notex_gui4cli_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
 }
 
 struct Lexer<'a> {
@@ -178,8 +241,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_gui4cli_lex(
+unsafe fn notex_gui4cli_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: *mut Cursor,
@@ -194,8 +256,7 @@ unsafe extern "C-unwind" fn notex_gui4cli_lex(
     .lex();
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_gui4cli_fold(
+unsafe fn notex_gui4cli_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -235,3 +296,39 @@ unsafe extern "C-unwind" fn notex_gui4cli_fold(
     let flags = unsafe { notex_gui4cli_level(accessor, line) } & !FOLD_MASK;
     unsafe { notex_gui4cli_set_level(accessor, line, level | flags) };
 }
+
+fn lex_gui4cli(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let accessor: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, accessor) };
+    let mut cursor = snapshot(&context);
+    unsafe {
+        notex_gui4cli_lex((&raw mut context).cast(), accessor.cast(), &mut cursor, words_pointer(words))
+    };
+    context.complete();
+}
+
+fn fold_gui4cli(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_gui4cli_fold(accessor.cast(), first, first + length, compact) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 58, // SCLEX_GUI4CLI
+    name: c"gui4cli",
+    create: Create::Functions {
+        lexer: lex_gui4cli,
+        folder: Some(fold_gui4cli),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Globals", c"Events", c"Attributes", c"Control", c"Commands"]),
+};

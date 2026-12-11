@@ -1,7 +1,12 @@
 //! X12 styling based on Iain Clarke's vendored Lexilla lexer.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    document::{Document as NativeDocument, IDocument, Position},
+    lexer::Lexer,
+    module::{Create, LexerModule, valid_range},
+};
+use std::ffi::{c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const BAD: i32 = 1;
@@ -18,14 +23,40 @@ const ELEMENT_MARKERS: [isize; 16] = [
     3, 6, 17, 20, 31, 34, 50, 53, 69, 76, 81, 83, 89, 99, 101, 103,
 ];
 
-unsafe extern "C-unwind" {
-    fn notex_x12_byte(document: *mut c_void, position: isize) -> u8;
-    fn notex_x12_start(document: *mut c_void, position: isize);
-    fn notex_x12_style(document: *mut c_void, length: isize, style: i32);
-    fn notex_x12_line(document: *mut c_void, position: isize) -> isize;
-    fn notex_x12_line_start(document: *mut c_void, line: isize) -> isize;
-    fn notex_x12_level(document: *mut c_void, line: isize) -> i32;
-    fn notex_x12_set_level(document: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointer is the editor's `IDocument`.
+fn document(document: *mut c_void) -> NativeDocument {
+    NativeDocument(document.cast())
+}
+
+unsafe fn notex_x12_byte(document: *mut c_void, position: isize) -> u8 {
+    let mut byte = 0u8;
+    unsafe { self::document(document).get_char_range(&mut byte, position, 1) };
+    byte
+}
+
+unsafe fn notex_x12_start(document: *mut c_void, position: isize) {
+    self::document(document).start_styling(position);
+}
+
+unsafe fn notex_x12_style(document: *mut c_void, length: isize, style: i32) {
+    self::document(document).set_style_for(length, style as u8);
+}
+
+unsafe fn notex_x12_line(document: *mut c_void, position: isize) -> isize {
+    self::document(document).line_from_position(position)
+}
+
+unsafe fn notex_x12_line_start(document: *mut c_void, line: isize) -> isize {
+    self::document(document).line_start(line)
+}
+
+unsafe fn notex_x12_level(document: *mut c_void, line: isize) -> i32 {
+    self::document(document).get_level(line)
+}
+
+unsafe fn notex_x12_set_level(document: *mut c_void, line: isize, level: i32) {
+    self::document(document).set_level(line, level);
 }
 
 #[derive(Default)]
@@ -216,18 +247,7 @@ impl Separators {
     }
 }
 
-#[unsafe(no_mangle)]
-extern "C" fn notex_x12_create() -> *mut State {
-    Box::into_raw(Box::new(State::default()))
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_x12_destroy(state: *mut State) {
-    drop(unsafe { Box::from_raw(state) });
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_x12_lex(
+unsafe fn notex_x12_lex(
     state: &mut State,
     handle: *mut c_void,
     start: isize,
@@ -273,8 +293,7 @@ unsafe extern "C-unwind" fn notex_x12_lex(
     doc.style(end - position, BAD);
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_x12_fold(
+unsafe fn notex_x12_fold(
     state: &State,
     handle: *mut c_void,
     start: isize,
@@ -314,3 +333,66 @@ unsafe extern "C-unwind" fn notex_x12_fold(
         indent = (indent + change).max(0);
     }
 }
+
+/// The adapter's `LexerX12` (a `DefaultLexer`).
+#[derive(Default)]
+struct LexerX12 {
+    state: State,
+    fold: bool,
+}
+
+impl Lexer for LexerX12 {
+    fn property_names(&mut self) -> *const c_char {
+        c"fold".as_ptr()
+    }
+    fn property_type(&mut self, _: &[u8]) -> i32 {
+        crate::lexlib::option_set::SC_TYPE_BOOLEAN
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        if name == b"fold" { c"Whether to apply folding to document or not".as_ptr() } else { c"".as_ptr() }
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if key != b"fold" {
+            return -1;
+        }
+        self.fold = value != b"0";
+        0
+    }
+    fn property_get(&mut self, _: &[u8]) -> *const c_char {
+        c"".as_ptr()
+    }
+    fn lex(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        let size = NativeDocument(document).length();
+        if !valid_range(start, length, size) {
+            return;
+        }
+        let first = start as isize;
+        let size = NativeDocument(document).length();
+        unsafe { notex_x12_lex(&mut self.state, document.cast(), first, first + length, size) };
+    }
+    fn fold(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        if !self.fold || !valid_range(start, length, NativeDocument(document).length()) {
+            return;
+        }
+        let first = start as isize;
+        let size = NativeDocument(document).length();
+        unsafe { notex_x12_fold(&self.state, document.cast(), first, first + length, size) };
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"x12".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        128 // SCLEX_X12
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    crate::lexlib::lexer::into_raw(Box::new(LexerX12::default()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 128, // SCLEX_X12
+    name: c"x12",
+    create: Create::Factory(factory),
+    word_list_descriptions: None,
+};

@@ -2,7 +2,12 @@
 //! Based on lexilla/lexers/LexCmake.cxx, Copyright 2007 by Cristian Adam.
 //! See lexilla/License.txt for license terms.
 
-use std::ffi::{c_char, c_void};
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -24,15 +29,43 @@ const FOLD_BASE: i32 = 0x400;
 const FOLD_HEADER: i32 = 0x2000;
 const CACHE_SIZE: usize = 4096;
 
-// Native IDocument calls may raise C++ exceptions.
-unsafe extern "C-unwind" {
-    fn notex_cmake_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8);
-    fn notex_cmake_word(words: *const c_void, word: *const c_char) -> i32;
-    fn notex_cmake_colour_to(styler: *mut c_void, end: usize, style: i32);
-    fn notex_cmake_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_cmake_line_start(styler: *mut c_void, line: isize) -> usize;
-    fn notex_cmake_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_cmake_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are an `Accessor` and a `WordList`.
+unsafe fn accessor_of<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
+}
+
+unsafe fn notex_cmake_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8) {
+    unsafe {
+        accessor_of(styler)
+            .multi_byte_access()
+            .get_char_range(text, start as isize, count as isize)
+    };
+}
+
+unsafe fn notex_cmake_word(words: *const c_void, word: *const c_char) -> i32 {
+    let word = unsafe { CStr::from_ptr(word) }.to_bytes();
+    i32::from(unsafe { &*words.cast::<WordList>() }.in_list_cstr(word))
+}
+
+unsafe fn notex_cmake_colour_to(styler: *mut c_void, end: usize, style: i32) {
+    unsafe { accessor_of(styler) }.colour_to(end.wrapping_sub(1), style);
+}
+
+unsafe fn notex_cmake_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor_of(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_cmake_line_start(styler: *mut c_void, line: isize) -> usize {
+    unsafe { accessor_of(styler) }.line_start(line) as usize
+}
+
+unsafe fn notex_cmake_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(styler) }.level_at(line)
+}
+
+unsafe fn notex_cmake_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(styler) }.set_level(line, level);
 }
 
 struct Document {
@@ -301,8 +334,8 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cmake_lex(
+#[allow(clippy::too_many_arguments)] // The former C ABI entry point keeps its parameter list.
+unsafe fn notex_cmake_lex(
     styler: *mut c_void,
     start: usize,
     end: usize,
@@ -348,8 +381,7 @@ fn fold_level(current: i32, next: i32) -> i32 {
     current | next.wrapping_shl(16) | if current < next { FOLD_HEADER } else { 0 }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cmake_fold(
+unsafe fn notex_cmake_fold(
     styler: *mut c_void,
     start: usize,
     end: usize,
@@ -395,3 +427,48 @@ unsafe extern "C-unwind" fn notex_cmake_fold(
     }
     document.set_level(line, fold_level(current, next));
 }
+
+fn lex_cmake(start: usize, length: isize, _: i32, keywords: Keywords, styler: &mut Accessor) {
+    let size = styler.length() as usize;
+    if valid_range(start, length, styler.length()) {
+        // `StyleAt` returns a `char`.
+        let style = if start > 0 { i32::from(styler.style_at(start as isize - 1) as i8) } else { DEFAULT };
+        styler.start_at(start);
+        styler.get_line(start as isize);
+        styler.start_segment(start);
+        let lists: [*const WordList; 3] = [keywords[0], keywords[1], keywords[2]];
+        let styler: *mut Accessor = styler;
+        unsafe {
+            notex_cmake_lex(
+                styler.cast(),
+                start,
+                start.wrapping_add(length as usize),
+                size,
+                style,
+                lists[0].cast(),
+                lists[1].cast(),
+                lists[2].cast(),
+            )
+        };
+    }
+}
+
+fn fold_cmake(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    let size = styler.length() as usize;
+    if valid_range(start, length, styler.length()) && styler.get_property_int(b"fold", 0) != 0 {
+        let at_else = i32::from(styler.get_property_int(b"fold.at.else", 0) == 1);
+        let styler: *mut Accessor = styler;
+        unsafe { notex_cmake_fold(styler.cast(), start, start.wrapping_add(length as usize), size, at_else) };
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 80, // SCLEX_CMAKE
+    name: c"cmake",
+    create: Create::Functions {
+        lexer: lex_cmake,
+        folder: Some(fold_cmake),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Commands", c"Parameters", c"UserDefined"]),
+};
