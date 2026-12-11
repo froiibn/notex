@@ -1,4 +1,4 @@
-use std::{env, path::Path};
+use std::{env, fs, path::Path};
 
 pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     if env::var_os("CARGO_FEATURE_NATIVE_LEXER_REFERENCE_TESTS").is_none() {
@@ -1278,6 +1278,14 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     for name in ["GetLexerCount", "GetLexerName", "GetLexerFactory", "CreateLexer", "LexerNameFromID",
         "GetLibraryPropertyNames", "SetLibraryProperty", "GetNameSpace", "AddStaticLexerModule"] {
         catalogue_original.define(name, format!("NotexReference{name}").as_str());
+    }
+    // Modules implemented in Rust have no native product symbol; the original
+    // catalogue refers to the original modules the reference build renamed.
+    let rust_modules = fs::read_to_string(manifest.join("engine/rust_lexer_modules.txt"))
+        .expect("read Rust lexer module list");
+    for symbol in rust_modules.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')) {
+        let symbol = symbol.split_whitespace().next().unwrap();
+        catalogue_original.define(symbol, format!("{symbol}Original").as_str());
     }
     catalogue_original.define("LEXILLA_NO_EXPORT", None).file(lexilla.join("src/Lexilla.cxx"))
         .compile("notex_lexer_catalogue_original");
