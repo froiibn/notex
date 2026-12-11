@@ -4,3 +4,4 @@
 # multi-module lexer together. Order does not matter.
 lmTOML toml_lexer::MODULE
 lmCOBOL cobol_lexer::MODULE
+lmLua lua_lexer::MODULE
