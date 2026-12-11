@@ -124,8 +124,6 @@ template<class...A>void notex_rebol_lex(A&&...a){NativeCall(Hash("notex_rebol_le
 template<class...A>void notex_registry_fold(A&&...a){NativeCall(Hash("notex_registry_fold"),std::forward<A>(a)...);}
 template<class...A>void notex_registry_lex(A&&...a){NativeCall(Hash("notex_registry_lex"),std::forward<A>(a)...);}
 template<class...A>void notex_ruby_fold(A&&...a){NativeCall(Hash("notex_ruby_fold"),std::forward<A>(a)...);}
-template<class...A>void notex_rust_fold(A&&...a){NativeCall(Hash("notex_rust_fold"),std::forward<A>(a)...);}
-template<class...A>void notex_rust_lex(A&&...a){NativeCall(Hash("notex_rust_lex"),std::forward<A>(a)...);}
 template<class...A>void notex_sas_fold(A&&...a){NativeCall(Hash("notex_sas_fold"),std::forward<A>(a)...);}
 template<class...A>void notex_scriptol_fold(A&&...a){NativeCall(Hash("notex_scriptol_fold"),std::forward<A>(a)...);}
 template<class...A>void notex_scriptol_lex(A&&...a){NativeCall(Hash("notex_scriptol_lex"),std::forward<A>(a)...);}

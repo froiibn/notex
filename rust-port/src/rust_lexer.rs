@@ -1,7 +1,16 @@
 //! Rust source lexing and folding based on the original Lexilla Rust lexer.
 //! See lexilla/License.txt for the upstream licensing terms.
 
-use std::ffi::{c_char, c_void};
+use std::ffi::{CStr, c_char, c_void};
+
+use crate::lexlib::{
+    accessor::{Accessor, PropSet},
+    document::{IDocument, Position},
+    lexer::{Lexer as LexerObject, LexicalClass, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+    word_list::WordList,
+};
 
 const DEFAULT: i32 = 0;
 const BLOCK_COMMENT: i32 = 1;
@@ -9,6 +18,7 @@ const LINE_COMMENT: i32 = 2;
 const BLOCK_DOC: i32 = 3;
 const LINE_DOC: i32 = 4;
 const NUMBER: i32 = 5;
+const WORD: i32 = 6;
 const STRING: i32 = 13;
 const RAW_STRING: i32 = 14;
 const CHARACTER: i32 = 15;
@@ -26,55 +36,52 @@ const FOLD_BASE: i32 = 0x400;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 const MAX_IDENTIFIER: usize = 1023;
+/// `NUM_RUST_KEYWORD_LISTS`.
+const KEYWORD_LISTS: usize = 7;
 
-#[repr(C)]
-struct FoldOptions {
+struct FoldOptions<'a> {
     flags: u32,
-    explicit_start: *const c_char,
-    explicit_end: *const c_char,
+    /// The custom start and end markers, present only when both are set.
+    markers: Option<(&'a [u8], &'a [u8])>,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_rust_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_rust_colour(accessor: *mut c_void, end: isize, style: i32);
-    fn notex_rust_keyword(words: *const c_void, text: *const u8) -> i32;
-    fn notex_rust_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_rust_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_rust_line_end(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_rust_line_state(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_rust_set_line_state(accessor: *mut c_void, line: isize, state: i32);
-    fn notex_rust_style_at(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_rust_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_rust_set_level(accessor: *mut c_void, line: isize, level: i32);
-    fn notex_rust_fold_marker(
-        accessor: *mut c_void,
-        position: isize,
-        marker: *const c_char,
-    ) -> bool;
-    fn notex_rust_length(accessor: *mut c_void) -> isize;
-}
-
-struct Document(*mut c_void);
+/// The lexer's view of the document through Lexilla's `Accessor`.
+#[derive(Clone, Copy)]
+struct Document(*mut Accessor);
 
 impl Document {
     fn byte(&self, position: isize) -> u8 {
-        unsafe { notex_rust_byte(self.0, position) }
+        unsafe { (*self.0).safe_get_char_at(position, 0) }
     }
 
+    /// Styles up to `end`, clamped to the document, when that is past the
+    /// start of the current segment.
     fn colour(&self, end: isize, style: i32) {
-        unsafe { notex_rust_colour(self.0, end, style) };
+        let accessor = unsafe { &mut *self.0 };
+        let capped = end.min(accessor.length());
+        if capped > accessor.get_start_segment() as isize {
+            accessor.colour_to((capped - 1) as usize, style);
+        }
     }
 
     fn line(&self, position: isize) -> isize {
-        unsafe { notex_rust_line(self.0, position) }
+        unsafe { (*self.0).get_line(position) }
+    }
+
+    fn line_start(&self, line: isize) -> isize {
+        unsafe { (*self.0).line_start(line) }
     }
 
     fn line_end(&self, line: isize) -> isize {
-        unsafe { notex_rust_line_end(self.0, line) }
+        unsafe { (*self.0).line_end(line) }
+    }
+
+    fn length(&self) -> isize {
+        unsafe { (*self.0).length() }
     }
 
     fn set_state(&self, line: isize, state: i32) {
-        unsafe { notex_rust_set_line_state(self.0, line, state) };
+        unsafe { (*self.0).set_line_state(line, state) };
     }
 
     fn end_state(&self, position: isize, state: i32) {
@@ -85,7 +92,7 @@ impl Document {
     }
 
     fn previous_state(&self, position: isize) -> i32 {
-        unsafe { notex_rust_line_state(self.0, self.line(position) - 1) }
+        unsafe { (*self.0).get_line_state(self.line(position) - 1) }
     }
 
     fn matches(&self, position: isize, text: &[u8]) -> bool {
@@ -95,10 +102,10 @@ impl Document {
     }
 }
 
-struct Lexer {
+struct Lexer<'a> {
     document: Document,
     end: isize,
-    words: *const c_void,
+    words: &'a [WordList],
 }
 
 #[derive(Clone, Copy)]
@@ -121,7 +128,7 @@ impl Comment {
     }
 }
 
-impl Lexer {
+impl Lexer<'_> {
     fn lex(&self, mut pos: isize, initial: i32) {
         let doc = &self.document;
         match initial {
@@ -226,6 +233,16 @@ impl Lexer {
         doc.colour(pos, DEFAULT);
     }
 
+    /// The keyword style of a NUL-terminated identifier.
+    fn keyword(&self, text: &[u8]) -> i32 {
+        for (index, words) in self.words.iter().enumerate().take(KEYWORD_LISTS) {
+            if words.in_list_cstr(text) {
+                return WORD + index as i32;
+            }
+        }
+        IDENTIFIER
+    }
+
     fn identifier(&self, pos: &mut isize, raw: bool) {
         let doc = &self.document;
         let start = *pos;
@@ -249,7 +266,7 @@ impl Lexer {
                 IDENTIFIER
             }
         } else {
-            unsafe { notex_rust_keyword(self.words, text.as_ptr()) }
+            self.keyword(&text)
         };
         doc.colour(*pos, style);
     }
@@ -542,19 +559,23 @@ impl Lexer {
 
 impl Document {
     fn style(&self, pos: isize) -> i32 {
-        unsafe { notex_rust_style_at(self.0, pos) }
+        unsafe { (*self.0).style_index_at(pos) }
     }
 
     fn level(&self, line: isize) -> i32 {
-        unsafe { notex_rust_level(self.0, line) }
+        unsafe { (*self.0).level_at(line) }
     }
 
     fn set_level(&self, line: isize, value: i32) {
-        unsafe { notex_rust_set_level(self.0, line, value) };
+        unsafe { (*self.0).set_level(line, value) };
+    }
+
+    fn fold_marker(&self, pos: isize, marker: &[u8]) -> bool {
+        unsafe { (*self.0).matches(pos, marker) }
     }
 
     fn fold(&self, start: isize, end: isize, initial: i32, options: &FoldOptions) {
-        let length = unsafe { notex_rust_length(self.0) };
+        let length = self.length();
         let syntax = options.flags & 1 != 0;
         let multiline = options.flags & 2 != 0;
         let explicit = options.flags & 4 != 0;
@@ -562,7 +583,7 @@ impl Document {
         let compact = options.flags & 16 != 0;
         let at_else = options.flags & 32 != 0;
         let mut line = self.line(start);
-        let mut line_next = unsafe { notex_rust_line_start(self.0, line + 1) };
+        let mut line_next = self.line_start(line + 1);
         let mut current = if line > 0 {
             self.level(line - 1) >> 16
         } else {
@@ -587,22 +608,22 @@ impl Document {
                 }
             }
             if explicit && (style == LINE_COMMENT || anywhere) {
-                let direction = if options.explicit_start.is_null() {
-                    if byte == b'/' && self.byte(pos + 1) == b'/' {
-                        match self.byte(pos + 2) {
-                            b'{' => 1,
-                            b'}' => -1,
-                            _ => 0,
+                let direction = match options.markers {
+                    Some((start_marker, end_marker)) => {
+                        if self.fold_marker(pos, start_marker) {
+                            1
+                        } else if self.fold_marker(pos, end_marker) {
+                            -1
+                        } else {
+                            0
                         }
-                    } else {
-                        0
                     }
-                } else if unsafe { notex_rust_fold_marker(self.0, pos, options.explicit_start) } {
-                    1
-                } else if unsafe { notex_rust_fold_marker(self.0, pos, options.explicit_end) } {
-                    -1
-                } else {
-                    0
+                    None if byte == b'/' && self.byte(pos + 1) == b'/' => match self.byte(pos + 2) {
+                        b'{' => 1,
+                        b'}' => -1,
+                        _ => 0,
+                    },
+                    None => 0,
                 };
                 next = next.saturating_add(direction);
             }
@@ -630,7 +651,7 @@ impl Document {
                     self.set_level(line, packed);
                 }
                 line += 1;
-                line_next = unsafe { notex_rust_line_start(self.0, line + 1) };
+                line_next = self.line_start(line + 1);
                 current = next;
                 minimum = next;
                 if line_ending && pos == length - 1 {
@@ -646,35 +667,6 @@ impl Document {
 
 fn stream_comment(style: i32) -> bool {
     matches!(style, BLOCK_COMMENT | BLOCK_DOC)
-}
-
-// The native adapter owns the accessor, the input range and the keyword lists.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_rust_lex(
-    accessor: *mut c_void,
-    start: isize,
-    end: isize,
-    initial: i32,
-    words: *const c_void,
-) {
-    Lexer {
-        document: Document(accessor),
-        end,
-        words,
-    }
-    .lex(start, initial);
-}
-
-// The options and any explicit marker strings remain live until folding ends.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_rust_fold(
-    accessor: *mut c_void,
-    start: isize,
-    end: isize,
-    initial: i32,
-    options: *const FoldOptions,
-) {
-    Document(accessor).fold(start, end, initial, unsafe { &*options });
 }
 
 fn lex_space(byte: u8) -> bool {
@@ -741,3 +733,199 @@ fn operator_byte(byte: u8) -> bool {
             | b'?'
     )
 }
+
+const SCLEX_RUST: i32 = 111;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Primary keywords and identifiers",
+    c"Built in types",
+    c"Other keywords",
+    c"Keywords 4",
+    c"Keywords 5",
+    c"Keywords 6",
+    c"Keywords 7",
+];
+
+static LEXICAL_CLASSES: [LexicalClass; 26] = [
+    LexicalClass::new(0, c"SCE_RUST_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_RUST_COMMENTBLOCK", c"comment", c"Comment"),
+    LexicalClass::new(2, c"SCE_RUST_COMMENTLINE", c"comment line", c"Line comment"),
+    LexicalClass::new(3, c"SCE_RUST_COMMENTBLOCKDOC", c"comment documentation", c"Doc comment"),
+    LexicalClass::new(4, c"SCE_RUST_COMMENTLINEDOC", c"comment documentation line", c"Doc comment line"),
+    LexicalClass::new(5, c"SCE_RUST_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(6, c"SCE_RUST_WORD", c"keyword", c"Keywords"),
+    LexicalClass::new(7, c"SCE_RUST_WORD2", c"identifier", c"Keywords 2"),
+    LexicalClass::new(8, c"SCE_RUST_WORD3", c"identifier", c"Keywords 3"),
+    LexicalClass::new(9, c"SCE_RUST_WORD4", c"identifier", c"Keywords 4"),
+    LexicalClass::new(10, c"SCE_RUST_WORD5", c"identifier", c"Keywords 5"),
+    LexicalClass::new(11, c"SCE_RUST_WORD6", c"identifier", c"Keywords 6"),
+    LexicalClass::new(12, c"SCE_RUST_WORD7", c"identifier", c"Keywords 7"),
+    LexicalClass::new(13, c"SCE_RUST_STRING", c"literal string", c"Regular string"),
+    LexicalClass::new(14, c"SCE_RUST_STRINGR", c"literal string raw", c"Raw string"),
+    LexicalClass::new(15, c"SCE_RUST_CHARACTER", c"literal string character", c"Character"),
+    LexicalClass::new(16, c"SCE_RUST_OPERATOR", c"operator", c"Operator"),
+    LexicalClass::new(17, c"SCE_RUST_IDENTIFIER", c"identifier", c"Identifier"),
+    LexicalClass::new(18, c"SCE_RUST_LIFETIME", c"annotation", c"Lifetime"),
+    LexicalClass::new(19, c"SCE_RUST_MACRO", c"macro preprocessor", c"Macro"),
+    LexicalClass::new(20, c"SCE_RUST_LEXERROR", c"error", c"Lexical error"),
+    LexicalClass::new(21, c"SCE_RUST_BYTESTRING", c"literal string", c"Byte string"),
+    LexicalClass::new(22, c"SCE_RUST_BYTESTRINGR", c"literal string raw", c"Raw byte string"),
+    LexicalClass::new(23, c"SCE_RUST_BYTECHARACTER", c"literal string character", c"Byte character"),
+    LexicalClass::new(24, c"SCE_RUST_CSTRING", c"literal string", c"C string"),
+    LexicalClass::new(25, c"SCE_RUST_CSTRINGR", c"literal string raw", c"Raw C string"),
+];
+
+/// `OptionsRust`.
+struct Options {
+    fold: bool,
+    fold_syntax_based: bool,
+    fold_comment: bool,
+    fold_comment_multiline: bool,
+    fold_comment_explicit: bool,
+    fold_explicit_start: Vec<u8>,
+    fold_explicit_end: Vec<u8>,
+    fold_explicit_anywhere: bool,
+    fold_compact: bool,
+    /// Defined as a property but not used.
+    fold_at_else_int: i32,
+    fold_at_else: bool,
+}
+
+/// Lexilla's `LexerRust`.
+struct LexerRust {
+    keywords: [WordList; KEYWORD_LISTS],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerRust {
+    fn new() -> Self {
+        let mut set = OptionSet::new();
+        set.define_bool("fold", |o: &mut Options| &mut o.fold, "");
+        set.define_bool("fold.comment", |o: &mut Options| &mut o.fold_comment, "");
+        set.define_bool("fold.compact", |o: &mut Options| &mut o.fold_compact, "");
+        set.define_bool("fold.at.else", |o: &mut Options| &mut o.fold_at_else, "");
+        set.define_bool("fold.rust.syntax.based", |o: &mut Options| &mut o.fold_syntax_based,
+            "Set this property to 0 to disable syntax based folding.");
+        set.define_bool("fold.rust.comment.multiline", |o: &mut Options| &mut o.fold_comment_multiline,
+            "Set this property to 0 to disable folding multi-line comments when fold.comment=1.");
+        set.define_bool("fold.rust.comment.explicit", |o: &mut Options| &mut o.fold_comment_explicit,
+            "Set this property to 0 to disable folding explicit fold points when fold.comment=1.");
+        set.define_str("fold.rust.explicit.start", |o: &mut Options| &mut o.fold_explicit_start,
+            "The string to use for explicit fold start points, replacing the standard //{.");
+        set.define_str("fold.rust.explicit.end", |o: &mut Options| &mut o.fold_explicit_end,
+            "The string to use for explicit fold end points, replacing the standard //}.");
+        set.define_bool("fold.rust.explicit.anywhere", |o: &mut Options| &mut o.fold_explicit_anywhere,
+            "Set this property to 1 to enable explicit fold points anywhere, not just in line comments.");
+        set.define_int("lexer.rust.fold.at.else", |o: &mut Options| &mut o.fold_at_else_int,
+            "This option enables Rust folding on a \"} else {\" line of an if statement.");
+        set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options {
+                fold: false,
+                fold_syntax_based: true,
+                fold_comment: false,
+                fold_comment_multiline: true,
+                fold_comment_explicit: true,
+                fold_explicit_start: Vec::new(),
+                fold_explicit_end: Vec::new(),
+                fold_explicit_anywhere: false,
+                fold_compact: true,
+                fold_at_else_int: -1,
+                fold_at_else: false,
+            },
+            option_set: set,
+        }
+    }
+}
+
+impl LexerObject for LexerRust {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    // The original has no lower bound on `n`; NoteX rejects negative lists.
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let properties = PropSet::default();
+        let mut accessor = unsafe { Accessor::new(document, &properties) };
+        if !valid_range(start, length, accessor.length()) {
+            return;
+        }
+        accessor.start_at(start);
+        accessor.start_segment(start);
+        Lexer {
+            document: Document(&mut accessor),
+            end: start.wrapping_add(length as usize) as isize,
+            words: &self.keywords,
+        }
+        .lex(start as isize, init_style);
+        accessor.flush();
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let o = &self.options;
+        if !o.fold {
+            return;
+        }
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, accessor.length()) {
+            return;
+        }
+        let flags = [
+            o.fold_syntax_based,
+            o.fold_comment && o.fold_comment_multiline,
+            o.fold_comment && o.fold_comment_explicit,
+            o.fold_explicit_anywhere,
+            o.fold_compact,
+            o.fold_at_else,
+        ]
+        .into_iter()
+        .enumerate()
+        .fold(0, |flags, (bit, set)| flags | (u32::from(set) << bit));
+        let markers = (!o.fold_explicit_start.is_empty() && !o.fold_explicit_end.is_empty())
+            .then(|| (&o.fold_explicit_start[..], &o.fold_explicit_end[..]));
+        let end = start.wrapping_add(length as usize) as isize;
+        Document(&mut accessor).fold(start as isize, end, init_style, &FoldOptions { flags, markers });
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"rust".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_RUST
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerRust::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_RUST,
+    name: c"rust",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

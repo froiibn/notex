@@ -12,7 +12,6 @@ use quick_xml::{
     events::{BytesStart, Event},
 };
 
-mod cpp_lexer;
 #[path = "../src/editor/keyword_classes.rs"]
 mod keyword_classes;
 mod lexer_reference_tests;
@@ -496,16 +495,6 @@ pub fn build() {
     let lexer_support = lexilla.join("lexlib");
     let lexers = lexilla.join("lexers");
     let lexer_core = lexilla.join("src");
-    let rust_source = generate_rust_lexer(
-        &lexers.join("LexRust.cxx"),
-        &Path::new(&manifest).join("engine/rust_lexer_bridge.cxx"),
-        &output,
-    );
-    let cpp_source = cpp_lexer::generate(
-        &lexers.join("LexCPP.cxx"),
-        &Path::new(&manifest).join("engine/cpp_lexer_bridge.cxx"),
-        &output,
-    );
     let additional_lexers = ported_lexers::sources(repository, Path::new(&manifest), &output);
     let count_stream_adapter=scintilla_document_count_stream_sources::generate(Path::new(&manifest),&output);
     let core_adapters = [
@@ -924,13 +913,6 @@ pub fn build() {
     };
     let rust_lexers=rust_lexers.into_iter().map(|path|rewrite_lexer(&path)).collect::<Vec<_>>();
     let additional_lexers=additional_lexers.into_iter().map(|path|rewrite_lexer(&path)).collect::<Vec<_>>();
-    let rust_source=rewrite_lexer(&rust_source);
-    let cpp_source=rewrite_lexer(&cpp_source);
-    scintilla_dead_helpers_sources::lexer(&rust_source,&output);
-    native.files(rust_lexers);
-    native.files(additional_lexers);
-    native.file(rust_source);
-    native.file(cpp_source);
     native.file(lexer_catalogue::generate(repository, Path::new(&manifest), &output));
     encoding_model_sources::verify(repository, Path::new(&manifest));
     let product_sources=native.get_files().map(|path|path.to_string_lossy().into_owned()).collect::<Vec<_>>();
@@ -953,26 +935,6 @@ pub fn build() {
     ] {
         println!("cargo:rustc-link-lib={library}");
     }
-}
-
-fn generate_rust_lexer(original: &Path, bridge: &Path, output: &Path) -> PathBuf {
-    println!("cargo:rerun-if-changed={}", original.display());
-    println!("cargo:rerun-if-changed={}", bridge.display());
-    let original = fs::read_to_string(original).expect("read the original Rust lexer ABI");
-    // The prefix contains only native ABI declarations and metadata. Keep the
-    // source as the authority for option names, keyword lists and style IDs.
-    let (prefix, _) = original
-        .split_once("static bool IsWhitespace(int c)")
-        .expect("locate the Rust lexer policy boundary");
-    assert!(prefix.contains("LexerRust::WordListSet"));
-    let mut source = prefix.replace(
-        "if (n < NUM_RUST_KEYWORD_LISTS)",
-        "if (n >= 0 && n < NUM_RUST_KEYWORD_LISTS)",
-    );
-    source.push_str(&fs::read_to_string(bridge).expect("read the Rust lexer adapter"));
-    let path = output.join("notex_rust_lexer.cxx");
-    fs::write(&path, source).expect("write the Rust lexer adapter with original metadata");
-    path
 }
 
 fn generate_themes(directory: &Path) {

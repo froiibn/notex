@@ -1,12 +1,12 @@
 //! C-family style transitions derived from the Lexilla C++ lexer.
 //! See lexilla/License.txt for the upstream licensing terms.
 
-use std::ffi::c_void;
+use crate::lexlib::style_context::StyleContext;
 
 use super::state::{Conditional, Interpolation, RawLines, State, parse_macro};
 use super::{
     BAD_DOC_KEYWORD, COMMENT, DOC_COMMENT, DOC_KEYWORD, DOC_LINE_COMMENT, Document, Evaluator,
-    INACTIVE, LINE_COMMENT, OPERATOR, PREPROCESSOR, Symbols, primary_style,
+    INACTIVE, LINE_COMMENT, OPERATOR, PREPROCESSOR, Symbols, Words, primary_style,
 };
 
 const DEFAULT: i32 = 0;
@@ -48,30 +48,21 @@ const TASK_MARKERS: u32 = 16384;
 const TRACK_PREPROCESSOR: u32 = 32768;
 const UPDATE_PREPROCESSOR: u32 = 65536;
 
-#[repr(C)]
-struct Cursor {
-    position: isize,
+/// The `StyleContext` position the lexer advances.
+pub(super) struct Cursor {
+    pub(super) position: isize,
     line: isize,
     line_end: isize,
     line_start_next: isize,
     width: isize,
     width_next: isize,
-    state: i32,
+    pub(super) state: i32,
     previous: i32,
     current: i32,
     next: i32,
     at_line_start: bool,
     at_line_end: bool,
     more: bool,
-}
-
-type WordLookup = unsafe extern "C-unwind" fn(*const c_void, i32, *const u8, usize) -> i32;
-
-unsafe extern "C-unwind" {
-    fn notex_cpp_read_bytes(accessor: *mut c_void, position: isize, length: isize, bytes: *mut u8);
-    fn notex_cpp_character(accessor: *mut c_void, position: isize, width: *mut isize) -> i32;
-    fn notex_cpp_colour_to(accessor: *mut c_void, position: isize, state: i32);
-    fn notex_cpp_buffer_style(accessor: *mut c_void, position: isize) -> i32;
 }
 
 const INPUT_BLOCK: usize = 8192;
@@ -93,23 +84,15 @@ impl Input {
                 self.end = self
                     .length
                     .min(position.saturating_add(INPUT_BLOCK as isize));
-                unsafe {
-                    notex_cpp_read_bytes(
-                        document.0,
-                        position,
-                        self.end - position,
-                        self.bytes.as_mut_ptr(),
-                    );
-                }
+                let count = (self.end - position) as usize;
+                document.read_bytes(position, &mut self.bytes[..count]);
             }
             let byte = self.bytes[(position - self.start) as usize];
             if byte.is_ascii() {
                 return (i32::from(byte), 1);
             }
         }
-        let mut width = 1;
-        let value = unsafe { notex_cpp_character(document.0, position, &mut width) };
-        (value, width)
+        document.character(position)
     }
 }
 
@@ -154,8 +137,7 @@ struct Lexer<'a> {
     last_line: isize,
     segment: isize,
     persistent: &'a mut State,
-    context: *const c_void,
-    lookup: WordLookup,
+    words: &'a Words<'a>,
     flags: u32,
     start_line: isize,
     line: isize,
@@ -219,9 +201,8 @@ impl Lexer<'_> {
         if paint {
             let end = self.cursor.position.min(self.input.length);
             if self.segment != end {
-                unsafe {
-                    notex_cpp_colour_to(self.document.0, self.cursor.position, self.cursor.state)
-                };
+                self.document
+                    .colour_to(self.cursor.position, self.cursor.state);
                 self.segment = end;
             }
         }
@@ -273,14 +254,7 @@ impl Lexer<'_> {
         let end = self.cursor.position.min(self.input.length);
         let mut text = vec![0; (end - self.segment).max(0) as usize];
         if !text.is_empty() {
-            unsafe {
-                notex_cpp_read_bytes(
-                    self.document.0,
-                    self.segment,
-                    text.len() as isize,
-                    text.as_mut_ptr(),
-                )
-            };
+            self.document.read_bytes(self.segment, &mut text);
             if !self.has(CASE_SENSITIVE) {
                 text.make_ascii_lowercase();
             }
@@ -300,7 +274,7 @@ impl Lexer<'_> {
     }
 
     fn word(&self, list: i32, word: &[u8]) -> i32 {
-        unsafe { (self.lookup)(self.context, list, word.as_ptr(), word.len()) }
+        self.words.lookup(list, word)
     }
 
     fn word_character(&self, ch: i32) -> bool {
@@ -822,9 +796,7 @@ impl Lexer<'_> {
             self.regex_class = false;
         } else if ch == b'"' {
             if self.cursor.previous == i32::from(b'R')
-                && primary_style(unsafe {
-                    notex_cpp_buffer_style(self.document.0, self.cursor.position - 1)
-                }) == STRING_RAW
+                && primary_style(self.document.buffer_style(self.cursor.position - 1)) == STRING_RAW
             {
                 self.mode(STRING_RAW);
                 self.raw_terminator(false);
@@ -983,19 +955,37 @@ fn continues_line(document: &Document, cursor: &Cursor, flags: u32) -> bool {
             ))
 }
 
-// The adapter owns the cursor and document and borrows the Rust lexer state.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cpp_lex(
-    persistent: *mut State,
-    document: *mut c_void,
-    cursor: *mut Cursor,
+impl Cursor {
+    /// The position of a freshly constructed `StyleContext`.
+    pub(super) fn new(context: &StyleContext) -> Self {
+        Self {
+            position: context.current_pos as isize,
+            line: context.current_line,
+            line_end: context.line_end,
+            line_start_next: context.line_start_next,
+            width: context.width,
+            width_next: context.width_next,
+            state: context.state,
+            previous: context.ch_prev,
+            current: context.ch,
+            next: context.ch_next,
+            at_line_start: context.at_line_start,
+            at_line_end: context.at_line_end,
+            more: context.more(),
+        }
+    }
+}
+
+/// Styles `[cursor, end)` and returns whether the lexer state of later lines
+/// changed. The caller owns the accessor, which the cursor was taken from.
+pub(super) fn lex(
+    persistent: &mut State,
+    document: Document,
+    cursor: &mut Cursor,
     end: isize,
     flags: u32,
-    context: *const c_void,
-    lookup: WordLookup,
+    words: &Words,
 ) -> bool {
-    let persistent = unsafe { &mut *persistent };
-    let cursor = unsafe { &mut *cursor };
     let line = cursor.line;
     let line_end = cursor.line_end;
     let interpolation = if flags & TEMPLATE_LITERAL != 0 {
@@ -1013,7 +1003,6 @@ unsafe extern "C-unwind" fn notex_cpp_lex(
         persistent.begin_macros(line, flags & UPDATE_PREPROCESSOR != 0);
     let raw_terminator = persistent.raw.at(line - 1);
     let conditional = persistent.conditional(line);
-    let document = Document(document);
     let length = document.length();
     let last_line = document.line(length);
     let segment = cursor.position;
@@ -1032,8 +1021,7 @@ unsafe extern "C-unwind" fn notex_cpp_lex(
         last_line,
         segment,
         persistent,
-        context,
-        lookup,
+        words,
         flags,
         start_line: line,
         line,

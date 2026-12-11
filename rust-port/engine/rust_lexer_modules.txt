@@ -141,3 +141,6 @@ lmHTML html_lexer::MODULE_HTML
 lmXML html_lexer::MODULE_XML
 lmPHPSCRIPT html_lexer::MODULE_PHPSCRIPT
 lmPython python_lexer::MODULE
+lmCPP cpp_lexer::MODULE
+lmCPPNoCase cpp_lexer::MODULE_NO_CASE
+lmRust rust_lexer::MODULE

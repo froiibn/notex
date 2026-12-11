@@ -29,29 +29,10 @@ char SafeGetCharAt(ptrdiff_t p,char def){Hit(7,p,def);return p>=0&&p<length?stat
 void StartAt(size_t p){Hit(8,p);}void StartSegment(size_t p){Hit(9,p);segment=p;}
 };
 struct WordList{Model*owner=nullptr;int slot=0;bool InList(const char*text)const noexcept{owner->events.emplace_back(30,slot,0,text);return (owner->seed&(1u<<slot))!=0;}};
-constexpr int NUM_RUST_KEYWORD_LISTS=7;
 }
 namespace Lexilla{using LexAccessor=NotexLexerSpanReference::Model;}
 namespace NotexLexerSpanReference{
 using LexAccessor=Model;using Accessor=Model;
-#define notex_cpp_character original_cpp_character
-#include "notex_reference_lexer_span_cpp_character.inc"
-#undef notex_cpp_character
-int owned_cpp_character(LexAccessor *accessor, Sci_Position position, Sci_Position *width) {
-#include "notex_lexer_span_cpp_character_body.inc"
-}
-#define notex_rust_colour original_rust_colour
-#include "notex_reference_lexer_span_rust_colour.inc"
-#undef notex_rust_colour
-void owned_rust_colour(LexAccessor *accessor, Sci_Position end, int style) {
-#include "notex_lexer_span_rust_colour_body.inc"
-}
-#define notex_rust_keyword original_rust_keyword
-#include "notex_reference_lexer_span_rust_keyword.inc"
-#undef notex_rust_keyword
-int owned_rust_keyword(const WordList *words, const char *text) {
-#include "notex_lexer_span_rust_keyword_body.inc"
-}
 bool Compare(){size_t cases=0;for(int seed=0;seed<180;++seed)for(int kind=0;kind<32;++kind)for(int fail=-1;fail<8;++fail){Model a,b;a.seed=b.seed=seed;a.fail=b.fail=fail;a.length=b.length=seed%90;a.segment=b.segment=seed%70;a.encoding=b.encoding=static_cast<EncodingType>(seed%3);StyleContext ca,cb;ca.currentPos=cb.currentPos=seed%80;ca.state=cb.state=seed%40;a.observe=&ca;b.observe=&cb;std::array<unsigned char,512>ta,tb,sa,sb;ta.fill('!');tb=ta;sa.fill('?');sb=sa;a.output=ta.data();b.output=tb.data();std::array<WordList,7>wa,wb;for(int i=0;i<7;++i){wa[i]={&a,i};wb[i]={&b,i};}std::array<SearchResultMarkingLine,12>ma,mb;for(size_t i=0;i<ma.size();++i){ma[i]._segmentPostions.resize((seed+i)%3000);mb[i]._segmentPostions.resize(ma[i]._segmentPostions.size());}SearchResultMarkings marksA{seed%16-2,ma.data()},marksB{seed%16-2,mb.data()};if(marksA._length>12)marksA._length=marksB._length=12;ptrdiff_t widthA=-9,widthB=-9,ra=0,rb=0;bool ea=false,eb=false;const size_t start=seed%100,count=seed%33,styles=seed%20;const ptrdiff_t end=seed%130-10;unsigned char*styA=seed%13==0?ta.data()+4:sa.data();unsigned char*styB=seed%13==0?tb.data()+4:sb.data();
 auto run=[&](bool owned){auto*m=owned?&b:&a;auto*t=owned?tb.data():ta.data();auto*s=owned?styB:styA;auto*c=owned?&cb:&ca;auto*w=owned?&widthB:&widthA;switch(kind){
 case 0:return ptrdiff_t(0);// Batch callbacks moved into the Rust lexer runtime.
@@ -59,7 +40,7 @@ case 1:return ptrdiff_t(0);// Batch reads moved into the Rust lexer runtime.
 case 2:return ptrdiff_t(0);// Batch callbacks moved into the Rust lexer runtime.
 case 3:return ptrdiff_t(0);// Bullant callbacks moved into the Rust lexer runtime.
 case 4:return ptrdiff_t(0);// CMake colouring moved into the Rust lexer runtime.
-case 5:if(owned){return static_cast<ptrdiff_t>(owned_cpp_character(m,seed%100-5,w));}else{return static_cast<ptrdiff_t>(original_cpp_character(m,seed%100-5,w));}
+case 5:return ptrdiff_t(0);// C++ characters moved into the Rust lexer runtime.
 case 6:return ptrdiff_t(0);// Nncrontab colouring moved into the Rust lexer runtime.
 case 7:return ptrdiff_t(0);// Diff callbacks moved into the Rust lexer runtime.
 case 8:return ptrdiff_t(0);// Diff reads moved into the Rust lexer runtime.
@@ -78,8 +59,8 @@ case 20:return ptrdiff_t(0);// Properties callbacks moved into the Rust lexer ru
 case 21:return ptrdiff_t(0);// Properties reads moved into the Rust lexer runtime.
 case 22:return ptrdiff_t(0);// R reads moved into the Rust lexer runtime.
 case 23:return ptrdiff_t(0);// Registry reads moved into the Rust lexer runtime.
-case 24:if(owned){owned_rust_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_rust_colour(m,end,seed%256);return ptrdiff_t(0);}
-case 25:if(owned){return static_cast<ptrdiff_t>(owned_rust_keyword(owned?wb.data():wa.data(),"token"));}else{return static_cast<ptrdiff_t>(original_rust_keyword(owned?wb.data():wa.data(),"token"));}
+case 24:return ptrdiff_t(0);// Rust colouring moved into the Rust lexer runtime.
+case 25:return ptrdiff_t(0);// Rust keywords moved into the Rust lexer runtime.
 case 26:return ptrdiff_t(0);// Search result marks moved into the Rust lexer runtime.
 case 27:return ptrdiff_t(0);// SML callbacks moved into the Rust lexer runtime.
 case 28:return ptrdiff_t(0);// SML callbacks moved into the Rust lexer runtime.

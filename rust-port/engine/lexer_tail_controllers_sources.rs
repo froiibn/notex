@@ -40,10 +40,6 @@ fn rewrite(body:&mut String,family:&str){
   }
   from=at+5;if from>=body.len(){break;}
  }
- if family=="rust"&&body.contains("const unsigned flags"){
-  let start=body.find("const unsigned flags").unwrap();let end=start+body[start..].find("notex_rust_fold(").unwrap();
-  body.replace_range(start..end,"const unsigned policyInputs[]={static_cast<unsigned>(options.foldSyntaxBased),static_cast<unsigned>(options.foldComment),static_cast<unsigned>(options.foldCommentMultiline),static_cast<unsigned>(options.foldCommentExplicit),static_cast<unsigned>(options.foldExplicitAnywhere),static_cast<unsigned>(options.foldCompact),static_cast<unsigned>(options.foldAtElse),0,0};NotexCppFold policyResult{};notex_cpp_fold_flags(policyInputs,options.foldExplicitStart.c_str(),options.foldExplicitStart.size(),options.foldExplicitEnd.c_str(),options.foldExplicitEnd.size(),&policyResult);const RustFoldOptions foldOptions{policyResult.flags,policyResult.start,policyResult.end};\n");
- }
  let progress="(options.fold?1:0)|(options.foldSyntaxBased?2:0)|(options.foldComment?4:0)|(options.foldCommentMultiline?8:0)|(options.foldCompact?16:0)";
  if family=="progress"{normalized(body,progress,&pack(&["options.fold","options.foldSyntaxBased","options.foldComment","options.foldCommentMultiline","options.foldCompact"].map(str::to_owned)));}
  // Preserve native statement order and short-circuit getters: split the
