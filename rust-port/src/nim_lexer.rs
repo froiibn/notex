@@ -1,7 +1,7 @@
 //! Nim lexer and folding from LexNim.cxx by Jad Altahan.
 //! Copyright Neil Hodgson and contributors. See ../../lexilla/License.txt.
 
-use crate::lexer_support as support;
+use crate::lexlib::support;
 
 use std::ffi::c_void;
 use support::{Context, Source, keyword};
@@ -127,8 +127,7 @@ fn number_state(sc: &mut Context, kind: &mut NumberType, decimals: &mut i32) {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_nim_lex(
+unsafe fn notex_nim_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -442,8 +441,7 @@ fn indent(source: Source, line: isize) -> i32 {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_nim_fold(
+unsafe fn notex_nim_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -513,3 +511,149 @@ unsafe extern "C-unwind" fn notex_nim_fold(
         line = next;
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_NIM: i32 = 126;
+const SC_LINE_END_TYPE_UNICODE: i32 = 1;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+];
+
+static LEXICAL_CLASSES: [LexicalClass; 17] = [
+    LexicalClass::new(0, c"SCE_NIM_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_NIM_COMMENT", c"comment block", c"Block comment"),
+    LexicalClass::new(2, c"SCE_NIM_COMMENTDOC", c"comment block doc", c"Block doc comment"),
+    LexicalClass::new(3, c"SCE_NIM_COMMENTLINE", c"comment line", c"Line comment"),
+    LexicalClass::new(4, c"SCE_NIM_COMMENTLINEDOC", c"comment doc", c"Line doc comment"),
+    LexicalClass::new(5, c"SCE_NIM_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(6, c"SCE_NIM_STRING", c"literal string", c"String"),
+    LexicalClass::new(7, c"SCE_NIM_CHARACTER", c"literal string", c"Single quoted string"),
+    LexicalClass::new(8, c"SCE_NIM_WORD", c"keyword", c"Keyword"),
+    LexicalClass::new(9, c"SCE_NIM_TRIPLE", c"literal string", c"Triple quotes"),
+    LexicalClass::new(10, c"SCE_NIM_TRIPLEDOUBLE", c"literal string", c"Triple double quotes"),
+    LexicalClass::new(11, c"SCE_NIM_BACKTICKS", c"operator definition", c"Identifiers"),
+    LexicalClass::new(12, c"SCE_NIM_FUNCNAME", c"identifier", c"Function name definition"),
+    LexicalClass::new(13, c"SCE_NIM_STRINGEOL", c"error literal string", c"String is not closed"),
+    LexicalClass::new(14, c"SCE_NIM_NUMERROR", c"numeric error", c"Numeric format error"),
+    LexicalClass::new(15, c"SCE_NIM_OPERATOR", c"operator", c"Operators"),
+    LexicalClass::new(16, c"SCE_NIM_IDENTIFIER", c"identifier", c"Identifiers"),
+];
+
+struct Options {
+    fold: bool,
+    fold_compact: bool,
+    highlight_raw_str_ident: bool,
+}
+
+/// Lexilla's `LexerNim`.
+struct LexerNim {
+    keywords: WordList,
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerNim {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("lexer.nim.raw.strings.highlight.ident", |options: &mut Options| &mut options.highlight_raw_str_ident, "Set to 1 to enable highlighting generalized raw string identifiers. Generalized raw string identifiers are anything other than r (or R).");
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: WordList::default(),
+            options: Options {
+                fold: true,
+                fold_compact: true,
+                highlight_raw_str_ident: false,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerNim {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        if n != 0 {
+            return -1;
+        }
+        let mut candidate = WordList::default();
+        candidate.set(list, false);
+        if self.keywords != candidate {
+            self.keywords.set(list, false);
+            return 0;
+        }
+        -1
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 1] = [&self.keywords];
+        unsafe {
+            notex_nim_lex(
+                Source::of(&mut source).0,
+                words.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                self.options.highlight_raw_str_ident,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        if !self.options.fold {
+            return;
+        }
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        unsafe { notex_nim_fold(Source::of(&mut source).0, start, length as usize, self.options.fold_compact) }
+    }
+    fn line_end_types_supported(&mut self) -> i32 {
+        SC_LINE_END_TYPE_UNICODE
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"nim".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_NIM
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerNim::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_NIM,
+    name: c"nim",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

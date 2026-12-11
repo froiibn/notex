@@ -1,6 +1,6 @@
 //! Perl lexical and fold algorithms migrated from LexPerl.cxx.
 //! Copyright Neil Hodgson and Kein-Hong Man. See lexilla/License.txt.
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use std::ffi::c_void;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
@@ -401,8 +401,7 @@ impl Quote {
 fn perl_token(s: Source, start: usize, end: usize) -> Vec<u8> {
     s.range(start, start + (end - start).min(30), 31, false)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_perl_lex(
+unsafe fn notex_perl_lex(
     raw: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -1317,8 +1316,7 @@ fn package_line(s: Source, line: isize) -> bool {
     let pos = s.line_start(line);
     s.style(pos) == WORD && s.matches(pos, b"package")
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_perl_fold(
+unsafe fn notex_perl_fold(
     raw: *mut c_void,
     mut start: usize,
     length: usize,
@@ -1458,3 +1456,194 @@ pub unsafe extern "C-unwind" fn notex_perl_fold(
     }
     s.set_level(line, previous | (s.level(line) & !0xfff));
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_PERL: i32 = 6;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+];
+
+static LEXICAL_CLASSES: [LexicalClass; 67] = [
+    LexicalClass::new(0, c"SCE_PL_DEFAULT", c"default", c"white space"),
+    LexicalClass::new(1, c"SCE_PL_ERROR", c"error", c"error"),
+    LexicalClass::new(2, c"SCE_PL_COMMENTLINE", c"comment line", c"comment"),
+    LexicalClass::new(3, c"SCE_PL_POD", c"data", c"pod: = at beginning of line"),
+    LexicalClass::new(4, c"SCE_PL_NUMBER", c"literal numeric", c"number"),
+    LexicalClass::new(5, c"SCE_PL_WORD", c"keyword", c"keyword"),
+    LexicalClass::new(6, c"SCE_PL_STRING", c"literal string interpolated", c"double quoted string"),
+    LexicalClass::new(7, c"SCE_PL_CHARACTER", c"literal string", c"single quoted string"),
+    LexicalClass::new(8, c"SCE_PL_PUNCTUATION", c"operator", c"symbols / punctuation. currently not used"),
+    LexicalClass::new(9, c"SCE_PL_PREPROCESSOR", c"preprocessor unused", c"preprocessor. currently not used"),
+    LexicalClass::new(10, c"SCE_PL_OPERATOR", c"operator", c"operators"),
+    LexicalClass::new(11, c"SCE_PL_IDENTIFIER", c"identifier", c"identifiers (functions, etc.)"),
+    LexicalClass::new(12, c"SCE_PL_SCALAR", c"identifier", c"scalars: $var"),
+    LexicalClass::new(13, c"SCE_PL_ARRAY", c"identifier", c"array: @var"),
+    LexicalClass::new(14, c"SCE_PL_HASH", c"identifier", c"hash: %var"),
+    LexicalClass::new(15, c"SCE_PL_SYMBOLTABLE", c"identifier", c"symbol table: *var"),
+    LexicalClass::new(16, c"SCE_PL_VARIABLE_INDEXER", c"identifier unused", c"sce_pl_variable_indexer allocated but unused"),
+    LexicalClass::new(17, c"SCE_PL_REGEX", c"literal regex", c"regex: /re/ or m{re}"),
+    LexicalClass::new(18, c"SCE_PL_REGSUBST", c"literal regex", c"substitution: s/re/ore/"),
+    LexicalClass::new(19, c"SCE_PL_LONGQUOTE", c"literal string", c"long quote (qq, qr, qw, qx) -- obsolete: replaced by qq, qx, qr, qw"),
+    LexicalClass::new(20, c"SCE_PL_BACKTICKS", c"literal string interpolated", c"back ticks"),
+    LexicalClass::new(21, c"SCE_PL_DATASECTION", c"data", c"data section: __data__ or __end__ at beginning of line"),
+    LexicalClass::new(22, c"SCE_PL_HERE_DELIM", c"here-doc literal string", c"here-doc (delimiter)"),
+    LexicalClass::new(23, c"SCE_PL_HERE_Q", c"here-doc literal string", c"here-doc (single quoted, q)"),
+    LexicalClass::new(24, c"SCE_PL_HERE_QQ", c"here-doc literal string interpolated", c"here-doc (double quoted, qq)"),
+    LexicalClass::new(25, c"SCE_PL_HERE_QX", c"here-doc literal interpolated", c"here-doc (back ticks, qx)"),
+    LexicalClass::new(26, c"SCE_PL_STRING_Q", c"literal string", c"single quoted string, generic"),
+    LexicalClass::new(27, c"SCE_PL_STRING_QQ", c"literal string interpolated", c"qq = double quoted string"),
+    LexicalClass::new(28, c"SCE_PL_STRING_QX", c"literal string interpolated", c"qx = back ticks"),
+    LexicalClass::new(29, c"SCE_PL_STRING_QR", c"literal regex", c"qr = regex"),
+    LexicalClass::new(30, c"SCE_PL_STRING_QW", c"literal string interpolated", c"qw = array"),
+    LexicalClass::new(31, c"SCE_PL_POD_VERB", c"data", c"pod: verbatim paragraphs"),
+    LexicalClass::new(32, c"", c"predefined", c""),
+    LexicalClass::new(33, c"", c"predefined", c""),
+    LexicalClass::new(34, c"", c"predefined", c""),
+    LexicalClass::new(35, c"", c"predefined", c""),
+    LexicalClass::new(36, c"", c"predefined", c""),
+    LexicalClass::new(37, c"", c"predefined", c""),
+    LexicalClass::new(38, c"", c"predefined", c""),
+    LexicalClass::new(39, c"", c"predefined", c""),
+    LexicalClass::new(40, c"SCE_PL_SUB_PROTOTYPE", c"identifier", c"subroutine prototype"),
+    LexicalClass::new(41, c"SCE_PL_FORMAT_IDENT", c"identifier", c"format identifier"),
+    LexicalClass::new(42, c"SCE_PL_FORMAT", c"literal string", c"format body"),
+    LexicalClass::new(43, c"SCE_PL_STRING_VAR", c"identifier interpolated", c"double quoted string (interpolated variable)"),
+    LexicalClass::new(44, c"SCE_PL_XLAT", c"literal string", c"translation: tr{}{} y{}{}"),
+    LexicalClass::new(45, c"", c"unused", c""),
+    LexicalClass::new(46, c"", c"unused", c""),
+    LexicalClass::new(47, c"", c"unused", c""),
+    LexicalClass::new(48, c"", c"unused", c""),
+    LexicalClass::new(49, c"", c"unused", c""),
+    LexicalClass::new(50, c"", c"unused", c""),
+    LexicalClass::new(51, c"", c"unused", c""),
+    LexicalClass::new(52, c"", c"unused", c""),
+    LexicalClass::new(53, c"", c"unused", c""),
+    LexicalClass::new(54, c"SCE_PL_REGEX_VAR", c"identifier interpolated", c"regex: /re/ or m{re} (interpolated variable)"),
+    LexicalClass::new(55, c"SCE_PL_REGSUBST_VAR", c"identifier interpolated", c"substitution: s/re/ore/ (interpolated variable)"),
+    LexicalClass::new(56, c"", c"unused", c""),
+    LexicalClass::new(57, c"SCE_PL_BACKTICKS_VAR", c"identifier interpolated", c"back ticks (interpolated variable)"),
+    LexicalClass::new(58, c"", c"unused", c""),
+    LexicalClass::new(59, c"", c"unused", c""),
+    LexicalClass::new(60, c"", c"unused", c""),
+    LexicalClass::new(61, c"SCE_PL_HERE_QQ_VAR", c"identifier interpolated", c"here-doc (double quoted, qq) (interpolated variable)"),
+    LexicalClass::new(62, c"SCE_PL_HERE_QX_VAR", c"identifier interpolated", c"here-doc (back ticks, qx) (interpolated variable)"),
+    LexicalClass::new(63, c"", c"unused", c""),
+    LexicalClass::new(64, c"SCE_PL_STRING_QQ_VAR", c"identifier interpolated", c"qq = double quoted string (interpolated variable)"),
+    LexicalClass::new(65, c"SCE_PL_STRING_QX_VAR", c"identifier interpolated", c"qx = back ticks (interpolated variable)"),
+    LexicalClass::new(66, c"SCE_PL_STRING_QR_VAR", c"identifier interpolated", c"qr = regex (interpolated variable)"),
+];
+
+struct Options {
+    fold: bool,
+    fold_comment: bool,
+    fold_compact: bool,
+    fold_pod: bool,
+    fold_package: bool,
+    fold_comment_explicit: bool,
+    fold_at_else: bool,
+}
+
+/// Lexilla's `LexerPerl`.
+struct LexerPerl {
+    keywords: WordList,
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerPerl {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.perl.pod", |options: &mut Options| &mut options.fold_pod, "Set to 0 to disable folding Pod blocks when using the Perl lexer.");
+        option_set.define_bool("fold.perl.package", |options: &mut Options| &mut options.fold_package, "Set to 0 to disable folding packages when using the Perl lexer.");
+        option_set.define_bool("fold.perl.comment.explicit", |options: &mut Options| &mut options.fold_comment_explicit, "Set to 0 to disable explicit folding.");
+        option_set.define_bool("fold.perl.at.else", |options: &mut Options| &mut options.fold_at_else, "This option enables Perl folding on a \"} else {\" line of an if statement.");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: WordList::default(),
+            options: Options {
+                fold: false,
+                fold_comment: false,
+                fold_compact: true,
+                fold_pod: true,
+                fold_package: true,
+                fold_comment_explicit: true,
+                fold_at_else: false,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerPerl {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        if n == 0 && self.keywords.set(list, false) { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let lists: [*const WordList; 1] = [&self.keywords];
+        unsafe { notex_perl_lex(Source::of(&mut source).0, lists.as_ptr().cast(), start, length as usize, init_style) }
+    }
+    fn fold(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold)
+            | (u32::from(options.fold_comment) << 1)
+            | (u32::from(options.fold_compact) << 2)
+            | (u32::from(options.fold_pod) << 3)
+            | (u32::from(options.fold_package) << 4)
+            | (u32::from(options.fold_comment_explicit) << 5)
+            | (u32::from(options.fold_at_else) << 6);
+        unsafe { notex_perl_fold(Source::of(&mut source).0, start, length as usize, flags) }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"perl".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_PERL
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerPerl::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_PERL,
+    name: c"perl",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

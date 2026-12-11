@@ -170,7 +170,18 @@ bool Catalogue() {
         }
         if (index < count) {
             char name[128]{}; GetLexerName(index, name, sizeof(name));
-            if (GetLexerFactory(index) != NotexReferenceGetLexerFactory(index)) return false;
+            const auto portFactory = GetLexerFactory(index);
+            const auto originalFactory = NotexReferenceGetLexerFactory(index);
+            if (portFactory != originalFactory) {
+                // A class lexer implemented in Rust has its own factory: it must
+                // exist exactly where the original has one and build the same lexer.
+                if (!portFactory || !originalFactory) return false;
+                auto a = portFactory(); auto b = originalFactory();
+                if (!a || !b || !Text(a->GetName(), b->GetName()) || a->GetIdentifier() != b->GetIdentifier() ||
+                    a->Version() != b->Version() || !Text(a->PropertyNames(), b->PropertyNames()) ||
+                    !Text(a->DescribeWordListSets(), b->DescribeWordListSets())) return false;
+                a->Release(); b->Release();
+            }
             auto a = CreateLexer(name); auto b = NotexReferenceCreateLexer(name);
             if (!a || !b || !Text(a->GetName(), b->GetName()) || a->GetIdentifier() != b->GetIdentifier()) return false;
             a->Release(); b->Release();

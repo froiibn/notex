@@ -1,7 +1,7 @@
 //! BlitzBasic, PureBasic and FreeBasic lexical/folding logic from LexBasic.cxx.
 //! Copyright Neil Hodgson, Elias and Udo Lechner. See ../../lexilla/License.txt.
 use std::ffi::{CStr, c_char, c_void};
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -29,8 +29,7 @@ const CLASSES: [u8; 128] = [
 fn class(ch: i32, flag: u8) -> bool {
     (0..128).contains(&ch) && CLASSES[ch as usize] & flag != 0
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_basic_lex(
+unsafe fn notex_basic_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -245,8 +244,7 @@ fn fold_point(text: &[u8], family: i32, level: &mut i32) -> i32 {
         0
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_basic_fold(
+unsafe fn notex_basic_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -332,3 +330,201 @@ pub unsafe extern "C" fn notex_basic_fold(
         }
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::CString;
+
+const SCLEX_BLITZBASIC: i32 = 66;
+const SCLEX_PUREBASIC: i32 = 67;
+const SCLEX_FREEBASIC: i32 = 75;
+
+const BLITZBASIC_WORD_LISTS: &[&CStr] = &[c"BlitzBasic Keywords", c"user1", c"user2", c"user3"];
+const PUREBASIC_WORD_LISTS: &[&CStr] = &[
+    c"PureBasic Keywords",
+    c"PureBasic PreProcessor Keywords",
+    c"user defined 1",
+    c"user defined 2",
+];
+const FREEBASIC_WORD_LISTS: &[&CStr] = &[
+    c"FreeBasic Keywords",
+    c"FreeBasic PreProcessor Keywords",
+    c"user defined 1",
+    c"user defined 2",
+];
+
+struct Options {
+    fold: bool,
+    fold_syntax_based: bool,
+    fold_comment_explicit: bool,
+    fold_explicit_start: Vec<u8>,
+    fold_explicit_end: Vec<u8>,
+    fold_explicit_anywhere: bool,
+    fold_compact: bool,
+}
+
+/// Lexilla's `LexerBasic`, shared by BlitzBasic, PureBasic and FreeBasic.
+struct LexerBasic {
+    language_name: &'static CStr,
+    language: i32,
+    comment_char: u8,
+    fold_family: i32,
+    keywordlists: [WordList; 4],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerBasic {
+    fn new(
+        language_name: &'static CStr,
+        language: i32,
+        comment_char: u8,
+        fold_family: i32,
+        word_list_descriptions: &[&CStr],
+    ) -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.basic.syntax.based", |options: &mut Options| &mut options.fold_syntax_based, "Set this property to 0 to disable syntax based folding.");
+        option_set.define_bool("fold.basic.comment.explicit", |options: &mut Options| &mut options.fold_comment_explicit, "This option enables folding explicit fold points when using the Basic lexer. Explicit fold points allows adding extra folding by placing a ;{ (BB/PB) or '{ (FB) comment at the start and a ;} (BB/PB) or '} (FB) at the end of a section that should be folded.");
+        option_set.define_str("fold.basic.explicit.start", |options: &mut Options| &mut options.fold_explicit_start, "The string to use for explicit fold start points, replacing the standard ;{ (BB/PB) or '{ (FB).");
+        option_set.define_str("fold.basic.explicit.end", |options: &mut Options| &mut options.fold_explicit_end, "The string to use for explicit fold end points, replacing the standard ;} (BB/PB) or '} (FB).");
+        option_set.define_bool("fold.basic.explicit.anywhere", |options: &mut Options| &mut options.fold_explicit_anywhere, "Set this property to 1 to enable explicit fold points anywhere, not just in line comments.");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_word_list_sets(word_list_descriptions);
+        Self {
+            language_name,
+            language,
+            comment_char,
+            fold_family,
+            keywordlists: std::array::from_fn(|_| WordList::default()),
+            options: Options {
+                fold: false,
+                fold_syntax_based: true,
+                fold_comment_explicit: false,
+                fold_explicit_start: Vec::new(),
+                fold_explicit_end: Vec::new(),
+                fold_explicit_anywhere: false,
+                fold_compact: true,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerBasic {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(words) = usize::try_from(n).ok().and_then(|n| self.keywordlists.get_mut(n)) else {
+            return -1;
+        };
+        let mut candidate = WordList::default();
+        candidate.set(list, false);
+        if *words != candidate {
+            words.set(list, false);
+            return 0;
+        }
+        -1
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 4] = std::array::from_fn(|n| &self.keywordlists[n] as *const WordList);
+        unsafe {
+            notex_basic_lex(
+                Source::of(&mut styler).0,
+                words.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                self.comment_char,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        if !self.options.fold {
+            return;
+        }
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold_syntax_based)
+            | (u32::from(options.fold_comment_explicit) << 1)
+            | (u32::from(options.fold_explicit_anywhere) << 2)
+            | (u32::from(options.fold_compact) << 3);
+        // The option text holds no NUL: OptionSet stores values up to their first NUL.
+        let marker_start = CString::new(options.fold_explicit_start.clone()).unwrap_or_default();
+        let marker_end = CString::new(options.fold_explicit_end.clone()).unwrap_or_default();
+        unsafe {
+            notex_basic_fold(
+                Source::of(&mut styler).0,
+                start,
+                length as usize,
+                self.comment_char,
+                self.fold_family,
+                flags,
+                marker_start.as_ptr(),
+                marker_end.as_ptr(),
+            )
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        self.language_name.as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        self.language
+    }
+}
+
+unsafe extern "C" fn factory_blitz_basic() -> *mut c_void {
+    into_raw(Box::new(LexerBasic::new(c"blitzbasic", SCLEX_BLITZBASIC, b';', 0, BLITZBASIC_WORD_LISTS)))
+}
+
+unsafe extern "C" fn factory_pure_basic() -> *mut c_void {
+    into_raw(Box::new(LexerBasic::new(c"purebasic", SCLEX_PUREBASIC, b';', 1, PUREBASIC_WORD_LISTS)))
+}
+
+unsafe extern "C" fn factory_free_basic() -> *mut c_void {
+    into_raw(Box::new(LexerBasic::new(c"freebasic", SCLEX_FREEBASIC, b'\'', 2, FREEBASIC_WORD_LISTS)))
+}
+
+pub static BLITZBASIC_MODULE: LexerModule = LexerModule {
+    language: SCLEX_BLITZBASIC,
+    name: c"blitzbasic",
+    create: Create::Factory(factory_blitz_basic),
+    word_list_descriptions: Some(BLITZBASIC_WORD_LISTS),
+};
+
+pub static PUREBASIC_MODULE: LexerModule = LexerModule {
+    language: SCLEX_PUREBASIC,
+    name: c"purebasic",
+    create: Create::Factory(factory_pure_basic),
+    word_list_descriptions: Some(PUREBASIC_WORD_LISTS),
+};
+
+pub static FREEBASIC_MODULE: LexerModule = LexerModule {
+    language: SCLEX_FREEBASIC,
+    name: c"freebasic",
+    create: Create::Factory(factory_free_basic),
+    word_list_descriptions: Some(FREEBASIC_WORD_LISTS),
+};

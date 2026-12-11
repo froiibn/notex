@@ -1,7 +1,7 @@
 //! GDScript styling and folding from LexGDScript.cxx.
 //! Copyright Neil Hodgson and contributors. See ../../lexilla/License.txt.
 
-use crate::lexer_support as support;
+use crate::lexlib::support;
 
 use std::ffi::c_void;
 use support::{Context, Source, keyword};
@@ -27,8 +27,8 @@ const FOLD_MASK: i32 = 0xfff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_gdscript_substyle(classifier: *const c_void, text: *const u8, length: usize) -> i32;
+unsafe fn notex_gdscript_substyle(classifier: *const c_void, text: *const u8, length: usize) -> i32 {
+    support::classify(classifier, unsafe { std::slice::from_raw_parts(text, length) })
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -111,8 +111,7 @@ fn process_end(sc: &mut Context, continued: &mut bool, over_newline: bool) {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_gdscript_lex(
+unsafe fn notex_gdscript_lex(
     raw: *mut c_void,
     words: *const c_void,
     classifier: *const c_void,
@@ -375,8 +374,7 @@ fn quote_line(source: Source, line: isize) -> bool {
     triple(source.style(source.line_start(line)) & 31)
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_gdscript_fold(
+unsafe fn notex_gdscript_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -492,3 +490,206 @@ unsafe extern "C-unwind" fn notex_gdscript_fold(
         line = next;
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    sub_styles::{SubStyles, WordClassifier},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_GDSCRIPT: i32 = 135;
+const SC_LINE_END_TYPE_UNICODE: i32 = 1;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+    c"Highlighted identifiers",
+];
+
+const STYLE_SUBABLE: &[u8] = &[IDENTIFIER as u8];
+
+static LEXICAL_CLASSES: [LexicalClass; 17] = [
+    LexicalClass::new(0, c"SCE_GD_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_GD_COMMENTLINE", c"comment line", c"Comment"),
+    LexicalClass::new(2, c"SCE_GD_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(3, c"SCE_GD_STRING", c"literal string", c"String"),
+    LexicalClass::new(4, c"SCE_GD_CHARACTER", c"literal string", c"Single quoted string"),
+    LexicalClass::new(5, c"SCE_GD_WORD", c"keyword", c"Keyword"),
+    LexicalClass::new(6, c"SCE_GD_TRIPLE", c"literal string", c"Triple quotes"),
+    LexicalClass::new(7, c"SCE_GD_TRIPLEDOUBLE", c"literal string", c"Triple double quotes"),
+    LexicalClass::new(8, c"SCE_GD_CLASSNAME", c"identifier", c"Class name definition"),
+    LexicalClass::new(9, c"SCE_GD_FUNCNAME", c"identifier", c"Function or method name definition"),
+    LexicalClass::new(10, c"SCE_GD_OPERATOR", c"operator", c"Operators"),
+    LexicalClass::new(11, c"SCE_GD_IDENTIFIER", c"identifier", c"Identifiers"),
+    LexicalClass::new(12, c"SCE_GD_COMMENTBLOCK", c"comment", c"Comment-blocks"),
+    LexicalClass::new(13, c"SCE_GD_STRINGEOL", c"error literal string", c"End of line where string is not closed"),
+    LexicalClass::new(14, c"SCE_GD_WORD2", c"identifier", c"Highlighted identifiers"),
+    LexicalClass::new(15, c"SCE_GD_ANNOTATION", c"annotation", c"Annotations"),
+    LexicalClass::new(16, c"SCE_GD_NODEPATH", c"path", c"Node path"),
+];
+
+struct Options {
+    whinge_level: i32,
+    base2or8_literals: bool,
+    strings_over_newline: bool,
+    keywords2_no_sub_identifiers: bool,
+    fold: bool,
+    fold_quotes: bool,
+    fold_compact: bool,
+    unicode_identifiers: bool,
+}
+
+/// Lexilla's `LexerGDScript`. The word lists are keywords and keywords2.
+struct LexerGDScript {
+    keywords: [WordList; 2],
+    options: Options,
+    option_set: OptionSet<Options>,
+    sub_styles: SubStyles,
+}
+
+impl LexerGDScript {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_int("lexer.gdscript.whinge.level", |options: &mut Options| &mut options.whinge_level, "For GDScript code, checks whether indenting is consistent. The default, 0 turns off indentation checking, 1 checks whether each line is potentially inconsistent with the previous line, 2 checks whether any space characters occur before a tab character in the indentation, 3 checks whether any spaces are in the indentation, and 4 checks for any tab characters in the indentation. 1 is a good level to use.");
+        option_set.define_bool("lexer.gdscript.literals.binary", |options: &mut Options| &mut options.base2or8_literals, "Set to 0 to not recognise binary and octal literals: 0b1011 0o712.");
+        option_set.define_bool("lexer.gdscript.strings.over.newline", |options: &mut Options| &mut options.strings_over_newline, "Set to 1 to allow strings to span newline characters.");
+        option_set.define_bool("lexer.gdscript.keywords2.no.sub.identifiers", |options: &mut Options| &mut options.keywords2_no_sub_identifiers, "When enabled, it will not style keywords2 items that are used as a sub-identifier. Example: when set, will not highlight \"foo.open\" when \"open\" is a keywords2 item.");
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.gdscript.quotes", |options: &mut Options| &mut options.fold_quotes, "This option enables folding multi-line quoted strings when using the GDScript lexer.");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("lexer.gdscript.unicode.identifiers", |options: &mut Options| &mut options.unicode_identifiers, "Set to 0 to not recognise Unicode identifiers.");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options {
+                whinge_level: 0,
+                base2or8_literals: true,
+                strings_over_newline: false,
+                keywords2_no_sub_identifiers: false,
+                fold: false,
+                fold_quotes: false,
+                fold_compact: false,
+                unicode_identifiers: true,
+            },
+            option_set,
+            sub_styles: SubStyles::new(STYLE_SUBABLE),
+        }
+    }
+}
+
+impl Lexer for LexerGDScript {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(words) = usize::try_from(n).ok().and_then(|n| self.keywords.get_mut(n)) else {
+            return -1;
+        };
+        let mut candidate = WordList::default();
+        candidate.set(list, false);
+        if *words != candidate {
+            words.set(list, false);
+            return 0;
+        }
+        -1
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 2] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        let options = &self.options;
+        let flags = (if options.base2or8_literals { 1 } else { 0 })
+            | (if options.strings_over_newline { 2 } else { 0 })
+            | (if options.keywords2_no_sub_identifiers { 4 } else { 0 })
+            | (if options.unicode_identifiers { 8 } else { 0 });
+        let classifier: *const WordClassifier = self.sub_styles.classifier(IDENTIFIER);
+        unsafe {
+            notex_gdscript_lex(
+                Source::of(&mut source).0,
+                words.as_ptr().cast(),
+                classifier.cast(),
+                start,
+                length as usize,
+                init_style,
+                flags,
+                options.whinge_level,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        if !self.options.fold {
+            return;
+        }
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let flags = (if self.options.fold_quotes { 1 } else { 0 }) | (if self.options.fold_compact { 2 } else { 0 });
+        unsafe { notex_gdscript_fold(Source::of(&mut source).0, start, length as usize, flags) }
+    }
+    fn line_end_types_supported(&mut self) -> i32 {
+        SC_LINE_END_TYPE_UNICODE
+    }
+    fn allocate_sub_styles(&mut self, style_base: i32, number_styles: i32) -> i32 {
+        self.sub_styles.allocate(style_base, number_styles)
+    }
+    fn sub_styles_start(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.start(style_base)
+    }
+    fn sub_styles_length(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.length(style_base)
+    }
+    fn style_from_sub_style(&mut self, sub_style: i32) -> i32 {
+        self.sub_styles.base_style(sub_style)
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        style
+    }
+    fn free_sub_styles(&mut self) {
+        self.sub_styles.free();
+    }
+    fn set_identifiers(&mut self, style: i32, identifiers: Option<&[u8]>) {
+        self.sub_styles.set_identifiers(style, identifiers, false);
+    }
+    fn distance_to_secondary_styles(&mut self) -> i32 {
+        0
+    }
+    fn get_sub_style_bases(&mut self) -> *const c_char {
+        self.sub_styles.bases()
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"gdscript".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_GDSCRIPT
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerGDScript::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_GDSCRIPT,
+    name: c"gdscript",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

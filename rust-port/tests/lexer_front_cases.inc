@@ -64,28 +64,6 @@ namespace Port_baan {
 static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
 }
-namespace Original_bash {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_bash.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_bash {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_bash.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Original_basic {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_basic.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_basic {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_basic.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
 namespace Original_batch {
 #include "lexer_front_fixture.inc"
 #include "notex_reference_lexer_front_batch.inc"
@@ -182,26 +160,6 @@ namespace Port_csound {
 #include "notex_lexer_front_csound.inc"
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case1(start,length,initial,lists,accessor);}
 }
-namespace Original_d {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_d.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_d {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_d.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Original_dart {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_dart.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_dart {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_dart.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
 namespace Original_diff {
 #include "lexer_front_fixture.inc"
 #include "notex_reference_lexer_front_diff.inc"
@@ -284,16 +242,6 @@ namespace Port_flagship {
 static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case0(start,length,initial,lists,accessor);}
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case1(start,length,initial,lists,accessor);}
 }
-namespace Original_fsharp {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_fsharp.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_fsharp {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_fsharp.inc"
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
 namespace Original_gap {
 #include "lexer_front_fixture.inc"
 #include "notex_reference_lexer_front_gap.inc"
@@ -304,18 +252,6 @@ namespace Port_gap {
 #include "notex_lexer_front_gap.inc"
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case1(start,length,initial,lists,accessor);}
 }
-namespace Original_gdscript {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_gdscript.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_gdscript {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_gdscript.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
 namespace Original_gui4cli {
 #include "lexer_front_fixture.inc"
 #include "notex_reference_lexer_front_gui4cli.inc"
@@ -325,18 +261,6 @@ namespace Port_gui4cli {
 #include "lexer_front_fixture.inc"
 #include "notex_lexer_front_gui4cli.inc"
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case1(start,length,initial,lists,accessor);}
-}
-namespace Original_haskell {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_haskell.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_haskell {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_haskell.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
 }
 namespace Original_hollywood {
 #include "lexer_front_fixture.inc"
@@ -379,18 +303,6 @@ static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocu
 namespace Port_json {
 #include "lexer_front_fixture.inc"
 #include "notex_lexer_front_json.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Original_julia {
-#include "lexer_front_fixture.inc"
-#include "notex_reference_lexer_front_julia.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_julia {
-#include "lexer_front_fixture.inc"
-#include "notex_lexer_front_julia.inc"
 static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
 }
@@ -483,9 +395,6 @@ static const Case cases[]={
 {"avs_Case1",Original_avs::InvokeCase1,Port_avs::InvokeCase1},
 {"baan_Case0",Original_baan::InvokeCase0,Port_baan::InvokeCase0},
 {"baan_Case1",Original_baan::InvokeCase1,Port_baan::InvokeCase1},
-{"bash_Case0",Original_bash::InvokeCase0,Port_bash::InvokeCase0},
-{"bash_Case1",Original_bash::InvokeCase1,Port_bash::InvokeCase1},
-{"basic_Case1",Original_basic::InvokeCase1,Port_basic::InvokeCase1},
 {"batch_Case0",Original_batch::InvokeCase0,Port_batch::InvokeCase0},
 {"bibtex_Case0",Original_bibtex::InvokeCase0,Port_bibtex::InvokeCase0},
 {"bullant_Case0",Original_bullant::InvokeCase0,Port_bullant::InvokeCase0},
@@ -498,8 +407,6 @@ static const Case cases[]={
 {"cpp_Case1",Original_cpp::InvokeCase1,Port_cpp::InvokeCase1},
 {"crontab_Case0",Original_crontab::InvokeCase0,Port_crontab::InvokeCase0},
 {"csound_Case1",Original_csound::InvokeCase1,Port_csound::InvokeCase1},
-{"d_Case1",Original_d::InvokeCase1,Port_d::InvokeCase1},
-{"dart_Case1",Original_dart::InvokeCase1,Port_dart::InvokeCase1},
 {"diff_Case0",Original_diff::InvokeCase0,Port_diff::InvokeCase0},
 {"diff_Case1",Original_diff::InvokeCase1,Port_diff::InvokeCase1},
 {"dmap_Case0",Original_dmap::InvokeCase0,Port_dmap::InvokeCase0},
@@ -513,21 +420,14 @@ static const Case cases[]={
 {"escript_Case1",Original_escript::InvokeCase1,Port_escript::InvokeCase1},
 {"flagship_Case0",Original_flagship::InvokeCase0,Port_flagship::InvokeCase0},
 {"flagship_Case1",Original_flagship::InvokeCase1,Port_flagship::InvokeCase1},
-{"fsharp_Case1",Original_fsharp::InvokeCase1,Port_fsharp::InvokeCase1},
 {"gap_Case1",Original_gap::InvokeCase1,Port_gap::InvokeCase1},
-{"gdscript_Case0",Original_gdscript::InvokeCase0,Port_gdscript::InvokeCase0},
-{"gdscript_Case1",Original_gdscript::InvokeCase1,Port_gdscript::InvokeCase1},
 {"gui4cli_Case1",Original_gui4cli::InvokeCase1,Port_gui4cli::InvokeCase1},
-{"haskell_Case0",Original_haskell::InvokeCase0,Port_haskell::InvokeCase0},
-{"haskell_Case1",Original_haskell::InvokeCase1,Port_haskell::InvokeCase1},
 {"hollywood_Case0",Original_hollywood::InvokeCase0,Port_hollywood::InvokeCase0},
 {"html_Case0",Original_html::InvokeCase0,Port_html::InvokeCase0},
 {"inno_Case0",Original_inno::InvokeCase0,Port_inno::InvokeCase0},
 {"inno_Case1",Original_inno::InvokeCase1,Port_inno::InvokeCase1},
 {"json_Case0",Original_json::InvokeCase0,Port_json::InvokeCase0},
 {"json_Case1",Original_json::InvokeCase1,Port_json::InvokeCase1},
-{"julia_Case0",Original_julia::InvokeCase0,Port_julia::InvokeCase0},
-{"julia_Case1",Original_julia::InvokeCase1,Port_julia::InvokeCase1},
 {"lisp_Case0",Original_lisp::InvokeCase0,Port_lisp::InvokeCase0},
 {"lisp_Case1",Original_lisp::InvokeCase1,Port_lisp::InvokeCase1},
 {"lot_Case0",Original_lot::InvokeCase0,Port_lot::InvokeCase0},

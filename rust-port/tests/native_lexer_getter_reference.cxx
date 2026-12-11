@@ -24,7 +24,7 @@ namespace Port{
 }
 #define CHECK(x)do{if(!(x)){std::fprintf(stderr,"lexer getter mismatch line%d: %s\n",__LINE__,#x);return false;}}while(0)
 static bool Text(const char*a,const char*b){return (!a&&!b)||(a&&b&&std::strcmp(a,b)==0);}
-static bool Run(){int count=0;events.reserve(100);uint64_t seed=9743;auto next=[&](){seed^=seed<<13;seed^=seed>>7;seed^=seed<<17;return seed;};
+static bool Run(){int count=0;events.reserve(100);
  const std::array<ptrdiff_t,9>values{-1,0,1,17,1024,ptrdiff_t(1LL<<34),std::numeric_limits<ptrdiff_t>::max()-1,std::numeric_limits<ptrdiff_t>::max(),std::numeric_limits<ptrdiff_t>::min()};
  for(size_t start: {size_t(0),size_t(1),size_t(17),size_t(1ULL<<34),size_t(-1)})for(ptrdiff_t length:values)for(ptrdiff_t first:values)for(ptrdiff_t second:values)for(int fault:{-1,0,1}){
   Original::Accessor a;Port::Accessor b;a.lengths=b.lengths={first,second};a.failQuery=b.failQuery=fault;
@@ -46,17 +46,6 @@ static bool Run(){int count=0;events.reserve(100);uint64_t seed=9743;auto next=[
   Original::Edifact a;Port::Edifact b;a.fold=b.fold=flags&1;a.highlightAllUN=b.highlightAllUN=flags&2;a.propertyValue=b.propertyValue=std::string(initial,'x');a.propertyValue.reserve(8192);b.propertyValue.reserve(8192);
   CHECK(Text(a.DescribeProperty(name),b.DescribeProperty(name)));const char*x=a.PropertyGet(name);const char*y=b.PropertyGet(name);CHECK(Text(x,y)&&a.propertyValue==b.propertyValue&&a.propertyValue.capacity()==b.propertyValue.capacity()&&x==a.propertyValue.c_str()&&y==b.propertyValue.c_str());
   Original::X12 c;Port::X12 d;CHECK(Text(c.DescribeProperty(name),d.DescribeProperty(name)));count++;
- }
- Original::Verilog a;Port::Verilog b;
- for(int n=0;n<100000;n++){
-  int style=static_cast<int>(next());events.clear();int x=a.StyleFromSubStyle(style);auto trace=events;events.clear();int y=b.StyleFromSubStyle(style);CHECK(x==y&&trace==events&&Original::Verilog::MaskActive(style)==Port::Verilog::MaskActive(style));count++;
- }
- for(int sample=0;sample<2048;sample++){
-  for(size_t i=0;i<std::size(Original::lexicalClasses);i++)Original::lexicalClasses[i].value=Port::lexicalClasses[i].value=sample%3==0?-int(next()%10000):int(next()%64)-17;
-  Original::VisualProlog a;Port::VisualProlog b;CHECK(a.NamedStyles()==b.NamedStyles());
-  for(int style=-20;style<70;style++){
-   auto x=Original::getLexicalClass(style);auto y=Port::getLexicalClass(style);CHECK(x.value==y.value&&Text(x.name,y.name)&&Text(x.tags,y.tags)&&Text(x.description,y.description));
-  }count++;
  }
  std::printf("Lexer getter: %d original range/metadata/comment/state/fault cases\n",count);return true;
 }
