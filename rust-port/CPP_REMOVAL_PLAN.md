@@ -53,6 +53,7 @@
 | 2026-12-12 | x64 플러그인 예외 가드를 Rust로 교체. MinGW로 빌드한 `Throwing.dll`의 실제 C++ 예외 10개 사례 통과(`language_plugin_acceptance.py`의 콜백 실패 사례와 같은 절차) | 115 |
 | 2026-12-12 | 렉서 4묶음(모듈 133개) 전환. 135개 모듈이 Rust 런타임, C++ 브리지(cpp·html·python·rust)만 남음. 제품 C++ 단위 188 → 66(x64). 출력 폴더를 비운 빌드에서 원본 비교 410개·단위 243개·Clippy 통과(x64 GNU). 어댑터 대조 케이스는 지운 어댑터만큼 제거하고 원본 Lexilla 렉서 비교는 유지. 카탈로그 비교는 Rust 팩토리가 만든 렉서의 이름·식별자·버전·속성·키워드 설명을 원본과 비교 | 0 (브리지 4) |
 | 2026-12-12 | C++·HTML·Python·Rust 브리지 전환으로 142개 모듈 모두 Rust 런타임. Lexilla 지원 단위(카탈로그, 속성, 키워드 목록, 문자 분류, LexerBase, LexAccessor)와 렉서 변환 파이프라인 제거. 카탈로그는 Rust만(`AddStaticLexerModule`은 EXE 안 C++ 정적 링크용이라 함께 제거, 플러그인 노출 없음). 지운 어댑터만 대조하던 시험 26개 제거, 카탈로그·WordList·PropSet·문자 분류 시험은 Rust 런타임 대상으로 전환. 그 과정에서 `PropSet::get_int`가 NUL로 시작하는 값을 원본과 다르게 읽던 차이를 고침. 제품 C++ 단위 55(x64). 원본 비교 389개·단위 243개·Clippy(debug·release)·렉서 GUI 스모크(66개 ID, 198 스냅샷) 통과(x64 GNU). **단계 2 완료** | 0 |
+| 2026-12-12 | 단계 3 일부: `src/sci/`(6,609줄)에 SplitVector·Partitioning·RunStyles·SparseVector·CellBuffer(줄 벡터, UTF-16/32 줄 인덱스)·UndoHistory·ChangeHistory·PerLine(마커·접기 수준·줄 상태·주석·탭 정지)·Decoration·ContractionState·CharClassify·CaseFolder·DBCS를 Rust로. 제품에는 연결하지 않음(진행 방식 미정). 원본 C++를 대조군으로 한 무작위 차등 시험(CellBuffer 16구성×1500단계, 문서 계층 24시드×최대 2500단계, DBCS 전수)을 포함해 원본 비교 443개·단위 284개 통과(x64 GNU). 원본에서 정의되지 않은 동작(이동하는 슬롯 참조, 유니코드 줄 끝 결합 누락 등)은 Rust 쪽에서 정의된 동작으로 처리. 남은 단계 3: Document 본체(Document.cxx 3,656줄) | 0 |
 
 ## 1. 결론
 

@@ -33,6 +33,8 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
   `NATIVE_UNIT_LIMIT`가 늘어나는 변경을 막는다(ARM64는 플러그인 예외 가드 1개 추가).
 - 렉서(단계 2 완료): Lexilla 142개 모듈 모두 `src/lexlib`(Lexilla lexlib의 Rust 판, `ILexer5` vtable 포함)에서
   돈다. Lexilla C++는 제품에 없다. 원본 C++ 렉서 비교 389개 통과(x64 GNU, 출력 폴더를 비운 빌드).
+- 문서 계층(단계 3, 진행 중): 저장소·Undo·변경 기록·줄별 데이터·장식·접기 상태를 `src/sci/`에 Rust로 옮기고
+  원본 C++와 무작위 차등 비교로 검증했다. 제품에는 아직 연결하지 않았고 `Document` 본체가 남았다.
 - 플러그인 C++ 예외: x64는 Rust 가드로 교체. 실제 예외 10사례 통과(MinGW 빌드 DLL).
   MSVC 빌드 플러그인·ARM64는 **미확인**.
 - 이 PC에는 MSVC 컴파일러가 없어 모든 검증은 x64 GNU다. MSVC 구성은 미확인.
