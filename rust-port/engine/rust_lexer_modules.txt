@@ -137,3 +137,7 @@ lmR r_lexer::MODULE
 lmRegistry registry_lexer::MODULE
 lmJSON json_lexer::MODULE
 lmCIL cil_lexer::MODULE
+lmHTML html_lexer::MODULE_HTML
+lmXML html_lexer::MODULE_XML
+lmPHPSCRIPT html_lexer::MODULE_PHPSCRIPT
+lmPython python_lexer::MODULE

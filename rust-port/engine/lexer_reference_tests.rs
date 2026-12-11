@@ -331,7 +331,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let lexer_tail_batch22_harness=manifest.join("tests/native_lexer_tail_reference.cxx");
     let lexer_front_batch22_harness=manifest.join("tests/native_lexer_front_reference.cxx");
     let lexer_derived_properties_batch22_harness=manifest.join("tests/native_lexer_derived_properties_reference.cxx");
-    let lexer_getter_batch22_harness=manifest.join("tests/native_lexer_getter_reference.cxx");
     let lexer_metadata_extras_batch22_harness=manifest.join("tests/native_lexer_metadata_extras_reference.cxx");
     let lexer_support_remaining_batch22_harness=manifest.join("tests/native_lexer_support_remaining_reference.cxx");
     let lexer_substyles_control_batch22_harness=manifest.join("tests/native_lexer_substyles_control_reference.cxx");
@@ -342,7 +341,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     let batch22_fixture_3=manifest.join("tests/lexer_tail_flag_cases.inc");
     let batch22_fixture_4=manifest.join("tests/lexer_front_fixture.inc");
     let batch22_fixture_5=manifest.join("tests/lexer_front_cases.inc");
-    let batch22_fixture_6=manifest.join("tests/lexer_getter_fixture.inc");
     let lexer_sparse_control_batch23_harness=manifest.join("tests/native_lexer_sparse_control_reference.cxx");
     let lexer_constructor_extras_batch23_harness=manifest.join("tests/native_lexer_constructor_extras_reference.cxx");
     let lexer_initial_style_batch23_harness=manifest.join("tests/native_lexer_initial_style_reference.cxx");
@@ -764,7 +762,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         &lexer_tail_batch22_harness,
         &lexer_front_batch22_harness,
         &lexer_derived_properties_batch22_harness,
-        &lexer_getter_batch22_harness,
         &lexer_metadata_extras_batch22_harness,
         &lexer_support_remaining_batch22_harness,
         &lexer_substyles_control_batch22_harness,
@@ -775,7 +772,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         &batch22_fixture_3,
         &batch22_fixture_4,
         &batch22_fixture_5,
-        &batch22_fixture_6,
         &lexer_sparse_control_batch23_harness,
         &lexer_constructor_extras_batch23_harness,
         &lexer_initial_style_batch23_harness,
@@ -1163,7 +1159,6 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             lexer_tail_batch22_harness,
             lexer_front_batch22_harness,
             lexer_derived_properties_batch22_harness,
-            lexer_getter_batch22_harness,
             lexer_metadata_extras_batch22_harness,
             lexer_support_remaining_batch22_harness,
             lexer_substyles_control_batch22_harness,

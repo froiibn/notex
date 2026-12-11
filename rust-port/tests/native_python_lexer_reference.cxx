@@ -15,10 +15,10 @@
 #include "ILexer.h"
 #include "Scintilla.h"
 #include "SciLexer.h"
+#include "Lexilla.h"
 #include "LexerModule.h"
 #include "TestDocument.h"
 
-extern const Lexilla::LexerModule lmPython;
 extern const Lexilla::LexerModule lmPythonOriginal;
 
 namespace {
@@ -92,7 +92,7 @@ bool Compare(const Document &original, const Document &ported, std::string_view 
 
 bool Exercise(std::string_view text, std::string_view label, unsigned options) {
 	Lexer original(lmPythonOriginal.Create());
-	Lexer ported(lmPython.Create());
+	Lexer ported(CreateLexer("python"));
 	const char *const keywords = "and as async await case cdef cimport class cpdef def else elif for from if import "
 		"in match not pass print return with yield";
 	for (auto *lexer : {original.get(), ported.get()}) {
@@ -187,7 +187,7 @@ bool ExerciseAll(std::string_view text, std::string_view label) {
 }
 
 bool UnwindAndReuse() {
-	Lexer lexer(lmPython.Create());
+	Lexer lexer(CreateLexer("python"));
 	ThrowingDocument failure;
 	failure.Set("f'prefix {a + b}'\n");
 	try {

@@ -40,12 +40,6 @@ using LexAccessor=Model;using Accessor=Model;
 int owned_cpp_character(LexAccessor *accessor, Sci_Position position, Sci_Position *width) {
 #include "notex_lexer_span_cpp_character_body.inc"
 }
-#define notex_html_range original_html_range
-#include "notex_reference_lexer_span_html_range.inc"
-#undef notex_html_range
-size_t owned_html_range(Accessor *styler, Sci_Position start, Sci_Position end, char *output, size_t capacity) {
-#include "notex_lexer_span_html_range_body.inc"
-}
 #define notex_rust_colour original_rust_colour
 #include "notex_reference_lexer_span_rust_colour.inc"
 #undef notex_rust_colour
@@ -70,7 +64,7 @@ case 6:return ptrdiff_t(0);// Nncrontab colouring moved into the Rust lexer runt
 case 7:return ptrdiff_t(0);// Diff callbacks moved into the Rust lexer runtime.
 case 8:return ptrdiff_t(0);// Diff reads moved into the Rust lexer runtime.
 case 9:return ptrdiff_t(0);// Gui4Cli colouring moved into the Rust lexer runtime.
-case 10:if(owned){return static_cast<ptrdiff_t>(owned_html_range(m,seed%110-5,end,reinterpret_cast<char*>(t),seed%24));}else{return static_cast<ptrdiff_t>(original_html_range(m,seed%110-5,end,reinterpret_cast<char*>(t),seed%24));}
+case 10:return ptrdiff_t(0);// HTML ranges moved into the Rust lexer runtime.
 case 11:return ptrdiff_t(0);// Inno Setup callbacks moved into the Rust lexer runtime.
 case 12:return ptrdiff_t(0);// JSON reads moved into the Rust lexer runtime.
 case 13:return ptrdiff_t(0);// Lisp colouring moved into the Rust lexer runtime.

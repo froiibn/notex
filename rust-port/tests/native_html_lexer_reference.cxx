@@ -12,10 +12,10 @@
 #include "ILexer.h"
 #include "Scintilla.h"
 #include "SciLexer.h"
+#include "Lexilla.h"
 #include "LexerModule.h"
 #include "TestDocument.h"
 
-extern const Lexilla::LexerModule lmHTML, lmXML, lmPHPSCRIPT;
 extern const Lexilla::LexerModule lmHTMLOriginal, lmXMLOriginal, lmPHPSCRIPTOriginal;
 
 namespace {
@@ -86,10 +86,11 @@ void Style(Scintilla::ILexer5 &lexer, TestDocument &doc, Sci_Position start, Sci
 	lexer.Fold(start, end - start, previous, &doc);
 }
 
-bool Compare(const Lexilla::LexerModule &original, const Lexilla::LexerModule &ported,
+// The ported lexers come from the product catalogue.
+bool Compare(const Lexilla::LexerModule &original, const char *ported,
 	std::string_view text, std::string_view label, unsigned variant, bool partial, bool dbcs = false) {
 	LexerPtr first{original.Create()};
-	LexerPtr second{ported.Create()};
+	LexerPtr second{CreateLexer(ported)};
 	Configure(*first, variant);
 	Configure(*second, variant);
 	HtmlTestDocument expected(dbcs);
@@ -172,15 +173,15 @@ int RunHtmlFixtures(int argc, const char *const *argv) {
 		"<%def name='one()'>\n${thing}\n</%def>\n## my comment\n";
 	unsigned comparisons = 0;
 	for (const auto &[original, ported] : std::array<std::pair<const Lexilla::LexerModule *,
-		const Lexilla::LexerModule *>, 3>{{
-			{&lmHTMLOriginal, &lmHTML}, {&lmXMLOriginal, &lmXML}, {&lmPHPSCRIPTOriginal, &lmPHPSCRIPT},
+		const char *>, 3>{{
+			{&lmHTMLOriginal, "hypertext"}, {&lmXMLOriginal, "xml"}, {&lmPHPSCRIPTOriginal, "phpscript"},
 		}}) {
 		for (unsigned variant = 0; variant < 8; ++variant) {
 			for (const auto &[label, sample] : std::array<std::pair<std::string_view, std::string_view>, 4>{{
 				{"embedded", embedded}, {"xml", xml}, {"php", php}, {"templates", templates},
 			}}) {
 				for (const bool partial : {false, true}) {
-					if (!Compare(*original, *ported, sample, label, variant, partial))
+					if (!Compare(*original, ported, sample, label, variant, partial))
 						return 1;
 					++comparisons;
 				}
@@ -190,7 +191,7 @@ int RunHtmlFixtures(int argc, const char *const *argv) {
 			"<div title='ascii \x81\x5c test'>  \x81\x7b text</div>\r\n"
 			"<script>const k = 'one \x81\x5c two';</script>\n";
 		for (const bool partial : {false, true}) {
-			if (!Compare(*original, *ported, dbcs, "Shift-JIS", 0, partial, true))
+			if (!Compare(*original, ported, dbcs, "Shift-JIS", 0, partial, true))
 				return 1;
 			++comparisons;
 		}
@@ -200,7 +201,7 @@ int RunHtmlFixtures(int argc, const char *const *argv) {
 				return 2;
 			const std::string sample{std::istreambuf_iterator<char>(input), {}};
 			for (const bool partial : {false, true}) {
-				if (!Compare(*original, *ported, sample, argv[index], 0, partial))
+				if (!Compare(*original, ported, sample, argv[index], 0, partial))
 					return 1;
 				++comparisons;
 			}

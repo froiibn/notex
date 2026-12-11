@@ -1,8 +1,19 @@
 //! Python styling and indentation folding for the Lexilla document ABI.
 //! Based on the original lexer by Neil Hodgson. See ../lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::{Accessor, CommentLeader},
+    document::{Document as NativeDocument, IDocument, Position},
+    lexer::{self, LexicalClass, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+    style_context::StyleContext,
+    sub_styles::{SubStyles, WordClassifier},
+    support,
+    word_list::WordList,
+};
 use std::collections::BTreeMap;
-use std::ffi::c_void;
+use std::ffi::{CStr, c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -62,36 +73,131 @@ struct Cursor {
     flags: u32,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_python_begin(
-        call: *mut c_void,
-        start: isize,
-        end: isize,
-        initial: i32,
-        cursor: *mut Cursor,
-    );
-    fn notex_python_move(call: *mut c_void, cursor: *mut Cursor, steps: i32, style: i32);
-    fn notex_python_change(call: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_python_finish(call: *mut c_void);
-    fn notex_python_accessor(call: *mut c_void) -> *mut c_void;
-    fn notex_python_identifier_start(character: i32) -> bool;
-    fn notex_python_identifier_continue(character: i32) -> bool;
-    fn notex_python_token(call: *mut c_void, token: *mut u8, size: isize);
-    fn notex_python_keyword(call: *mut c_void, token: *const u8, secondary: bool) -> bool;
-    fn notex_python_substyle(call: *mut c_void, token: *const u8) -> i32;
-    fn notex_python_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_python_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_python_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_python_length(accessor: *mut c_void) -> isize;
-    fn notex_python_style_at(accessor: *mut c_void, position: isize, buffered: bool) -> i32;
-    fn notex_python_indent(
-        accessor: *mut c_void,
-        line: isize,
-        flags: *mut i32,
-        comment: bool,
-    ) -> i32;
-    fn notex_python_indicator(accessor: *mut c_void, start: isize, end: isize, value: i32);
-    fn notex_python_set_level(accessor: *mut c_void, line: isize, level: i32);
+/// One `Lex` call: the accessor, the word lists and the styling context.
+/// `call` pointers below point to this; accessor pointers to an [`Accessor`].
+struct LexCall {
+    accessor: Accessor,
+    keywords: *const WordList,
+    highlighted: *const WordList,
+    identifiers: *const WordClassifier,
+    context: Option<StyleContext>,
+}
+
+unsafe fn lex_call<'a>(call: *mut c_void) -> &'a mut LexCall {
+    unsafe { &mut *call.cast::<LexCall>() }
+}
+
+unsafe fn accessor<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+fn cursor_of(call: &LexCall) -> Cursor {
+    let context = call.context.as_ref().expect("styling context");
+    Cursor {
+        position: context.current_pos as isize,
+        segment: call.accessor.get_start_segment() as isize,
+        line: context.current_line,
+        line_end: context.line_end,
+        previous: context.ch_prev,
+        current: context.ch,
+        next: context.ch_next,
+        style: context.state,
+        flags: u32::from(context.at_line_start)
+            | (u32::from(context.at_line_end) << 1)
+            | (u32::from(context.more()) << 2),
+    }
+}
+
+unsafe fn notex_python_begin(call: *mut c_void, start: isize, end: isize, initial: i32, cursor: *mut Cursor) {
+    let call = unsafe { lex_call(call) };
+    let styler: *mut Accessor = &mut call.accessor;
+    call.context = Some(unsafe { StyleContext::new(start as usize, (end - start) as usize, initial, styler) });
+    unsafe { *cursor = cursor_of(call) };
+}
+
+unsafe fn notex_python_move(call: *mut c_void, cursor: *mut Cursor, steps: i32, style: i32) {
+    let call = unsafe { lex_call(call) };
+    let context = call.context.as_mut().expect("styling context");
+    context.forward_by(steps as isize);
+    if style >= 0 {
+        context.set_state(style);
+    }
+    unsafe { *cursor = cursor_of(call) };
+}
+
+unsafe fn notex_python_change(call: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let call = unsafe { lex_call(call) };
+    call.context.as_mut().expect("styling context").change_state(style);
+    unsafe { *cursor = cursor_of(call) };
+}
+
+unsafe fn notex_python_finish(call: *mut c_void) {
+    unsafe { lex_call(call) }.context.as_mut().expect("styling context").complete();
+}
+
+unsafe fn notex_python_accessor(call: *mut c_void) -> *mut c_void {
+    (&mut unsafe { lex_call(call) }.accessor as *mut Accessor).cast()
+}
+
+unsafe fn notex_python_identifier_start(character: i32) -> bool {
+    support::xid_start(character)
+}
+
+unsafe fn notex_python_identifier_continue(character: i32) -> bool {
+    support::xid_continue(character)
+}
+
+unsafe fn notex_python_token(call: *mut c_void, token: *mut u8, size: isize) {
+    let call = unsafe { lex_call(call) };
+    let context = call.context.as_ref().expect("styling context");
+    unsafe { context.get_current_into(token, size as usize) };
+}
+
+unsafe fn notex_python_keyword(call: *mut c_void, token: *const u8, secondary: bool) -> bool {
+    let call = unsafe { lex_call(call) };
+    let words = unsafe { &*if secondary { call.highlighted } else { call.keywords } };
+    words.in_list_cstr(unsafe { CStr::from_ptr(token.cast()) }.to_bytes())
+}
+
+unsafe fn notex_python_substyle(call: *mut c_void, token: *const u8) -> i32 {
+    let call = unsafe { lex_call(call) };
+    unsafe { &*call.identifiers }.value_for(unsafe { CStr::from_ptr(token.cast()) }.to_bytes())
+}
+
+unsafe fn notex_python_byte(styler: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor(styler) }.safe_get_char_at(position, 0)
+}
+
+unsafe fn notex_python_line(styler: *mut c_void, position: isize) -> isize {
+    unsafe { accessor(styler) }.get_line(position)
+}
+
+unsafe fn notex_python_line_start(styler: *mut c_void, line: isize) -> isize {
+    unsafe { accessor(styler) }.line_start(line)
+}
+
+unsafe fn notex_python_length(styler: *mut c_void) -> isize {
+    unsafe { accessor(styler) }.length()
+}
+
+unsafe fn notex_python_style_at(styler: *mut c_void, position: isize, buffered: bool) -> i32 {
+    let styler = unsafe { accessor(styler) };
+    if buffered { styler.buffer_style_at(position) } else { styler.style_index_at(position) }
+}
+
+unsafe fn notex_python_indent(styler: *mut c_void, line: isize, flags: *mut i32, comment: bool) -> i32 {
+    let mut is_comment =
+        |styler: &mut Accessor, position: isize, length: isize| length > 0 && styler.at(position) == b'#';
+    let leader: Option<CommentLeader> = if comment { Some(&mut is_comment) } else { None };
+    unsafe { accessor(styler) }.indent_amount(line, Some(unsafe { &mut *flags }), leader)
+}
+
+unsafe fn notex_python_indicator(styler: *mut c_void, start: isize, end: isize, value: i32) {
+    unsafe { accessor(styler) }.indicator_fill(start, end, 1, value);
+}
+
+unsafe fn notex_python_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
 }
 
 #[derive(Clone, Copy)]
@@ -717,15 +823,14 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_python_state_free(state: *mut c_void) {
+unsafe fn notex_python_state_free(state: *mut c_void) {
     if !state.is_null() {
         drop(unsafe { Box::from_raw(state.cast::<LineExpressions>()) });
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_python_lex(
+#[expect(clippy::too_many_arguments, reason = "The lexer passes its options as the former adapter did")]
+unsafe fn notex_python_lex(
     call: *mut c_void,
     mut start: isize,
     end: isize,
@@ -793,8 +898,7 @@ unsafe extern "C-unwind" fn notex_python_lex(
     .run();
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_python_fold(
+unsafe fn notex_python_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -891,3 +995,311 @@ unsafe extern "C-unwind" fn notex_python_fold(
         line = next;
     }
 }
+
+const SCLEX_PYTHON: i32 = 2;
+const SC_LINE_END_TYPE_UNICODE: i32 = 1;
+
+const WORD_LISTS: &[&CStr] = &[c"Keywords", c"Highlighted identifiers"];
+
+const STYLE_SUBABLE: &[u8] = &[IDENTIFIER as u8];
+
+static LEXICAL_CLASSES: [LexicalClass; 21] = [
+    LexicalClass::new(0, c"SCE_P_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_P_COMMENTLINE", c"comment line", c"Comment"),
+    LexicalClass::new(2, c"SCE_P_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(3, c"SCE_P_STRING", c"literal string", c"String"),
+    LexicalClass::new(4, c"SCE_P_CHARACTER", c"literal string", c"Single quoted string"),
+    LexicalClass::new(5, c"SCE_P_WORD", c"keyword", c"Keyword"),
+    LexicalClass::new(6, c"SCE_P_TRIPLE", c"literal string", c"Triple quotes"),
+    LexicalClass::new(7, c"SCE_P_TRIPLEDOUBLE", c"literal string", c"Triple double quotes"),
+    LexicalClass::new(8, c"SCE_P_CLASSNAME", c"identifier", c"Class name definition"),
+    LexicalClass::new(9, c"SCE_P_DEFNAME", c"identifier", c"Function or method name definition"),
+    LexicalClass::new(10, c"SCE_P_OPERATOR", c"operator", c"Operators"),
+    LexicalClass::new(11, c"SCE_P_IDENTIFIER", c"identifier", c"Identifiers"),
+    LexicalClass::new(12, c"SCE_P_COMMENTBLOCK", c"comment", c"Comment-blocks"),
+    LexicalClass::new(13, c"SCE_P_STRINGEOL", c"error literal string", c"End of line where string is not closed"),
+    LexicalClass::new(14, c"SCE_P_WORD2", c"identifier", c"Highlighted identifiers"),
+    LexicalClass::new(15, c"SCE_P_DECORATOR", c"preprocessor", c"Decorators"),
+    LexicalClass::new(16, c"SCE_P_FSTRING", c"literal string interpolated", c"F-String"),
+    LexicalClass::new(17, c"SCE_P_FCHARACTER", c"literal string interpolated", c"Single quoted f-string"),
+    LexicalClass::new(18, c"SCE_P_FTRIPLE", c"literal string interpolated", c"Triple quoted f-string"),
+    LexicalClass::new(19, c"SCE_P_FTRIPLEDOUBLE", c"literal string interpolated", c"Triple double quoted f-string"),
+    LexicalClass::new(20, c"SCE_P_ATTRIBUTE", c"identifier", c"Attribute of identifier"),
+];
+
+/// Lexilla's `OptionsPython`.
+struct Options {
+    whinge_level: i32,
+    base2or8_literals: bool,
+    strings_u: bool,
+    strings_b: bool,
+    strings_f: bool,
+    strings_t: bool,
+    strings_over_newline: bool,
+    keywords2_no_sub_identifiers: bool,
+    fold: bool,
+    fold_quotes: bool,
+    fold_compact: bool,
+    unicode_identifiers: bool,
+    identifier_attributes: i32,
+    decorator_attributes: i32,
+    pep701_strings_f: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            whinge_level: 0,
+            base2or8_literals: true,
+            strings_u: true,
+            strings_b: true,
+            strings_f: true,
+            strings_t: true,
+            strings_over_newline: false,
+            keywords2_no_sub_identifiers: false,
+            fold: false,
+            fold_quotes: false,
+            fold_compact: false,
+            unicode_identifiers: true,
+            identifier_attributes: 0,
+            decorator_attributes: 0,
+            pep701_strings_f: true,
+        }
+    }
+}
+
+/// Lexilla's `OptionSetPython`.
+fn option_set() -> OptionSet<Options> {
+    let mut set = OptionSet::new();
+    set.define_int(
+        "tab.timmy.whinge.level",
+        |o: &mut Options| &mut o.whinge_level,
+        "For Python code, checks whether indenting is consistent. \
+         The default, 0 turns off indentation checking, \
+         1 checks whether each line is potentially inconsistent with the previous line, \
+         2 checks whether any space characters occur before a tab character in the indentation, \
+         3 checks whether any spaces are in the indentation, and \
+         4 checks for any tab characters in the indentation. \
+         1 is a good level to use.",
+    );
+    set.define_bool(
+        "lexer.python.literals.binary",
+        |o: &mut Options| &mut o.base2or8_literals,
+        "Set to 0 to not recognise Python 3 binary and octal literals: 0b1011 0o712.",
+    );
+    set.define_bool(
+        "lexer.python.strings.u",
+        |o: &mut Options| &mut o.strings_u,
+        "Set to 0 to not recognise Python Unicode literals u\"x\" as used before Python 3.",
+    );
+    set.define_bool(
+        "lexer.python.strings.b",
+        |o: &mut Options| &mut o.strings_b,
+        "Set to 0 to not recognise Python 3 bytes literals b\"x\".",
+    );
+    set.define_bool(
+        "lexer.python.strings.f",
+        |o: &mut Options| &mut o.strings_f,
+        "Set to 0 to not recognise Python 3.6 f-string literals f\"var={var}\".",
+    );
+    set.define_bool(
+        "lexer.python.strings.f.pep.701",
+        |o: &mut Options| &mut o.pep701_strings_f,
+        "Set to 0 to use pre-PEP 701 / Python 3.12 f-string lexing.",
+    );
+    set.define_bool(
+        "lexer.python.strings.t",
+        |o: &mut Options| &mut o.strings_t,
+        "Set to 0 to not recognise Python 3.14 t-string literals t\"var={var}\".",
+    );
+    set.define_bool(
+        "lexer.python.strings.over.newline",
+        |o: &mut Options| &mut o.strings_over_newline,
+        "Set to 1 to allow strings to span newline characters.",
+    );
+    set.define_bool(
+        "lexer.python.keywords2.no.sub.identifiers",
+        |o: &mut Options| &mut o.keywords2_no_sub_identifiers,
+        "When enabled, it will not style keywords2 items that are used as a sub-identifier. \
+         Example: when set, will not highlight \"foo.open\" when \"open\" is a keywords2 item.",
+    );
+    set.define_bool("fold", |o: &mut Options| &mut o.fold, "");
+    set.define_bool(
+        "fold.quotes.python",
+        |o: &mut Options| &mut o.fold_quotes,
+        "This option enables folding multi-line quoted strings when using the Python lexer.",
+    );
+    set.define_bool("fold.compact", |o: &mut Options| &mut o.fold_compact, "");
+    set.define_bool(
+        "lexer.python.unicode.identifiers",
+        |o: &mut Options| &mut o.unicode_identifiers,
+        "Set to 0 to not recognise Python 3 Unicode identifiers.",
+    );
+    set.define_int(
+        "lexer.python.identifier.attributes",
+        |o: &mut Options| &mut o.identifier_attributes,
+        "Set to 1 to recognise Python identifier attributes.",
+    );
+    set.define_int(
+        "lexer.python.decorator.attributes",
+        |o: &mut Options| &mut o.decorator_attributes,
+        "Set to 1 to recognise Python decorator attributes.",
+    );
+    set.define_word_list_sets(WORD_LISTS);
+    set
+}
+
+/// Lexilla's `LexerPython`. The f-string expression states at line ends
+/// live in `state` between calls.
+struct LexerPython {
+    keywords: WordList,
+    keywords2: WordList,
+    options: Options,
+    option_set: OptionSet<Options>,
+    sub_styles: SubStyles,
+    state: *mut c_void,
+}
+
+impl Drop for LexerPython {
+    fn drop(&mut self) {
+        unsafe { notex_python_state_free(self.state) };
+    }
+}
+
+impl lexer::Lexer for LexerPython {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let words = match n {
+            0 => &mut self.keywords,
+            1 => &mut self.keywords2,
+            _ => return -1,
+        };
+        if words.set(list, false) { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, initial: i32, document: *mut IDocument) {
+        if !valid_range(start, length, NativeDocument(document).length()) {
+            return;
+        }
+        let mut call = LexCall {
+            accessor: unsafe { Accessor::new(document, std::ptr::null()) },
+            keywords: &self.keywords,
+            highlighted: &self.keywords2,
+            identifiers: self.sub_styles.classifier(IDENTIFIER),
+            context: None,
+        };
+        let options = &self.options;
+        let flags = u32::from(options.strings_u)
+            | (u32::from(options.strings_b) << 1)
+            | (u32::from(options.strings_f) << 2)
+            | (u32::from(options.strings_t) << 3)
+            | (u32::from(options.strings_over_newline) << 4)
+            | (u32::from(options.keywords2_no_sub_identifiers) << 5)
+            | (u32::from(options.unicode_identifiers) << 6)
+            | (u32::from(options.base2or8_literals) << 7)
+            | (u32::from(options.pep701_strings_f) << 8);
+        let start = start as isize;
+        unsafe {
+            notex_python_lex(
+                (&mut call as *mut LexCall).cast(),
+                start,
+                start + length,
+                initial,
+                &mut self.state,
+                flags,
+                options.whinge_level,
+                options.identifier_attributes,
+                options.decorator_attributes,
+            )
+        };
+    }
+    fn fold(&mut self, start: usize, length: Position, _initial: i32, document: *mut IDocument) {
+        if !self.options.fold || !valid_range(start, length, NativeDocument(document).length()) {
+            return;
+        }
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let start = start as isize;
+        unsafe {
+            notex_python_fold(
+                (&mut styler as *mut Accessor).cast(),
+                start,
+                start + length,
+                self.options.fold_quotes,
+                self.options.fold_compact,
+            )
+        };
+    }
+    fn line_end_types_supported(&mut self) -> i32 {
+        SC_LINE_END_TYPE_UNICODE
+    }
+    fn allocate_sub_styles(&mut self, style_base: i32, number_styles: i32) -> i32 {
+        self.sub_styles.allocate(style_base, number_styles)
+    }
+    fn sub_styles_start(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.start(style_base)
+    }
+    fn sub_styles_length(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.length(style_base)
+    }
+    fn style_from_sub_style(&mut self, sub_style: i32) -> i32 {
+        self.sub_styles.base_style(sub_style)
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        style
+    }
+    fn free_sub_styles(&mut self) {
+        self.sub_styles.free();
+    }
+    fn set_identifiers(&mut self, style: i32, identifiers: Option<&[u8]>) {
+        self.sub_styles.set_identifiers(style, identifiers, false);
+    }
+    fn distance_to_secondary_styles(&mut self) -> i32 {
+        0
+    }
+    fn get_sub_style_bases(&mut self) -> *const c_char {
+        self.sub_styles.bases()
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"python".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_PYTHON
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerPython {
+        keywords: WordList::default(),
+        keywords2: WordList::default(),
+        options: Options::default(),
+        option_set: option_set(),
+        sub_styles: SubStyles::new(STYLE_SUBABLE),
+        state: std::ptr::null_mut(),
+    }))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_PYTHON,
+    name: c"python",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};
