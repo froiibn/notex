@@ -225,7 +225,7 @@ if ($RequireSignature) {
     if (!$SetupExecutable) { throw 'Production release verification requires the signed setup executable.' }
 }
 if ($app.Name -cne 'NoteX.exe' -or $app.VersionInfo.ProductName -cne 'NoteX' -or
-    $app.VersionInfo.OriginalFilename -cne 'NoteX.exe' -or
+    $app.VersionInfo.OriginalFilename -cne 'NoteX.exe' -or $app.VersionInfo.CompanyName -cne 'SEIZIA' -or
     (Get-ReleasePeArchitecture $app) -cne $Architecture) {
     throw "The release executable product or architecture does not match NoteX Windows $Architecture."
 }
@@ -265,6 +265,7 @@ if ($SetupExecutable) {
     if ($RequireSignature) { $null = Assert-NotexAuthenticode $setup.FullName $TrustedPublisherSha256 }
     if ($setup.Name -cne "$prefix-setup.exe" -or (Get-ReleasePeArchitecture $setup) -cne $Architecture -or
         $setup.VersionInfo.ProductName -cne 'NoteX' -or $setup.VersionInfo.OriginalFilename -cne 'NoteX-setup.exe' -or
+        $setup.VersionInfo.CompanyName -cne 'SEIZIA' -or
         $setup.VersionInfo.ProductVersion -cne $cargoVersion -or $setup.VersionInfo.FileVersion -cne $cargoVersion) {
         throw "The setup executable does not match $prefix."
     }

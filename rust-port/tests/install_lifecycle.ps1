@@ -165,6 +165,7 @@ try {
     Assert-True ((Get-NotexHash $binary) -ceq $initial.Files.'NoteX.exe') 'Fresh install executable hash differs.'
     Assert-True ((Get-RegisteredValue 'NotexInstallId') -ceq $initial.Id) 'Uninstall registration identity differs.'
     Assert-True ((Get-RegisteredValue 'DisplayVersion') -ceq $initial.Version) 'Uninstall registration version differs.'
+    Assert-True ((Get-RegisteredValue 'Publisher') -ceq 'SEIZIA') 'Uninstall registration has no publisher.'
     Assert-True ((Get-RegisteredValue 'UninstallString').Contains($directory)) 'Uninstall command points to a different directory.'
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     Assert-True ($link.TargetPath -eq $binary -and $link.WorkingDirectory -eq $directory) 'Shortcut does not target NoteX.'

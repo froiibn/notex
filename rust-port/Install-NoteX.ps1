@@ -471,6 +471,7 @@ function Get-NotexRegistryValues($Manifest) {
         NotexInstallId = $Manifest.Id
         InstallLocation = $directory
         DisplayName = 'NoteX'
+        Publisher = 'SEIZIA'
         DisplayVersion = $Manifest.Version
         DisplayIcon = '"' + (Join-Path $directory 'NoteX.exe') + '",0'
         UninstallString = $command

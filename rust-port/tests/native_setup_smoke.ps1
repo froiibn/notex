@@ -82,7 +82,7 @@ try {
     $version = (Get-Item -LiteralPath $setupExe).VersionInfo
     $expectedVersion = "$($version.ProductMajorPart).$($version.ProductMinorPart).$($version.ProductBuildPart).$($version.ProductPrivatePart)"
     if ($record.InstallLocation -cne $target -or $record.DisplayName -cne 'NoteX' -or
-        $record.DisplayVersion -cne $expectedVersion -or
+        $record.DisplayVersion -cne $expectedVersion -or $record.Publisher -cne 'SEIZIA' -or
         !(Test-Path -LiteralPath $shortcut -PathType Leaf) -or
         !(Test-Path -LiteralPath $binary -PathType Leaf)) {
         throw "The install registration is incomplete. Expected path $target and version $expectedVersion, registered $($record.InstallLocation) and $($record.DisplayVersion)."

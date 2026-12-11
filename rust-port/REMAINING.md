@@ -51,6 +51,9 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
   옮긴 뒤로 패키징이 실패했다. 공용 해석기(`scripts/upstream-path.ps1`)로 외부 입력을 읽게 고쳤다.
   미서명으로 포터블 ZIP → 설치 EXE(x64 GNU) → `verify-release.ps1`을 CI와 같은 순서로 실행해 통과했고,
   그 ZIP으로 설치 테스트를 다시 통과했다.
+- 게시자 정보: 실행 파일과 설치 EXE의 버전 리소스에 회사 이름 `SEIZIA`와 저작권 문구
+  (SEIZIA, 원본 Notepad++ 저작권 표시 포함)를 넣고, "설치된 앱" 등록에 게시자 `SEIZIA`를 추가했다.
+  `verify-release.ps1`과 설치 테스트가 이 값을 확인한다.
 - 미검증: 실제 UAC 승인, `Program Files`·HKLM·공용 시작 메뉴에 대한 실제 설치·제거,
   `native_setup_smoke.ps1`(관리자 세션과 NoteX가 없는 PC 필요), 서명 패키지, MSVC·ARM64 빌드, 원격 CI.
 

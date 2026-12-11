@@ -13,9 +13,18 @@ if (!$notexEmbeddedSignatureRequired -or @($notexEmbeddedPublisherSha256).Count 
 $null = Assert-NotexAuthenticode $setupScript @($expected)
 $setup = Get-ChildItem -LiteralPath $release -Filter '*-setup.exe' -File | Select-Object -First 1
 $null = Assert-NotexAuthenticode $setup.FullName @($expected)
-$help = Start-Process -FilePath $setup.FullName -ArgumentList @('--silent', '--help') -WindowStyle Hidden -PassThru -Wait
-try { if ($help.ExitCode -ne 0) { throw "Signed native setup self-verification failed ($($help.ExitCode))." } }
-finally { $help.Dispose() }
+# Setup asks for administrator rights, which showing its usage does not need.
+# Start it with the caller's rights so this check raises no consent prompt.
+$helpInfo = [Diagnostics.ProcessStartInfo]::new($setup.FullName)
+$helpInfo.UseShellExecute = $false
+$helpInfo.CreateNoWindow = $true
+$helpInfo.Environment['__COMPAT_LAYER'] = 'RunAsInvoker'
+foreach ($argument in @('--silent', '--help')) { $helpInfo.ArgumentList.Add($argument) }
+$help = [Diagnostics.Process]::Start($helpInfo)
+try {
+    $help.WaitForExit()
+    if ($help.ExitCode -ne 0) { throw "Signed native setup self-verification failed ($($help.ExitCode))." }
+} finally { $help.Dispose() }
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ('notex-azure-install-' + [Guid]::NewGuid().ToString('N'))
 $null = [IO.Directory]::CreateDirectory($root)

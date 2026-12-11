@@ -16,9 +16,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
+            VALUE "CompanyName", "SEIZIA"
             VALUE "FileDescription", "NoteX"
             VALUE "FileVersion", NOTEX_VERSION_TEXT
             VALUE "InternalName", "NoteX"
+            VALUE "LegalCopyright", "Copyright (C) 2026 SEIZIA. Based on Notepad++, Copyright (C) Don HO and contributors."
             VALUE "OriginalFilename", "NoteX.exe"
             VALUE "ProductName", "NoteX"
             VALUE "ProductVersion", NOTEX_VERSION_TEXT
