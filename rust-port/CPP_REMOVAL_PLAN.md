@@ -51,6 +51,7 @@
 | 2026-12-12 | 기준선 빌드(GNU, 4분 41초), 기준 EXE를 `target/verification/cpp-removal/baseline/`에 보관 | 117 |
 | 2026-12-12 | `src/lexlib` 런타임, Rust 카탈로그 병합, TOML·COBOL 전환 | 115 |
 | 2026-12-12 | x64 플러그인 예외 가드를 Rust로 교체. MinGW로 빌드한 `Throwing.dll`의 실제 C++ 예외 10개 사례 통과(`language_plugin_acceptance.py`의 콜백 실패 사례와 같은 절차) | 115 |
+| 2026-12-12 | 렉서 4묶음(모듈 133개) 전환. 135개 모듈이 Rust 런타임, C++ 브리지(cpp·html·python·rust)만 남음. 제품 C++ 단위 188 → 66(x64). 출력 폴더를 비운 빌드에서 원본 비교 410개·단위 243개·Clippy 통과(x64 GNU). 어댑터 대조 케이스는 지운 어댑터만큼 제거하고 원본 Lexilla 렉서 비교는 유지. 카탈로그 비교는 Rust 팩토리가 만든 렉서의 이름·식별자·버전·속성·키워드 설명을 원본과 비교 | 0 (브리지 4) |
 
 ## 1. 결론
 

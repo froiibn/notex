@@ -954,7 +954,7 @@ pub fn build() {
     // The product's native translation units may only decrease while the
     // C++ engine is removed (CPP_REMOVAL_PLAN.md). Lower the limit in every
     // change that removes units; ARM64 still compiles the plugin guard.
-    const NATIVE_UNIT_LIMIT: usize = 185;
+    const NATIVE_UNIT_LIMIT: usize = 66;
     let limit = NATIVE_UNIT_LIMIT + usize::from(env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64"));
     assert!(
         product_sources.len() <= limit,
