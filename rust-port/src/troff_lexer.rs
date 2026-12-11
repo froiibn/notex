@@ -1,6 +1,6 @@
 //! Troff requests, escapes, continuations and folding ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Source, keyword};
 fn white(ch: u8) -> bool {
     ch == b' ' || (b'\t'..=b'\r').contains(&ch)
@@ -473,8 +473,7 @@ impl Troff {
         source.set_level(line, previous | (source.level(line) & !0xfff));
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_troff_lex(
+unsafe fn notex_troff_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -502,8 +501,7 @@ pub unsafe extern "C-unwind" fn notex_troff_lex(
         }
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_troff_fold(
+unsafe fn notex_troff_fold(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -515,3 +513,23 @@ pub unsafe extern "C-unwind" fn notex_troff_fold(
     }
     .fold(start, length);
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_troff(start: usize, length: isize, _: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_troff_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize) }
+    }
+}
+
+fn lexilla_fold_troff(start: usize, length: isize, _: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_troff_fold(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 137, // SCLEX_TROFF
+    name: c"troff",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_troff, folder: Some(lexilla_fold_troff), classes: &[] },
+    word_list_descriptions: Some(&[c"Predefined requests", c"Flow control requests/commands with conditionals", c"Flow control requests/commands without conditionals", c"Requests and commands, initiating ignore blocks", c"Requests and commands with end-macros"]),
+};

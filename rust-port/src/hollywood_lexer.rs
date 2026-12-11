@@ -1,6 +1,6 @@
 //! Hollywood lexer and folding ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -40,8 +40,7 @@ fn space(ch: i32) -> bool {
     classification(ch) & 1 != 0
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_hollywood_lex(
+unsafe fn notex_hollywood_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -131,8 +130,7 @@ pub unsafe extern "C-unwind" fn notex_hollywood_lex(
     sc.complete();
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_hollywood_fold(
+unsafe fn notex_hollywood_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -194,3 +192,98 @@ pub unsafe extern "C-unwind" fn notex_hollywood_fold(
     }
     source.set_level(line, previous | (source.level(line) & !FOLD_MASK));
 }
+
+// Lexilla's `LexerHollywood` (options, keyword lists and metadata), formerly
+// the generated native adapter.
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule, valid_range, words_pointer},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::c_char;
+
+#[derive(Default)]
+struct OptionsHollywood {
+    fold: bool,
+    fold_compact: bool,
+}
+
+static WORD_LISTS: &[&std::ffi::CStr] = &[c"Hollywood keywords", c"Hollywood standard API functions", c"Hollywood plugin API functions", c"Hollywood plugin methods"];
+
+fn option_set() -> OptionSet<OptionsHollywood> {
+    let mut set = OptionSet::<OptionsHollywood>::new();
+    set.define_bool("fold", |options| &mut options.fold, "");
+    set.define_bool("fold.compact", |options| &mut options.fold_compact, "");
+    set.define_word_list_sets(WORD_LISTS);
+    set
+}
+
+struct LexerHollywood {
+    keywords: [WordList; 4],
+    options: OptionsHollywood,
+    option_set: OptionSet<OptionsHollywood>,
+}
+
+impl Lexer for LexerHollywood {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    // The original compares with a fresh list before setting; `set` reports the
+    // same change.
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, accessor.length()) {
+            return;
+        }
+        let words: [&WordList; 4] = std::array::from_fn(|n| &self.keywords[n]);
+        unsafe { notex_hollywood_lex(support::Source::of(&mut accessor).0, words_pointer(&words), start, length as usize, init) }
+    }
+    fn fold(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if valid_range(start, length, accessor.length()) {
+            unsafe { notex_hollywood_fold(support::Source::of(&mut accessor).0, start, length as usize, self.options.fold, self.options.fold_compact) }
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"hollywood".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        130 // SCLEX_HOLLYWOOD
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut std::ffi::c_void {
+    into_raw(Box::new(LexerHollywood { keywords: std::array::from_fn(|_| WordList::default()), options: OptionsHollywood::default(), option_set: option_set() }))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 130, // SCLEX_HOLLYWOOD
+    name: c"hollywood",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(&[c"Hollywood keywords", c"Hollywood standard API functions", c"Hollywood plugin API functions", c"Hollywood plugin methods"]),
+};

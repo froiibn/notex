@@ -2,7 +2,7 @@
 //! Copyright Neil Hodgson, Anders Karlsson and Mike Lischke.
 //! See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -75,8 +75,7 @@ fn classify(sc: &mut Context, words: *const c_void, active: i32) {
         }
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_mysql_lex(
+unsafe fn notex_mysql_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -197,8 +196,7 @@ fn matches_lower(source: Source, pos: isize, text: &[u8]) -> bool {
         .enumerate()
         .all(|(i, &ch)| source.byte(pos + i as isize, b' ').to_ascii_lowercase() == ch)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_mysql_fold(
+unsafe fn notex_mysql_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -331,3 +329,23 @@ pub unsafe extern "C-unwind" fn notex_mysql_fold(
         }
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_mysql(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_mysql_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_mysql(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_mysql_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 89, // SCLEX_MYSQL
+    name: c"mysql",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_mysql, folder: Some(lexilla_fold_mysql), classes: &[] },
+    word_list_descriptions: Some(&[c"Major Keywords", c"Keywords", c"Database Objects", c"Functions", c"System Variables", c"Procedure keywords", c"User Keywords 1", c"User Keywords 2", c"User Keywords 3"]),
+};

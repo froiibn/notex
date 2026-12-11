@@ -1,6 +1,6 @@
 //! CSS/SCSS/Less lexer port from LexCSS.cxx. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 
 const DEFAULT: i32 = 0;
@@ -401,8 +401,7 @@ impl Css {
         }
     }
 }
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_css_lex(
+unsafe fn notex_css_lex(
     source: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -452,8 +451,7 @@ unsafe extern "C-unwind" fn notex_css_lex(
     lexer.sc.complete();
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_css_fold(source: *mut c_void, start: usize, length: usize) {
+unsafe fn notex_css_fold(source: *mut c_void, start: usize, length: usize) {
     let source = Source(source);
     let fold_comment = source.property("fold.comment", 0) != 0;
     let compact = source.property("fold.compact", 1) != 0;
@@ -502,3 +500,23 @@ unsafe extern "C-unwind" fn notex_css_fold(source: *mut c_void, start: usize, le
     }
     source.set_level(line, previous | (source.level(line) & !0x0fff));
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_css(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_css_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_css(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_css_fold(support::Source::of(styler).0, start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 38, // SCLEX_CSS
+    name: c"css",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_css, folder: Some(lexilla_fold_css), classes: &[] },
+    word_list_descriptions: Some(&[c"CSS1 Properties", c"Pseudo-classes", c"CSS2 Properties", c"CSS3 Properties", c"Pseudo-elements", c"Browser-Specific CSS Properties", c"Browser-Specific Pseudo-classes", c"Browser-Specific Pseudo-elements"]),
+};

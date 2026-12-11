@@ -1,7 +1,7 @@
 //! AutoIt3 lexical, SendKey and folding logic from LexAU3.cxx.
 //! Copyright Jos van der Zande and Neil Hodgson. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -113,8 +113,7 @@ fn classified(words: *const c_void, text: &[u8], ch: i32, eof: bool, at_end: boo
     }
     None
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_au3_lex(
+unsafe fn notex_au3_lex(
     raw: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -369,8 +368,7 @@ fn first_style(source: Source, line: isize) -> i32 {
     }
     source.style(pos)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_au3_fold(
+unsafe fn notex_au3_fold(
     raw: *mut c_void,
     mut start: usize,
     length: usize,
@@ -524,3 +522,23 @@ pub unsafe extern "C" fn notex_au3_fold(
         }
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_au3(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_au3_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_au3(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_au3_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 60, // SCLEX_AU3
+    name: c"au3",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_au3, folder: Some(lexilla_fold_au3), classes: &[] },
+    word_list_descriptions: Some(&[c"#autoit keywords", c"#autoit functions", c"#autoit macros", c"#autoit Sent keys", c"#autoit Pre-processors", c"#autoit Special", c"#autoit Expand", c"#autoit UDF"]),
+};

@@ -1,6 +1,6 @@
 //! Txt2tags scanner ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source};
 const DEFAULT: i32 = 0;
 const LINE: i32 = 1;
@@ -84,8 +84,7 @@ fn hrule(sc: &mut Context, end: usize) -> bool {
         }
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_txt2tags_lex(
+unsafe fn notex_txt2tags_lex(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -336,3 +335,17 @@ pub unsafe extern "C-unwind" fn notex_txt2tags_lex(
     }
     sc.complete();
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_txt2tags(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_txt2tags_lex(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 99, // SCLEX_TXT2TAGS
+    name: c"txt2tags",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_txt2tags, folder: None, classes: &[] },
+    word_list_descriptions: None,
+};

@@ -1,7 +1,7 @@
 //! VHDL lexical and folding state machines ported from LexVHDL.cxx.
 //! Copyright Phil Reid and Neil Hodgson. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -24,8 +24,7 @@ fn start_word(ch: i32) -> bool {
 fn comment_style(style: i32) -> bool {
     matches!(style, COMMENT | BANG | BLOCK)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_vhdl_lex(
+unsafe fn notex_vhdl_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -163,8 +162,7 @@ fn fold_keyword(text: &[u8]) -> bool {
             | b"units"
     )
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_vhdl_fold(
+unsafe fn notex_vhdl_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -371,3 +369,23 @@ pub unsafe extern "C" fn notex_vhdl_fold(
         }
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_vhdl(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_vhdl_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_vhdl(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_vhdl_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 64, // SCLEX_VHDL
+    name: c"vhdl",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_vhdl, folder: Some(lexilla_fold_vhdl), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords", c"Operators", c"Attributes", c"Standard Functions", c"Standard Packages", c"Standard Types", c"User Words"]),
+};

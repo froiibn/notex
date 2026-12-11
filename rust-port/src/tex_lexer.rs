@@ -1,6 +1,6 @@
 //! TeX lexical and folding logic ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 
 const DEFAULT: i32 = 0;
@@ -63,8 +63,7 @@ fn interface(source: Source, end: usize, default: i32) -> i32 {
     default
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_tex_lex(
+unsafe fn notex_tex_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -256,8 +255,7 @@ fn comment_line(source: Source, line: isize) -> bool {
     false
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_tex_fold(
+unsafe fn notex_tex_fold(
     accessor: *mut c_void,
     _: *const c_void,
     start: usize,
@@ -322,3 +320,23 @@ pub unsafe extern "C-unwind" fn notex_tex_fold(
     }
     source.set_level(line, previous | (source.level(line) & !FOLD_MASK));
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_tex(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_tex_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_tex(start: usize, length: isize, _: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_tex_fold(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 49, // SCLEX_TEX
+    name: c"tex",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_tex, folder: Some(lexilla_fold_tex), classes: &[] },
+    word_list_descriptions: Some(&[c"TeX, eTeX, pdfTeX, Omega", c"ConTeXt Dutch", c"ConTeXt English", c"ConTeXt German", c"ConTeXt Czech", c"ConTeXt Italian", c"ConTeXt Romanian"]),
+};

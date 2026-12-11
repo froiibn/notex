@@ -1,6 +1,6 @@
 //! DataFlex language scanner and folding ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const IDENT: i32 = 1;
@@ -69,8 +69,7 @@ fn classify(s: Source, words: *const c_void, sc: &mut Context) {
     }
     sc.set_state(DEFAULT);
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_dataflex_lex(
+unsafe fn notex_dataflex_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -275,8 +274,7 @@ fn word_fold(s: Source, start: usize, end: usize, level: &mut i32, state: &mut i
         *level = (*level - 1).max(0x400);
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_dataflex_fold(
+unsafe fn notex_dataflex_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -368,3 +366,23 @@ pub unsafe extern "C-unwind" fn notex_dataflex_fold(
         previous | if visible == 0 && compact { 0x1000 } else { 0 },
     );
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_dataflex(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_dataflex_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_dataflex(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_dataflex_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 129, // SCLEX_DATAFLEX
+    name: c"dataflex",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_dataflex, folder: Some(lexilla_fold_dataflex), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords", c"Scope open", c"Scope close", c"Operators"]),
+};

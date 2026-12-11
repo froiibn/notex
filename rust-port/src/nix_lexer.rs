@@ -1,6 +1,6 @@
 //! Nix lexer and folder ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const LINE: i32 = 1;
@@ -61,8 +61,7 @@ fn path(s: Source, start: usize) -> bool {
     }
     false
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_nix_lex(
+unsafe fn notex_nix_lex(
     raw: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -248,8 +247,7 @@ pub unsafe extern "C-unwind" fn notex_nix_lex(
     }
     sc.complete();
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_nix_fold(
+unsafe fn notex_nix_fold(
     raw: *mut c_void,
     mut start: usize,
     length: usize,
@@ -330,3 +328,117 @@ pub unsafe extern "C-unwind" fn notex_nix_fold(
         }
     }
 }
+
+// Lexilla's `LexerNix` (options, keyword lists and metadata), formerly the
+// generated native adapter.
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule, valid_range, words_pointer},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::c_char;
+
+#[derive(Default)]
+struct OptionsNix {
+    fold: bool,
+}
+
+static WORD_LISTS: &[&std::ffi::CStr] = &[c"Keywords 1", c"Keywords 2", c"Keywords 3", c"Keywords 4"];
+
+fn option_set() -> OptionSet<OptionsNix> {
+    let mut set = OptionSet::<OptionsNix>::new();
+    set.define_bool("fold", |options| &mut options.fold, "");
+    set.define_word_list_sets(WORD_LISTS);
+    set
+}
+
+static CLASSES: &[LexicalClass] = &[
+    LexicalClass { value: 0, name: c"SCE_NIX_DEFAULT", tags: c"default", description: c"White space" },
+    LexicalClass { value: 1, name: c"SCE_NIX_COMMENTLINE", tags: c"comment line", description: c"Comment: //" },
+    LexicalClass { value: 2, name: c"SCE_NIX_COMMENTBLOCK", tags: c"comment", description: c"Comment: /* */" },
+    LexicalClass { value: 3, name: c"SCE_NIX_STRING", tags: c"literal string", description: c"Double quoted string" },
+    LexicalClass { value: 4, name: c"SCE_NIX_STRING_MULTILINE", tags: c"literal string multiline", description: c"Single quoted multiline string" },
+    LexicalClass { value: 5, name: c"SCE_NIX_ESCAPECHAR", tags: c"literal string escapesequence", description: c"Escape sequence" },
+    LexicalClass { value: 6, name: c"SCE_NIX_IDENTIFIER", tags: c"identifier", description: c"Identifier" },
+    LexicalClass { value: 7, name: c"SCE_NIX_OPERATOR", tags: c"operator", description: c"Operator" },
+    LexicalClass { value: 8, name: c"SCE_NIX_OPERATOR_STRING", tags: c"operator interpolated", description: c"Braces following $ inside string" },
+    LexicalClass { value: 9, name: c"SCE_NIX_NUMBER", tags: c"literal numeric", description: c"Number" },
+    LexicalClass { value: 10, name: c"SCE_NIX_KEY", tags: c"key", description: c"Keys preceding '='" },
+    LexicalClass { value: 11, name: c"SCE_NIX_PATH", tags: c"identifier", description: c"Path literal" },
+    LexicalClass { value: 12, name: c"SCE_NIX_KEYWORD1", tags: c"keyword", description: c"Primary keywords" },
+    LexicalClass { value: 13, name: c"SCE_NIX_KEYWORD2", tags: c"identifier", description: c"Keywords 2" },
+    LexicalClass { value: 14, name: c"SCE_NIX_KEYWORD3", tags: c"identifier", description: c"Keywords 3" },
+    LexicalClass { value: 15, name: c"SCE_NIX_KEYWORD4", tags: c"identifier", description: c"Keywords 4" },
+    LexicalClass { value: 16, name: c"SCE_NIX_STRINGEOL", tags: c"error literal string", description: c"End of line where string is not closed" },
+];
+
+struct LexerNix {
+    keywords: [WordList; 4],
+    options: OptionsNix,
+    option_set: OptionSet<OptionsNix>,
+}
+
+impl Lexer for LexerNix {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, accessor.length()) {
+            return;
+        }
+        let words: [&WordList; 4] = std::array::from_fn(|n| &self.keywords[n]);
+        unsafe { notex_nix_lex(support::Source::of(&mut accessor).0, words_pointer(&words), start, length as usize, init) }
+    }
+    fn fold(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if valid_range(start, length, accessor.length()) {
+            unsafe { notex_nix_fold(support::Source::of(&mut accessor).0, start, length as usize, init, self.options.fold) }
+        }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"nix".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        140 // SCLEX_NIX
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut std::ffi::c_void {
+    into_raw(Box::new(LexerNix { keywords: std::array::from_fn(|_| WordList::default()), options: OptionsNix::default(), option_set: option_set() }))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 140, // SCLEX_NIX
+    name: c"nix",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(&[c"Keywords 1", c"Keywords 2", c"Keywords 3", c"Keywords 4"]),
+};

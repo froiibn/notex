@@ -3,7 +3,7 @@
 
 use std::ffi::c_void;
 
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 
 const DEFAULT: i32 = 0;
@@ -92,8 +92,7 @@ fn classify(context: &mut Context, words: *const c_void) {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_oscript_lex(
+unsafe fn notex_oscript_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -257,8 +256,7 @@ fn keyword_delta(word: &[u8]) -> i32 {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_oscript_fold(
+unsafe fn notex_oscript_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -342,3 +340,25 @@ pub unsafe extern "C-unwind" fn notex_oscript_fold(
     }
     source.set_level(line, stored);
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_oscript(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        styler.start_at(start);
+        styler.start_segment(start);
+        unsafe { notex_oscript_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_oscript(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_oscript_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 106, // SCLEX_OSCRIPT
+    name: c"oscript",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_oscript, folder: Some(lexilla_fold_oscript), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords and reserved words", c"Literal constants", c"Literal operators", c"Built-in value and reference types", c"Built-in global functions", c"Built-in static objects"]),
+};

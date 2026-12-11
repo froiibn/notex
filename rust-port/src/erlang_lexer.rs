@@ -1,7 +1,7 @@
 //! Erlang lexical/folding state machines ported from LexErlang.cxx.
 //! Copyright Neil Hodgson, Peter-Henry Mander, Etienne Girondel. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 const DEFAULT: i32 = 0;
 const COMMENT_STYLE: i32 = 1;
@@ -87,8 +87,7 @@ fn radix(base: i32, ch: i32) -> bool {
 fn end(sc: &Context) -> bool {
     sc.current_pos as isize == sc.line_end
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_erlang_lex(
+unsafe fn notex_erlang_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -420,8 +419,7 @@ pub unsafe extern "C" fn notex_erlang_lex(
     }
     sc.complete();
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_erlang_fold(
+unsafe fn notex_erlang_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -484,3 +482,23 @@ pub unsafe extern "C" fn notex_erlang_fold(
     }
     source.set_level(line, previous | (source.level(line) & !0xfff));
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_erlang(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_erlang_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_erlang(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_erlang_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE_ERLANG: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 53, // SCLEX_ERLANG
+    name: c"erlang",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_erlang, folder: Some(lexilla_fold_erlang), classes: &[] },
+    word_list_descriptions: Some(&[c"Erlang Reserved words", c"Erlang BIFs", c"Erlang Preprocessor", c"Erlang Module Attributes", c"Erlang Documentation", c"Erlang Documentation Macro"]),
+};
