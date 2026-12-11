@@ -19,6 +19,10 @@ use windows_sys::{
 
 use crate::{dark_mode::Theme, dpi, svg_icons, tooltips::Tooltips};
 
+#[cfg(test)]
+#[path = "workbench/rail_tests.rs"]
+mod rail_tests;
+
 pub const MENU: u16 = 44175;
 pub const MINIMIZE: u16 = 44176;
 pub const MAXIMIZE: u16 = 44177;
@@ -646,9 +650,12 @@ impl Header {
             0
         };
         let height = (bounds.bottom - bounds.top).max(0);
+        // The rail owns a one-physical-pixel separator. Sibling owner-drawn
+        // buttons must not cover it when their backgrounds are repainted.
+        let button_width = (width - 1).max(0);
         let count = self.rail_items().count();
         let button = (height / (count as i32 + 1)).clamp(dpi::scale(34, dpi), dpi::scale(43, dpi));
-        let slots = if width > 0 {
+        let slots = if button_width > 0 {
             (height / button) as usize
         } else {
             0
@@ -672,7 +679,7 @@ impl Header {
                 item.window,
                 bounds.left,
                 bounds.top + button * index as i32,
-                width,
+                button_width,
                 button,
                 available && index < shown,
                 true,
@@ -683,7 +690,7 @@ impl Header {
             self.rail_overflow,
             bounds.left,
             bounds.top + button * shown as i32,
-            width,
+            button_width,
             button,
             overflow,
             true,
@@ -692,7 +699,7 @@ impl Header {
             self.manage,
             bounds.left,
             (bounds.bottom - button).max(bounds.top),
-            width,
+            button_width,
             button,
             slots > 0,
             true,
