@@ -7,6 +7,8 @@ include!(concat!(env!("OUT_DIR"), "/notex_ported_lexers.rs"));
 
 #[path = "lexer_fixtures/reference.rs"]
 mod ported_lexer_reference;
+#[path = "native_sci_document_reference.rs"]
+mod sci_document_reference;
 #[path = "../src/lexilla_support.rs"]
 mod lexilla_support;
 #[path = "../src/lexilla_word_list.rs"]

@@ -725,6 +725,7 @@ mod run_commands;
 mod rust_lexer;
 #[cfg(target_os = "windows")]
 mod sas_lexer;
+mod sci;
 #[cfg(windows)]
 mod scintilla_annotation_runs;
 #[cfg(windows)]
