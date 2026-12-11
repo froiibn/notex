@@ -1,10 +1,12 @@
 [CmdletBinding()]
-param([string] $ArchivePath, [switch] $AllowGitLineEndings)
+param([string] $ArchivePath, [switch] $AllowGitLineEndings, [string] $SourceRoot)
 
 $ErrorActionPreference = 'Stop'
 $project = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+. (Join-Path $PSScriptRoot 'upstream-path.ps1')
+$sourceRoot = Get-NotexUpstreamRoot -ProjectRoot $project -SourceRoot $SourceRoot
 $config = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'upstream-source.json') -Raw | ConvertFrom-Json
-$cache = Join-Path $project 'rust-port/target/upstream'
+$cache = Join-Path (Split-Path $sourceRoot -Parent) '.archives'
 $null = New-Item -ItemType Directory -Path $cache -Force
 if (!$ArchivePath) {
     $ArchivePath = Join-Path $cache ($config.Revision + '.zip')
@@ -26,7 +28,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
 try {
     $prefix = 'notepad-plus-plus-' + $config.Revision + '/'
-    $projectPrefix = $project.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $projectPrefix = $sourceRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
     $entries = @($archive.Entries | Where-Object {
         if (!$_.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) { return $false }
         $relative = $_.FullName.Substring($prefix.Length)
@@ -38,7 +40,7 @@ try {
         # Check all existing files before writing anything; never overwrite local edits.
         foreach ($entry in $entries) {
             $relative = $entry.FullName.Substring($prefix.Length)
-            $destination = [IO.Path]::GetFullPath((Join-Path $project $relative))
+            $destination = [IO.Path]::GetFullPath((Join-Path $sourceRoot $relative))
             if (!$destination.StartsWith($projectPrefix, [StringComparison]::OrdinalIgnoreCase)) {
                 throw 'Unsafe upstream archive path.'
             }
@@ -72,7 +74,7 @@ try {
         }
         $written = 0
         foreach ($entry in $entries) {
-            $destination = Join-Path $project $entry.FullName.Substring($prefix.Length)
+            $destination = Join-Path $sourceRoot $entry.FullName.Substring($prefix.Length)
             if (Test-Path -LiteralPath $destination) { continue }
             $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $destination, $false)
@@ -80,4 +82,4 @@ try {
         }
     } finally { $sha.Dispose() }
 } finally { $archive.Dispose() }
-Write-Output "Prepared pinned upstream build inputs ($written files written). These directories are ignored by Git."
+Write-Output "Prepared pinned upstream build inputs ($written files written) outside the checkout: $sourceRoot"

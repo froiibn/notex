@@ -1,8 +1,6 @@
 use std::{fs, path::Path};
 pub fn replace(source: &mut String, manifest: &Path, out: &Path) {
-    let original_path = manifest
-        .parent()
-        .unwrap()
+    let original_path = super::upstream_dir()
         .join("scintilla/src/Document.cxx");
     let adapter_path = manifest.join("engine/scintilla_document_eol.cxx");
     for path in [&original_path, &adapter_path] {

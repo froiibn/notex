@@ -17,11 +17,11 @@ pub fn prepare(repository: &Path, output: &Path) -> PathBuf {
     super::scintilla_x_positions_sources::strip(&mut source, output);
     super::scintilla_representation_sources::strip(&mut source, output);
     super::scintilla_subline_lookup_sources::replace(&mut source, output);
-    super::scintilla_line_layout_cache_sources::replace(&mut source, &repository.join("rust-port"), output);
-    super::scintilla_line_layout_sources::replace(&mut source, &repository.join("rust-port"), output);
-    super::scintilla_representation_storage_sources::replace(&mut source, &repository.join("rust-port"), output);
-    super::scintilla_break_finder_sources::replace(&mut source, &repository.join("rust-port"), output);
-    super::scintilla_break_construct_sources::replace(&mut source, &repository.join("rust-port"), output);
+    super::scintilla_line_layout_cache_sources::replace(&mut source, &super::port_dir(), output);
+    super::scintilla_line_layout_sources::replace(&mut source, &super::port_dir(), output);
+    super::scintilla_representation_storage_sources::replace(&mut source, &super::port_dir(), output);
+    super::scintilla_break_finder_sources::replace(&mut source, &super::port_dir(), output);
+    super::scintilla_break_construct_sources::replace(&mut source, &super::port_dir(), output);
     let cache_start = source
         .find("\nclass PositionCacheEntry {")
         .expect("Scintilla width cache begins with PositionCacheEntry");

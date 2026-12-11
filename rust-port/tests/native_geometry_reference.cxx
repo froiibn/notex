@@ -10,7 +10,7 @@
 #include "Geometry.h"
 #undef GEOMETRY_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 #undef Scintilla
 
 namespace {

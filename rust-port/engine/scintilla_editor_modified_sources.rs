@@ -5,9 +5,7 @@ pub fn replace(source: &mut String, manifest: &Path, out: &Path) {
         println!("cargo:rerun-if-changed={}", path.display());
         fs::copy(path, out.join(format!("notex_{file}"))).unwrap();
     }
-    let path = manifest
-        .parent()
-        .unwrap()
+    let path = super::upstream_dir()
         .join("scintilla/include/ScintillaTypes.h");
     println!("cargo:rerun-if-changed={}", path.display());
     let types = fs::read_to_string(path).unwrap();
@@ -55,7 +53,7 @@ pub fn replace(source: &mut String, manifest: &Path, out: &Path) {
         source.replace_range(open..end, &body);
         source.insert_str(start, "#include \"notex_editor_modified_ffi.h\"\n");
     }
-    let document_header = manifest.parent().unwrap().join("scintilla/src/Document.h");
+    let document_header = super::upstream_dir().join("scintilla/src/Document.h");
     println!("cargo:rerun-if-changed={}", document_header.display());
     let document_header = fs::read_to_string(document_header)
         .unwrap()
@@ -67,7 +65,7 @@ pub fn replace(source: &mut String, manifest: &Path, out: &Path) {
         &document_header[start..end],
     )
     .unwrap();
-    let original = fs::read_to_string(manifest.parent().unwrap().join("scintilla/src/Editor.cxx"))
+    let original = fs::read_to_string(super::upstream_dir().join("scintilla/src/Editor.cxx"))
         .unwrap()
         .replace("\r\n", "\n");
     let mut helpers = String::new();

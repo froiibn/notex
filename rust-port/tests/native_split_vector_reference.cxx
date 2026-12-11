@@ -11,11 +11,11 @@
 #include <vector>
 #define PLATFORM_ASSERT(value) ((void)0)
 #define Scintilla NotexOriginalSplitVector
-#include "../../scintilla/src/SplitVector.h"
+#include "scintilla/src/SplitVector.h"
 #undef Scintilla
 #undef SPLITVECTOR_H
 #define Scintilla NotexPortSplitVector
-#include "../../scintilla/src/SplitVector.h"
+#include "scintilla/src/SplitVector.h"
 #undef Scintilla
 namespace {
 struct Probe {

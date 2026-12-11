@@ -19,8 +19,8 @@
 #undef PARTITIONING_H
 #undef RUNSTYLES_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
 #include "RunStyles.h"
 #undef Scintilla
 

@@ -14,7 +14,7 @@ namespace Scintilla::Internal { class Surface; }
 #undef GEOMETRY_H
 #undef XPM_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 namespace Scintilla::Internal { class Surface; }
 #include "XPM.h"
 #undef Scintilla

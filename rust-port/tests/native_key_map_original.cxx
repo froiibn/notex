@@ -1,6 +1,6 @@
 // Independent untouched original implementation; expose only scalar test ABI.
 #define Scintilla NotexKeyMapReference
-#include "../../scintilla/src/KeyMap.cxx"
+#include "scintilla/src/KeyMap.cxx"
 
 extern "C" {
 // This oracle is called by C++ only. /EHsc otherwise assumes a C-linkage call

@@ -13,7 +13,7 @@
 #include "CharacterSet.h"
 #undef CHARACTERSET_H
 #define Lexilla NotexReferenceCharacterSet
-#include "../../lexilla/lexlib/CharacterSet.h"
+#include "lexilla/lexlib/CharacterSet.h"
 #undef Lexilla
 
 namespace {

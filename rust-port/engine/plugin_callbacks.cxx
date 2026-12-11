@@ -1,7 +1,7 @@
 // Native exceptions must end on the native side of the Rust FFI boundary.
 // This is an ABI adapter, not a sandbox for arbitrary native memory faults.
 #include <windows.h>
-#include "../../PowerEditor/src/MISC/PluginsManager/PluginInterface.h"
+#include "PluginInterface.h"
 static_assert(sizeof(void*)==8, "notex supports 64-bit Windows only");
 static_assert(sizeof(NppData)==24 && sizeof(FuncItem)==152 && sizeof(ShortcutKey)==4,
     "PluginInterface.h must retain the Win64 plugin ABI");

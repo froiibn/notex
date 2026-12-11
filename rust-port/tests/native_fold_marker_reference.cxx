@@ -27,10 +27,10 @@
 #undef LINEMARKER_H
 #define Scintilla NotexReferenceScintilla
 #include "ScintillaTypes.h"
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 #include "Platform.h"
 #include "XPM.h"
-#include "../../scintilla/src/LineMarker.h"
+#include "scintilla/src/LineMarker.h"
 #undef Scintilla
 
 namespace {

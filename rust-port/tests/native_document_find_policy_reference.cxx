@@ -18,8 +18,8 @@
 #include "ScintillaTypes.h"
 #include "Position.h"
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
-#include "../../scintilla/src/DBCS.h"
+#include "scintilla/src/UniConversion.h"
+#include "scintilla/src/DBCS.h"
 #undef Scintilla
 #include "notex_document_find_policy_ffi.h"
 namespace NotexDocumentFindPolicyReference{

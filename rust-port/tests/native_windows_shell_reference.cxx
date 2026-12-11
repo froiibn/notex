@@ -10,7 +10,7 @@
 #include <string>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
+#include "scintilla/include/ScintillaTypes.h"
 namespace NotexWindowsShellFixtureState{std::function<ptrdiff_t(int,ptrdiff_t,ptrdiff_t)> call;}
 HWND NotexWindowsShellParent(HWND){NotexWindowsShellFixtureState::call(0,0,0);return nullptr;}
 LRESULT NotexWindowsShellSend(HWND,UINT m,WPARAM w,LPARAM l){NotexWindowsShellFixtureState::call(1,m,w);return NotexWindowsShellFixtureState::call(2,l,0);}

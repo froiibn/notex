@@ -11,7 +11,7 @@ pub fn replace(source: &mut String, manifest: &Path, output: &Path) {
         println!("cargo:rerun-if-changed={}", path.display());
         fs::copy(path, output.join(format!("notex_{file}"))).unwrap();
     }
-    let path = manifest.parent().unwrap().join("scintilla/src/Editor.cxx");
+    let path = super::upstream_dir().join("scintilla/src/Editor.cxx");
     println!("cargo:rerun-if-changed={}", path.display());
     let original = fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     for (name, signature, kind, argument, returns) in [

@@ -27,7 +27,7 @@
 #include "Position.h"
 #include "Style.h"
 #ifdef NOTEX_VIEW_STYLE_STANDALONE
-#include "../../scintilla/src/Style.cxx"
+#include "scintilla/src/Style.cxx"
 namespace Scintilla::Internal::Platform { int DefaultFontSize() { return 10; } }
 #endif
 

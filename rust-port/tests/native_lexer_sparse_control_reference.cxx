@@ -13,7 +13,7 @@
 #include "SparseState.h"
 #undef SPARSESTATE_H
 #define Lexilla NotexSparseControlOriginal
-#include "../../lexilla/lexlib/SparseState.h"
+#include "lexilla/lexlib/SparseState.h"
 #undef Lexilla
 
 #ifdef NOTEX_SPARSE_CONTROL_ALLOCATION_TEST

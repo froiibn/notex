@@ -1,6 +1,6 @@
 use std::{fs,path::Path};
 pub fn replace(source:&mut String,manifest:&Path,output:&Path){
-    let repository=manifest.parent().unwrap();
+    let repository=&super::upstream_dir();
     let header=fs::read_to_string(repository.join("scintilla/src/PositionCache.h")).unwrap().replace("\r\n","\n");
     let class=header.find("class Representation {").unwrap();let class_end=header.find("\nstruct TextSegment {").unwrap();
     fs::write(output.join("notex_representation_storage_classes.inc"),&header[class..class_end]).unwrap();

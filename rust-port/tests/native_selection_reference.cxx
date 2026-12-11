@@ -16,7 +16,7 @@
 #include "Selection.h"
 #undef SELECTION_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/Selection.h"
+#include "scintilla/src/Selection.h"
 #undef Scintilla
 
 #ifdef NOTEX_SELECTION_ALLOCATION_TEST

@@ -12,8 +12,8 @@
 #undef CHARACTERTYPE_H
 #undef CASEFOLDER_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/CharClassify.h"
-#include "../../scintilla/src/CharacterType.h"
+#include "scintilla/src/CharClassify.h"
+#include "scintilla/src/CharacterType.h"
 #include "CaseFolder.h"
 #undef Scintilla
 

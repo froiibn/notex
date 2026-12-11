@@ -12,8 +12,8 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include "../../scintilla/src/Debugging.h"
-#include "../../scintilla/src/Position.h"
+#include "scintilla/src/Debugging.h"
+#include "scintilla/src/Position.h"
 #define Scintilla NotexSparseVectorPort
 #include "SplitVector.h"
 #include "Partitioning.h"
@@ -25,10 +25,10 @@
 #undef PARTITIONING_H
 #undef SPARSEVECTOR_H
 #define Scintilla NotexSparseVectorOriginal
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
 #define private public
-#include "../../scintilla/src/SparseVector.h"
+#include "scintilla/src/SparseVector.h"
 #undef private
 #undef Scintilla
 namespace NotexSparseVectorFixture{

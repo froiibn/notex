@@ -25,10 +25,10 @@
 #undef ACCESSOR_H
 #undef STYLECONTEXT_H
 #define Lexilla NotexReferenceLexilla
-#include "../../lexilla/lexlib/PropSetSimple.h"
-#include "../../lexilla/lexlib/LexAccessor.h"
-#include "../../lexilla/lexlib/Accessor.h"
-#include "../../lexilla/lexlib/StyleContext.h"
+#include "lexilla/lexlib/PropSetSimple.h"
+#include "lexilla/lexlib/LexAccessor.h"
+#include "lexilla/lexlib/Accessor.h"
+#include "lexilla/lexlib/StyleContext.h"
 #undef Lexilla
 
 namespace {

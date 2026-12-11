@@ -13,9 +13,9 @@ namespace Scintilla::Internal { class Font; }
 #undef STYLE_H
 #define Scintilla NotexReferenceScintilla
 #include "ScintillaTypes.h"
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 namespace Scintilla::Internal { class Font; }
-#include "../../scintilla/src/Style.h"
+#include "scintilla/src/Style.h"
 #undef Scintilla
 
 namespace Scintilla::Internal::Platform { int DefaultFontSize(); }

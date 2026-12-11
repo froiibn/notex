@@ -7,7 +7,7 @@ use quick_xml::{
 };
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_XML: &str = include_str!("../../../PowerEditor/src/stylers.model.xml");
+const DEFAULT_XML: &str = include_str!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/PowerEditor/src/stylers.model.xml"));
 include!(concat!(env!("OUT_DIR"), "/bundled_themes.rs"));
 
 #[derive(Clone, Debug, Default)]

@@ -6,7 +6,11 @@ Existing copyright and license notices in derivative code remain intact.
 
 The current build still reads original headers, ABI definitions, source templates,
 Unicode/encoding tables, localization and configuration data. It is not independent
-of those inputs and is not a C++-free build. To prepare the exact input version:
+of those inputs and is not a C++-free build. The original trees live **outside this
+checkout**, in a sibling `notex-upstream/<pinned revision>/` directory. For the local
+`E:\NoteX` checkout this is `E:\notex-upstream\d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e`.
+The checkout contains only the port, adapters, tests and project tooling; no source
+junctions or upstream Git histories are needed. To prepare the exact input version:
 
 ```powershell
 ./scripts/prepare-source.ps1
@@ -16,9 +20,25 @@ cargo build --locked --release --manifest-path rust-port/Cargo.toml
 The script downloads the public archive pinned in
 [`scripts/upstream-source.json`](scripts/upstream-source.json), verifies its SHA-256
 before extracting, and prepares only `PowerEditor/`, `scintilla/`, `lexilla/` and
-`boostregex/`. These directories are ignored by Git; no upstream commit history is
-downloaded. Existing differing files are rejected rather than overwritten. Run
-the script in a fresh clone, not over a locally modified original source tree.
+`boostregex/` below the external root. Archive downloads are cached in its parent's
+`.archives/` directory. No upstream commit history is downloaded. Existing differing
+files are rejected rather than overwritten. The reserved root names remain ignored
+in NoteX to prevent accidental reimport; preparation never recreates them here.
+
+For a different external location, set the absolute path **before both preparation
+and Cargo commands** (it must contain the four trees, and be outside the checkout):
+
+```powershell
+$env:NOTEX_UPSTREAM_DIR = 'E:\external-inputs\notex-pinned'
+./scripts/prepare-source.ps1
+cargo build --locked --release --manifest-path rust-port/Cargo.toml
+```
+
+`scripts/upstream-path.ps1`, `rust-port/upstream.rs` and the native Python fixture
+helper use the same default and override. Cargo exports the resolved path for
+embedded language data and native comparison fixtures. `prepare-source.ps1
+-SourceRoot '<absolute external path>'` can prepare an explicit location without
+changing the shell environment; also set `NOTEX_UPSTREAM_DIR` when building there.
 
 For an offline build, download the same archive separately and pass
 `./scripts/prepare-source.ps1 -ArchivePath '<archive.zip>'`. The same hash check applies.

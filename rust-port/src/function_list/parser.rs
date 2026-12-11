@@ -52,7 +52,7 @@ macro_rules! installed {
         Bundled {
             filename: concat!($name, ".xml"),
             xml: include_str!(concat!(
-                "../../../PowerEditor/installer/functionList/",
+                env!("NOTEX_UPSTREAM_DIR"), "/PowerEditor/installer/functionList/",
                 $name,
                 ".xml"
             )),

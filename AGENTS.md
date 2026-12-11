@@ -11,6 +11,9 @@
 - Keep the public repository limited to notex sources. Do not stage the full upstream trees or import their Git history or contributor lists. Preserve required copyright and license notices. `scripts/prepare-source.ps1` prepares pinned external build inputs in a fresh clone; see `UPSTREAM.md`.
 
 - Do not modify `scintilla/` or `lexilla/`.
+- Keep original inputs outside the checkout in `../notex-upstream/<pinned revision>/`
+  (or absolute `NOTEX_UPSTREAM_DIR`). Do not recreate upstream directories or source
+  junctions inside NoteX. See `UPSTREAM.md` for the shared path resolvers.
 - Do not submit refactoring-only or typo-fix-only changes. They will be rejected.
 - Support Windows only, do not add support for other platforms.
 - Support 64-bit Windows only. Use x64 for local validation and keep ARM64 in the 64-bit release matrix. Skip x86 builds, packages and validation.

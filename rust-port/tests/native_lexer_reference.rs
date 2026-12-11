@@ -2212,10 +2212,10 @@ fn compare_fixtures(lexer: Lexer, fixtures: &[(&str, &[u8])]) {
     let mixed: &[u8] = match lexer {
         Lexer::Ps => b"%%Title: fixture\r\n/Name { (some\n text) 16#FF <~xyz~> }\n",
         Lexer::A68k => b"label: move.l #123,d0 ; TODO \r\n  ext #$AB,%0101 << 3\n",
-        Lexer::Tcl => include_bytes!("../../lexilla/test/examples/tcl/x.tcl"),
+        Lexer::Tcl => include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/tcl/x.tcl")),
         Lexer::Flagship => b"PROCEDURE main\r\n local x := .t. .and. nil\n x := { ^2020-01-02 }\r\
              /* @param test */\n# include <stdio.h>\n# pragma begindump\n int c = 1;\n# pragma enddump\nreturn\n",
-        Lexer::X12 => include_bytes!("../../lexilla/test/examples/x12/x.x12"),
+        Lexer::X12 => include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/x12/x.x12")),
         Lexer::Scriptol => b"class Demo\r\n  foo.bar = 1.5\n  x = 'quoted'\r\
             \"\"\"line\r\n  text\"\"\"\n  // comment\n  if x\n    print 12\n",
         Lexer::Ada => b"procedure Demo is\r\nbegin\n <<Again>>\r\
@@ -2470,11 +2470,11 @@ fn diff_matches_original() {
         &[
             (
                 "AllStyles.diff",
-                include_bytes!("../../lexilla/test/examples/diff/AllStyles.diff"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/diff/AllStyles.diff")),
             ),
             (
                 "LongLine.diff",
-                include_bytes!("../../lexilla/test/examples/diff/LongLine.diff"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/diff/LongLine.diff")),
             ),
         ],
     );
@@ -2487,15 +2487,15 @@ fn make_matches_original() {
         &[
             (
                 "x.mak",
-                include_bytes!("../../lexilla/test/examples/makefile/x.mak"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/x.mak")),
             ),
             (
                 "40Comment.mak",
-                include_bytes!("../../lexilla/test/examples/makefile/40Comment.mak"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/40Comment.mak")),
             ),
             (
                 "longline.mak",
-                include_bytes!("../../lexilla/test/examples/makefile/longline.mak"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/longline.mak")),
             ),
         ],
     );
@@ -2508,27 +2508,27 @@ fn json_matches_original() {
         &[
             (
                 "AllStyles.json",
-                include_bytes!("../../lexilla/test/examples/json/AllStyles.json"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/json/AllStyles.json")),
             ),
             (
                 "embedded_0.json",
-                include_bytes!("../../lexilla/test/examples/json/embedded_0.json"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/json/embedded_0.json")),
             ),
             (
                 "embedded_1.json",
-                include_bytes!("../../lexilla/test/examples/json/embedded_1.json"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/json/embedded_1.json")),
             ),
             (
                 "processed_0.json",
-                include_bytes!("../../lexilla/test/examples/json/processed_0.json"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/json/processed_0.json")),
             ),
             (
                 "processed_esc_0.json",
-                include_bytes!("../../lexilla/test/examples/json/processed_esc_0.json"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/json/processed_esc_0.json")),
             ),
             (
                 "processed_esc_1.json",
-                include_bytes!("../../lexilla/test/examples/json/processed_esc_1.json"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/json/processed_esc_1.json")),
             ),
         ],
     );
@@ -2541,11 +2541,11 @@ fn properties_matches_original() {
         &[
             (
                 "Issue96Folding.props",
-                include_bytes!("../../lexilla/test/examples/props/Issue96Folding.props"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/props/Issue96Folding.props")),
             ),
             (
                 "example.session",
-                include_bytes!("../../lexilla/test/examples/props/example.session"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/props/example.session")),
             ),
         ],
     );
@@ -2558,15 +2558,15 @@ fn yaml_matches_original() {
         &[
             (
                 "x.yaml",
-                include_bytes!("../../lexilla/test/examples/yaml/x.yaml"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/yaml/x.yaml")),
             ),
             (
                 "longline.yaml",
-                include_bytes!("../../lexilla/test/examples/yaml/longline.yaml"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/yaml/longline.yaml")),
             ),
             (
                 "326-textOverEmpty.yaml",
-                include_bytes!("../../lexilla/test/examples/yaml/326-textOverEmpty.yaml"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/yaml/326-textOverEmpty.yaml")),
             ),
         ],
     );
@@ -2578,7 +2578,7 @@ fn toml_matches_original() {
         Lexer::Toml,
         &[(
             "AllStyles.toml",
-            include_bytes!("../../lexilla/test/examples/toml/AllStyles.toml"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/toml/AllStyles.toml")),
         )],
     );
 }
@@ -2596,23 +2596,23 @@ fn powershell_matches_original() {
         &[
             (
                 "AllStyles.ps1",
-                include_bytes!("../../lexilla/test/examples/powershell/AllStyles.ps1"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/powershell/AllStyles.ps1")),
             ),
             (
                 "CharacterTruncation.ps1",
-                include_bytes!("../../lexilla/test/examples/powershell/CharacterTruncation.ps1"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/powershell/CharacterTruncation.ps1")),
             ),
             (
                 "NumericLiterals.ps1",
-                include_bytes!("../../lexilla/test/examples/powershell/NumericLiterals.ps1"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/powershell/NumericLiterals.ps1")),
             ),
             (
                 "Pull92.ps1",
-                include_bytes!("../../lexilla/test/examples/powershell/Pull92.ps1"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/powershell/Pull92.ps1")),
             ),
             (
                 "Pull99Comment.ps1",
-                include_bytes!("../../lexilla/test/examples/powershell/Pull99Comment.ps1"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/powershell/Pull99Comment.ps1")),
             ),
         ],
     );
@@ -2649,15 +2649,15 @@ fn cmake_matches_original() {
         &[
             (
                 "Bug77_0.cmake",
-                include_bytes!("../../lexilla/test/examples/cmake/Bug77_0.cmake"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/cmake/Bug77_0.cmake")),
             ),
             (
                 "Bug77_1.cmake",
-                include_bytes!("../../lexilla/test/examples/cmake/Bug77_1.cmake"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/cmake/Bug77_1.cmake")),
             ),
             (
                 "388_overread.cmake",
-                include_bytes!("../../lexilla/test/examples/cmake/388_overread.cmake"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/cmake/388_overread.cmake")),
             ),
         ],
     );
@@ -2670,11 +2670,11 @@ fn forth_matches_original() {
         &[
             (
                 "AllStyles.forth",
-                include_bytes!("../../lexilla/test/examples/forth/AllStyles.forth"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/forth/AllStyles.forth")),
             ),
             (
                 "Issue351.forth",
-                include_bytes!("../../lexilla/test/examples/forth/Issue351.forth"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/forth/Issue351.forth")),
             ),
         ],
     );
@@ -2687,11 +2687,11 @@ fn r_matches_original() {
         &[
             (
                 "AllStyles.r",
-                include_bytes!("../../lexilla/test/examples/r/AllStyles.r"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/r/AllStyles.r")),
             ),
             (
                 "102Backticks.r",
-                include_bytes!("../../lexilla/test/examples/r/102Backticks.r"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/r/102Backticks.r")),
             ),
         ],
     );
@@ -2704,15 +2704,15 @@ fn batch_matches_original() {
         &[
             (
                 "x.bat",
-                include_bytes!("../../lexilla/test/examples/batch/x.bat"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/batch/x.bat")),
             ),
             (
                 "Issue115.bat",
-                include_bytes!("../../lexilla/test/examples/batch/Issue115.bat"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/batch/Issue115.bat")),
             ),
             (
                 "Issue222.bat",
-                include_bytes!("../../lexilla/test/examples/batch/Issue222.bat"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/batch/Issue222.bat")),
             ),
         ],
     );
@@ -2724,7 +2724,7 @@ fn smalltalk_matches_original() {
         Lexer::Smalltalk,
         &[(
             "ClassificationTable.st",
-            include_bytes!("../../lexilla/test/examples/smalltalk/ClassificationTable.st"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/smalltalk/ClassificationTable.st")),
         )],
     );
 }
@@ -2735,7 +2735,7 @@ fn inno_matches_original() {
         Lexer::Inno,
         &[(
             "x.iss",
-            include_bytes!("../../lexilla/test/examples/inno/x.iss"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/inno/x.iss")),
         )],
     );
 }
@@ -3194,11 +3194,11 @@ fn sinex_matches_original() {
         &[
             (
                 "AllStyles_no_comment_fold.snx",
-                include_bytes!("../../lexilla/test/examples/sinex/AllStyles_no_comment_fold.snx"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/sinex/AllStyles_no_comment_fold.snx")),
             ),
             (
                 "AllStyles_comment_fold.snx",
-                include_bytes!("../../lexilla/test/examples/sinex/AllStyles_comment_fold.snx"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/sinex/AllStyles_comment_fold.snx")),
             ),
         ],
     );
@@ -3259,7 +3259,7 @@ fn edifact_short_ranges_return() {
 #[test]
 fn caml_matches_original() {
     let _catalogue = CATALOGUE.lock().unwrap_or_else(|error| error.into_inner());
-    let vendor = include_bytes!("../../lexilla/test/examples/caml/AllStyles.ml");
+    let vendor = include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/caml/AllStyles.ml"));
     let dialects = b"let number = 0b101 + 0o77 + 0xFF\nlet c = 'q'\n\
         val word = 0wxAB + 1.2e~5\nval c = #\"a\\ \r\n \\b\"\n\
         (*@rc outer (* nested *) after *)\n";
@@ -3379,17 +3379,17 @@ fn vb_and_vbscript_match_original() {
         (
             Lexer::Vb,
             "AllStyles.vb",
-            include_bytes!("../../lexilla/test/examples/vb/AllStyles.vb").as_slice(),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/vb/AllStyles.vb")).as_slice(),
         ),
         (
             Lexer::VbScript,
             "AllStyles.vbs",
-            include_bytes!("../../lexilla/test/examples/vb/AllStyles.vbs").as_slice(),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/vb/AllStyles.vbs")).as_slice(),
         ),
         (
             Lexer::Vb,
             "x.vb",
-            include_bytes!("../../lexilla/test/examples/vb/x.vb").as_slice(),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/vb/x.vb")).as_slice(),
         ),
     ] {
         for mode in [Mode::Whole, Mode::Lines, Mode::Partial] {
@@ -3406,19 +3406,19 @@ fn mssql_matches_original() {
     let fixtures: &[(&str, &[u8])] = &[
         (
             "AllStyles.tsql",
-            include_bytes!("../../lexilla/test/examples/mssql/AllStyles.tsql"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/mssql/AllStyles.tsql")),
         ),
         (
             "Issue87.tsql",
-            include_bytes!("../../lexilla/test/examples/mssql/Issue87.tsql"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/mssql/Issue87.tsql")),
         ),
         (
             "Issue90.tsql",
-            include_bytes!("../../lexilla/test/examples/mssql/Issue90.tsql"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/mssql/Issue90.tsql")),
         ),
         (
             "Various.tsql",
-            include_bytes!("../../lexilla/test/examples/mssql/Various.tsql"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/mssql/Various.tsql")),
         ),
     ];
     for &(name, text) in fixtures {
@@ -3478,11 +3478,11 @@ fn cpp_family_matches_original() {
     let fixtures: &[(&str, &[u8])] = &[
         (
             "C++ styles",
-            include_bytes!("../../lexilla/test/examples/cpp/AllStyles.cxx"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/cpp/AllStyles.cxx")),
         ),
         (
             "C++ continuation",
-            include_bytes!("../../lexilla/test/examples/cpp/55Continuation.cxx"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/cpp/55Continuation.cxx")),
         ),
         (
             "C++ preprocessor and folding",
@@ -3560,11 +3560,11 @@ fn html_family_matches_original() {
     let html: &[(&str, &[u8])] = &[
         (
             "HTML tags and attributes",
-            include_bytes!("../../lexilla/test/examples/hypertext/x.html"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/hypertext/x.html")),
         ),
         (
             "embedded JavaScript",
-            include_bytes!("../../lexilla/test/examples/hypertext/Issue273JavaScript.html"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/hypertext/Issue273JavaScript.html")),
         ),
         (
             "embedded language transitions",
@@ -3572,7 +3572,7 @@ fn html_family_matches_original() {
         ),
         (
             "mixed HTML and PHP",
-            include_bytes!("../../lexilla/test/examples/hypertext/x.php"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/hypertext/x.php")),
         ),
     ];
     compare_fixtures(Lexer::Html, html);
@@ -3581,11 +3581,11 @@ fn html_family_matches_original() {
         &[
             (
                 "XML CDATA",
-                include_bytes!("../../lexilla/test/examples/hypertext/Issue365CDATA.xml"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/hypertext/Issue365CDATA.xml")),
             ),
             (
                 "XML SGML",
-                include_bytes!("../../lexilla/test/examples/hypertext/Issue272SGML.xml"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/hypertext/Issue272SGML.xml")),
             ),
         ],
     );
@@ -3594,7 +3594,7 @@ fn html_family_matches_original() {
         &[
             (
                 "PHP numbers",
-                include_bytes!("../../lexilla/test/examples/hypertext/Issue20Numbers.php"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/hypertext/Issue20Numbers.php")),
             ),
             (
                 "PHP strings",
@@ -3653,19 +3653,19 @@ fn python_matches_original() {
         &[
             (
                 "Python styles",
-                include_bytes!("../../lexilla/test/examples/python/AllStyles.py"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/AllStyles.py")),
             ),
             (
                 "Python formatted strings",
-                include_bytes!("../../lexilla/test/examples/python/f-strings.py"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/f-strings.py")),
             ),
             (
                 "Python template strings",
-                include_bytes!("../../lexilla/test/examples/python/t-strings.py"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/t-strings.py")),
             ),
             (
                 "Python soft keywords",
-                include_bytes!("../../lexilla/test/examples/python/matchcase.py"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/matchcase.py")),
             ),
         ],
     );
@@ -3690,12 +3690,12 @@ fn python_property_matrix_matches_original() {
     let _catalogue = CATALOGUE.lock().unwrap_or_else(|error| error.into_inner());
     assert!(unsafe { notex_compare_python_options_reference() });
     for text in [
-        include_bytes!("../../lexilla/test/examples/python/AllStyles.py").as_slice(),
-        include_bytes!("../../lexilla/test/examples/python/f-strings.py").as_slice(),
-        include_bytes!("../../lexilla/test/examples/python/matchcase.py").as_slice(),
-        include_bytes!("../../lexilla/test/examples/python/strings.py").as_slice(),
-        include_bytes!("../../lexilla/test/examples/python/t-strings.py").as_slice(),
-        include_bytes!("../../lexilla/test/examples/python/x.py").as_slice(),
+        include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/AllStyles.py")).as_slice(),
+        include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/f-strings.py")).as_slice(),
+        include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/matchcase.py")).as_slice(),
+        include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/strings.py")).as_slice(),
+        include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/t-strings.py")).as_slice(),
+        include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/x.py")).as_slice(),
     ] {
         assert!(unsafe { notex_compare_python_reference(text.as_ptr().cast(), text.len()) });
     }
@@ -3738,11 +3738,11 @@ fn x12_matches_original() {
     let fixtures: &[(&str, &[u8])] = &[
         (
             "x.x12",
-            include_bytes!("../../lexilla/test/examples/x12/x.x12"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/x12/x.x12")),
         ),
         (
             "empty.x12",
-            include_bytes!("../../lexilla/test/examples/x12/empty.x12"),
+            include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/x12/empty.x12")),
         ),
     ];
     for &(name, text) in fixtures {
@@ -3757,7 +3757,7 @@ fn x12_matches_original() {
 #[test]
 fn x12_truncated_and_partial_headers_return() {
     let _catalogue = CATALOGUE.lock().unwrap_or_else(|error| error.into_inner());
-    let text = include_bytes!("../../lexilla/test/examples/x12/x.x12");
+    let text = include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/x12/x.x12"));
     assert!(unsafe { notex_x12_partial_ranges_return(text.as_ptr().cast(), text.len()) });
 }
 
@@ -3799,7 +3799,7 @@ fn flagship_matches_original() {
 fn tcl_matches_original() {
     let _catalogue = CATALOGUE.lock().unwrap_or_else(|error| error.into_inner());
     let fixtures: &[(&str, &[u8])] = &[
-        ("x.tcl", include_bytes!("../../lexilla/test/examples/tcl/x.tcl")),
+        ("x.tcl", include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/tcl/x.tcl"))),
         ("substitutions.tcl", b"## box\r\n # box\r\nproc foo {a} {\n    ::set x ${value}\r\n    puts \"text [set y] $name\"\n    set y $array($i,2)\r    set x -flag\n    #~ note\n}\n"),
     ];
     for &(name, text) in fixtures {

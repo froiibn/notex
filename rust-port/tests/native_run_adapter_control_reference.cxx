@@ -19,9 +19,9 @@
 #undef PARTITIONING_H
 #undef RUNSTYLES_H
 #define Scintilla NotexRunAdapterControlOriginal
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
-#include "../../scintilla/src/RunStyles.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
+#include "scintilla/src/RunStyles.h"
 #undef Scintilla
 
 namespace {
@@ -186,5 +186,5 @@ extern "C" bool notex_compare_run_adapter_control_reference() noexcept {
 	}
 }
 #define Scintilla NotexRunAdapterControlOriginal
-#include "../../scintilla/src/RunStyles.cxx"
+#include "scintilla/src/RunStyles.cxx"
 #undef Scintilla

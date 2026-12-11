@@ -888,6 +888,7 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         .define("NDEBUG", None)
         .define("BOOST_REGEX_STANDALONE", None)
         .define("SCI_OWNREGEX", None)
+        .include(repository)
         .include(repository.join("scintilla/include"))
         .include(output)
         .include(repository.join("scintilla/src"))

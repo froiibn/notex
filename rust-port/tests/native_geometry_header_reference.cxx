@@ -6,7 +6,7 @@
 #include <limits>
 #include <vector>
 #define Scintilla NotexGeometryHeaderOriginal
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 #undef Scintilla
 #undef GEOMETRY_H
 #define Scintilla NotexGeometryHeaderPort

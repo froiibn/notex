@@ -22,7 +22,7 @@ namespace Scintilla::Internal {
 enum class ActionType : unsigned char;
 struct Action;
 }
-#include "../../scintilla/src/UndoHistory.h"
+#include "scintilla/src/UndoHistory.h"
 #undef Scintilla
 
 namespace {

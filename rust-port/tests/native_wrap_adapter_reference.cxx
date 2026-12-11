@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <vector>
-#include "../../scintilla/src/Position.h"
+#include "scintilla/src/Position.h"
 #include "../engine/scintilla_line_wrap_ffi.h"
 #include "../engine/scintilla_ffi_exceptions.h"
 #include "notex_wrap_adapter_ffi.h"

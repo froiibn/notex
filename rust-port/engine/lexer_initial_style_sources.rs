@@ -30,7 +30,7 @@ pub fn generate(input: &Path, manifest: &Path, out: &Path) -> PathBuf {
 pub fn prepare_tests(repository: &Path, out: &Path) {
     let mut profiles = String::new();
     for (file, name, language) in [("ave", "Ave", "AVE"), ("gap", "Gap", "GAP"), ("csound", "Csound", "CSOUND")] {
-        let path = repository.join(format!("rust-port/engine/{file}_lexer.cxx"));
+        let path = super::port_dir().join(format!("engine/{file}_lexer.cxx"));
         println!("cargo:rerun-if-changed={}", path.display());
         let source = fs::read_to_string(path).unwrap().replace("\r\n", "\n");
         let start = source.find(&format!("void Lex{name}(")).unwrap();

@@ -24,9 +24,9 @@
 #undef INDICATOR_H
 #define Scintilla NotexReferenceScintilla
 #include "ScintillaTypes.h"
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 #include "Platform.h"
-#include "../../scintilla/src/Indicator.h"
+#include "scintilla/src/Indicator.h"
 #undef Scintilla
 
 namespace {

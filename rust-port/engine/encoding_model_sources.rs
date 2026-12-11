@@ -14,7 +14,10 @@ pub fn verify(repository: &Path, manifest: &Path) {
         .lines()
     {
         let (relative, expected) = entry.rsplit_once(' ').expect("encoding fingerprint entry");
-        let path = repository.join(relative);
+        let path = match relative.strip_prefix("rust-port/") {
+            Some(local) => manifest.join(local),
+            None => repository.join(relative),
+        };
         println!("cargo:rerun-if-changed={}", path.display());
         let bytes = fs::read(path).expect("read original encoding source");
         let normalized = bytes

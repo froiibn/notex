@@ -8,6 +8,7 @@ from collections import Counter,defaultdict
 import json
 from pathlib import Path
 import re
+from upstream_inputs import upstream_dir
 
 PARTIAL={"MoveSelectedLines","ChangeCaseOfSelection","LinesSplit","LineReverse","DelWordOrLine","LineTranspose","PasteRectangular"}
 
@@ -55,7 +56,7 @@ def category(name):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("generated",type=Path);parser.add_argument("--json",type=Path,required=True);parser.add_argument("--markdown",type=Path,required=True);parser.add_argument("--pending",default="",help="Comma-separated fully staged method names not yet wired in generated source")
     args=parser.parse_args();repository=Path(__file__).resolve().parents[2]
-    original=dict(functions((repository/"scintilla/src/Editor.cxx").read_text(encoding="utf-8")))
+    original=dict(functions((upstream_dir(repository)/"scintilla/src/Editor.cxx").read_text(encoding="utf-8")))
     generated=dict(functions(args.generated.read_text(encoding="utf-8")));pending=set(filter(None,args.pending.split(",")))
     dispatch_pending=repository/"rust-port/engine/editor_dispatch_pending.json"
     dispatch_pending=({key:value for key,value in json.loads(dispatch_pending.read_text(encoding="utf-8")).items()if key!="pending"}|{"inventory":str(dispatch_pending)})if dispatch_pending.exists()else None

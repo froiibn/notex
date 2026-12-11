@@ -9,9 +9,7 @@ pub fn replace(source: &mut String, manifest: &Path, out: &Path) {
         fs::copy(path, out.join(format!("notex_{file}"))).unwrap();
     }
     let original = fs::read_to_string(
-        manifest
-            .parent()
-            .unwrap()
+        super::upstream_dir()
             .join("scintilla/src/Document.cxx"),
     )
     .unwrap()

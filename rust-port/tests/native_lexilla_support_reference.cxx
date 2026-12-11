@@ -18,7 +18,7 @@
 #undef CHARACTERCATEGORY_H
 #define Lexilla NotexReferenceLexilla
 #include "PropSetSimple.h"
-#include "../../lexilla/lexlib/CharacterSet.h"
+#include "lexilla/lexlib/CharacterSet.h"
 #include "InList.h"
 #include "CharacterCategory.h"
 #undef Lexilla

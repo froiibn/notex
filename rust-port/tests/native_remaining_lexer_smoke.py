@@ -24,6 +24,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from native_app_smoke import WM_CHAR, WM_CLOSE, WM_COMMAND, post, wait_for, windows
+from upstream_inputs import upstream_dir
 
 
 SCI_ADDTEXT = 2001
@@ -239,8 +240,8 @@ def build_helper(repository, folder, compiler):
     subprocess.run([
         compiler, "-std=c++17", "-shared", "-O2", "-DUNICODE", "-D_UNICODE",
         "-static-libstdc++", "-static-libgcc", "-fno-exceptions", "-fno-rtti",
-        "-I", str(repository / "PowerEditor/src/MISC/PluginsManager"),
-        "-I", str(repository / "scintilla/include"),
+        "-I", str(upstream_dir(repository) / "PowerEditor/src/MISC/PluginsManager"),
+        "-I", str(upstream_dir(repository) / "scintilla/include"),
         str(source), "-o", str(dll), "-luser32",
     ], check=True, capture_output=True, text=True)
     pe_x64(dll)

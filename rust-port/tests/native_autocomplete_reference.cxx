@@ -25,7 +25,7 @@
 #undef PLAT_CURSES
 #define Scintilla NotexReferenceScintilla
 #include "ScintillaTypes.h"
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 #include "Platform.h"
 #include "AutoComplete.h"
 #undef Scintilla

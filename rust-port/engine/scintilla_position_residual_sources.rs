@@ -11,8 +11,8 @@ const METHODS:[(&str,&str);10]=[
  ("LineLayoutCache::LineLayoutCache()",""),
  ("Interval XPositions::Span(int start, int end) const noexcept","return {GetPosition(start),GetPosition(end)};"),
 ];
-pub fn replace(source:&mut String,manifest:&Path,out:&Path){
- let original=fs::read_to_string(manifest.parent().unwrap().join("scintilla/src/PositionCache.cxx")).unwrap().replace("\r\n","\n");
+pub fn replace(source:&mut String,_manifest:&Path,out:&Path){
+ let original=fs::read_to_string(super::upstream_dir().join("scintilla/src/PositionCache.cxx")).unwrap().replace("\r\n","\n");
  let mut oracle=String::new();let mut port=String::new();
  for (sig,body) in METHODS {
   let begin=source.find(sig).unwrap_or_else(||panic!("position residual {sig}"));
@@ -27,7 +27,7 @@ pub fn replace(source:&mut String,manifest:&Path,out:&Path){
  fs::write(out.join("notex_reference_position_residual.inc"),oracle).unwrap();
  fs::write(out.join("notex_position_residual.inc"),port).unwrap();
  fs::write(out.join("notex_position_residual_ffi.h"),DECLARATIONS).unwrap();
- let header=fs::read_to_string(manifest.parent().unwrap().join("scintilla/src/Partitioning.h")).unwrap().replace("\r\n","\n");
+ let header=fs::read_to_string(super::upstream_dir().join("scintilla/src/Partitioning.h")).unwrap().replace("\r\n","\n");
  let a=header.find("void ReAllocate(ptrdiff_t newSize)").unwrap();let b=a+header[a..].find("\n\t}").unwrap()+3;
  let body=&header[a..b];fs::write(out.join("notex_reference_partition_reallocate.inc"),body).unwrap();
  fs::write(out.join("notex_partition_reallocate.inc"),body.replace("newSize + 1","notex_position_residual_add_signed(newSize,1)")).unwrap();

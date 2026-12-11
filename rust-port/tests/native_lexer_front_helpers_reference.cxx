@@ -8,9 +8,9 @@
 #include <string>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/Scintilla.h"
-#include "../../scintilla/include/Sci_Position.h"
-#include "../../lexilla/include/SciLexer.h"
+#include "scintilla/include/Scintilla.h"
+#include "scintilla/include/Sci_Position.h"
+#include "lexilla/include/SciLexer.h"
 #include "notex_lexer_front_helpers_ffi.h"
 namespace NotexLexerFrontHelpersReference{
 using Event=std::tuple<int,ptrdiff_t,ptrdiff_t>;

@@ -13,8 +13,8 @@
 #include "Position.h"
 #include "Sci_Position.h"
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
-#include "../../scintilla/src/DBCS.h"
+#include "scintilla/src/UniConversion.h"
+#include "scintilla/src/DBCS.h"
 #undef Scintilla
 
 struct DecodedCharacter {

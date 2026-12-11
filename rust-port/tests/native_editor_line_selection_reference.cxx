@@ -11,7 +11,7 @@
 #include "Debugging.h"
 #include "Position.h"
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/Selection.h"
+#include "scintilla/src/Selection.h"
 #undef Scintilla
 
 namespace NotexLineSelectionReference {

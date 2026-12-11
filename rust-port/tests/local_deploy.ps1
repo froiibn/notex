@@ -119,6 +119,8 @@ Assert-DeployTest (!$script:publishedPrerelease) 'Stable release became a previe
 $prepareRoot = Join-Path $work 'prepare'
 $null = New-Item -ItemType Directory -Path (Join-Path $prepareRoot 'scripts') -Force
 Copy-Item (Join-Path $root 'scripts/prepare-source.ps1') (Join-Path $prepareRoot 'scripts/prepare-source.ps1')
+Copy-Item (Join-Path $root 'scripts/upstream-path.ps1') (Join-Path $prepareRoot 'scripts/upstream-path.ps1')
+$prepareInputs = Join-Path $work 'external-inputs'
 $zipPath = Join-Path $work 'inputs.zip'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
@@ -136,24 +138,29 @@ try {
     }
 } finally { $zip.Dispose() }
 @{Revision='fixture';Directories=@('PowerEditor','lexilla');ArchiveSHA256=(Get-FileHash $zipPath -Algorithm SHA256).Hash} | ConvertTo-Json | Set-Content (Join-Path $prepareRoot 'scripts/upstream-source.json')
-$null = New-Item -ItemType Directory -Path (Join-Path $prepareRoot 'PowerEditor')
-$text = Join-Path $prepareRoot 'PowerEditor/test.txt'
+$null = New-Item -ItemType Directory -Path (Join-Path $prepareInputs 'PowerEditor') -Force
+$text = Join-Path $prepareInputs 'PowerEditor/test.txt'
 [IO.File]::WriteAllBytes($text,[Text.UTF8Encoding]::new($false).GetBytes("`u{FEFF}a`0b`r`nc`r`n"))
 $hash = (Get-FileHash $text -Algorithm SHA256).Hash
-Assert-DeployRejected { & (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath } 'existing source differs'
-& (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -AllowGitLineEndings | Out-Null
+Assert-DeployRejected { & (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -SourceRoot $prepareInputs } 'existing source differs'
+& (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -SourceRoot $prepareInputs -AllowGitLineEndings | Out-Null
 Assert-DeployTest ((Get-FileHash $text -Algorithm SHA256).Hash -ceq $hash) 'Newline verification rewrote a local file'
-Assert-DeployTest ((Get-Content (Join-Path $prepareRoot 'PowerEditor/new.txt') -Raw) -ceq 'A') 'Missing archive entry not prepared'
-$legacy = Join-Path $prepareRoot 'lexilla/test/examples/raw.styled'
+Assert-DeployTest ((Get-Content (Join-Path $prepareInputs 'PowerEditor/new.txt') -Raw) -ceq 'A') 'Missing archive entry not prepared'
+Assert-DeployTest (!(Test-Path (Join-Path $prepareRoot 'PowerEditor'))) 'Preparation recreated upstream inside the checkout'
+. (Join-Path $root 'scripts/upstream-path.ps1')
+Assert-DeployTest ((Get-NotexUpstreamRoot -ProjectRoot $prepareRoot -SourceRoot $prepareInputs) -ceq $prepareInputs) 'External override ignored'
+Assert-DeployRejected { Get-NotexUpstreamRoot -ProjectRoot $prepareRoot -SourceRoot $prepareRoot } 'outside the NoteX checkout'
+Assert-DeployRejected { Get-NotexUpstreamRoot -ProjectRoot $prepareRoot -SourceRoot 'relative-inputs' } 'absolute path'
+$legacy = Join-Path $prepareInputs 'lexilla/test/examples/raw.styled'
 [IO.File]::WriteAllBytes($legacy,[byte[]]@(255,0,13,10))
-& (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -AllowGitLineEndings | Out-Null
+& (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -SourceRoot $prepareInputs -AllowGitLineEndings | Out-Null
 Assert-DeployTest ((Get-Item $legacy).Length -eq 4) 'Legacy sample was rewritten'
-$binary = Join-Path $prepareRoot 'PowerEditor/data.bin'
+$binary = Join-Path $prepareInputs 'PowerEditor/data.bin'
 [IO.File]::WriteAllBytes($binary,[byte[]]@(255,0,13,10))
-Assert-DeployRejected { & (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -AllowGitLineEndings } 'existing source differs'
+Assert-DeployRejected { & (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -SourceRoot $prepareInputs -AllowGitLineEndings } 'existing source differs'
 [IO.File]::WriteAllBytes($binary,[byte[]]@(255,0,10))
 [IO.File]::AppendAllText($text,'real edit')
-Assert-DeployRejected { & (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -AllowGitLineEndings } 'existing source differs'
+Assert-DeployRejected { & (Join-Path $prepareRoot 'scripts/prepare-source.ps1') -ArchivePath $zipPath -SourceRoot $prepareInputs -AllowGitLineEndings } 'existing source differs'
 
 # Full entrypoint preflight must stay read-only, preserve parameters/environment,
 # and a failed build must never reach packaging or publication.

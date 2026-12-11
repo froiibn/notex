@@ -8,7 +8,7 @@
 #include <limits>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
+#include "scintilla/include/ScintillaTypes.h"
 using namespace Scintilla;
 #ifndef MK_ALT
 #define MK_ALT 0x20

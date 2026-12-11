@@ -14,6 +14,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from native_remaining_lexer_smoke import pe_x64
+from upstream_inputs import upstream_dir
 
 REGEX=0x00A00004
 
@@ -69,7 +70,7 @@ def cases():
 
 def build_helper(repository,folder,compiler):
     source=repository/"rust-port/tests/native_regex_live_plugin.cxx";dll=folder/"RegexLiveFixture.dll"
-    includes=[repository/"PowerEditor/src/MISC/PluginsManager",repository/"scintilla/include"]
+    includes=[upstream_dir(repository)/"PowerEditor/src/MISC/PluginsManager",upstream_dir(repository)/"scintilla/include"]
     if Path(compiler).stem.casefold() in ("cl","cl.exe"):
         command=[compiler,"/nologo","/LD","/MT","/EHsc","/std:c++17","/utf-8","/O2","/DUNICODE","/D_UNICODE",*[f"/I{path}" for path in includes],str(source),f"/Fe:{dll}",f"/Fo:{folder}/","/link","user32.lib"]
     else:

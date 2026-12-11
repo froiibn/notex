@@ -24,9 +24,7 @@ fn extract(source: &mut String, signature: &str) -> String {
     result
 }
 pub fn strip(source: &mut String, manifest: &Path, output: &Path) {
-    let header = manifest
-        .parent()
-        .expect("repository")
+    let header = super::upstream_dir()
         .join("scintilla/src/MarginView.h");
     println!("cargo:rerun-if-changed={}", header.display());
     let header = fs::read_to_string(header)

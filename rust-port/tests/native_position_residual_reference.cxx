@@ -8,8 +8,8 @@
 #include <limits>
 #include <memory>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
-#include "../../scintilla/src/Position.h"
+#include "scintilla/include/ScintillaTypes.h"
+#include "scintilla/src/Position.h"
 #include "notex_position_residual_ffi.h"
 namespace NotexPositionResidualFixture{
 struct Fault{int operation;};

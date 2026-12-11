@@ -11,9 +11,9 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include "../../scintilla/include/Scintilla.h"
-#include "../../scintilla/include/Sci_Position.h"
-#include "../../lexilla/include/SciLexer.h"
+#include "scintilla/include/Scintilla.h"
+#include "scintilla/include/Sci_Position.h"
+#include "lexilla/include/SciLexer.h"
 #include "notex_lexer_tail_controllers_ffi.h"
 #include "notex_native_lexer_policy_ffi.h"
 namespace NotexLexerTailFixture{

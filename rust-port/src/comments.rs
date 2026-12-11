@@ -74,7 +74,7 @@ pub fn language_syntax(id: &str) -> Option<CommentSyntax<'static>> {
 
 fn load_languages() -> HashMap<String, Language> {
     let mut languages = HashMap::new();
-    let mut reader = Reader::from_str(include_str!("../../PowerEditor/src/langs.model.xml"));
+    let mut reader = Reader::from_str(include_str!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/PowerEditor/src/langs.model.xml")));
     while let Ok(event) = reader.read_event() {
         let node = match event {
             Event::Start(node) | Event::Empty(node) if node.name().as_ref() == "Language" => node,
@@ -102,9 +102,7 @@ fn load_languages() -> HashMap<String, Language> {
 
 fn bundled_markdown() -> Option<Language> {
     // notex uses Lexilla for Markdown, but upstream ships its commands in a UDL.
-    let mut reader = Reader::from_str(include_str!(
-        "../../PowerEditor/bin/userDefineLangs/markdown._preinstalled.udl.xml"
-    ));
+    let mut reader = Reader::from_str(include_str!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/PowerEditor/bin/userDefineLangs/markdown._preinstalled.udl.xml")));
     loop {
         match reader.read_event().ok()? {
             Event::Start(node)

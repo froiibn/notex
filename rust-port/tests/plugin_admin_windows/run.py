@@ -9,15 +9,19 @@ import tempfile
 import time
 import zipfile
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from upstream_inputs import upstream_dir
+
 
 def fixture(stage, run, generation):
-    workspace = next(parent for parent in stage.parents if (parent / "PowerEditor").is_dir())
+    workspace = next(parent for parent in stage.parents if (parent / "rust-port/Cargo.toml").is_file())
     dll = run / f"fixture-{generation}.dll"
     subprocess.run([
         "C:/Program Files/mingw64/bin/g++.exe", "-std=c++17", "-shared", "-static",
         "-static-libstdc++", "-static-libgcc", "-DUNICODE", f"-DTEST_GENERATION={generation}",
-        "-I" + str(workspace / "PowerEditor/src/MISC/PluginsManager"),
-        "-I" + str(workspace / "scintilla/include"),
+        "-I" + str(upstream_dir(workspace) / "PowerEditor/src/MISC/PluginsManager"),
+        "-I" + str(upstream_dir(workspace) / "scintilla/include"),
         str(stage / "fixture.cpp"),
         str(stage / "fixture.def"),
         "-o", str(dll),
@@ -138,7 +142,7 @@ if __name__ == "__main__":
     parser.add_argument("cases", nargs="*", default=["install", "update", "corrupt", "traversal", "sidecar-update"])
     args = parser.parse_args()
     stage = Path(__file__).resolve().parent
-    workspace = next(parent for parent in stage.parents if (parent / "PowerEditor").is_dir())
+    workspace = next(parent for parent in stage.parents if (parent / "rust-port/Cargo.toml").is_file())
     scratch = workspace / "rust-port/target/verification/plugin-admin-packages-x64"
     scratch.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix="package-", dir=scratch))

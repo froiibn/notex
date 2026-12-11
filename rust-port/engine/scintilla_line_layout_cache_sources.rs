@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 pub fn replace(source: &mut String, manifest: &Path, output: &Path) {
-    let repository = manifest.parent().unwrap();
+    let repository = &super::upstream_dir();
     let header = fs::read_to_string(repository.join("scintilla/src/PositionCache.h")).unwrap().replace("\r\n", "\n");
     let class = header.find("class LineLayoutCache {").unwrap();
     let end = class + header[class..].find("\n};").unwrap() + 3;

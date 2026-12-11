@@ -6,9 +6,10 @@ import json
 import random
 import re
 import subprocess
+from upstream_inputs import upstream_dir
 
 ROOT = Path(__file__).resolve().parents[2]
-VENDOR = ROOT / "PowerEditor/src/uchardet"
+VENDOR = upstream_dir(ROOT) / "PowerEditor/src/uchardet"
 
 
 def run(command):
@@ -18,14 +19,14 @@ def run(command):
 def build(root, msvc):
     embedded = {"nsMBCSSM.cpp", "nsEscSM.cpp", "JpCntx.cpp", "nsLatin1Prober.cpp"}
     sources = [p for p in VENDOR.glob("*.cpp") if p.name not in embedded and not p.name.startswith("Lang")]
-    sources += [ROOT / "PowerEditor/src/EncodingMapper.cpp", ROOT / "rust-port/tests/encoding_detector_reference.cxx"]
+    sources += [upstream_dir(ROOT) / "PowerEditor/src/EncodingMapper.cpp", ROOT / "rust-port/tests/encoding_detector_reference.cxx"]
     original = root / ("OriginalEncodingMsvc.dll" if msvc else "OriginalEncoding.dll")
     rust = root / ("RustEncodingMsvc.dll" if msvc else "RustEncoding.dll")
     if msvc:
-        run(["cl.exe", "/nologo", "/EHsc", "/utf-8", "/std:c++17", "/O2", "/MT", "/LD", f"/I{VENDOR}", f"/I{ROOT / 'PowerEditor/src'}", f"/I{ROOT / 'scintilla/include'}", f"/Fo{root}\\", *sources, "/link", f"/OUT:{original}"])
+        run(["cl.exe", "/nologo", "/EHsc", "/utf-8", "/std:c++17", "/O2", "/MT", "/LD", f"/I{VENDOR}", f"/I{upstream_dir(ROOT) / 'PowerEditor/src'}", f"/I{upstream_dir(ROOT) / 'scintilla/include'}", f"/Fo{root}\\", *sources, "/link", f"/OUT:{original}"])
         run(["rustup", "run", "1.99.1-x86_64-pc-windows-msvc", "rustc", "--edition=2024", "--crate-type", "cdylib", "--cfg", 'feature="native-lexer-reference-tests"', "-O", "-C", "target-feature=+crt-static", ROOT / "rust-port/src/encoding_detector_core.rs", "-o", rust])
     else:
-        run(["g++", "-std=c++17", "-O2", "-shared", f"-I{VENDOR}", f"-I{ROOT / 'PowerEditor/src'}", f"-I{ROOT / 'scintilla/include'}", *sources, "-o", original, "-static", "-static-libgcc", "-static-libstdc++"])
+        run(["g++", "-std=c++17", "-O2", "-shared", f"-I{VENDOR}", f"-I{upstream_dir(ROOT) / 'PowerEditor/src'}", f"-I{upstream_dir(ROOT) / 'scintilla/include'}", *sources, "-o", original, "-static", "-static-libgcc", "-static-libstdc++"])
         run(["rustc", "--edition=2024", "--crate-type", "cdylib", "--cfg", 'feature="native-lexer-reference-tests"', "-O", ROOT / "rust-port/src/encoding_detector_core.rs", "-o", rust])
     return ctypes.CDLL(str(original)), ctypes.CDLL(str(rust))
 

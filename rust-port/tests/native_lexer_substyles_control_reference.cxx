@@ -12,8 +12,8 @@
 #include "SubStyles.h"
 #undef SUBSTYLES_H
 #define Lexilla NotexSubstyleControlOriginal
-#include "../../lexilla/lexlib/CharacterSet.h"
-#include "../../lexilla/lexlib/SubStyles.h"
+#include "lexilla/lexlib/CharacterSet.h"
+#include "lexilla/lexlib/SubStyles.h"
 #undef Lexilla
 extern "C" int notex_compare_lexer_substyles_control_reference(){
  unsigned seed=0x1982abce;size_t cases=0;

@@ -7,7 +7,7 @@
 
 #include "CharClassify.h"
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/CharacterCategoryMap.h"
+#include "scintilla/src/CharacterCategoryMap.h"
 #undef Scintilla
 
 namespace NotexWordClassReference {

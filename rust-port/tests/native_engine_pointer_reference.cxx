@@ -2,7 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 extern "C" bool notex_editor_pointer_close(double,double,double,double,double,double)noexcept;
 namespace NotexEnginePointerReference {
 using Point=Scintilla::Internal::Point;

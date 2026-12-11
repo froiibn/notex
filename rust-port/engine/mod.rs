@@ -326,13 +326,23 @@ mod word_boundary_table;
 
 use keyword_classes::{HYPERTEXT_KEYWORDS, keyword_index};
 
+fn port_dir() -> PathBuf {
+    PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("Cargo manifest directory"))
+}
+
+fn upstream_dir() -> PathBuf {
+    static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| crate::upstream::root(&port_dir())).clone()
+}
+
 pub fn build() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
 
     let manifest = env::var_os("CARGO_MANIFEST_DIR").expect("Cargo manifest directory");
-    let repository = Path::new(&manifest).parent().expect("repository root");
+    let upstream = upstream_dir();
+    let repository = upstream.as_path();
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
     scintilla_geometry_header_sources::generate(repository, &output);
     scintilla_undo_remaining_sources::header(repository,&output);
@@ -626,8 +636,10 @@ pub fn build() {
         .opt_level(3)
         .std("c++17")
         .include(include)
+        .include(repository)
         .include(&output)
         .include(Path::new(&manifest).join("engine"))
+        .include(repository.join("PowerEditor/src/MISC/PluginsManager"))
         .include(&core)
         .include(&windows)
         .include(&boost)

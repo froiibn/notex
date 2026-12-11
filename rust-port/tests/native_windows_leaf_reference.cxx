@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <climits>
 #include <initializer_list>
-#include "../../scintilla/src/DBCS.h"
+#include "scintilla/src/DBCS.h"
 namespace NotexWindowsLeafFixture{
 using Scintilla::Internal::IsDBCSCodePage;constexpr int CpUtf8=65001;
 namespace Original{struct ScintillaWin{bool ValidCodePage(int)const;};

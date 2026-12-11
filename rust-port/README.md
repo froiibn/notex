@@ -1,7 +1,9 @@
 # notex
 
 In a fresh clone, first run `./scripts/prepare-source.ps1` from the repository root.
-Original build inputs are pinned external dependencies, not tracked source trees.
+Original build inputs are pinned external dependencies in the sibling
+`notex-upstream/<revision>/` directory, outside the checkout. Set
+`NOTEX_UPSTREAM_DIR` to override that external root for preparation and building.
 See [UPSTREAM.md](../UPSTREAM.md) for offline preparation and complete source downloads.
 
 notex is a Windows editor written in Rust. The built-in Lexilla catalogue

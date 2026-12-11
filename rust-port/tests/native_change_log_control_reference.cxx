@@ -24,12 +24,12 @@
 #undef CHANGEHISTORY_H
 #define Scintilla NotexChangeLogControlOriginal
 #undef DEBUGGING_H
-#include "../../scintilla/src/Debugging.h"
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
-#include "../../scintilla/src/RunStyles.h"
-#include "../../scintilla/src/SparseVector.h"
-#include "../../scintilla/src/ChangeHistory.h"
+#include "scintilla/src/Debugging.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
+#include "scintilla/src/RunStyles.h"
+#include "scintilla/src/SparseVector.h"
+#include "scintilla/src/ChangeHistory.h"
 #undef Scintilla
 
 namespace NotexChangeLogControlOriginal::Internal::Platform{void Assert(const char*,const char*,int)noexcept{std::abort();}}
@@ -203,6 +203,6 @@ extern "C" bool notex_compare_change_log_control_reference() noexcept {
 	}
 }
 #define Scintilla NotexChangeLogControlOriginal
-#include "../../scintilla/src/ChangeHistory.cxx"
-#include "../../scintilla/src/RunStyles.cxx"
+#include "scintilla/src/ChangeHistory.cxx"
+#include "scintilla/src/RunStyles.cxx"
 #undef Scintilla

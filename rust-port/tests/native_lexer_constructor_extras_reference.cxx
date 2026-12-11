@@ -5,7 +5,7 @@
 #include <string>
 #include <tuple>
 #include <vector>
-#include "../../lexilla/include/SciLexer.h"
+#include "lexilla/include/SciLexer.h"
 extern "C" size_t notex_lexer_constructor_variant(bool,bool)noexcept;
 namespace {
 static_assert(SCLEX_XML==5 && SCLEX_HTML==4 && SCLEX_PHPSCRIPT==69);

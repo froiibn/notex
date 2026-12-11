@@ -13,8 +13,8 @@
 
 #include "../engine/scintilla_document_columns.h"
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
-#include "../../scintilla/src/DBCS.h"
+#include "scintilla/src/UniConversion.h"
+#include "scintilla/src/DBCS.h"
 #undef Scintilla
 
 namespace NotexDocumentColumnsReference {

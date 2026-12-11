@@ -27,9 +27,9 @@
 #undef PERLINE_H
 #define Scintilla NotexReferenceScintilla
 #include "ScintillaTypes.h"
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
-#include "../../scintilla/src/CellBuffer.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
+#include "scintilla/src/CellBuffer.h"
 #include "PerLine.h"
 #undef Scintilla
 

@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include "../../scintilla/include/Scintilla.h"
+#include "scintilla/include/Scintilla.h"
 #include "notex_lexer_getter_residual_ffi.h"
 #include "notex_native_lexer_policy_ffi.h"
 namespace NotexLexerGetterFixture{

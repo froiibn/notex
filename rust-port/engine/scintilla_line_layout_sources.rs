@@ -1,6 +1,6 @@
 use std::{fs,path::Path};
 pub fn replace(source:&mut String,manifest:&Path,output:&Path){
-    let header=fs::read_to_string(manifest.parent().unwrap().join("scintilla/src/PositionCache.h")).unwrap().replace("\r\n","\n");
+    let header=fs::read_to_string(super::upstream_dir().join("scintilla/src/PositionCache.h")).unwrap().replace("\r\n","\n");
     let first=header.find("class LineLayout :").unwrap();let last=first+header[first..].find("\n};").unwrap()+3;
     fs::write(output.join("notex_line_layout_class.inc"),&header[first..last]).unwrap();
     let mut reference=String::new();

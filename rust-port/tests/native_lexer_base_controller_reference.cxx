@@ -37,12 +37,12 @@
 #define Lexilla NotexReferenceLexilla
 #include "PropSetSimple.h"
 #include "WordList.h"
-#include "../../lexilla/lexlib/LexAccessor.h"
+#include "lexilla/lexlib/LexAccessor.h"
 #include "Accessor.h"
 #include "LexerModule.h"
 #include "LexerBase.h"
 #include "LexerSimple.h"
-#include "../../lexilla/lexlib/OptionSet.h"
+#include "lexilla/lexlib/OptionSet.h"
 #include "DefaultLexer.h"
 #undef Lexilla
 

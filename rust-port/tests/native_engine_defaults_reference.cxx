@@ -12,7 +12,7 @@
 namespace Scintilla::Internal{class Surface;class Font;}
 #include "XPM.h"
 #define LineMarker NotexDefaultOriginalMarker
-#include "../../scintilla/src/LineMarker.h"
+#include "scintilla/src/LineMarker.h"
 #undef LineMarker
 #undef LINEMARKER_H
 #define LineMarker NotexDefaultPortMarker

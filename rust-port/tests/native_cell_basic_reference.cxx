@@ -18,10 +18,10 @@
 #include "ScintillaTypes.h"
 #include "Debugging.h"
 #include "Position.h"
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
-#include "../../scintilla/src/CellBuffer.h"
-#include "../../scintilla/src/UniConversion.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
+#include "scintilla/src/CellBuffer.h"
+#include "scintilla/src/UniConversion.h"
 #undef Scintilla
 namespace NotexReferenceScintilla::Internal {
 #define Scintilla NotexReferenceScintilla

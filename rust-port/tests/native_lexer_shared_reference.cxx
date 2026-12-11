@@ -23,9 +23,9 @@
 #undef SPARSESTATE_H
 #undef SUBSTYLES_H
 #define Lexilla NotexSharedOriginal
-#include "../../lexilla/lexlib/CharacterSet.h"
-#include "../../lexilla/lexlib/SparseState.h"
-#include "../../lexilla/lexlib/SubStyles.h"
+#include "lexilla/lexlib/CharacterSet.h"
+#include "lexilla/lexlib/SparseState.h"
+#include "lexilla/lexlib/SubStyles.h"
 #undef Lexilla
 
 extern "C" size_t notex_subword_live_count();

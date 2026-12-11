@@ -13,8 +13,8 @@ use crate::session::FileStamp;
 use super::xml::{MAX_BYTES, load_legacy, merge};
 
 const BUNDLED_MARKDOWN: &[(&str, &str)] = &[
-    ("Markdown (preinstalled)", include_str!("../../../PowerEditor/bin/userDefineLangs/markdown._preinstalled.udl.xml")),
-    ("Markdown (preinstalled dark mode)", include_str!("../../../PowerEditor/bin/userDefineLangs/markdown._preinstalled_DM.udl.xml")),
+    ("Markdown (preinstalled)", include_str!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/PowerEditor/bin/userDefineLangs/markdown._preinstalled.udl.xml"))),
+    ("Markdown (preinstalled dark mode)", include_str!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/PowerEditor/bin/userDefineLangs/markdown._preinstalled_DM.udl.xml"))),
 ];
 
 const FILENAME: &str = "user-languages.json";

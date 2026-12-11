@@ -13,8 +13,8 @@
 #include <string>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
-#include "../../scintilla/include/ScintillaMessages.h"
+#include "scintilla/include/ScintillaTypes.h"
+#include "scintilla/include/ScintillaMessages.h"
 namespace NotexWindowsThunksFixtureState{std::function<void(int,ptrdiff_t,ptrdiff_t)> event;void *window=nullptr;std::vector<void *> alive;bool quiet=false;}
 LRESULT NotexWindowsThunksDef(HWND,UINT m,WPARAM w,LPARAM l){NotexWindowsThunksFixtureState::event(2,m,w);return l^0x1234;}
 BOOL NotexWindowsThunksScreen(HWND,POINT *p){NotexWindowsThunksFixtureState::event(3,p->x,p->y);p->x-=10;p->y-=20;return FALSE;}

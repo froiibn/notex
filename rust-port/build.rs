@@ -1,7 +1,17 @@
 #[path = "engine/mod.rs"]
 mod engine;
+mod upstream;
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=NOTEX_UPSTREAM_DIR");
+    println!("cargo:rerun-if-changed=../scripts/upstream-source.json");
+    println!("cargo:rerun-if-changed=upstream.rs");
+    let manifest = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("manifest"));
+    let upstream = upstream::root(&manifest);
+    for directory in ["PowerEditor", "scintilla", "lexilla", "boostregex"] {
+        assert!(upstream.join(directory).is_dir(), "Missing external input {directory} under {}. Run scripts/prepare-source.ps1 first.", upstream.display());
+    }
+    println!("cargo:rustc-env=NOTEX_UPSTREAM_DIR={}", upstream.display());
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         assert_eq!(
             std::env::var("CARGO_CFG_TARGET_POINTER_WIDTH").as_deref(),

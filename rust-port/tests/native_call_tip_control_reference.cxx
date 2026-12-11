@@ -23,10 +23,10 @@
 #undef PLAT_WIN
 #undef CALLTIP_H
 #define Scintilla NotexCallTipControlOriginal
-#include "../../scintilla/include/ScintillaTypes.h"
-#include "../../scintilla/src/Geometry.h"
-#include "../../scintilla/src/Platform.h"
-#include "../../scintilla/src/CallTip.h"
+#include "scintilla/include/ScintillaTypes.h"
+#include "scintilla/src/Geometry.h"
+#include "scintilla/src/Platform.h"
+#include "scintilla/src/CallTip.h"
 #undef Scintilla
 
 namespace NotexCallTipControlOriginal::Internal {
@@ -298,6 +298,6 @@ extern "C" bool notex_compare_call_tip_control_reference() noexcept {
 }
 
 #define Scintilla NotexCallTipControlOriginal
-#include "../../scintilla/src/CallTip.cxx"
-#include "../../scintilla/src/Geometry.cxx"
+#include "scintilla/src/CallTip.cxx"
+#include "scintilla/src/Geometry.cxx"
 #undef Scintilla

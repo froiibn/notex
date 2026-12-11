@@ -8,12 +8,12 @@
 #include <string_view>
 #include <type_traits>
 #include <vector>
-#include "../../scintilla/src/Debugging.h"
-#include "../../scintilla/src/Position.h"
+#include "scintilla/src/Debugging.h"
+#include "scintilla/src/Position.h"
 #include "Selection.h"
 #undef SELECTION_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/Selection.h"
+#include "scintilla/src/Selection.h"
 #undef Scintilla
 namespace NotexSelectionHeaderFixture{
 namespace Original=NotexReferenceScintilla::Internal;

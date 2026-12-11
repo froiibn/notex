@@ -290,7 +290,7 @@ macro_rules! catalog {
         }
         fn xml_for(lang_id: isize) -> Option<&'static str> {
             Some(match lang_id {
-                $($id => include_str!(concat!("../../../PowerEditor/installer/APIs/", $name, ".xml")),)*
+                $($id => include_str!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/PowerEditor/installer/APIs/", $name, ".xml")),)*
                 _ => return None,
             })
         }

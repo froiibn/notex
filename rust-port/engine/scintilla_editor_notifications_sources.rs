@@ -8,9 +8,7 @@ pub fn replace(source: &mut String, manifest: &Path, out: &Path) {
         println!("cargo:rerun-if-changed={}", path.display());
         fs::copy(path, out.join(format!("notex_{file}"))).unwrap();
     }
-    let path = manifest
-        .parent()
-        .unwrap()
+    let path = super::upstream_dir()
         .join("scintilla/include/ScintillaTypes.h");
     println!("cargo:rerun-if-changed={}", path.display());
     let types = fs::read_to_string(path).unwrap();

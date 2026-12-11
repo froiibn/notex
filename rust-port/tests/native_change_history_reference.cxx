@@ -23,11 +23,11 @@
 #undef SPARSEVECTOR_H
 #undef CHANGEHISTORY_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
 #include "RunStyles.h"
-#include "../../scintilla/src/SparseVector.h"
-#include "../../scintilla/src/ChangeHistory.h"
+#include "scintilla/src/SparseVector.h"
+#include "scintilla/src/ChangeHistory.h"
 #undef Scintilla
 
 namespace {

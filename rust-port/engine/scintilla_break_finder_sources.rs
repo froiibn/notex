@@ -1,6 +1,6 @@
 use std::{fs,path::Path};
 pub fn replace(source:&mut String,manifest:&Path,output:&Path){
-    let header=fs::read_to_string(manifest.parent().unwrap().join("scintilla/src/PositionCache.h")).unwrap().replace("\r\n","\n");
+    let header=fs::read_to_string(super::upstream_dir().join("scintilla/src/PositionCache.h")).unwrap().replace("\r\n","\n");
     let first=header.find("class BreakFinder {").unwrap();let end=first+header[first..].find("\n};").unwrap()+3;
     fs::write(output.join("notex_break_finder_class.inc"),header[first..end].replacen("class BreakFinder {","class BreakFinder {public:",1)).unwrap();
     let mut reference=String::new();

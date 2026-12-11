@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
+#include "scintilla/src/UniConversion.h"
 #undef Scintilla
 namespace NotexWindowsMessageKeyFixtureState{std::function<ptrdiff_t(int,ptrdiff_t,ptrdiff_t)> call;}
 LRESULT NotexWindowsMessageKeyDef(HWND,UINT message,WPARAM w,LPARAM l){NotexWindowsMessageKeyFixtureState::call(0,message,w);return l^0x1234;}

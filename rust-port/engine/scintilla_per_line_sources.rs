@@ -32,7 +32,7 @@ pub fn prepare(repository: &Path, output: &Path) -> PathBuf {
     let per_line = output.join("notex_scintilla_per_line.cxx");
     super::scintilla_annotation_sources::strip(&mut source);
     super::scintilla_line_level_sources::strip(&mut source);
-    super::scintilla_line_tabs_sources::replace(&mut source, repository, &repository.join("rust-port"), output);
+    super::scintilla_line_tabs_sources::replace(&mut source, repository, &super::port_dir(), output);
     fs::write(&per_line, source).expect("write remaining Scintilla per-line source");
     per_line
 }

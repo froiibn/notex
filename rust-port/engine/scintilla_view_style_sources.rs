@@ -146,8 +146,8 @@ fn header_body(source: &str) -> &str {
         + "namespace Scintilla::Internal {".len();
     &source[start..source.rfind("\n}").expect("header namespace end")]
 }
-fn write_fixture_bindings(original: &str, manifest: &Path, output: &Path) {
-    let root = manifest.parent().expect("repository");
+fn write_fixture_bindings(original: &str, _manifest: &Path, output: &Path) {
+    let root = super::upstream_dir();
     let read = |name: &str| {
         let path = root.join("scintilla/src").join(name);
         println!("cargo:rerun-if-changed={}", path.display());

@@ -17,6 +17,7 @@ from native_app_smoke import (
 )
 from native_language_preferences_smoke import launch
 from native_remaining_lexer_smoke import RemoteMemory, kernel32
+from upstream_inputs import upstream_dir
 
 COMMAND = 46001
 CB_GETCOUNT, CB_GETLBTEXT, CB_GETLBTEXTLEN = 0x146, 0x148, 0x149
@@ -275,7 +276,7 @@ def functional(executable, root):
 def localized(executable, root, locale):
     profile, document = fixture(root, locale)
     repo = Path(__file__).resolve().parents[2]
-    native = ET.parse(repo / f"PowerEditor/installer/nativeLang/{locale}.xml").find(".//StyleConfig")
+    native = ET.parse(upstream_dir(repo) / f"PowerEditor/installer/nativeLang/{locale}.xml").find(".//StyleConfig")
     with launch(executable, profile, document) as (process, main, pane):
         window = dialog(process, main, native.get("title"))
         expected = {int(value.get("id")): value.get("name").strip() for value in native.findall("Item")}

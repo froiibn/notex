@@ -27,10 +27,10 @@
 #undef UNDOHISTORY_H
 #define Scintilla NotexReferenceScintilla
 #include "ScintillaTypes.h"
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
-#include "../../scintilla/src/CellBuffer.h"
-#include "../../scintilla/src/UndoHistory.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
+#include "scintilla/src/CellBuffer.h"
+#include "scintilla/src/UndoHistory.h"
 #undef Scintilla
 
 namespace {

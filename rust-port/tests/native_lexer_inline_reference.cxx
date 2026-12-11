@@ -21,9 +21,9 @@
 #undef LEXACCESSOR_H
 #undef LEXERMODULE_H
 #define Lexilla NotexInlineOriginalLexilla
-#include "../../lexilla/lexlib/CharacterSet.h"
-#include "../../lexilla/lexlib/LexAccessor.h"
-#include "../../lexilla/lexlib/LexerModule.h"
+#include "lexilla/lexlib/CharacterSet.h"
+#include "lexilla/lexlib/LexAccessor.h"
+#include "lexilla/lexlib/LexerModule.h"
 #undef Lexilla
 namespace NotexLexerInlineReference{
 enum class Wide:unsigned long long{small=1,maximum=ULLONG_MAX};

@@ -209,18 +209,18 @@ mod tests {
         let fixtures: [(&str, &[u8], &[u8]); 3] = [
             (
                 "x.mak",
-                include_bytes!("../../lexilla/test/examples/makefile/x.mak"),
-                include_bytes!("../../lexilla/test/examples/makefile/x.mak.styled"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/x.mak")),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/x.mak.styled")),
             ),
             (
                 "40Comment.mak",
-                include_bytes!("../../lexilla/test/examples/makefile/40Comment.mak"),
-                include_bytes!("../../lexilla/test/examples/makefile/40Comment.mak.styled"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/40Comment.mak")),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/40Comment.mak.styled")),
             ),
             (
                 "longline.mak",
-                include_bytes!("../../lexilla/test/examples/makefile/longline.mak"),
-                include_bytes!("../../lexilla/test/examples/makefile/longline.mak.styled"),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/longline.mak")),
+                include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/makefile/longline.mak.styled")),
             ),
         ];
         for (name, source, golden) in fixtures {

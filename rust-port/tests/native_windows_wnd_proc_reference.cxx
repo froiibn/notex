@@ -16,8 +16,8 @@
 #include <string>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
-#include "../../scintilla/include/ScintillaMessages.h"
+#include "scintilla/include/ScintillaTypes.h"
+#include "scintilla/include/ScintillaMessages.h"
 namespace NotexWindowsWndProcFixtureState{std::function<ptrdiff_t(int,ptrdiff_t,ptrdiff_t)> call;}
 int NotexWindowsWndProcCtrlID(HWND){return static_cast<int>(NotexWindowsWndProcFixtureState::call(0,0,0));}
 HRESULT NotexWindowsWndProcRegister(HWND,void *){NotexWindowsWndProcFixtureState::call(1,0,0);return E_FAIL;}

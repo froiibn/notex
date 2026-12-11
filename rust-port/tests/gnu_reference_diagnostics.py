@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from upstream_inputs import upstream_dir
 
 
 REASONS = {
@@ -34,6 +35,9 @@ REASONS = {
 
 def normalize(path, repository):
     value = path.replace('\\', '/')
+    external = str(upstream_dir(repository)).replace('\\', '/') + '/'
+    if value.lower().startswith(external.lower()):
+        return value[len(external):]
     prefix = str(repository.resolve()).replace('\\', '/') + '/'
     if value.lower().startswith(prefix.lower()):
         value = value[len(prefix):]

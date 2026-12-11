@@ -25,13 +25,13 @@ namespace NotexCoreHeadersPort { NOTEX_CORE_STYLE_TYPES }
 
 #define private public
 #define Scintilla NotexCoreHeadersOriginal
-#include "../../scintilla/src/CharacterType.h"
-#include "../../scintilla/src/UniConversion.h"
-#include "../../scintilla/src/DBCS.h"
-#include "../../scintilla/src/CharClassify.h"
-#include "../../scintilla/src/CharacterCategoryMap.h"
-#include "../../scintilla/src/UniqueString.h"
-#include "../../scintilla/src/Style.h"
+#include "scintilla/src/CharacterType.h"
+#include "scintilla/src/UniConversion.h"
+#include "scintilla/src/DBCS.h"
+#include "scintilla/src/CharClassify.h"
+#include "scintilla/src/CharacterCategoryMap.h"
+#include "scintilla/src/UniqueString.h"
+#include "scintilla/src/Style.h"
 #undef Scintilla
 #undef CHARACTERTYPE_H
 #undef UNICONVERSION_H

@@ -24,9 +24,7 @@ fn extract(source: &mut String, signature: &str) -> String {
 }
 pub fn strip(source: &mut String, manifest: &Path, output: &Path) {
     let mut original = fs::read_to_string(
-        manifest
-            .parent()
-            .unwrap()
+        super::upstream_dir()
             .join("scintilla/src/EditView.cxx"),
     )
     .unwrap()

@@ -11,10 +11,10 @@
 #include <vector>
 
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/CharacterType.h"
-#include "../../scintilla/src/UniConversion.h"
-#include "../../scintilla/src/CharacterCategoryMap.h"
-#include "../../scintilla/src/DBCS.h"
+#include "scintilla/src/CharacterType.h"
+#include "scintilla/src/UniConversion.h"
+#include "scintilla/src/CharacterCategoryMap.h"
+#include "scintilla/src/DBCS.h"
 #undef Scintilla
 
 extern "C" {

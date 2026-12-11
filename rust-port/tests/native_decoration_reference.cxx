@@ -20,8 +20,8 @@
 #undef RUNSTYLES_H
 #undef DECORATION_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
 #include "RunStyles.h"
 #include "Decoration.h"
 #undef Scintilla

@@ -16,7 +16,7 @@ extern "C" bool notex_change_lengths_equal(intptr_t,intptr_t)noexcept;
  let boundary=adapter.find("#define NOTEX_REVERSION_CONTEXT").unwrap();
  fs::write(output.join("notex_change_log_control_methods.inc"),&adapter[..boundary]).unwrap();
  fs::write(output.join("notex_change_reversion_control_methods.inc"),&adapter[boundary..]).unwrap();
- let original=fs::read_to_string(manifest.parent().unwrap().join("scintilla/src/ChangeHistory.cxx")).unwrap().replace("\r\n","\n");
+ let original=fs::read_to_string(super::upstream_dir().join("scintilla/src/ChangeHistory.cxx")).unwrap().replace("\r\n","\n");
  let mut reference=String::new();
  for signature in ["void ChangeLog::Clear(","void ChangeLog::InsertSpace(","void ChangeLog::DeleteRange(","void ChangeLog::PushDeletionAt(","void ChangeLog::InsertFrontDeletionAt(","void ChangeLog::SaveHistoryForDelete(","void ChangeLog::DeleteRangeSavingHistory(","void ChangeLog::Check()"]{
  let first=original.find(signature).unwrap();let end=first+original[first..].find("\n}\n").unwrap()+2;reference.push_str(&original[first..end]);reference.push('\n');

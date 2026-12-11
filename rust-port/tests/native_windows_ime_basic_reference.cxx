@@ -13,7 +13,7 @@
 #include <tuple>
 #include <vector>
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
+#include "scintilla/src/UniConversion.h"
 #undef Scintilla
 namespace NotexWindowsImeBasicFixtureState {using Event=std::tuple<int,int64_t,int64_t,std::string>;std::vector<Event> events;std::function<void(int)> hook;bool valid=true,converted=true,escape=true;std::wstring composition=L"ab";void Tick(int op,int64_t a=0,int64_t b=0,std::string text={},bool fail=true){events.emplace_back(op,a,b,std::move(text));if(fail&&hook)hook(op);}}
 LRESULT NotexWindowsImeBasicDefWindowProc(HWND,UINT msg,WPARAM w,LPARAM l){NotexWindowsImeBasicFixtureState::Tick(30,msg,static_cast<int64_t>(w));return l+77;}

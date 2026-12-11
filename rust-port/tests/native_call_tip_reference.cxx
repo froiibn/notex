@@ -23,9 +23,9 @@
 #undef CALLTIP_H
 #define Scintilla NotexReferenceScintilla
 #include "ScintillaTypes.h"
-#include "../../scintilla/src/Geometry.h"
+#include "scintilla/src/Geometry.h"
 #include "Platform.h"
-#include "../../scintilla/src/CallTip.h"
+#include "scintilla/src/CallTip.h"
 #undef Scintilla
 
 namespace NotexReferenceScintilla::Internal {

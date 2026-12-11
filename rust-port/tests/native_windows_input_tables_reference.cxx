@@ -11,8 +11,8 @@
 #include <string>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
-#include "../../scintilla/include/ScintillaMessages.h"
+#include "scintilla/include/ScintillaTypes.h"
+#include "scintilla/include/ScintillaMessages.h"
 namespace NotexWindowsInputTablesFixtureState {std::string code="949";bool valid=true;std::vector<std::tuple<int,uint64_t,int>> events;}
 HKL NotexWindowsInputTablesGetKeyboardLayout(DWORD id){NotexWindowsInputTablesFixtureState::events.emplace_back(0,id,0);return reinterpret_cast<HKL>(0x12340412);}
 int NotexWindowsInputTablesGetLocaleInfoA(LCID locale,LCTYPE type,LPSTR out,int capacity){using namespace NotexWindowsInputTablesFixtureState;events.emplace_back(1,static_cast<uint64_t>(locale)<<32|type,capacity);if(!valid||code.size()+1>static_cast<size_t>(capacity))return 0;memcpy(out,code.c_str(),code.size()+1);return static_cast<int>(code.size()+1);}

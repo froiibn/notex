@@ -67,14 +67,14 @@ pub fn prepare(repository: &Path, output: &Path) -> PathBuf {
     super::scintilla_document_character_policy_sources::replace(&mut source, output);
     super::scintilla_document_indent_control_sources::replace(&mut source, output);
     super::scintilla_document_brace_sources::replace(&mut source,
-        &repository.join("rust-port"), output);
+        &super::port_dir(), output);
     super::scintilla_document_defaults_sources::replace(&mut source, output);
     super::scintilla_document_clock_sources::replace(&mut source, output);
-    super::scintilla_document_transform_sources::replace(&mut source, &repository.join("rust-port"), output);
+    super::scintilla_document_transform_sources::replace(&mut source, &super::port_dir(), output);
     super::scintilla_document_helpers_sources::replace(&mut source, output);
     super::scintilla_document_eol_controller_sources::replace(&mut source, repository, output);
     super::scintilla_document_guards_sources::replace(&mut source, output);
-    super::scintilla_document_find_policy_sources::replace(&mut source, &repository.join("rust-port"), output);
+    super::scintilla_document_find_policy_sources::replace(&mut source, &super::port_dir(), output);
     super::scintilla_unused_regex_sources::remove(&mut source);
     let document = output.join("notex_scintilla_document.cxx");
     fs::write(&document, source).expect("write remaining Scintilla Document source");

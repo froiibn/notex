@@ -9,7 +9,7 @@
 #include "UniqueString.h"
 #undef UNIQUESTRING_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniqueString.h"
+#include "scintilla/src/UniqueString.h"
 #undef Scintilla
 
 extern "C" bool notex_compare_unique_string_reference() {

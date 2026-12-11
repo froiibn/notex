@@ -8,7 +8,7 @@
 #include "DBCS.h"
 #undef DBCS_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/DBCS.h"
+#include "scintilla/src/DBCS.h"
 #undef Scintilla
 
 namespace {

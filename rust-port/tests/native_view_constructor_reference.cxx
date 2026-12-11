@@ -20,11 +20,11 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
-#include "../../scintilla/src/Geometry.h"
-#include "../../scintilla/include/Scintilla.h"
-#include "../../scintilla/src/Platform.h"
-#include "../../scintilla/src/Style.h"
+#include "scintilla/include/ScintillaTypes.h"
+#include "scintilla/src/Geometry.h"
+#include "scintilla/include/Scintilla.h"
+#include "scintilla/src/Platform.h"
+#include "scintilla/src/Style.h"
 #include "view_constructor_ffi.h"
 
 #ifdef NOTEX_VIEW_CONSTRUCTOR_ALLOCATION_TEST

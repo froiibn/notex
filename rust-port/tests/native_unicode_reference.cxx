@@ -13,7 +13,7 @@
 #include "UniConversion.h"
 #undef UNICONVERSION_H
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
+#include "scintilla/src/UniConversion.h"
 #undef Scintilla
 
 namespace {

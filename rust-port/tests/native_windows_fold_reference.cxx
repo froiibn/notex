@@ -16,8 +16,8 @@
 #include <utility>
 #include <vector>
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/DBCS.h"
-#include "../../scintilla/src/UniConversion.h"
+#include "scintilla/src/DBCS.h"
+#include "scintilla/src/UniConversion.h"
 #undef Scintilla
 namespace NotexWindowsFoldFixture{
 using namespace NotexReferenceScintilla::Internal;

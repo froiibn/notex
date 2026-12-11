@@ -12,14 +12,14 @@
 #define private public
 #define protected public
 #define Scintilla NotexOriginalPartitioning
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
 #undef Scintilla
 #undef SPLITVECTOR_H
 #undef PARTITIONING_H
 #define Scintilla NotexPortPartitioning
-#include "../../scintilla/src/SplitVector.h"
-#include "../../scintilla/src/Partitioning.h"
+#include "scintilla/src/SplitVector.h"
+#include "scintilla/src/Partitioning.h"
 #undef Scintilla
 #undef protected
 #undef private

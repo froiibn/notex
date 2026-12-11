@@ -11,8 +11,8 @@
 
 #include "../engine/scintilla_document_count.h"
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
-#include "../../scintilla/src/DBCS.h"
+#include "scintilla/src/UniConversion.h"
+#include "scintilla/src/DBCS.h"
 #undef Scintilla
 
 namespace NotexDocumentCountReference {

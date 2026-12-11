@@ -4,8 +4,8 @@
 #include <limits>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/Sci_Position.h"
-#include "../../lexilla/include/SciLexer.h"
+#include "scintilla/include/Sci_Position.h"
+#include "lexilla/include/SciLexer.h"
 #include "notex_lexer_initial_style_ffi.h"
 
 static_assert(SCE_AVE_DEFAULT == 0 && SCE_AVE_STRINGEOL == 8);

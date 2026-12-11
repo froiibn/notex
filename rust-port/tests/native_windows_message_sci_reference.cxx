@@ -12,8 +12,8 @@
 #include <string>
 #include <tuple>
 #include <vector>
-#include "../../scintilla/include/ScintillaTypes.h"
-#include "../../scintilla/include/ScintillaMessages.h"
+#include "scintilla/include/ScintillaTypes.h"
+#include "scintilla/include/ScintillaMessages.h"
 namespace NotexWindowsMessageSciFixtureState{std::function<ptrdiff_t(int,int)> call;}
 HWND NotexWindowsMessageSciFocus(HWND){NotexWindowsMessageSciFixtureState::call(0,0);return nullptr;}
 #define SetFocus NotexWindowsMessageSciFocus

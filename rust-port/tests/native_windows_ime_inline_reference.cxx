@@ -14,7 +14,7 @@
 #include <tuple>
 #include <vector>
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
+#include "scintilla/src/UniConversion.h"
 #undef Scintilla
 namespace Sci {using Position=ptrdiff_t;}
 using uptr_t=uintptr_t;using sptr_t=intptr_t;

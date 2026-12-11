@@ -8,7 +8,7 @@
 #include <tuple>
 #include <vector>
 #define Scintilla NotexReferenceScintilla
-#include "../../scintilla/src/UniConversion.h"
+#include "scintilla/src/UniConversion.h"
 #undef Scintilla
 namespace NotexDocumentHelpersFixture {
 using namespace NotexReferenceScintilla::Internal;

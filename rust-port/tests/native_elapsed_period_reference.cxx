@@ -27,7 +27,7 @@ using steady_clock = NotexElapsedFixture::Clock<std::nano>;
 }
 #define chrono notex_elapsed_chrono
 #define Scintilla NotexElapsedOriginal
-#include "../../scintilla/src/ElapsedPeriod.h"
+#include "scintilla/src/ElapsedPeriod.h"
 #undef Scintilla
 #undef ELAPSEDPERIOD_H
 #define Scintilla NotexElapsedPort

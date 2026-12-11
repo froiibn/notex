@@ -5,7 +5,7 @@
 #include "CharacterCategory.h"
 #undef CHARACTERCATEGORY_H
 #define Lexilla NotexOriginalLexilla
-#include "../../lexilla/lexlib/CharacterCategory.h"
+#include "lexilla/lexlib/CharacterCategory.h"
 #undef Lexilla
 extern "C" int notex_compare_lexer_support_remaining_reference(){
  Lexilla::CharacterCategoryMap port;NotexOriginalLexilla::CharacterCategoryMap original;size_t cases=0;

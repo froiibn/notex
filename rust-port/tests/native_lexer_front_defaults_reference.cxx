@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 #include <tuple>
-#include "../../lexilla/include/SciLexer.h"
+#include "lexilla/include/SciLexer.h"
 #include "notex_lexer_front_controllers_ffi.h"
 namespace NotexLexerFrontDefaultsReference{
 static std::vector<std::tuple<std::string,int,bool,size_t,size_t>>events;static bool fail=false;

@@ -13,7 +13,7 @@
 #include "OptionSet.h"
 #undef OPTIONSET_H
 #define Lexilla NotexReferenceOptions
-#include "../../lexilla/lexlib/OptionSet.h"
+#include "lexilla/lexlib/OptionSet.h"
 #undef Lexilla
 
 extern "C" size_t notex_options_live_count();

@@ -120,7 +120,7 @@ fn ported_lexers_match_original() {
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repository = manifest.parent().unwrap();
+    let repository = Path::new(env!("NOTEX_UPSTREAM_DIR"));
     let filter = std::env::var("NOTEX_LEXER_FILTER").unwrap_or_default();
     let enabled: BTreeSet<_> = MIGRATED_LEXER_NAMES
         .iter()
