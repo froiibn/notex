@@ -1,7 +1,7 @@
 //! Objective-C lexer and folding from LexObjC.cxx.
 //! Copyright Neil Hodgson and Don Ho. See ../../lexilla/License.txt.
 use std::ffi::{CStr, c_char, c_void};
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 
 const DEFAULT: i32 = 0;
@@ -28,8 +28,12 @@ const QUALIFIER: i32 = 21;
 const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
-unsafe extern "C-unwind" {
-    fn notex_objc_word_at(words: *const c_void, index: usize) -> *const c_char;
+// The native adapter's callback: `words[3]->WordAt(index)` over the Rust
+// word lists, whose words are stored NUL-terminated.
+unsafe fn notex_objc_word_at(words: *const c_void, index: usize) -> *const c_char {
+    let list = unsafe { &**words.cast::<*const crate::lexlib::word_list::WordList>().add(3) };
+    // A list that was never set has no word array; read it as the empty list.
+    if list.is_empty() { c"".as_ptr() } else { list.word_at(index).as_ptr().cast() }
 }
 
 fn word(ch: i32) -> bool {
@@ -48,8 +52,7 @@ fn doxygen(ch: i32) -> bool {
     (97..=122).contains(&ch) || b"$@\\&<>#{}[]".contains(&(ch as u8))
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_objc_lex(
+unsafe fn notex_objc_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -290,8 +293,7 @@ fn header_keyword(source: Source, words: *const c_void, start: usize) -> bool {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_objc_fold(
+unsafe fn notex_objc_fold(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -412,3 +414,23 @@ pub unsafe extern "C-unwind" fn notex_objc_fold(
     let flags = source.level(line) & !FOLD_MASK;
     source.set_level(line, previous | flags);
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_objc(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_objc_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_objc(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_objc_fold(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 151, // SCLEX_OBJC
+    name: c"objc",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_objc, folder: Some(lexilla_fold_objc), classes: &[] },
+    word_list_descriptions: Some(&[c"Primary keywords and identifiers", c"Secondary keywords and identifiers", c"Documentation comment keywords", c"Fold header keywords"]),
+};

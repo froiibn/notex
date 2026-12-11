@@ -1,7 +1,7 @@
 //! Modula-2/3 lexical and folding state machines from LexModula.cxx.
 //! Copyright Dariusz Knocinski. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -86,8 +86,7 @@ fn escape(sc: &mut Context, words: *const c_void, special: i32) {
     }
     sc.forward(count + 1)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_modula_lex(
+unsafe fn notex_modula_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -408,8 +407,7 @@ fn eol(source: Source, pos: isize) -> bool {
     ch == b'\r' && source.byte(pos + 1, b' ') == b'\n'
         || ch == b'\n' && source.byte(pos - 1, b' ') != b'\r'
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_modula_fold(
+unsafe fn notex_modula_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -525,3 +523,23 @@ pub unsafe extern "C" fn notex_modula_fold(
         pos += 1;
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_modula(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_modula_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_modula(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_modula_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 101, // SCLEX_MODULA
+    name: c"modula",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_modula, folder: Some(lexilla_fold_modula), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords", c"ReservedKeywords", c"Operators", c"PragmaKeyswords", c"EscapeCodes", c"DoxygeneKeywords"]),
+};

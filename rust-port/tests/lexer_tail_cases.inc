@@ -8,16 +8,6 @@ namespace Port_nim {
 #include "notex_lexer_tail_nim.inc"
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
 }
-namespace Original_nix {
-#include "lexer_tail_fixture.inc"
-#include "notex_reference_lexer_tail_nix.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-}
-namespace Port_nix {
-#include "lexer_tail_fixture.inc"
-#include "notex_lexer_tail_nix.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-}
 namespace Original_opal {
 #include "lexer_tail_fixture.inc"
 #include "notex_reference_lexer_tail_opal.inc"
@@ -72,17 +62,6 @@ namespace Port_pov {
 static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case0(start,length,initial,lists,accessor);}
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case1(start,length,initial,lists,accessor);}
 }
-namespace Original_progress {
-#include "lexer_tail_fixture.inc"
-#include "notex_reference_lexer_tail_progress.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
-}
-namespace Port_progress {
-#include "lexer_tail_fixture.inc"
-#include "notex_lexer_tail_progress.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case1(start,length,initial,&document);}
 }
 namespace Original_props {
 #include "lexer_tail_fixture.inc"
@@ -264,20 +243,9 @@ namespace Port_yaml {
 static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case0(start,length,initial,lists,accessor);}
 static void InvokeCase1(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Accessor accessor(&document);WordList*lists[16]{};for(auto&p:lists)p=&keywords;Case1(start,length,initial,lists,accessor);}
 }
-namespace Original_zig {
-#include "lexer_tail_fixture.inc"
-#include "notex_reference_lexer_tail_zig.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-}
-namespace Port_zig {
-#include "lexer_tail_fixture.inc"
-#include "notex_lexer_tail_zig.inc"
-static void InvokeCase0(size_t start,ptrdiff_t length,int initial){Setup();IDocument document;Case0(start,length,initial,&document);}
-}
 
 static const Case cases[]={
 {"nim_Case1",Original_nim::InvokeCase1,Port_nim::InvokeCase1},
-{"nix_Case0",Original_nix::InvokeCase0,Port_nix::InvokeCase0},
 {"opal_Case0",Original_opal::InvokeCase0,Port_opal::InvokeCase0},
 {"pascal_Case1",Original_pascal::InvokeCase1,Port_pascal::InvokeCase1},
 {"perl_Case1",Original_perl::InvokeCase1,Port_perl::InvokeCase1},
@@ -285,8 +253,6 @@ static const Case cases[]={
 {"po_Case1",Original_po::InvokeCase1,Port_po::InvokeCase1},
 {"pov_Case0",Original_pov::InvokeCase0,Port_pov::InvokeCase0},
 {"pov_Case1",Original_pov::InvokeCase1,Port_pov::InvokeCase1},
-{"progress_Case0",Original_progress::InvokeCase0,Port_progress::InvokeCase0},
-{"progress_Case1",Original_progress::InvokeCase1,Port_progress::InvokeCase1},
 {"props_Case0",Original_props::InvokeCase0,Port_props::InvokeCase0},
 {"props_Case1",Original_props::InvokeCase1,Port_props::InvokeCase1},
 {"python_Case0",Original_python::InvokeCase0,Port_python::InvokeCase0},
@@ -313,5 +279,4 @@ static const Case cases[]={
 {"visualprolog_Case0",Original_visualprolog::InvokeCase0,Port_visualprolog::InvokeCase0},
 {"yaml_Case0",Original_yaml::InvokeCase0,Port_yaml::InvokeCase0},
 {"yaml_Case1",Original_yaml::InvokeCase1,Port_yaml::InvokeCase1},
-{"zig_Case0",Original_zig::InvokeCase0,Port_zig::InvokeCase0}
 };

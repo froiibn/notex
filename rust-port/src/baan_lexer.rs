@@ -1,6 +1,6 @@
 //! Baan lexer and all configured folding modes ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, keyword_abridged};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -77,8 +77,7 @@ fn contains(
         keyword(words, slot, t)
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_baan_lex(
+unsafe fn notex_baan_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -408,8 +407,7 @@ fn inner(s: Source, line: isize) -> bool {
             )
     })
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_baan_fold(
+unsafe fn notex_baan_fold(
     raw: *mut c_void,
     mut start: usize,
     length: usize,
@@ -613,3 +611,170 @@ pub unsafe extern "C-unwind" fn notex_baan_fold(
     }
     s.set_level(line, previous | (s.level(line) & !0xfff));
 }
+
+// Lexilla's `LexerBaan` (options, abridged keyword lists and metadata),
+// formerly the generated native adapter.
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule, valid_range, words_pointer},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::c_char;
+
+#[derive(Default)]
+struct OptionsBaan {
+    fold: bool,
+    fold_comment: bool,
+    fold_preprocessor: bool,
+    fold_compact: bool,
+    baan_fold_syntax_based: bool,
+    baan_fold_keywords_based: bool,
+    baan_fold_sections: bool,
+    baan_fold_inner_level: bool,
+    baan_styling_within_preprocessor: bool,
+}
+
+static WORD_LISTS: &[&std::ffi::CStr] = &[c"Baan & BaanSQL Reserved Keywords ", c"Baan Standard functions", c"Baan Functions Abridged", c"Baan Main Sections ", c"Baan Sub Sections", c"PreDefined Variables", c"PreDefined Attributes", c"Enumerates"];
+
+fn option_set() -> OptionSet<OptionsBaan> {
+    let mut set = OptionSet::<OptionsBaan>::new();
+    set.define_bool("fold", |options| &mut options.fold, "");
+    set.define_bool("fold.comment", |options| &mut options.fold_comment, "");
+    set.define_bool("fold.preprocessor", |options| &mut options.fold_preprocessor, "");
+    set.define_bool("fold.compact", |options| &mut options.fold_compact, "");
+    set.define_bool("fold.baan.syntax.based", |options| &mut options.baan_fold_syntax_based,
+        "Set this property to 0 to disable syntax based folding, which is folding based on '{' & '('.");
+    set.define_bool("fold.baan.keywords.based", |options| &mut options.baan_fold_keywords_based,
+        concat!(
+            "Set this property to 0 to disable keywords based folding, which is folding based on ",
+            " for, if, on (case), repeat, select, while and fold ends based on endfor, endif, endcase, until, endselect, endwhile respectively.",
+            "Also folds declarations which are grouped together."
+        ));
+    set.define_bool("fold.baan.sections", |options| &mut options.baan_fold_sections,
+        "Set this property to 0 to disable folding of Main Sections as well as Sub Sections.");
+    set.define_bool("fold.baan.inner.level", |options| &mut options.baan_fold_inner_level,
+        concat!(
+            "Set this property to 1 to enable folding of inner levels of select statements.",
+            "Disabled by default. case and if statements are also eligible"
+        ));
+    set.define_bool("lexer.baan.styling.within.preprocessor", |options| &mut options.baan_styling_within_preprocessor,
+        concat!(
+            "For Baan code, determines whether all preprocessor code is styled in the ",
+            "preprocessor style (0, the default) or only from the initial # to the end ",
+            "of the command word(1)."
+        ));
+    set.define_word_list_sets(WORD_LISTS);
+    set
+}
+
+/// `WordListAbridged`: a word list with the markers its text contained.
+#[derive(Default)]
+struct WordListAbridged {
+    words: WordList,
+    abridged: bool,
+    has_section: bool,
+}
+
+struct LexerBaan {
+    keywords: [WordListAbridged; 9],
+    options: OptionsBaan,
+    option_set: OptionSet<OptionsBaan>,
+}
+
+impl Lexer for LexerBaan {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(target) = usize::try_from(n).ok().and_then(|n| self.keywords.get_mut(n)) else {
+            return -1;
+        };
+        // The original compares with a fresh list before setting; `set`
+        // reports the same change. The markers are read up to the first NUL.
+        if !target.words.set(list, false) {
+            return -1;
+        }
+        let text = list.split(|&byte| byte == 0).next().unwrap_or_default();
+        target.abridged = text.contains(&b'~');
+        target.has_section = text.contains(&b':');
+        0
+    }
+    fn lex(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, accessor.length()) {
+            return;
+        }
+        let words: [&WordList; 9] = std::array::from_fn(|n| &self.keywords[n].words);
+        let mut flags = 0u32;
+        for (index, list) in self.keywords.iter().enumerate() {
+            if list.abridged {
+                flags |= 1 << index;
+            }
+            if list.has_section {
+                flags |= 1 << (index + 9);
+            }
+        }
+        unsafe {
+            notex_baan_lex(
+                support::Source::of(&mut accessor).0,
+                words_pointer(&words),
+                start,
+                length as usize,
+                init,
+                flags,
+                self.options.baan_styling_within_preprocessor,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, accessor.length()) {
+            return;
+        }
+        let options = &self.options;
+        let flags = u32::from(options.fold)
+            | u32::from(options.fold_comment) << 1
+            | u32::from(options.fold_preprocessor) << 2
+            | u32::from(options.fold_compact) << 3
+            | u32::from(options.baan_fold_syntax_based) << 4
+            | u32::from(options.baan_fold_keywords_based) << 5
+            | u32::from(options.baan_fold_sections) << 6
+            | u32::from(options.baan_fold_inner_level) << 7;
+        unsafe { notex_baan_fold(support::Source::of(&mut accessor).0, start, length as usize, init, flags) }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"baan".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        31 // SCLEX_BAAN
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut std::ffi::c_void {
+    into_raw(Box::new(LexerBaan { keywords: std::array::from_fn(|_| WordListAbridged::default()), options: OptionsBaan::default(), option_set: option_set() }))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 31, // SCLEX_BAAN
+    name: c"baan",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(&[c"Baan & BaanSQL Reserved Keywords ", c"Baan Standard functions", c"Baan Functions Abridged", c"Baan Main Sections ", c"Baan Sub Sections", c"PreDefined Variables", c"PreDefined Attributes", c"Enumerates"]),
+};

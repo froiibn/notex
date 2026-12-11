@@ -1,6 +1,6 @@
 //! Motorola S-Record, Intel HEX and Tektronix extended HEX ports from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source};
 const DEFAULT: i32 = 0;
 const START: i32 = 1;
@@ -184,8 +184,7 @@ fn set_checksum(sc: &mut Context, a: i32, b: i32) {
     });
     forward(sc, 2);
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_hex_lex(
+unsafe fn notex_hex_lex(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -366,8 +365,7 @@ pub unsafe extern "C-unwind" fn notex_hex_lex(
     }
     sc.complete();
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_ihex_fold(raw: *mut c_void, start: usize, length: usize) {
+unsafe fn notex_ihex_fold(raw: *mut c_void, start: usize, length: usize) {
     let s = Source(raw);
     let end = start + length;
     let mut line = s.line(start as isize);
@@ -395,3 +393,49 @@ pub unsafe extern "C-unwind" fn notex_ihex_fold(raw: *mut c_void, start: usize, 
         }
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_srec(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_hex_lex(support::Source::of(styler).0, start, length as usize, init, 0) }
+    }
+}
+
+fn lexilla_lex_ihex(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_hex_lex(support::Source::of(styler).0, start, length as usize, init, 1) }
+    }
+}
+
+fn lexilla_lex_tehex(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_hex_lex(support::Source::of(styler).0, start, length as usize, init, 2) }
+    }
+}
+
+fn lexilla_fold_ihex(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_ihex_fold(support::Source::of(styler).0, start, length as usize) }
+    }
+}
+
+pub static MODULE_SREC: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 117, // SCLEX_SREC
+    name: c"srec",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_srec, folder: None, classes: &[] },
+    word_list_descriptions: None,
+};
+
+pub static MODULE_IHEX: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 118, // SCLEX_IHEX
+    name: c"ihex",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_ihex, folder: Some(lexilla_fold_ihex), classes: &[] },
+    word_list_descriptions: None,
+};
+
+pub static MODULE_TEHEX: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 119, // SCLEX_TEHEX
+    name: c"tehex",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_tehex, folder: None, classes: &[] },
+    word_list_descriptions: None,
+};

@@ -1,6 +1,6 @@
 //! Abaqus scanner and folding ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -47,8 +47,7 @@ fn start_value(sc: &mut Context) -> State {
         State::Error
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_abaqus_lex(
+unsafe fn notex_abaqus_lex(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -247,8 +246,7 @@ fn level(s: Source, line: isize, lev: i32) {
         s.set_level(line, lev);
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_abaqus_fold(raw: *mut c_void, start: usize, length: usize) {
+unsafe fn notex_abaqus_fold(raw: *mut c_void, start: usize, length: usize) {
     let s = Source(raw);
     let first = s.line(start as isize);
     let last = s.line((start + length) as isize - 1);
@@ -352,3 +350,22 @@ pub unsafe extern "C-unwind" fn notex_abaqus_fold(raw: *mut c_void, start: usize
     }
 }
 
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_abaqus(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_abaqus_lex(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_abaqus(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_abaqus_fold(support::Source::of(styler).0, start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 84, // SCLEX_ABAQUS
+    name: c"abaqus",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_abaqus, folder: Some(lexilla_fold_abaqus), classes: &[] },
+    word_list_descriptions: Some(&[c"processors", c"commands", c"slashommands", c"starcommands", c"arguments", c"functions"]),
+};

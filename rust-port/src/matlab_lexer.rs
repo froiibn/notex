@@ -1,6 +1,6 @@
 //! Matlab and Octave lexer/folder ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -93,8 +93,7 @@ fn fold_word(token: &[u8]) -> i32 {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_matlab_lex(
+unsafe fn notex_matlab_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -318,8 +317,7 @@ pub unsafe extern "C-unwind" fn notex_matlab_lex(
     sc.complete();
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_matlab_fold(
+unsafe fn notex_matlab_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -392,3 +390,42 @@ pub unsafe extern "C-unwind" fn notex_matlab_fold(
         }
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_matlab(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_matlab_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init, true) }
+    }
+}
+
+fn lexilla_lex_octave(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_matlab_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init, false) }
+    }
+}
+
+fn lexilla_fold_matlab(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_matlab_fold(support::Source::of(styler).0, start, length as usize, true) }
+    }
+}
+
+fn lexilla_fold_octave(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_matlab_fold(support::Source::of(styler).0, start, length as usize, false) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 32, // SCLEX_MATLAB
+    name: c"matlab",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_matlab, folder: Some(lexilla_fold_matlab), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};
+
+pub static MODULE_OCTAVE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 54, // SCLEX_OCTAVE
+    name: c"octave",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_octave, folder: Some(lexilla_fold_octave), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};

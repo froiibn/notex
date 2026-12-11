@@ -1,7 +1,13 @@
 //! LaTeX lexer with persistent modes and structural folding, ported from Lexilla.
-use std::ffi::c_void;
-use crate::lexer_support as support;
-use support::Source;
+use std::ffi::{c_char, c_void};
+use crate::lexlib::{
+    accessor::{Accessor, PropSet},
+    document::IDocument,
+    lexer::{KEYWORDSET_MAX, Lexer, into_raw},
+    module::{Create, LexerModule, valid_range},
+    support::Source,
+    word_list::WordList,
+};
 const DEFAULT: i32 = 0;
 const COMMAND: i32 = 1;
 const TAG: i32 = 2;
@@ -452,30 +458,73 @@ impl Latex {
         source.flush();
     }
 }
-#[unsafe(no_mangle)]
-pub extern "C-unwind" fn notex_latex_create() -> *mut c_void {
-    Box::into_raw(Box::new(Latex::default())).cast()
+/// `LexerLaTeX` over Lexilla's `LexerBase`: properties and keyword lists are
+/// stored as `LexerBase` stores them; the mode and fold state persist.
+struct LexerLatex {
+    state: Latex,
+    props: PropSet,
+    keywords: [WordList; NUM_WORD_LISTS],
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_latex_destroy(state: *mut c_void) {
-    if !state.is_null() {
-        drop(unsafe { Box::from_raw(state.cast::<Latex>()) });
+
+const NUM_WORD_LISTS: usize = KEYWORDSET_MAX + 1;
+
+impl LexerLatex {
+    fn new() -> Self {
+        Self {
+            state: Latex::default(),
+            props: PropSet::default(),
+            keywords: std::array::from_fn(|_| WordList::default()),
+        }
+    }
+    fn run(&mut self, start: usize, length: isize, init: i32, document: *mut IDocument, fold: bool) {
+        let mut source = unsafe { Accessor::new(document, &self.props) };
+        if valid_range(start, length, source.length()) {
+            let source = Source::of(&mut source);
+            let length = length as usize;
+            if fold {
+                self.state.fold(source, start, length);
+            } else {
+                self.state.lex(source, start, length, init);
+            }
+        }
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_latex_run(
-    state: *mut c_void,
-    accessor: *mut c_void,
-    start: usize,
-    length: usize,
-    init: i32,
-    fold: bool,
-) {
-    let state = unsafe { &mut *state.cast::<Latex>() };
-    let source = Source(accessor);
-    if fold {
-        state.fold(source, start, length);
-    } else {
-        state.lex(source, start, length, init);
+
+impl Lexer for LexerLatex {
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> isize {
+        if self.props.set(key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.props.get_terminated(key)
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> isize {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: isize, init: i32, document: *mut IDocument) {
+        self.run(start, length, init, document, false);
+    }
+    fn fold(&mut self, start: usize, length: isize, init: i32, document: *mut IDocument) {
+        self.run(start, length, init, document, true);
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"latex".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        14 // SCLEX_LATEX
     }
 }
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerLatex::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 14, // SCLEX_LATEX
+    name: c"latex",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(&[]),
+};

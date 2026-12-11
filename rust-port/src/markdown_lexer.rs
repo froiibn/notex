@@ -1,7 +1,7 @@
 //! Rust Markdown lexer derived from LexMarkdown.cxx by Jon Strait.
 //! See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source};
 
 const DEFAULT: i32 = 0;
@@ -50,14 +50,6 @@ impl FrontMatter {
 #[derive(Default)]
 struct Markdown {
     front: FrontMatter,
-}
-#[unsafe(no_mangle)]
-extern "C-unwind" fn notex_markdown_create() -> *mut c_void {
-    Box::into_raw(Box::new(Markdown::default())).cast()
-}
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_markdown_destroy(state: *mut c_void) {
-    drop(unsafe { Box::from_raw(state.cast::<Markdown>()) });
 }
 fn newline(ch: i32) -> bool {
     matches!(ch, 0 | 10 | 13)
@@ -267,8 +259,7 @@ fn default_state(sc: &mut Context) -> bool {
     }
     freeze
 }
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_markdown_lex(
+unsafe fn notex_markdown_lex(
     state: *mut c_void,
     source: *mut c_void,
     start: usize,
@@ -399,3 +390,108 @@ unsafe extern "C-unwind" fn notex_markdown_lex(
     }
     sc.complete();
 }
+
+// Lexilla's `LexerMarkdown` (options and metadata), formerly the generated
+// native adapter. The option set is the `DefaultLexer` option set.
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+};
+use std::ffi::c_char;
+
+#[derive(Default)]
+struct OptionsMarkdown {
+    header_eol_fill: bool,
+}
+
+fn option_set() -> OptionSet<OptionsMarkdown> {
+    let mut set = OptionSet::<OptionsMarkdown>::new();
+    set.define_bool("lexer.markdown.header.eolfill", |options| &mut options.header_eol_fill,
+        "Set to 1 to highlight all ATX header text.");
+    set
+}
+
+static CLASSES: &[LexicalClass] = &[
+    LexicalClass { value: 0, name: c"SCE_MARKDOWN_DEFAULT", tags: c"default", description: c"Regular text" },
+    LexicalClass { value: 1, name: c"SCE_MARKDOWN_LINE_BEGIN", tags: c"default", description: c"Special" },
+    LexicalClass { value: 2, name: c"SCE_MARKDOWN_STRONG1", tags: c"default", description: c"Strong emphasis (bold)" },
+    LexicalClass { value: 3, name: c"SCE_MARKDOWN_STRONG2", tags: c"default", description: c"Strong emphasis (bold)" },
+    LexicalClass { value: 4, name: c"SCE_MARKDOWN_EM1", tags: c"default", description: c"Emphasis (italic)" },
+    LexicalClass { value: 5, name: c"SCE_MARKDOWN_EM2", tags: c"default", description: c"Emphasis (italic)" },
+    LexicalClass { value: 6, name: c"SCE_MARKDOWN_HEADER1", tags: c"default", description: c"Level-one header" },
+    LexicalClass { value: 7, name: c"SCE_MARKDOWN_HEADER2", tags: c"default", description: c"Level-two header" },
+    LexicalClass { value: 8, name: c"SCE_MARKDOWN_HEADER3", tags: c"default", description: c"Level-three header" },
+    LexicalClass { value: 9, name: c"SCE_MARKDOWN_HEADER4", tags: c"default", description: c"Level-four header" },
+    LexicalClass { value: 10, name: c"SCE_MARKDOWN_HEADER5", tags: c"default", description: c"Level-five header" },
+    LexicalClass { value: 11, name: c"SCE_MARKDOWN_HEADER6", tags: c"default", description: c"Level-six header" },
+    LexicalClass { value: 12, name: c"SCE_MARKDOWN_PRECHAR", tags: c"default", description: c"Prechar (up to three indent spaces)" },
+    LexicalClass { value: 13, name: c"SCE_MARKDOWN_ULIST_ITEM", tags: c"default", description: c"Unordered list item" },
+    LexicalClass { value: 14, name: c"SCE_MARKDOWN_OLIST_ITEM", tags: c"default", description: c"Ordered list item" },
+    LexicalClass { value: 15, name: c"SCE_MARKDOWN_BLOCKQUOTE", tags: c"default", description: c"Block quote" },
+    LexicalClass { value: 16, name: c"SCE_MARKDOWN_STRIKEOUT", tags: c"default", description: c"Strikeout" },
+    LexicalClass { value: 17, name: c"SCE_MARKDOWN_HRULE", tags: c"default", description: c"Horizontal rule" },
+    LexicalClass { value: 18, name: c"SCE_MARKDOWN_LINK", tags: c"default", description: c"Link or image" },
+    LexicalClass { value: 19, name: c"SCE_MARKDOWN_CODE", tags: c"default", description: c"Inline code" },
+    LexicalClass { value: 20, name: c"SCE_MARKDOWN_CODE2", tags: c"default", description: c"Inline code (quotes code containing a single backtick)" },
+    LexicalClass { value: 21, name: c"SCE_MARKDOWN_CODEBK", tags: c"default", description: c"Code block" },
+    LexicalClass { value: 22, name: c"SCE_MARKDOWN_FRONT_MARK", tags: c"default", description: c"Front matter marker" },
+    LexicalClass { value: 23, name: c"SCE_MARKDOWN_FRONT", tags: c"default", description: c"Front matter" },
+    LexicalClass { value: 24, name: c"SCE_MARKDOWN_FRONT_KEY", tags: c"default", description: c"Front matter key" },
+];
+
+struct LexerMarkdown {
+    options: OptionsMarkdown,
+    option_set: OptionSet<OptionsMarkdown>,
+    state: Markdown,
+}
+
+impl Lexer for LexerMarkdown {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn lex(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if valid_range(start, length, accessor.length()) {
+            let state: *mut Markdown = &mut self.state;
+            unsafe { notex_markdown_lex(state.cast(), support::Source::of(&mut accessor).0, start, length as usize, init, self.options.header_eol_fill) }
+        }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"markdown".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        98 // SCLEX_MARKDOWN
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut std::ffi::c_void {
+    into_raw(Box::new(LexerMarkdown { options: OptionsMarkdown::default(), option_set: option_set(), state: Markdown::default() }))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 98, // SCLEX_MARKDOWN
+    name: c"markdown",
+    create: Create::Factory(factory),
+    word_list_descriptions: None,
+};

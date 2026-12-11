@@ -1,6 +1,6 @@
 //! NSIS scanner and folding ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -86,8 +86,7 @@ fn classify(s: Source, words: *const c_void, start: usize, end: usize) -> i32 {
 fn string(state: i32) -> bool {
     matches!(state, DQ | LQ | RQ)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_nsis_lex(
+unsafe fn notex_nsis_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -318,8 +317,7 @@ fn fold_word(s: Source, start: usize, end: usize, level: i32, at_else: bool, uti
         level
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_nsis_fold(raw: *mut c_void, start: usize, length: usize) {
+unsafe fn notex_nsis_fold(raw: *mut c_void, start: usize, length: usize) {
     let s = Source(raw);
     if s.property("fold", 0) == 0 {
         return;
@@ -389,3 +387,23 @@ pub unsafe extern "C-unwind" fn notex_nsis_fold(raw: *mut c_void, start: usize, 
         s.set_level(line, lev);
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_nsis(start: usize, length: isize, _: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_nsis_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize) }
+    }
+}
+
+fn lexilla_fold_nsis(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_nsis_fold(support::Source::of(styler).0, start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 43, // SCLEX_NSIS
+    name: c"nsis",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_nsis, folder: Some(lexilla_fold_nsis), classes: &[] },
+    word_list_descriptions: Some(&[c"Functions", c"Variables", c"Lables", c"UserDefined"]),
+};

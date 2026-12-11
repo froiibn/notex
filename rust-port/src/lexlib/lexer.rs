@@ -11,8 +11,8 @@ use std::ffi::{CStr, c_char, c_void};
 pub const LV_RELEASE5: i32 = 3;
 pub const SC_LINE_END_TYPE_DEFAULT: i32 = 0;
 pub const SCLEX_AUTOMATIC: i32 = 1000;
-/// Lexilla's `KEYWORDSET_MAX`.
-pub const KEYWORDSET_MAX: usize = 8;
+/// `KEYWORDSET_MAX` as the build defines it (Notepad++'s `Scintilla.h`: 30).
+pub const KEYWORDSET_MAX: usize = 30;
 
 /// Lexilla's `LexicalClass`.
 pub struct LexicalClass {

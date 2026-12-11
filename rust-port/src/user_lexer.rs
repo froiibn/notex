@@ -5,7 +5,7 @@ use std::{
     ffi::{CStr, CString, c_char, c_void},
     sync::{Arc, Mutex, OnceLock},
 };
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source};
 type Tokens = Vec<Vec<u8>>;
 type Groups = Vec<Tokens>;
@@ -28,10 +28,22 @@ const STYLES: [i32; 15] = [
 ];
 const FOLDS: [i32; 15] = [0, 1, 2, 3, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0];
 const BWMASK: i32 = 0x2fffc00;
-unsafe extern "C-unwind" {
-    fn notex_user_property(source: *mut c_void, key: *const c_char) -> *const c_char;
-    fn notex_user_word_count(words: *const c_void, slot: usize) -> i32;
-    fn notex_user_word_at(words: *const c_void, slot: usize, index: i32) -> *const c_char;
+// The native adapter's callbacks, now over the Rust lexer runtime: a source is
+// an `Accessor`, a word list set an array of `*const WordList`.
+unsafe fn notex_user_property(source: *mut c_void, key: *const c_char) -> *const c_char {
+    let source = unsafe { &*source.cast::<crate::lexlib::accessor::Accessor>() };
+    let key = unsafe { CStr::from_ptr(key) }.to_bytes();
+    source.props().map_or(c"".as_ptr(), |props| props.get_terminated(key))
+}
+unsafe fn user_words<'a>(words: *const c_void, slot: usize) -> &'a crate::lexlib::word_list::WordList {
+    unsafe { &**words.cast::<*const crate::lexlib::word_list::WordList>().add(slot) }
+}
+unsafe fn notex_user_word_count(words: *const c_void, slot: usize) -> i32 {
+    unsafe { user_words(words, slot) }.length()
+}
+unsafe fn notex_user_word_at(words: *const c_void, slot: usize, index: i32) -> *const c_char {
+    // Words are stored NUL-terminated, as `WordList::WordAt` returns them.
+    unsafe { user_words(words, slot) }.word_at(index as usize).as_ptr().cast()
 }
 fn property(source: Source, key: &str) -> Vec<u8> {
     let key = CString::new(key).unwrap();
@@ -1177,8 +1189,7 @@ impl Run<'_> {
         let _ = length;
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_user_lex(
+unsafe fn notex_user_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -1242,6 +1253,22 @@ pub unsafe extern "C-unwind" fn notex_user_lex(
     }
     .run(start, length, init);
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_user(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_user_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_user(_: usize, _: isize, _: i32, _: crate::lexlib::module::Keywords, _: &mut crate::lexlib::accessor::Accessor) {}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 152, // SCLEX_USER
+    name: c"user",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_user, folder: Some(lexilla_fold_user), classes: &[] },
+    word_list_descriptions: Some(&[c"Primary keywords and identifiers", c"Secondary keywords and identifiers", c"Documentation comment keywords", c"Fold header keywords"]),
+};
 
 #[cfg(test)]
 mod registry_tests {

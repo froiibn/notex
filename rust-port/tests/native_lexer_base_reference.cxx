@@ -170,10 +170,15 @@ bool Catalogue() {
         }
         if (index < count) {
             char name[128]{}; GetLexerName(index, name, sizeof(name));
-            // A module implemented in Rust has its own factory function, so only
-            // whether the module is factory-based can match the original there.
-            const auto factory = GetLexerFactory(index), originalFactory = NotexReferenceGetLexerFactory(index);
-            if (factory != originalFactory && (!factory || !originalFactory)) return false;
+            // A module moved to Rust has its own factory: it must exist exactly when
+            // the original has one and create the same lexer.
+            const auto factoryA = GetLexerFactory(index); const auto factoryB = NotexReferenceGetLexerFactory(index);
+            if (!factoryA != !factoryB) return false;
+            if (factoryA && factoryA != factoryB) {
+                auto fa = factoryA(); auto fb = factoryB();
+                if (!fa || !fb || !Text(fa->GetName(), fb->GetName()) || fa->GetIdentifier() != fb->GetIdentifier()) return false;
+                fa->Release(); fb->Release();
+            }
             auto a = CreateLexer(name); auto b = NotexReferenceCreateLexer(name);
             if (!a || !b || !Text(a->GetName(), b->GetName()) || a->GetIdentifier() != b->GetIdentifier()) return false;
             a->Release(); b->Release();

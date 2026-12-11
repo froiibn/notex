@@ -6,25 +6,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[path = "asm_lexer.rs"]
-mod asm_lexer;
-#[path = "baan_lexer.rs"]
-mod baan_lexer;
-#[path = "errorlist_lexer.rs"]
-mod errorlist_lexer;
-#[path = "escseq_lexer.rs"]
-mod escseq_lexer;
-#[path = "hollywood_lexer.rs"]
-mod hollywood_lexer;
-#[path = "markdown_lexer.rs"]
-mod markdown_lexer;
-#[path = "nix_lexer.rs"]
-mod nix_lexer;
-#[path = "progress_lexer.rs"]
-mod progress_lexer;
-#[path = "zig_lexer.rs"]
-mod zig_lexer;
-
 struct Port {
     original: &'static str,
     module: &'static str,
@@ -432,18 +413,7 @@ pub fn sources(repository: &Path, manifest: &Path, output: &Path) -> Vec<PathBuf
             println!("cargo:rerun-if-changed={}", adapter.display());
             Some(adapter)
         } else {
-            Some(match port.module {
-                "asm_lexer" => asm_lexer::generate(&original, output),
-                "baan_lexer" => baan_lexer::generate(&original, output),
-                "escseq_lexer" => escseq_lexer::generate(&original, output),
-                "hollywood_lexer" => hollywood_lexer::generate(&original, output),
-                "nix_lexer" => nix_lexer::generate(&original, output),
-                "progress_lexer" => progress_lexer::generate(&original, output),
-                "zig_lexer" => zig_lexer::generate(&original, output),
-                "errorlist_lexer" => errorlist_lexer::generate(&original, output),
-                "markdown_lexer" => markdown_lexer::generate(&original, output),
-                _ => panic!("Missing ABI generator for {}", port.module),
-            })
+            panic!("{} has neither a native adapter nor Rust modules", port.module)
         };
         sources.extend(source);
         for &(name, symbol) in port.lexers {
