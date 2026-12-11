@@ -8,7 +8,7 @@
 
 #![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
-use super::interim_vectors::{FillResult, RunStyles};
+use super::run_styles::{FillResult, RunStyles};
 
 /// First indicator owned by the container rather than the lexer (`IndicatorNumbers::Container`).
 pub(crate) const INDICATOR_CONTAINER: i32 = 8;
@@ -16,10 +16,10 @@ pub(crate) const INDICATOR_CONTAINER: i32 = 8;
 pub(crate) const INDICATOR_IME: i32 = 32;
 
 /// The values of one indicator over the whole document.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct Decoration {
     indicator: i32,
-    rs: RunStyles<i32>,
+    rs: RunStyles<isize, i32>,
 }
 
 impl Decoration {
@@ -65,7 +65,7 @@ impl Decoration {
 }
 
 /// Every non-empty indicator of a document, ordered by indicator number.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct DecorationList {
     current_indicator: i32,
     current_value: i32,
@@ -138,7 +138,7 @@ impl DecorationList {
 
     /// Fills a range of the current indicator; `changed` is true if some values may
     /// have changed. An indicator left without values is removed.
-    pub(crate) fn fill_range(&mut self, position: isize, value: i32, fill_length: isize) -> FillResult {
+    pub(crate) fn fill_range(&mut self, position: isize, value: i32, fill_length: isize) -> FillResult<isize> {
         let index = match self.index_of(self.current_indicator) {
             Some(index) => index,
             None => self.create(self.current_indicator, self.length_document),

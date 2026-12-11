@@ -9,7 +9,8 @@
 
 #![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
-use super::interim_vectors::SplitVector;
+use super::cell_buffer::PerLine;
+use super::split_vector::SplitVector;
 
 /// Fold level values from Scintilla's `FoldLevel` enumeration.
 pub(crate) const FOLD_LEVEL_BASE: i32 = 0x400;
@@ -20,12 +21,13 @@ pub(crate) const FOLD_LEVEL_NUMBER_MASK: i32 = 0x0FFF;
 /// Annotation style value meaning that the annotation has one style per byte.
 pub(crate) const ANNOTATION_INDIVIDUAL_STYLES: i32 = 0x100;
 
-/// Per-line data kept in step with the document's lines (Scintilla's `PerLine`).
-pub(crate) trait PerLine {
-    fn init(&mut self);
-    fn insert_line(&mut self, line: isize);
-    fn insert_lines(&mut self, line: isize, lines: isize);
-    fn remove_line(&mut self, line: isize);
+/// The element at `line`, or `None` outside the vector, where the original would
+/// index outside its storage.
+fn slot_mut<T: Default>(vector: &mut SplitVector<T>, line: isize) -> Option<&mut T> {
+    if line < 0 || line >= vector.length() {
+        return None;
+    }
+    Some(vector.get_mut(line))
 }
 
 /// A marker handle and the marker number it displays.
@@ -151,7 +153,7 @@ impl LineMarkers {
             // No existing markers so allocate one element per line.
             self.markers.insert_empty(0, lines);
         }
-        let Some(slot) = self.markers.get_mut(line) else { return -1 };
+        let Some(slot) = slot_mut(&mut self.markers, line) else { return -1 };
         slot.get_or_insert_with(Box::default).insert_handle(self.handle_current, marker_num);
         self.handle_current
     }
@@ -161,15 +163,15 @@ impl LineMarkers {
         if line < 0 || line + 1 >= self.markers.length() {
             return;
         }
-        if let Some(mut next) = self.markers.get_mut(line + 1).and_then(Option::take)
-            && let Some(slot) = self.markers.get_mut(line)
+        if let Some(mut next) = slot_mut(&mut self.markers, line + 1).and_then(Option::take)
+            && let Some(slot) = slot_mut(&mut self.markers, line)
         {
             slot.get_or_insert_with(Box::default).combine_with(&mut next);
         }
     }
 
     pub(crate) fn delete_mark(&mut self, line: isize, marker_num: i32, all: bool) -> bool {
-        let Some(slot) = self.markers.get_mut(line) else { return false };
+        let Some(slot) = slot_mut(&mut self.markers, line) else { return false };
         let Some(set) = slot.as_mut() else { return false };
         if marker_num == -1 {
             *slot = None;
@@ -184,7 +186,7 @@ impl LineMarkers {
 
     pub(crate) fn delete_mark_from_handle(&mut self, marker_handle: i32) {
         let line = self.line_from_handle(marker_handle);
-        if let Some(slot) = self.markers.get_mut(line)
+        if let Some(slot) = slot_mut(&mut self.markers, line)
             && let Some(set) = slot.as_mut()
         {
             set.remove_handle(marker_handle);
@@ -250,7 +252,7 @@ impl PerLine for LineLevels {
             self.levels.delete(line);
             let last_line = line == self.levels.length() - 1;
             if (last_line || line > 0)
-                && let Some(previous) = self.levels.get_mut(line - 1)
+                && let Some(previous) = slot_mut(&mut self.levels, line - 1)
             {
                 if last_line {
                     // The last line loses the header flag.
@@ -290,7 +292,7 @@ impl LineLevels {
             if self.levels.length() == 0 {
                 self.expand_levels(lines + 1);
             }
-            if let Some(slot) = self.levels.get_mut(line) {
+            if let Some(slot) = slot_mut(&mut self.levels, line) {
                 previous = std::mem::replace(slot, level);
             }
         }
@@ -364,7 +366,7 @@ impl LineState {
         let mut state_old = state;
         if line >= 0 && line < lines {
             self.line_states.ensure_length(lines + 1);
-            if let Some(slot) = self.line_states.get_mut(line) {
+            if let Some(slot) = slot_mut(&mut self.line_states, line) {
                 state_old = std::mem::replace(slot, state);
             }
         }
@@ -499,7 +501,7 @@ impl LineAnnotation {
                 self.annotations.set_value_at(line, Some(Box::new(annotation)));
             }
             _ => {
-                if let Some(slot) = self.annotations.get_mut(line) {
+                if let Some(slot) = slot_mut(&mut self.annotations, line) {
                     *slot = None;
                 }
             }
@@ -512,7 +514,7 @@ impl LineAnnotation {
 
     pub(crate) fn set_style(&mut self, line: isize, style: i32) {
         self.annotations.ensure_length(line + 1);
-        let Some(slot) = self.annotations.get_mut(line) else { return };
+        let Some(slot) = slot_mut(&mut self.annotations, line) else { return };
         let annotation = slot.get_or_insert_with(|| Box::new(Annotation::new(&[], style)));
         annotation.style = style as i16;
         if annotation.multiple_styles() && annotation.styles.is_none() {
@@ -528,7 +530,7 @@ impl LineAnnotation {
             return;
         }
         self.annotations.ensure_length(line + 1);
-        let Some(slot) = self.annotations.get_mut(line) else { return };
+        let Some(slot) = slot_mut(&mut self.annotations, line) else { return };
         let annotation = slot.get_or_insert_with(|| Box::new(Annotation::new(&[], ANNOTATION_INDIVIDUAL_STYLES)));
         if !annotation.multiple_styles() || annotation.styles.is_none() {
             // Reallocated with room for styles: the previous styles do not carry over.
@@ -589,7 +591,7 @@ impl LineTabstops {
 
     /// Empties the line's list; returns whether the line had one (even an empty one).
     pub(crate) fn clear_tabstops(&mut self, line: isize) -> bool {
-        match self.tabstops.get_mut(line).and_then(Option::as_mut) {
+        match slot_mut(&mut self.tabstops, line).and_then(Option::as_mut) {
             Some(list) => {
                 list.clear();
                 true
@@ -600,7 +602,7 @@ impl LineTabstops {
 
     pub(crate) fn add_tabstop(&mut self, line: isize, x: i32) -> bool {
         self.tabstops.ensure_length(line + 1);
-        let Some(slot) = self.tabstops.get_mut(line) else { return false };
+        let Some(slot) = slot_mut(&mut self.tabstops, line) else { return false };
         let list = slot.get_or_insert_with(Vec::new);
         match list.binary_search(&x) {
             Ok(_) => false,

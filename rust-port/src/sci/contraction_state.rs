@@ -10,18 +10,20 @@
 
 #![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
-use super::interim_vectors::{Partitioning, RunStyles, SparseVector};
+use super::partitioning::Partitioning;
+use super::run_styles::RunStyles;
+use super::sparse_vector::SparseVector;
 
 /// Per-line data that exists once lines stop mapping one to one onto display lines.
 /// Each structure has one element per document line.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct LineData {
-    visible: RunStyles<i8>,
-    expanded: RunStyles<i8>,
-    heights: RunStyles<i32>,
+    visible: RunStyles<isize, i8>,
+    expanded: RunStyles<isize, i8>,
+    heights: RunStyles<isize, i32>,
     fold_display_texts: SparseVector<Option<Box<[u8]>>>,
     /// Display line where each document line starts.
-    display_lines: Partitioning,
+    display_lines: Partitioning<isize>,
 }
 
 impl LineData {
@@ -31,7 +33,7 @@ impl LineData {
             expanded: RunStyles::new(),
             heights: RunStyles::new(),
             fold_display_texts: SparseVector::new(),
-            display_lines: Partitioning::new(),
+            display_lines: Partitioning::new(4),
         }
     }
 
@@ -74,7 +76,10 @@ impl LineData {
         self.visible.delete_range(line_doc, 1);
         self.expanded.delete_range(line_doc, 1);
         self.heights.delete_range(line_doc, 1);
-        self.fold_display_texts.delete_position(line_doc);
+        // Cannot fail: it fails only for the end partition, which no position inside
+        // the range maps to.
+        let deleted = self.fold_display_texts.delete_position(line_doc);
+        debug_assert!(deleted.is_ok());
     }
 }
 
@@ -83,7 +88,7 @@ fn until_nul(text: &[u8]) -> &[u8] {
 }
 
 /// Mapping between document lines and display lines.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct ContractionState {
     data: Option<Box<LineData>>,
     /// Document line count while there is no per-line data.

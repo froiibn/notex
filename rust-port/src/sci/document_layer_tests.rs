@@ -7,8 +7,12 @@ use super::char_classify::{CharClassify, CharacterClass};
 use super::contraction_state::ContractionState;
 use super::dbcs::*;
 use super::decoration::DecorationList;
-use super::interim_vectors::{Partitioning, RunStyles, SparseVector, SplitVector};
+use super::cell_buffer::PerLine;
+use super::partitioning::Partitioning;
 use super::per_line::*;
+use super::run_styles::RunStyles;
+use super::sparse_vector::SparseVector;
+use super::split_vector::SplitVector;
 
 #[test]
 fn split_vector_moves_the_gap_and_ignores_out_of_range_access() {
@@ -20,7 +24,7 @@ fn split_vector_moves_the_gap_and_ignores_out_of_range_access() {
     vector.insert(15, 200);
     vector.delete_range(0, 2);
     vector.insert_value(1, 3, 7);
-    let values: Vec<i32> = (0..vector.length()).map(|index| vector[index]).collect();
+    let values: Vec<i32> = (0..vector.length()).map(|index| *vector.get(index)).collect();
     assert_eq!(values, [2, 7, 7, 7, 100, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 200, 14, 15, 16, 17, 18, 19]);
     assert_eq!(*vector.value_at(-1), 0);
     assert_eq!(*vector.value_at(vector.length()), 0);
@@ -33,7 +37,7 @@ fn split_vector_moves_the_gap_and_ignores_out_of_range_access() {
 
 #[test]
 fn partitioning_keeps_positions_through_deferred_steps() {
-    let mut partitioning = Partitioning::new();
+    let mut partitioning = Partitioning::<isize>::default();
     partitioning.insert_text(0, 10);
     for (partition, position) in [(1, 2), (2, 5), (3, 7)] {
         partitioning.insert_partition(partition, position);
@@ -53,7 +57,7 @@ fn partitioning_keeps_positions_through_deferred_steps() {
 
 #[test]
 fn run_styles_trim_fills_and_merge_runs() {
-    let mut runs = RunStyles::<i32>::new();
+    let mut runs = RunStyles::<isize, i32>::new();
     runs.insert_space(0, 10);
     let result = runs.fill_range(2, 5, 4);
     assert!(result.changed && result.position == 2 && result.fill_length == 4);
@@ -77,7 +81,7 @@ fn sparse_vector_holds_values_at_single_positions() {
     assert_eq!(sparse.value_at(3), &None);
     sparse.insert_space(1, 1);
     assert_eq!(sparse.value_at(3).as_deref(), Some(b"two".as_slice()));
-    sparse.delete_position(3);
+    sparse.delete_position(3).unwrap();
     assert_eq!(sparse.elements(), 1);
     assert_eq!(sparse.length(), 5);
 }

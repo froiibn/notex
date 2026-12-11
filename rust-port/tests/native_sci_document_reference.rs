@@ -7,26 +7,13 @@
 
 use std::ffi::{CString, c_char, c_int, c_void};
 
-#[path = "../src/sci/case_folder.rs"]
-mod case_folder;
-#[path = "../src/sci/char_classify.rs"]
-mod char_classify;
-#[path = "../src/sci/contraction_state.rs"]
-mod contraction_state;
-#[path = "../src/sci/dbcs.rs"]
-mod dbcs;
-#[path = "../src/sci/decoration.rs"]
-mod decoration;
-#[path = "../src/sci/interim_vectors.rs"]
-mod interim_vectors;
-#[path = "../src/sci/per_line.rs"]
-mod per_line;
-
-use case_folder::{CaseFolder, CaseFolderTable, CaseFolderUnicode};
-use char_classify::{CharClassify, CharacterClass};
-use contraction_state::ContractionState;
-use decoration::{Decoration, DecorationList};
-use per_line::{LineAnnotation, LineLevels, LineMarkers, LineState, LineTabstops, PerLine};
+use crate::sci::case_folder::{CaseFolder, CaseFolderTable, CaseFolderUnicode};
+use crate::sci::cell_buffer::PerLine;
+use crate::sci::char_classify::{CharClassify, CharacterClass};
+use crate::sci::contraction_state::ContractionState;
+use crate::sci::dbcs;
+use crate::sci::decoration::{Decoration, DecorationList};
+use crate::sci::per_line::{LineAnnotation, LineLevels, LineMarkers, LineState, LineTabstops};
 
 unsafe extern "C" {
     fn notex_sci_ref_markers_new() -> *mut c_void;

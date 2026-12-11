@@ -25,7 +25,6 @@ pub mod char_classify;
 pub mod contraction_state;
 pub mod dbcs;
 pub mod decoration;
-mod interim_vectors;
 pub mod partitioning;
 pub mod per_line;
 pub mod run_styles;
