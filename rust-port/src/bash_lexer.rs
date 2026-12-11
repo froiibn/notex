@@ -333,6 +333,7 @@ fn styling(flags: u32, state: i32) -> bool {
     };
     flags & bit != 0
 }
+#[expect(clippy::too_many_arguments, reason = "The lexer class passes its options and word lists as the original adapter call did")]
 unsafe fn notex_bash_lex(
     raw: *mut c_void,
     words: *const c_void,

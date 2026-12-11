@@ -111,6 +111,7 @@ fn process_end(sc: &mut Context, continued: &mut bool, over_newline: bool) {
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "The lexer class passes its options and word lists as the original adapter call did")]
 unsafe fn notex_gdscript_lex(
     raw: *mut c_void,
     words: *const c_void,

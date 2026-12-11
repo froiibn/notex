@@ -244,6 +244,7 @@ fn fold_point(text: &[u8], family: i32, level: &mut i32) -> i32 {
         0
     }
 }
+#[expect(clippy::too_many_arguments, reason = "The lexer class passes its options and word lists as the original adapter call did")]
 unsafe fn notex_basic_fold(
     raw: *mut c_void,
     start: usize,
