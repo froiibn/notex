@@ -4,7 +4,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::{CStr, c_char, c_void},
 };
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -95,21 +95,9 @@ struct State {
     definitions: BTreeSet<Vec<u8>>,
     fold: BTreeMap<isize, i32>,
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn notex_verilog_new() -> *mut c_void {
-    Box::into_raw(Box::new(State::default())).cast()
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_verilog_drop(raw: *mut c_void) {
-    if !raw.is_null() {
-        drop(unsafe { Box::from_raw(raw.cast::<State>()) })
-    }
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_verilog_definitions(raw: *mut c_void, text: *const c_char) {
-    let memory = unsafe { &mut *raw.cast::<State>() };
+/// Replaces the preprocessor definitions with those of the word list text.
+fn verilog_definitions(memory: &mut State, bytes: &[u8]) {
     memory.definitions.clear();
-    let bytes = unsafe { CStr::from_ptr(text) }.to_bytes();
     for token in bytes.split(|ch| ch.is_ascii_whitespace()) {
         if token.is_empty() {
             continue;
@@ -172,8 +160,7 @@ fn add_pp(memory: &mut State, line: isize, pp: Pp) {
         memory.pp[line as usize] = pp
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_verilog_lex(
+unsafe fn notex_verilog_lex(
     raw: *mut c_void,
     state: *mut c_void,
     words: *const c_void,
@@ -538,8 +525,7 @@ fn comment_line(source: Source, line: isize) -> bool {
     }
     false
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_verilog_fold(
+unsafe fn notex_verilog_fold(
     raw: *mut c_void,
     state: *mut c_void,
     mut start: usize,
@@ -748,3 +734,213 @@ pub unsafe extern "C" fn notex_verilog_fold(
         }
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    sub_styles::SubStyles,
+    word_list::WordList,
+};
+
+const SCLEX_VERILOG: i32 = 56;
+const SC_LINE_END_TYPE_UNICODE: i32 = 1;
+const ACTIVE_FLAG: i32 = 0x40;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Primary keywords and identifiers",
+    c"Secondary keywords and identifiers",
+    c"System Tasks",
+    c"User defined tasks and identifiers",
+    c"Documentation comment keywords",
+    c"Preprocessor definitions",
+];
+
+struct Options {
+    fold_comment: bool,
+    fold_preprocessor: bool,
+    fold_preprocessor_else: bool,
+    fold_compact: bool,
+    fold_at_else: bool,
+    fold_at_module: bool,
+    track_preprocessor: bool,
+    update_preprocessor: bool,
+    port_styling: bool,
+    all_uppercase_doc_keyword: bool,
+}
+
+/// Lexilla's `LexerVerilog`. The word lists are keywords, keywords2 to
+/// keywords5 and ppDefinitions; `state` holds the preprocessor and fold
+/// history. The option set declares no word list descriptions.
+struct LexerVerilog {
+    keywords: [WordList; 6],
+    state: State,
+    options: Options,
+    option_set: OptionSet<Options>,
+    sub_styles: SubStyles,
+}
+
+impl LexerVerilog {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "This option enables folding multi-line comments when using the Verilog lexer.");
+        option_set.define_bool("fold.preprocessor", |options: &mut Options| &mut options.fold_preprocessor, "This option enables folding preprocessor directives when using the Verilog lexer.");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.at.else", |options: &mut Options| &mut options.fold_at_else, "This option enables folding on the else line of an if statement.");
+        option_set.define_bool("fold.verilog.flags", |options: &mut Options| &mut options.fold_at_module, "This option enables folding module definitions. Typically source files contain only one module definition so this option is somewhat useless.");
+        option_set.define_bool("lexer.verilog.track.preprocessor", |options: &mut Options| &mut options.track_preprocessor, "Set to 1 to interpret `if/`else/`endif to grey out code that is not active.");
+        option_set.define_bool("lexer.verilog.update.preprocessor", |options: &mut Options| &mut options.update_preprocessor, "Set to 1 to update preprocessor definitions when `define, `undef, or `undefineall found.");
+        option_set.define_bool("lexer.verilog.portstyling", |options: &mut Options| &mut options.port_styling, "Set to 1 to style input, output, and inout ports differently from regular keywords.");
+        option_set.define_bool("lexer.verilog.allupperkeywords", |options: &mut Options| &mut options.all_uppercase_doc_keyword, "Set to 1 to style identifiers that are all uppercase as documentation keyword.");
+        option_set.define_bool("lexer.verilog.fold.preprocessor.else", |options: &mut Options| &mut options.fold_preprocessor_else, "This option enables folding on `else and `elsif preprocessor directives.");
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            state: State::default(),
+            options: Options {
+                fold_comment: false,
+                fold_preprocessor: false,
+                fold_preprocessor_else: false,
+                fold_compact: false,
+                fold_at_else: false,
+                fold_at_module: false,
+                track_preprocessor: false,
+                update_preprocessor: false,
+                port_styling: false,
+                all_uppercase_doc_keyword: false,
+            },
+            option_set,
+            sub_styles: SubStyles::with(&[], 0x80, 0x40, ACTIVE_FLAG),
+        }
+    }
+    fn mask_active(style: i32) -> i32 {
+        style & !ACTIVE_FLAG
+    }
+}
+
+impl Lexer for LexerVerilog {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        // The native method returns the bool from OptionSet::PropertySet.
+        Position::from(self.option_set.property_set(&mut self.options, key, value))
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(words) = usize::try_from(n).ok().and_then(|n| self.keywords.get_mut(n)) else {
+            return -1;
+        };
+        let mut candidate = WordList::default();
+        candidate.set(list, false);
+        if *words != candidate {
+            words.set(list, false);
+            if n == 5 {
+                verilog_definitions(&mut self.state, list);
+            }
+            return 0;
+        }
+        -1
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 6] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        let options = &self.options;
+        let flags = u32::from(options.track_preprocessor)
+            | (u32::from(options.update_preprocessor) << 1)
+            | (u32::from(options.port_styling) << 2)
+            | (u32::from(options.all_uppercase_doc_keyword) << 3);
+        unsafe {
+            notex_verilog_lex(
+                Source::of(&mut styler).0,
+                (&mut self.state as *mut State).cast(),
+                words.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                flags,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold_comment)
+            | (u32::from(options.fold_preprocessor) << 1)
+            | (u32::from(options.fold_preprocessor_else) << 2)
+            | (u32::from(options.fold_compact) << 3)
+            | (u32::from(options.fold_at_else) << 4)
+            | (u32::from(options.fold_at_module) << 5);
+        unsafe {
+            notex_verilog_fold(
+                Source::of(&mut styler).0,
+                (&mut self.state as *mut State).cast(),
+                start,
+                length as usize,
+                init_style,
+                flags,
+            )
+        }
+    }
+    fn line_end_types_supported(&mut self) -> i32 {
+        SC_LINE_END_TYPE_UNICODE
+    }
+    fn allocate_sub_styles(&mut self, style_base: i32, number_styles: i32) -> i32 {
+        self.sub_styles.allocate(style_base, number_styles)
+    }
+    fn sub_styles_start(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.start(style_base)
+    }
+    fn sub_styles_length(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.length(style_base)
+    }
+    fn style_from_sub_style(&mut self, sub_style: i32) -> i32 {
+        let style_base = self.sub_styles.base_style(Self::mask_active(sub_style));
+        let active = sub_style & ACTIVE_FLAG;
+        style_base | active
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        Self::mask_active(style)
+    }
+    fn free_sub_styles(&mut self) {
+        self.sub_styles.free();
+    }
+    fn set_identifiers(&mut self, style: i32, identifiers: Option<&[u8]>) {
+        self.sub_styles.set_identifiers(style, identifiers, false);
+    }
+    fn distance_to_secondary_styles(&mut self) -> i32 {
+        ACTIVE_FLAG
+    }
+    fn get_sub_style_bases(&mut self) -> *const c_char {
+        self.sub_styles.bases()
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"verilog".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_VERILOG
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerVerilog::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_VERILOG,
+    name: c"verilog",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

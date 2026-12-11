@@ -22,6 +22,12 @@ pub struct LexicalClass {
     pub description: &'static CStr,
 }
 
+impl LexicalClass {
+    pub const fn new(value: i32, name: &'static CStr, tags: &'static CStr, description: &'static CStr) -> Self {
+        Self { value, name, tags, description }
+    }
+}
+
 /// Behavior of one lexer instance. Defaults match Lexilla's `DefaultLexer`.
 pub trait Lexer {
     fn version(&self) -> i32 {

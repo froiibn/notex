@@ -1,7 +1,7 @@
 //! Julia lexing and folding from LexJulia.cxx by Bertrand Lacoste.
 //! See ../../lexilla/License.txt for upstream licensing.
 
-use crate::lexer_support as support;
+use crate::lexlib::support;
 #[path = "julia_lexer_unicode.rs"]
 mod unicode;
 
@@ -267,8 +267,7 @@ fn resume_operator(sc: &mut Context) {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_julia_lex(
+unsafe fn notex_julia_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -485,8 +484,7 @@ fn keyword_fold(token: &[u8]) -> i32 {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_julia_fold(
+unsafe fn notex_julia_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -597,3 +595,160 @@ unsafe extern "C-unwind" fn notex_julia_fold(
         }
     }
 }
+
+use crate::lexlib::{
+    accessor::{Accessor, PropSet},
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_JULIA: i32 = 133;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Primary keywords and identifiers",
+    c"Built in types",
+    c"Other keywords",
+    c"Built in functions",
+];
+
+static LEXICAL_CLASSES: [LexicalClass; 22] = [
+    LexicalClass::new(0, c"SCE_JULIA_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_JULIA_COMMENT", c"comment", c"Comment"),
+    LexicalClass::new(2, c"SCE_JULIA_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(3, c"SCE_JULIA_KEYWORD1", c"keyword", c"Reserved keywords"),
+    LexicalClass::new(4, c"SCE_JULIA_KEYWORD2", c"identifier", c"Builtin type names"),
+    LexicalClass::new(5, c"SCE_JULIA_KEYWORD3", c"identifier", c"Constants"),
+    LexicalClass::new(6, c"SCE_JULIA_CHAR", c"literal string character", c"Single quoted string"),
+    LexicalClass::new(7, c"SCE_JULIA_OPERATOR", c"operator", c"Operator"),
+    LexicalClass::new(8, c"SCE_JULIA_BRACKET", c"bracket operator", c"Bracket operator"),
+    LexicalClass::new(9, c"SCE_JULIA_IDENTIFIER", c"identifier", c"Identifier"),
+    LexicalClass::new(10, c"SCE_JULIA_STRING", c"literal string", c"Double quoted String"),
+    LexicalClass::new(11, c"SCE_JULIA_SYMBOL", c"literal string symbol", c"Symbol"),
+    LexicalClass::new(12, c"SCE_JULIA_MACRO", c"macro preprocessor", c"Macro"),
+    LexicalClass::new(13, c"SCE_JULIA_STRINGINTERP", c"literal string interpolated", c"String interpolation"),
+    LexicalClass::new(14, c"SCE_JULIA_DOCSTRING", c"literal string documentation", c"Docstring"),
+    LexicalClass::new(15, c"SCE_JULIA_STRINGLITERAL", c"literal string", c"String literal prefix"),
+    LexicalClass::new(16, c"SCE_JULIA_COMMAND", c"literal string command", c"Command"),
+    LexicalClass::new(17, c"SCE_JULIA_COMMANDLITERAL", c"literal string command", c"Command literal prefix"),
+    LexicalClass::new(18, c"SCE_JULIA_TYPEANNOT", c"identifier type", c"Type annotation identifier"),
+    LexicalClass::new(19, c"SCE_JULIA_LEXERROR", c"lexer error", c"Lexing error"),
+    LexicalClass::new(20, c"SCE_JULIA_KEYWORD4", c"identifier", c"Builtin function names"),
+    LexicalClass::new(21, c"SCE_JULIA_TYPEOPERATOR", c"operator type", c"Type annotation operator"),
+];
+
+struct Options {
+    fold: bool,
+    fold_comment: bool,
+    fold_compact: bool,
+    fold_docstring: bool,
+    fold_syntax_based: bool,
+    highlight_typeannotation: bool,
+    highlight_lexerror: bool,
+}
+
+/// Lexilla's `LexerJulia`. The word lists are keywords, identifiers2,
+/// identifiers3 and identifiers4.
+struct LexerJulia {
+    keywords: [WordList; 4],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerJulia {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.julia.docstring", |options: &mut Options| &mut options.fold_docstring, "Fold multiline triple-doublequote strings, usually used to document a function or type above the definition.");
+        option_set.define_bool("fold.julia.syntax.based", |options: &mut Options| &mut options.fold_syntax_based, "Set this property to 0 to disable syntax based folding.");
+        option_set.define_bool("lexer.julia.highlight.typeannotation", |options: &mut Options| &mut options.highlight_typeannotation, "This option enables highlighting of the type identifier after `::`.");
+        option_set.define_bool("lexer.julia.highlight.lexerror", |options: &mut Options| &mut options.highlight_lexerror, "This option enables highlighting of syntax error int character or number definition.");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options {
+                fold: true,
+                fold_comment: true,
+                fold_compact: false,
+                fold_docstring: true,
+                fold_syntax_based: true,
+                highlight_typeannotation: false,
+                highlight_lexerror: false,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerJulia {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let properties = PropSet::default();
+        let mut source = unsafe { Accessor::new(document, &properties) };
+        let words: [*const WordList; 4] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        let flags = (if self.options.highlight_typeannotation { 1 } else { 0 })
+            | (if self.options.highlight_lexerror { 2 } else { 0 });
+        unsafe { notex_julia_lex(Source::of(&mut source).0, words.as_ptr().cast(), start, length as usize, init_style, flags) }
+    }
+    fn fold(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        if !self.options.fold {
+            return;
+        }
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = (if options.fold_comment { 1 } else { 0 })
+            | (if options.fold_compact { 2 } else { 0 })
+            | (if options.fold_docstring { 4 } else { 0 })
+            | (if options.fold_syntax_based { 8 } else { 0 });
+        unsafe { notex_julia_fold(Source::of(&mut source).0, start, length as usize, flags) }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"julia".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_JULIA
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerJulia::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_JULIA,
+    name: c"julia",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

@@ -1,7 +1,7 @@
 //! Pascal/Delphi lexical and folding logic from LexPascal.cxx.
 //! Copyright Laurent le Tynevez, Simon Steele, Mathias Rauen and Marko Njezic. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const ID: i32 = 1;
@@ -83,8 +83,7 @@ fn classify(sc: &mut Context, words: *const c_void, state: &mut i32, smart: bool
     }
     sc.set_state(DEFAULT)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_pascal_lex(
+unsafe fn notex_pascal_lex(
     raw: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -396,8 +395,7 @@ fn fold_word(
         _ => {}
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_pascal_fold(
+unsafe fn notex_pascal_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -503,3 +501,145 @@ pub unsafe extern "C" fn notex_pascal_fold(
             },
     );
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_PASCAL: i32 = 18;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+];
+
+static LEXICAL_CLASSES: [LexicalClass; 16] = [
+    LexicalClass::new(0, c"SCE_PAS_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_PAS_IDENTIFIER", c"identifier", c"Identifier"),
+    LexicalClass::new(2, c"SCE_PAS_COMMENT", c"comment", c"Comment: { ... }"),
+    LexicalClass::new(3, c"SCE_PAS_COMMENT2", c"comment", c"Comment: (* ... *)"),
+    LexicalClass::new(4, c"SCE_PAS_COMMENTLINE", c"comment line", c"Line Comment: // ..."),
+    LexicalClass::new(5, c"SCE_PAS_PREPROCESSOR", c"preprocessor", c"Preprocessor: {$ ... }"),
+    LexicalClass::new(6, c"SCE_PAS_PREPROCESSOR2", c"preprocessor", c"Preprocessor: (*$ ... *)"),
+    LexicalClass::new(7, c"SCE_PAS_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(8, c"SCE_PAS_HEXNUMBER", c"literal numeric", c"Hex Number"),
+    LexicalClass::new(9, c"SCE_PAS_WORD", c"keyword", c"Keyword"),
+    LexicalClass::new(10, c"SCE_PAS_STRING", c"literal string", c"Single quoted string"),
+    LexicalClass::new(11, c"SCE_PAS_STRINGEOL", c"error literal string", c"End of line where string is not closed"),
+    LexicalClass::new(12, c"SCE_PAS_CHARACTER", c"literal string character", c"Character"),
+    LexicalClass::new(13, c"SCE_PAS_OPERATOR", c"operator", c"Operator"),
+    LexicalClass::new(14, c"SCE_PAS_ASM", c"assembler", c"Inline Assembler"),
+    LexicalClass::new(15, c"SCE_PAS_MULTILINESTRING", c"literal string multiline", c"Triple quoted multiline string"),
+];
+
+struct Options {
+    smart_highlighting: bool,
+    fold: bool,
+    fold_comment: bool,
+    fold_preprocessor: bool,
+    fold_compact: bool,
+}
+
+/// Lexilla's `LexerPascal`.
+struct LexerPascal {
+    keywords: WordList,
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerPascal {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("lexer.pascal.smart.highlighting", |options: &mut Options| &mut options.smart_highlighting, "Set to 0 to not completely handle some complex features like 'property'.");
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.preprocessor", |options: &mut Options| &mut options.fold_preprocessor, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: WordList::default(),
+            options: Options {
+                smart_highlighting: true,
+                fold: false,
+                fold_comment: false,
+                fold_preprocessor: false,
+                fold_compact: true,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerPascal {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        if n == 0 && self.keywords.set(list, false) { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 1] = [&self.keywords];
+        unsafe {
+            notex_pascal_lex(
+                Source::of(&mut styler).0,
+                words.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                self.options.smart_highlighting,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        if !self.options.fold {
+            return;
+        }
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold_comment)
+            | (u32::from(options.fold_preprocessor) << 1)
+            | (u32::from(options.fold_compact) << 2);
+        unsafe { notex_pascal_fold(Source::of(&mut styler).0, start, length as usize, init_style, flags) }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"pascal".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_PASCAL
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerPascal::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_PASCAL,
+    name: c"pascal",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

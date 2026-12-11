@@ -1,6 +1,6 @@
 //! Haskell and literate Haskell state machines, ported from LexHaskell.cxx.
 //! See lexilla/License.txt for the original license and attribution.
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use std::ffi::c_void;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
@@ -109,8 +109,7 @@ fn skip_hash(sc: &mut Context, flags: u32, count: i32) {
         }
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_haskell_lex(
+unsafe fn notex_haskell_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -522,8 +521,7 @@ fn remove_offset(lev: i32, offset: i32) -> i32 {
         lev - offset
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_haskell_fold(
+unsafe fn notex_haskell_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -631,3 +629,185 @@ pub unsafe extern "C-unwind" fn notex_haskell_fold(
         *first_indent = offset;
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_HASKELL: i32 = 68;
+const SCLEX_LITERATEHASKELL: i32 = 108;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+    c"FFI",
+    c"Reserved operators",
+];
+
+struct Options {
+    magic_hash: bool,
+    allow_quotes: bool,
+    implicit_params: bool,
+    highlight_safe: bool,
+    cpp: bool,
+    styling_within_preprocessor: bool,
+    fold: bool,
+    fold_comment: bool,
+    fold_compact: bool,
+    fold_imports: bool,
+}
+
+/// `HaskellFlags`.
+fn haskell_flags(o: &Options) -> u32 {
+    u32::from(o.magic_hash)
+        | (u32::from(o.allow_quotes) << 1)
+        | (u32::from(o.implicit_params) << 2)
+        | (u32::from(o.highlight_safe) << 3)
+        | (u32::from(o.cpp) << 4)
+        | (u32::from(o.styling_within_preprocessor) << 5)
+        | (u32::from(o.fold) << 6)
+        | (u32::from(o.fold_comment) << 7)
+        | (u32::from(o.fold_compact) << 8)
+        | (u32::from(o.fold_imports) << 9)
+}
+
+/// Lexilla's `LexerHaskell`. The word lists are keywords, ffi and
+/// reserved_operators.
+struct LexerHaskell {
+    literate: bool,
+    first_import_line: Position,
+    first_import_indent: i32,
+    keywords: [WordList; 3],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerHaskell {
+    fn new(literate: bool) -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("lexer.haskell.allow.hash", |options: &mut Options| &mut options.magic_hash, "Set to 0 to disallow the '#' character at the end of identifiers and literals with the haskell lexer (GHC -XMagicHash extension)");
+        option_set.define_bool("lexer.haskell.allow.quotes", |options: &mut Options| &mut options.allow_quotes, "Set to 0 to disable highlighting of Template Haskell name quotations and promoted constructors (GHC -XTemplateHaskell and -XDataKinds extensions)");
+        option_set.define_bool("lexer.haskell.allow.questionmark", |options: &mut Options| &mut options.implicit_params, "Set to 1 to allow the '?' character at the start of identifiers with the haskell lexer (GHC & Hugs -XImplicitParams extension)");
+        option_set.define_bool("lexer.haskell.import.safe", |options: &mut Options| &mut options.highlight_safe, "Set to 0 to disallow \"safe\" keyword in imports (GHC -XSafe, -XTrustworthy, -XUnsafe extensions)");
+        option_set.define_bool("lexer.haskell.cpp", |options: &mut Options| &mut options.cpp, "Set to 0 to disable C-preprocessor highlighting (-XCPP extension)");
+        option_set.define_bool("styling.within.preprocessor", |options: &mut Options| &mut options.styling_within_preprocessor, "For Haskell code, determines whether all preprocessor code is styled in the preprocessor style (0, the default) or only from the initial # to the end of the command word(1).");
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.haskell.imports", |options: &mut Options| &mut options.fold_imports, "Set to 1 to enable folding of import declarations");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            literate,
+            first_import_line: -1,
+            first_import_indent: 0,
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options {
+                magic_hash: true,
+                allow_quotes: true,
+                implicit_params: false,
+                highlight_safe: true,
+                cpp: true,
+                styling_within_preprocessor: false,
+                fold: false,
+                fold_comment: false,
+                fold_compact: false,
+                fold_imports: false,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerHaskell {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(words) = usize::try_from(n).ok().and_then(|n| self.keywords.get_mut(n)) else {
+            return -1;
+        };
+        let mut candidate = WordList::default();
+        candidate.set(list, false);
+        if *words != candidate {
+            words.set(list, false);
+            return 0;
+        }
+        -1
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let lists: [*const WordList; 3] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        unsafe {
+            notex_haskell_lex(
+                Source::of(&mut source).0,
+                lists.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                haskell_flags(&self.options),
+                self.literate,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        unsafe {
+            notex_haskell_fold(
+                Source::of(&mut source).0,
+                start,
+                length as usize,
+                haskell_flags(&self.options),
+                &mut self.first_import_line,
+                &mut self.first_import_indent,
+            )
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        if self.literate { c"literatehaskell" } else { c"haskell" }.as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        if self.literate { SCLEX_LITERATEHASKELL } else { SCLEX_HASKELL }
+    }
+}
+
+unsafe extern "C" fn factory_haskell() -> *mut c_void {
+    into_raw(Box::new(LexerHaskell::new(false)))
+}
+
+unsafe extern "C" fn factory_literate_haskell() -> *mut c_void {
+    into_raw(Box::new(LexerHaskell::new(true)))
+}
+
+pub static HASKELL_MODULE: LexerModule = LexerModule {
+    language: SCLEX_HASKELL,
+    name: c"haskell",
+    create: Create::Factory(factory_haskell),
+    word_list_descriptions: Some(WORD_LISTS),
+};
+
+pub static LITERATE_HASKELL_MODULE: LexerModule = LexerModule {
+    language: SCLEX_LITERATEHASKELL,
+    name: c"literatehaskell",
+    create: Create::Factory(factory_literate_haskell),
+    word_list_descriptions: Some(WORD_LISTS),
+};

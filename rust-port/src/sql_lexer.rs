@@ -1,7 +1,7 @@
 //! SQL/PLSQL lexical, quote-complement and fold-state logic from LexSQL.cxx.
 //! Copyright Neil Hodgson and Jerome Laforge. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -56,18 +56,9 @@ struct State {
     sql: Sparse,
     quotes: Sparse,
 }
-#[unsafe(no_mangle)]
-pub extern "C" fn notex_sql_new() -> *mut c_void {
-    Box::into_raw(Box::new(State::default())).cast()
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_sql_drop(raw: *mut c_void) {
-    if !raw.is_null() {
-        drop(unsafe { Box::from_raw(raw.cast::<State>()) })
-    }
-}
-unsafe extern "C" {
-    fn notex_sql_abbreviated(words: *const c_void, text: *const u8, length: usize) -> bool;
+/// `words[3]->InListAbbreviated(text, '~')` with the text read as a C string.
+unsafe fn notex_sql_abbreviated(words: *const c_void, text: *const u8, length: usize) -> bool {
+    support::keyword_abbreviated(words, 3, unsafe { std::slice::from_raw_parts(text, length) }, b'~')
 }
 fn digit(ch: i32) -> bool {
     (48..=57).contains(&ch)
@@ -90,8 +81,7 @@ fn stream(style: i32) -> bool {
 fn comment(style: i32) -> bool {
     stream(style) || matches!(style, LINE | LINE_DOC)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_sql_lex(
+unsafe fn notex_sql_lex(
     raw: *mut c_void,
     state: *mut c_void,
     words: *const c_void,
@@ -265,8 +255,7 @@ fn comment_line(source: Source, line: isize) -> bool {
     }
     false
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_sql_fold(
+unsafe fn notex_sql_fold(
     raw: *mut c_void,
     state: *mut c_void,
     mut start: usize,
@@ -553,3 +542,166 @@ pub unsafe extern "C" fn notex_sql_fold(
         }
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_SQL: i32 = 7;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+    c"Database Objects",
+    c"PLDoc",
+    c"SQL*Plus",
+    c"User Keywords 1",
+    c"User Keywords 2",
+    c"User Keywords 3",
+    c"User Keywords 4",
+];
+
+struct Options {
+    fold: bool,
+    fold_at_else: bool,
+    fold_comment: bool,
+    fold_compact: bool,
+    fold_only_begin: bool,
+    sql_backticks_identifier: bool,
+    sql_numbersign_comment: bool,
+    sql_backslash_escapes: bool,
+    sql_allow_dotted_word: bool,
+}
+
+/// Lexilla's `LexerSQL`. The word lists are keywords1, keywords2, kw_pldoc,
+/// kw_sqlplus and kw_user1 to kw_user4; `state` holds the per-line SQL and
+/// quote states.
+struct LexerSql {
+    options: Options,
+    option_set: OptionSet<Options>,
+    state: State,
+    keywords: [WordList; 8],
+}
+
+impl LexerSql {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.sql.at.else", |options: &mut Options| &mut options.fold_at_else, "This option enables SQL folding on a \"ELSE\" and \"ELSIF\" line of an IF statement.");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.sql.only.begin", |options: &mut Options| &mut options.fold_only_begin, "Set to 1 to only fold on 'begin' but not other keywords.");
+        option_set.define_bool("lexer.sql.backticks.identifier", |options: &mut Options| &mut options.sql_backticks_identifier, "Recognise backtick quoting of identifiers.");
+        option_set.define_bool("lexer.sql.numbersign.comment", |options: &mut Options| &mut options.sql_numbersign_comment, "If \"lexer.sql.numbersign.comment\" property is set to 0 a line beginning with '#' will not be a comment.");
+        option_set.define_bool("sql.backslash.escapes", |options: &mut Options| &mut options.sql_backslash_escapes, "Enables backslash as an escape character in SQL.");
+        option_set.define_bool("lexer.sql.allow.dotted.word", |options: &mut Options| &mut options.sql_allow_dotted_word, "Set to 1 to colourise recognized words with dots (recommended for Oracle PL/SQL objects).");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            options: Options {
+                fold: false,
+                fold_at_else: false,
+                fold_comment: false,
+                fold_compact: false,
+                fold_only_begin: false,
+                sql_backticks_identifier: false,
+                sql_numbersign_comment: false,
+                sql_backslash_escapes: false,
+                sql_allow_dotted_word: false,
+            },
+            option_set,
+            state: State::default(),
+            keywords: std::array::from_fn(|_| WordList::default()),
+        }
+    }
+}
+
+impl Lexer for LexerSql {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, true));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 8] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        let options = &self.options;
+        let flags = u32::from(options.sql_backticks_identifier)
+            | (u32::from(options.sql_numbersign_comment) << 1)
+            | (u32::from(options.sql_backslash_escapes) << 2)
+            | (u32::from(options.sql_allow_dotted_word) << 3);
+        unsafe {
+            notex_sql_lex(
+                Source::of(&mut styler).0,
+                (&mut self.state as *mut State).cast(),
+                words.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                flags,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        if !self.options.fold {
+            return;
+        }
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold_at_else)
+            | (u32::from(options.fold_comment) << 1)
+            | (u32::from(options.fold_compact) << 2)
+            | (u32::from(options.fold_only_begin) << 3);
+        unsafe {
+            notex_sql_fold(
+                Source::of(&mut styler).0,
+                (&mut self.state as *mut State).cast(),
+                start,
+                length as usize,
+                init_style,
+                flags,
+            )
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"sql".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_SQL
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerSql::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_SQL,
+    name: c"sql",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

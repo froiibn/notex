@@ -1,6 +1,6 @@
 //! Bash lexical state machine, migrated from LexBash.cxx.
 //! Copyright Neil Hodgson / Kein-Hong Man. See lexilla/License.txt.
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use std::ffi::c_void;
 use support::{Context, Source, classify, keyword};
 const DEFAULT: i32 = 0;
@@ -333,8 +333,8 @@ fn styling(flags: u32, state: i32) -> bool {
     };
     flags & bit != 0
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_bash_lex(
+#[expect(clippy::too_many_arguments, reason = "The lexer class passes its options and word lists as the original adapter call did")]
+unsafe fn notex_bash_lex(
     raw: *mut c_void,
     words: *const c_void,
     identifiers: *const c_void,
@@ -843,8 +843,7 @@ fn comment_line(s: Source, line: isize) -> bool {
     }
     false
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_bash_fold(
+unsafe fn notex_bash_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -940,3 +939,208 @@ pub unsafe extern "C-unwind" fn notex_bash_fold(
     }
     s.set_level(line, prev_level | (s.level(line) & !0xfff));
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    sub_styles::{SubStyles, WordClassifier},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_BASH: i32 = 62;
+const BASH_SPECIAL_PARAMETER: &[u8] = b"*@#?-$!";
+/// `CommandSubstitution::Backtick`.
+const COMMAND_SUBSTITUTION_BACKTICK: i32 = 0;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+];
+
+const STYLE_SUBABLE: &[u8] = &[IDENT as u8, SCALAR as u8];
+
+static LEXICAL_CLASSES: [LexicalClass; 14] = [
+    LexicalClass::new(0, c"SCE_SH_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_SH_ERROR", c"error", c"Error"),
+    LexicalClass::new(2, c"SCE_SH_COMMENTLINE", c"comment line", c"Line comment: #"),
+    LexicalClass::new(3, c"SCE_SH_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(4, c"SCE_SH_WORD", c"keyword", c"Keyword"),
+    LexicalClass::new(5, c"SCE_SH_STRING", c"literal string", c"String"),
+    LexicalClass::new(6, c"SCE_SH_CHARACTER", c"literal string", c"Single quoted string"),
+    LexicalClass::new(7, c"SCE_SH_OPERATOR", c"operator", c"Operators"),
+    LexicalClass::new(8, c"SCE_SH_IDENTIFIER", c"identifier", c"Identifiers"),
+    LexicalClass::new(9, c"SCE_SH_SCALAR", c"identifier", c"Scalar variable"),
+    LexicalClass::new(10, c"SCE_SH_PARAM", c"identifier", c"Parameter"),
+    LexicalClass::new(11, c"SCE_SH_BACKTICKS", c"literal string", c"Backtick quoted command"),
+    LexicalClass::new(12, c"SCE_SH_HERE_DELIM", c"operator", c"Heredoc delimiter"),
+    LexicalClass::new(13, c"SCE_SH_HERE_Q", c"here-doc literal string", c"Heredoc quoted string"),
+];
+
+struct Options {
+    fold: bool,
+    fold_comment: bool,
+    fold_compact: bool,
+    styling_inside_string: bool,
+    styling_inside_backticks: bool,
+    styling_inside_parameter: bool,
+    styling_inside_heredoc: bool,
+    nested_backticks: bool,
+    command_substitution: i32,
+    special_parameter: Vec<u8>,
+}
+
+/// Lexilla's `LexerBash`.
+struct LexerBash {
+    keywords: WordList,
+    options: Options,
+    option_set: OptionSet<Options>,
+    sub_styles: SubStyles,
+}
+
+impl LexerBash {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("lexer.bash.styling.inside.string", |options: &mut Options| &mut options.styling_inside_string, "Set this property to 1 to highlight shell expansions inside string.");
+        option_set.define_bool("lexer.bash.styling.inside.backticks", |options: &mut Options| &mut options.styling_inside_backticks, "Set this property to 1 to highlight shell expansions inside backticks.");
+        option_set.define_bool("lexer.bash.styling.inside.parameter", |options: &mut Options| &mut options.styling_inside_parameter, "Set this property to 1 to highlight shell expansions inside ${} parameter expansion.");
+        option_set.define_bool("lexer.bash.styling.inside.heredoc", |options: &mut Options| &mut options.styling_inside_heredoc, "Set this property to 1 to highlight shell expansions inside here document.");
+        option_set.define_int("lexer.bash.command.substitution", |options: &mut Options| &mut options.command_substitution, "Set how to highlight $() command substitution. 0 (the default) highlighted as backticks. 1 highlighted inside. 2 highlighted inside with extra scope tracking.");
+        option_set.define_bool("lexer.bash.nested.backticks", |options: &mut Options| &mut options.nested_backticks, "Set this property to 0 to disable nested backquoted command substitution.");
+        option_set.define_str("lexer.bash.special.parameter", |options: &mut Options| &mut options.special_parameter, "Set shell (default is Bash) special parameters.");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: WordList::default(),
+            options: Options {
+                fold: false,
+                fold_comment: false,
+                fold_compact: true,
+                styling_inside_string: false,
+                styling_inside_backticks: false,
+                styling_inside_parameter: false,
+                styling_inside_heredoc: false,
+                nested_backticks: true,
+                command_substitution: COMMAND_SUBSTITUTION_BACKTICK,
+                special_parameter: BASH_SPECIAL_PARAMETER.to_vec(),
+            },
+            option_set,
+            sub_styles: SubStyles::new(STYLE_SUBABLE),
+        }
+    }
+}
+
+impl Lexer for LexerBash {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        if n == 0 && self.keywords.set(list, false) { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let lists: [*const WordList; 1] = [&self.keywords];
+        let identifiers: *const WordClassifier = self.sub_styles.classifier(IDENT);
+        let scalars: *const WordClassifier = self.sub_styles.classifier(SCALAR);
+        let options = &self.options;
+        let flags = u32::from(options.fold)
+            | (u32::from(options.fold_comment) << 1)
+            | (u32::from(options.fold_compact) << 2)
+            | (u32::from(options.styling_inside_string) << 3)
+            | (u32::from(options.styling_inside_backticks) << 4)
+            | (u32::from(options.styling_inside_parameter) << 5)
+            | (u32::from(options.styling_inside_heredoc) << 6)
+            | (u32::from(options.nested_backticks) << 7);
+        let special = if options.special_parameter.is_empty() {
+            BASH_SPECIAL_PARAMETER
+        } else {
+            &options.special_parameter[..]
+        };
+        unsafe {
+            notex_bash_lex(
+                Source::of(&mut source).0,
+                lists.as_ptr().cast(),
+                identifiers.cast(),
+                scalars.cast(),
+                start,
+                length as usize,
+                flags,
+                options.command_substitution,
+                special.as_ptr(),
+                special.len(),
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold) | (u32::from(options.fold_comment) << 1) | (u32::from(options.fold_compact) << 2);
+        unsafe { notex_bash_fold(Source::of(&mut source).0, start, length as usize, init_style, flags) }
+    }
+    fn allocate_sub_styles(&mut self, style_base: i32, number_styles: i32) -> i32 {
+        self.sub_styles.allocate(style_base, number_styles)
+    }
+    fn sub_styles_start(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.start(style_base)
+    }
+    fn sub_styles_length(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.length(style_base)
+    }
+    fn style_from_sub_style(&mut self, sub_style: i32) -> i32 {
+        self.sub_styles.base_style(sub_style)
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        style
+    }
+    fn free_sub_styles(&mut self) {
+        self.sub_styles.free();
+    }
+    fn set_identifiers(&mut self, style: i32, identifiers: Option<&[u8]>) {
+        self.sub_styles.set_identifiers(style, identifiers, false);
+    }
+    fn distance_to_secondary_styles(&mut self) -> i32 {
+        0
+    }
+    fn get_sub_style_bases(&mut self) -> *const c_char {
+        self.sub_styles.bases()
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"bash".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_BASH
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerBash::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_BASH,
+    name: c"bash",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};
