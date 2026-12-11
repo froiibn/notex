@@ -3,14 +3,14 @@
 <img src="rust-port/assets/notex-icon-graffiti.png" width="128" alt="NoteX icon">
 
 NoteX is a Windows text and code editor built in Rust, derived from the
-Notepad++ source tree. Version **0.1.16** is a preview release for **Windows x64**.
+Notepad++ source tree. Version **0.1.17** is a preview release for **Windows x64**.
 ARM64 remains in the build matrix; physical ARM64 validation is pending.
 32-bit Windows is not supported.
 
 ## Download
 
 Get the Seizia-signed Windows x64 installer or portable ZIP from
-[NoteX 0.1.16](https://github.com/froiibn/notex/releases/tag/notex-v0.1.16).
+[NoteX 0.1.17](https://github.com/froiibn/notex/releases/tag/notex-v0.1.17).
 Release assets include SHA-256 checksums and a signature manifest. Windows
 Authenticode signatures include Microsoft timestamps. SmartScreen reputation
 may differ from signature validity.

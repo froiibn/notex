@@ -45,9 +45,9 @@ changing the shell environment; also set `NOTEX_UPSTREAM_DIR` when building ther
 For an offline build, download the same archive separately and pass
 `./scripts/prepare-source.ps1 -ArchivePath '<archive.zip>'`. The same hash check applies.
 
-## Complete source for the 0.1.16 distribution
+## Complete source for the 0.1.17 distribution
 
-Use this repository's `notex-v0.1.16` source snapshot together with the exact
+Use this repository's `notex-v0.1.17` source snapshot together with the exact
 [upstream source archive](https://codeload.github.com/notepad-plus-plus/notepad-plus-plus/zip/d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e)
 from [revision d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e](https://github.com/notepad-plus-plus/notepad-plus-plus/tree/d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e).
 The public archive SHA-256 is
