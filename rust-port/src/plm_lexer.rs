@@ -2,7 +2,12 @@
 //! Original copyright 1990–2007, Scientific Toolworks, Inc.
 //! Original author Jason Haslam. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -17,14 +22,43 @@ const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_plm_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_plm_style_at(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_plm_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_plm_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_plm_set_level(accessor: *mut c_void, line: isize, level: i32);
-    fn notex_plm_paint(accessor: *mut c_void, end: isize, style: i32);
-    fn notex_plm_keyword(words: *const c_void, word: *const u8) -> bool;
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are an `Accessor` and a `WordList`.
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_plm_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_plm_style_at(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a `char`.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_plm_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_plm_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_plm_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+unsafe fn notex_plm_paint(accessor: *mut c_void, end: isize, style: i32) {
+    let accessor = unsafe { styler(accessor) };
+    if end as usize > accessor.get_start_segment() {
+        accessor.colour_to((end - 1) as usize, style);
+    }
+}
+
+unsafe fn notex_plm_keyword(words: *const c_void, word: *const u8) -> bool {
+    let word = unsafe { CStr::from_ptr(word.cast()) }.to_bytes();
+    unsafe { &*words.cast::<WordList>() }.in_list_cstr(word)
 }
 
 struct Document(*mut c_void);
@@ -59,8 +93,7 @@ impl Document {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_plm_lex(
+unsafe fn notex_plm_lex(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -128,8 +161,7 @@ unsafe extern "C-unwind" fn notex_plm_lex(
     document.paint(end, state);
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_plm_fold(
+unsafe fn notex_plm_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -183,3 +215,37 @@ unsafe extern "C-unwind" fn notex_plm_fold(
     }
     document.set_level(line, previous | (document.level(line) & !FOLD_MASK));
 }
+
+fn lex_plm(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let keywords: *const WordList = words[0];
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_plm_lex(accessor.cast(), first, first + length, style, keywords.cast()) };
+}
+
+fn fold_plm(start: usize, length: isize, style: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let comment = accessor.get_property_int(b"fold.comment", 0) != 0;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_plm_fold(accessor.cast(), first, first + length, style, comment, compact) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 82, // SCLEX_PLM
+    name: c"PL/M",
+    create: Create::Functions {
+        lexer: lex_plm,
+        folder: Some(fold_plm),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};

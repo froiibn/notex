@@ -16,23 +16,6 @@ struct Verilog{
 #include "notex_reference_lexer_getter_verilog_substyle.inc"
 #endif
 };
-struct Edifact{
- bool fold=false,highlightAllUN=false;std::string propertyValue;static constexpr std::string_view highlight="lexer.edifact.highlight.un.all";
-#ifdef NOTEX_GETTER_PORT
-#include "notex_lexer_getter_edifact_describe.inc"
-#include "notex_lexer_getter_edifact_get.inc"
-#else
-#include "notex_reference_lexer_getter_edifact_describe.inc"
-#include "notex_reference_lexer_getter_edifact_get.inc"
-#endif
-};
-struct X12{
-#ifdef NOTEX_GETTER_PORT
-#include "notex_lexer_getter_x12_describe.inc"
-#else
-#include "notex_reference_lexer_getter_x12_describe.inc"
-#endif
-};
 struct LexicalClass{int value;const char*name;const char*tags;const char*description;};
 static LexicalClass lexicalClasses[]={{0,"zero","z","0"},{-1,"negative","n","-1"},{8,"eight","e","8"},{8,"duplicate","d","8"},{19,"nineteen","x","19"},{-7,"negative2","n2","-7"},{1,"one","o","1"},{24,"max","m","24"}};
 struct VisualProlog{
@@ -48,12 +31,10 @@ struct VisualProlog{
 #include "notex_lexer_getter_po_range.inc"
 #include "notex_lexer_getter_python_range.inc"
 #include "notex_lexer_getter_python_comment.inc"
-#include "notex_lexer_getter_vb_comment.inc"
 #else
 #include "notex_reference_lexer_getter_visualprolog_class.inc"
 #include "notex_reference_lexer_getter_pb_range.inc"
 #include "notex_reference_lexer_getter_po_range.inc"
 #include "notex_reference_lexer_getter_python_range.inc"
 #include "notex_reference_lexer_getter_python_comment.inc"
-#include "notex_reference_lexer_getter_vb_comment.inc"
 #endif

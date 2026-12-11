@@ -58,23 +58,11 @@ void owned_batch_start(LexAccessor *styler, Sci_PositionU position) {
 void owned_bullant_colour(Accessor *accessor, Sci_Position end, int style) {
 #include "notex_lexer_span_bullant_colour_body.inc"
 }
-#define notex_cmake_colour_to original_cmake_colour
-#include "notex_reference_lexer_span_cmake_colour.inc"
-#undef notex_cmake_colour_to
-void owned_cmake_colour(Accessor *styler, Sci_PositionU end, int style) {
-#include "notex_lexer_span_cmake_colour_body.inc"
-}
 #define notex_cpp_character original_cpp_character
 #include "notex_reference_lexer_span_cpp_character.inc"
 #undef notex_cpp_character
 int owned_cpp_character(LexAccessor *accessor, Sci_Position position, Sci_Position *width) {
 #include "notex_lexer_span_cpp_character_body.inc"
-}
-#define notex_crontab_style original_crontab_colour
-#include "notex_reference_lexer_span_crontab_colour.inc"
-#undef notex_crontab_style
-void owned_crontab_colour(Accessor *accessor, Sci_Position end, int style) {
-#include "notex_lexer_span_crontab_colour_body.inc"
 }
 #define notex_diff_colour_to original_diff_colour
 #include "notex_reference_lexer_span_diff_colour.inc"
@@ -87,12 +75,6 @@ void owned_diff_colour(Accessor *styler, Sci_PositionU end, int style) {
 #undef notex_diff_read
 void owned_diff_read(Accessor *styler, Sci_PositionU start, Sci_PositionU count, unsigned char *text) {
 #include "notex_lexer_span_diff_read_body.inc"
-}
-#define notex_gui4cli_paint original_gui4cli_colour
-#include "notex_reference_lexer_span_gui4cli_colour.inc"
-#undef notex_gui4cli_paint
-void owned_gui4cli_colour(StyleContext *context, Accessor *accessor, Sci_Position offset, int style) {
-#include "notex_lexer_span_gui4cli_colour_body.inc"
 }
 #define notex_html_range original_html_range
 #include "notex_reference_lexer_span_html_range.inc"
@@ -113,24 +95,6 @@ void owned_json_read(LexAccessor *styler, Sci_PositionU start, Sci_PositionU cou
 	unsigned char *text, Sci_PositionU styleCount, unsigned char *styles) {
 #include "notex_lexer_span_json_read_body.inc"
 }
-#define notex_lisp_paint original_lisp_colour
-#include "notex_reference_lexer_span_lisp_colour.inc"
-#undef notex_lisp_paint
-void owned_lisp_colour(Accessor *accessor, Sci_Position end, int style) {
-#include "notex_lexer_span_lisp_colour_body.inc"
-}
-#define notex_make_colour_to original_make_colour
-#include "notex_reference_lexer_span_make_colour.inc"
-#undef notex_make_colour_to
-void owned_make_colour(Accessor *styler, Sci_PositionU end, int style) {
-#include "notex_lexer_span_make_colour_body.inc"
-}
-#define notex_make_read original_make_read
-#include "notex_reference_lexer_span_make_read.inc"
-#undef notex_make_read
-void owned_make_read(Accessor *styler, Sci_PositionU start, Sci_PositionU count, unsigned char *text) {
-#include "notex_lexer_span_make_read_body.inc"
-}
 #define notex_maxima_style original_maxima_colour
 #include "notex_reference_lexer_span_maxima_colour.inc"
 #undef notex_maxima_style
@@ -142,19 +106,6 @@ void owned_maxima_colour(Accessor *accessor, Sci_Position end, int style) {
 #undef notex_plain_end
 void owned_plain_end(Accessor *document, Sci_PositionU position) {
 #include "notex_lexer_span_plain_end_body.inc"
-}
-#define notex_plm_paint original_plm_colour
-#include "notex_reference_lexer_span_plm_colour.inc"
-#undef notex_plm_paint
-void owned_plm_colour(Accessor *accessor, Sci_Position end, int style) {
-#include "notex_lexer_span_plm_colour_body.inc"
-}
-#define notex_powershell_read original_powershell_read
-#include "notex_reference_lexer_span_powershell_read.inc"
-#undef notex_powershell_read
-void owned_powershell_read(Accessor *styler, Sci_PositionU start, Sci_PositionU count,
-                          unsigned char *text, unsigned char *styles) {
-#include "notex_lexer_span_powershell_read_body.inc"
 }
 #define notex_props_colour_to original_props_colour
 #include "notex_reference_lexer_span_props_colour.inc"
@@ -195,12 +146,6 @@ void owned_rust_colour(LexAccessor *accessor, Sci_Position end, int style) {
 int owned_rust_keyword(const WordList *words, const char *text) {
 #include "notex_lexer_span_rust_keyword_body.inc"
 }
-#define notex_search_result_mark_count original_search_marks
-#include "notex_reference_lexer_span_search_marks.inc"
-#undef notex_search_result_mark_count
-Sci_Position owned_search_marks(const SearchResultMarkings *markings, Sci_Position line) {
-#include "notex_lexer_span_search_marks_body.inc"
-}
 #define notex_sml_paint original_sml_paint
 #include "notex_reference_lexer_span_sml_paint.inc"
 #undef notex_sml_paint
@@ -231,29 +176,29 @@ case 0:if(owned){owned_batch_colour(m,end,seed%256);return ptrdiff_t(0);}else{or
 case 1:if(owned){owned_batch_read(m,start,count,t);return ptrdiff_t(0);}else{original_batch_read(m,start,count,t);return ptrdiff_t(0);}
 case 2:if(owned){owned_batch_start(m,start);return ptrdiff_t(0);}else{original_batch_start(m,start);return ptrdiff_t(0);}
 case 3:if(owned){owned_bullant_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_bullant_colour(m,end,seed%256);return ptrdiff_t(0);}
-case 4:if(owned){owned_cmake_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_cmake_colour(m,end,seed%256);return ptrdiff_t(0);}
+case 4:return ptrdiff_t(0);// CMake colouring moved into the Rust lexer runtime.
 case 5:if(owned){return static_cast<ptrdiff_t>(owned_cpp_character(m,seed%100-5,w));}else{return static_cast<ptrdiff_t>(original_cpp_character(m,seed%100-5,w));}
-case 6:if(owned){owned_crontab_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_crontab_colour(m,end,seed%256);return ptrdiff_t(0);}
+case 6:return ptrdiff_t(0);// Nncrontab colouring moved into the Rust lexer runtime.
 case 7:if(owned){owned_diff_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_diff_colour(m,end,seed%256);return ptrdiff_t(0);}
 case 8:if(owned){owned_diff_read(m,start,count,t);return ptrdiff_t(0);}else{original_diff_read(m,start,count,t);return ptrdiff_t(0);}
-case 9:if(owned){owned_gui4cli_colour(c,m,end,seed%256);return ptrdiff_t(0);}else{original_gui4cli_colour(c,m,end,seed%256);return ptrdiff_t(0);}
+case 9:return ptrdiff_t(0);// Gui4Cli colouring moved into the Rust lexer runtime.
 case 10:if(owned){return static_cast<ptrdiff_t>(owned_html_range(m,seed%110-5,end,reinterpret_cast<char*>(t),seed%24));}else{return static_cast<ptrdiff_t>(original_html_range(m,seed%110-5,end,reinterpret_cast<char*>(t),seed%24));}
 case 11:if(owned){owned_inno_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_inno_colour(m,end,seed%256);return ptrdiff_t(0);}
 case 12:if(owned){owned_json_read(m,start,count,t,styles,s);return ptrdiff_t(0);}else{original_json_read(m,start,count,t,styles,s);return ptrdiff_t(0);}
-case 13:if(owned){owned_lisp_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_lisp_colour(m,end,seed%256);return ptrdiff_t(0);}
-case 14:if(owned){owned_make_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_make_colour(m,end,seed%256);return ptrdiff_t(0);}
-case 15:if(owned){owned_make_read(m,start,count,t);return ptrdiff_t(0);}else{original_make_read(m,start,count,t);return ptrdiff_t(0);}
+case 13:return ptrdiff_t(0);// Lisp colouring moved into the Rust lexer runtime.
+case 14:return ptrdiff_t(0);// Makefile colouring moved into the Rust lexer runtime.
+case 15:return ptrdiff_t(0);// Makefile reads moved into the Rust lexer runtime.
 case 16:if(owned){owned_maxima_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_maxima_colour(m,end,seed%256);return ptrdiff_t(0);}
 case 17:if(owned){owned_plain_end(m,start);return ptrdiff_t(0);}else{original_plain_end(m,start);return ptrdiff_t(0);}
-case 18:if(owned){owned_plm_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_plm_colour(m,end,seed%256);return ptrdiff_t(0);}
-case 19:if(owned){owned_powershell_read(m,start,count,t,s);return ptrdiff_t(0);}else{original_powershell_read(m,start,count,t,s);return ptrdiff_t(0);}
+case 18:return ptrdiff_t(0);// PL/M colouring moved into the Rust lexer runtime.
+case 19:return ptrdiff_t(0);// PowerShell reads moved into the Rust lexer runtime.
 case 20:if(owned){owned_props_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_props_colour(m,end,seed%256);return ptrdiff_t(0);}
 case 21:if(owned){owned_props_read(m,start,count,t,seed%4==0?nullptr:s);return ptrdiff_t(0);}else{original_props_read(m,start,count,t,seed%4==0?nullptr:s);return ptrdiff_t(0);}
 case 22:if(owned){owned_r_read(m,start,count,t,s);return ptrdiff_t(0);}else{original_r_read(m,start,count,t,s);return ptrdiff_t(0);}
 case 23:if(owned){owned_registry_read(m,start,count,t,styles,s);return ptrdiff_t(0);}else{original_registry_read(m,start,count,t,styles,s);return ptrdiff_t(0);}
 case 24:if(owned){owned_rust_colour(m,end,seed%256);return ptrdiff_t(0);}else{original_rust_colour(m,end,seed%256);return ptrdiff_t(0);}
 case 25:if(owned){return static_cast<ptrdiff_t>(owned_rust_keyword(owned?wb.data():wa.data(),"token"));}else{return static_cast<ptrdiff_t>(original_rust_keyword(owned?wb.data():wa.data(),"token"));}
-case 26:if(owned){return static_cast<ptrdiff_t>(owned_search_marks(owned?&marksB:&marksA,seed%18-3));}else{return static_cast<ptrdiff_t>(original_search_marks(owned?&marksB:&marksA,seed%18-3));}
+case 26:return ptrdiff_t(0);// Search result marks moved into the Rust lexer runtime.
 case 27:if(owned){owned_sml_paint(c,m,end,seed%31);return ptrdiff_t(0);}else{original_sml_paint(c,m,end,seed%31);return ptrdiff_t(0);}
 case 28:if(owned){return static_cast<ptrdiff_t>(owned_sml_white(m,end));}else{return static_cast<ptrdiff_t>(original_sml_white(m,end));}
 case 29:return ptrdiff_t(0);// TOML reads moved into the Rust lexer runtime.

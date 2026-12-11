@@ -2,6 +2,12 @@
 //! Original copyright 1998–2003 by Neil Hodgson, written by Christoph Hösler.
 //! See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const LEADING_SPACE: i32 = 0;
@@ -33,10 +39,52 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_mmix_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_mmix_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_mmix_word(context: *mut c_void, words: *const c_void, opcode: bool) -> i32;
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext` and the module's `WordList *` array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        character: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_start: context.at_line_start,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
+}
+
+unsafe fn notex_mmix_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_mmix_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_mmix_word(context: *mut c_void, words: *const c_void, opcode: bool) -> i32 {
+    let context = unsafe { &*context.cast::<StyleContext>() };
+    let mut buffer = [0u8; 100];
+    unsafe { context.get_current_into(buffer.as_mut_ptr(), buffer.len()) };
+    let words = words.cast::<*const WordList>();
+    let list = |slot: usize| unsafe { &**words.add(slot) };
+    if opcode {
+        return i32::from(list(0).in_list_cstr(&buffer));
+    }
+    let word = &buffer[usize::from(buffer[0] == b':')..];
+    if list(1).in_list_cstr(word) {
+        return 1;
+    }
+    if list(2).in_list_cstr(word) { 2 } else { 0 }
 }
 
 fn space(character: i32) -> bool {
@@ -153,8 +201,7 @@ impl Lexer<'_> {
 
 /// # Safety
 /// The accessor cursor and three native word lists remain live during styling.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_mmix_lex(
+unsafe fn notex_mmix_lex(
     context: *mut c_void,
     cursor: *mut Cursor,
     words: *const c_void,
@@ -166,3 +213,26 @@ unsafe extern "C-unwind" fn notex_mmix_lex(
     }
     .lex();
 }
+
+fn lex_mmix(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    let size = accessor.length() as usize;
+    if start > size || length < 0 || length as usize > size - start {
+        return;
+    }
+    let accessor: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, accessor) };
+    let mut cursor = snapshot(&context);
+    unsafe { notex_mmix_lex((&raw mut context).cast(), &mut cursor, words_pointer(words)) };
+    context.complete();
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 44, // SCLEX_MMIXAL
+    name: c"mmixal",
+    create: Create::Functions {
+        lexer: lex_mmix,
+        folder: None,
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Operation Codes", c"Special Register", c"Predefined Symbols"]),
+};

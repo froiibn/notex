@@ -2,7 +2,12 @@
 //! Original author Alexey Yutkin. Copyright 1998–2001 Neil Hodgson.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -23,16 +28,51 @@ const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_lisp_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_lisp_lead_byte(accessor: *mut c_void, byte: u8) -> bool;
-    fn notex_lisp_segment(accessor: *mut c_void) -> isize;
-    fn notex_lisp_style_at(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_lisp_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_lisp_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_lisp_set_level(accessor: *mut c_void, line: isize, level: i32);
-    fn notex_lisp_paint(accessor: *mut c_void, end: isize, style: i32);
-    fn notex_lisp_keyword(words: *const c_void, word: *const u8, slot: usize) -> bool;
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are an `Accessor` and the module's `WordList *` array.
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_lisp_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_lisp_lead_byte(accessor: *mut c_void, byte: u8) -> bool {
+    unsafe { accessor_of(accessor) }.is_lead_byte(byte)
+}
+
+unsafe fn notex_lisp_segment(accessor: *mut c_void) -> isize {
+    unsafe { accessor_of(accessor) }.get_start_segment() as isize
+}
+
+unsafe fn notex_lisp_style_at(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a `char`.
+    i32::from(unsafe { accessor_of(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_lisp_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_lisp_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.level_at(line)
+}
+
+unsafe fn notex_lisp_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
+}
+
+unsafe fn notex_lisp_paint(accessor: *mut c_void, end: isize, style: i32) {
+    let accessor = unsafe { accessor_of(accessor) };
+    if end as usize > accessor.get_start_segment() {
+        accessor.colour_to((end - 1) as usize, style);
+    }
+}
+
+unsafe fn notex_lisp_keyword(words: *const c_void, word: *const u8, slot: usize) -> bool {
+    let word = unsafe { CStr::from_ptr(word.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().add(slot) }.in_list_cstr(word)
 }
 
 struct Document(*mut c_void);
@@ -110,8 +150,7 @@ fn digit_in(byte: u8, radix: Option<u32>) -> bool {
     radix.is_none_or(|radix| char::from(byte).is_digit(radix))
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_lisp_lex(
+unsafe fn notex_lisp_lex(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -232,8 +271,7 @@ unsafe extern "C-unwind" fn notex_lisp_lex(
     document.paint(end, state);
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_lisp_fold(accessor: *mut c_void, start: isize, end: isize) {
+unsafe fn notex_lisp_fold(accessor: *mut c_void, start: isize, end: isize) {
     let document = Document(accessor);
     let mut line = unsafe { notex_lisp_line(accessor, start) };
     let mut previous = document.level(line) & FOLD_MASK;
@@ -269,3 +307,34 @@ unsafe extern "C-unwind" fn notex_lisp_fold(accessor: *mut c_void, start: isize,
     }
     document.set_level(line, previous | (document.level(line) & !FOLD_MASK));
 }
+
+fn lex_lisp(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    accessor.start_at(start);
+    accessor.start_segment(start);
+    let first = start as isize;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_lisp_lex(accessor.cast(), first, first + length, style, words_pointer(words)) };
+}
+
+fn fold_lisp(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_lisp_fold(accessor.cast(), first, first + length) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 21, // SCLEX_LISP
+    name: c"lisp",
+    create: Create::Functions {
+        lexer: lex_lisp,
+        folder: Some(fold_lisp),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Functions and special operators", c"Keywords"]),
+};

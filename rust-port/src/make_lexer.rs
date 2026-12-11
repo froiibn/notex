@@ -2,6 +2,13 @@
 //! Ported from lexilla/lexers/LexMake.cxx, Copyright 1998-2001 by Neil Hodgson.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass},
+    module::{Create, LexerModule},
+    word_list::WordList,
+};
 use std::ffi::{c_char, c_void};
 
 const CHUNK: usize = 4096;
@@ -19,15 +26,33 @@ enum Style {
     UnclosedIdentifier = 9,
 }
 
-// The Accessor delegates to the caller's C++ IDocument implementation.
-unsafe extern "C-unwind" {
-    fn notex_make_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8);
-    fn notex_make_colour_to(styler: *mut c_void, end: usize, style: i32);
-    fn notex_make_is_directive(
-        directives: *const c_void,
-        word: *const c_char,
-        length: usize,
-    ) -> bool;
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are an `Accessor` and a `WordList`.
+unsafe fn notex_make_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8) {
+    let styler = unsafe { &*styler.cast::<Accessor>() };
+    let has_next = start.wrapping_add(count) < styler.length() as usize;
+    unsafe {
+        styler.multi_byte_access().get_char_range(
+            text,
+            start as isize,
+            count.wrapping_add(usize::from(has_next)) as isize,
+        )
+    };
+    if !has_next {
+        unsafe { *text.add(count) = 0 };
+    }
+}
+
+unsafe fn notex_make_colour_to(styler: *mut c_void, end: usize, style: i32) {
+    let styler = unsafe { &mut *styler.cast::<Accessor>() };
+    if end > styler.get_start_segment() {
+        styler.colour_to(end - 1, style);
+    }
+}
+
+unsafe fn notex_make_is_directive(directives: *const c_void, word: *const c_char, length: usize) -> bool {
+    let word = unsafe { std::slice::from_raw_parts(word.cast::<u8>(), length) };
+    unsafe { &*directives.cast::<WordList>() }.in_list(word)
 }
 
 struct Styler {
@@ -154,8 +179,7 @@ const fn line_end(byte: u8, next: u8) -> bool {
     byte == b'\n' || (byte == b'\r' && next != b'\n')
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_make_lex(
+unsafe fn notex_make_lex(
     accessor: *mut c_void,
     directives: *const c_void,
     start: usize,
@@ -251,3 +275,67 @@ mod tests {
         }
     }
 }
+
+const fn class(value: i32, name: &'static std::ffi::CStr, tags: &'static std::ffi::CStr, description: &'static std::ffi::CStr) -> LexicalClass {
+    LexicalClass { value, name, tags, description }
+}
+
+static LEXICAL_CLASSES: [LexicalClass; 10] = [
+    class(0, c"SCE_MAKE_DEFAULT", c"default", c"White space"),
+    class(1, c"SCE_MAKE_COMMENT", c"comment", c"Comment"),
+    class(2, c"SCE_MAKE_PREPROCESSOR", c"preprocessor", c"Preprocessor"),
+    class(3, c"SCE_MAKE_IDENTIFIER", c"identifier", c"Identifiers"),
+    class(4, c"SCE_MAKE_OPERATOR", c"operator", c"Operator"),
+    class(5, c"SCE_MAKE_TARGET", c"identifier", c"Identifiers"),
+    class(6, c"", c"unused", c""),
+    class(7, c"", c"unused", c""),
+    class(8, c"", c"unused", c""),
+    class(9, c"SCE_MAKE_IDEOL", c"error identifier", c"Incomplete identifier reference"),
+];
+
+/// The adapter's `MakeLexer` (a `DefaultLexer`).
+#[derive(Default)]
+struct MakeLexer {
+    directives: WordList,
+}
+
+impl Lexer for MakeLexer {
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        c"Directives".as_ptr()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        if n == 0 && self.directives.set(list, false) { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let size = styler.length() as usize;
+        if start <= size && length >= 0 && length as usize <= size - start {
+            styler.start_at(start);
+            styler.start_segment(start);
+            let directives: *const WordList = &self.directives;
+            let accessor: *mut Accessor = &mut styler;
+            unsafe { notex_make_lex(accessor.cast(), directives.cast(), start, start + length as usize) };
+            styler.flush();
+        }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"makefile".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        11 // SCLEX_MAKEFILE
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    crate::lexlib::lexer::into_raw(Box::new(MakeLexer::default()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 11, // SCLEX_MAKEFILE
+    name: c"makefile",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(&[c"Directives"]),
+};
