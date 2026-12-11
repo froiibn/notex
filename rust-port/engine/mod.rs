@@ -951,6 +951,16 @@ pub fn build() {
     encoding_model_sources::verify(repository, Path::new(&manifest));
     let product_sources=native.get_files().map(|path|path.to_string_lossy().into_owned()).collect::<Vec<_>>();
     fs::write(output.join("notex_product_sources.txt"),product_sources.join("\n")).expect("write active native source inventory");
+    // The product's native translation units may only decrease while the
+    // C++ engine is removed (CPP_REMOVAL_PLAN.md). Lower the limit in every
+    // change that removes units; ARM64 still compiles the plugin guard.
+    const NATIVE_UNIT_LIMIT: usize = 185;
+    let limit = NATIVE_UNIT_LIMIT + usize::from(env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64"));
+    assert!(
+        product_sources.len() <= limit,
+        "the product compiles {} native units, more than the limit {limit}",
+        product_sources.len()
+    );
     lexer_reference_tests::build(repository, Path::new(&manifest), &output);
     native.compile("notex_editor_engines");
 

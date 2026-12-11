@@ -24,6 +24,19 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
 다중 화면·다른 DPI·접근성·실물 프린터·OS 재부팅·최소 지원 Windows의 보류 표는
 [9번 완료·보류 기록](WINDOWS_SHELL_ENVIRONMENT.md)에 있다.
 
+## 2026-12-12 C++ 엔진 제거 (진행 중, 미완료)
+
+사용자가 제품의 C++ 제거를 지시했다. 계획·결정·진행은
+[CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) 0절이 기준이다. **아직 완료가 아니다.**
+
+- 제품이 컴파일하는 C++ 번역 단위: 188 → 185(x64). `engine/mod.rs`의
+  `NATIVE_UNIT_LIMIT`가 늘어나는 변경을 막는다(ARM64는 플러그인 예외 가드 1개 추가).
+- 렉서: `src/lexlib`(Lexilla lexlib의 Rust 판, `ILexer5` vtable 포함) 위로 TOML·COBOL을
+  옮겼다. 남은 C++ 렉서 어댑터 115개. 원본 C++ 렉서 비교 411개 통과(x64 GNU).
+- 플러그인 C++ 예외: x64는 Rust 가드로 교체. 실제 예외 10사례 통과(MinGW 빌드 DLL).
+  MSVC 빌드 플러그인·ARM64는 **미확인**.
+- 이 PC에는 MSVC 컴파일러가 없어 모든 검증은 x64 GNU다. MSVC 구성은 미확인.
+
 ## 2026-12-12 모든 사용자 설치 (Program Files)
 
 설치 범위를 사용자별에서 PC 전체로 바꿨다. 관리자 권한이 필요하고, 권한 없이 쓰려면 포터블 ZIP을 쓴다.
