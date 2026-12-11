@@ -1,4 +1,4 @@
-// Rust port of the Scintilla document storage layer.
+// Rust port of the Scintilla document layer.
 // Ported from Scintilla source code by Neil Hodgson <neilh@scintilla.org>.
 // The Scintilla License.txt file (scintilla/License.txt in the pinned upstream
 // inputs) describes the conditions under which this software may be distributed.
@@ -6,8 +6,10 @@
 //! Rust structs that own the state of Scintilla's document layer: the gap buffer
 //! (`SplitVector`), partitions (`Partitioning`), run-length styles (`RunStyles`),
 //! sparse per-position data (`SparseVector`), the text buffer with line starts and
-//! character indexes (`CellBuffer`), undo (`UndoHistory`) and change history
-//! (`ChangeHistory`). One file per original unit; behaviour follows the original
+//! character indexes (`CellBuffer`), undo (`UndoHistory`), change history
+//! (`ChangeHistory`), per-line data (`PerLine`), indicators (`Decoration`), folding
+//! and wrapping visibility (`ContractionState`), character classes, case folding and
+//! double byte encodings. One file per original unit; behaviour follows the original
 //! line for line. Stage 3 of `rust-port/CPP_REMOVAL_PLAN.md`: built and tested,
 //! not yet connected to the product.
 //!
@@ -16,14 +18,24 @@
 
 #![allow(dead_code, reason = "stage 3 of CPP_REMOVAL_PLAN.md: the product does not use the Rust document layer yet")]
 
+pub mod case_folder;
 pub mod cell_buffer;
 pub mod change_history;
+pub mod char_classify;
+pub mod contraction_state;
+pub mod dbcs;
+pub mod decoration;
+mod interim_vectors;
 pub mod partitioning;
+pub mod per_line;
 pub mod run_styles;
 pub mod sparse_vector;
 pub mod split_vector;
 pub mod undo_history;
 pub mod uni_conversion;
+
+#[cfg(test)]
+mod document_layer_tests;
 
 use std::fmt;
 

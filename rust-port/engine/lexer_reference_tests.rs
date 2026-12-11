@@ -1159,6 +1159,11 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             representations_harness,
         ])
         .compile("notex_unicode_reference_harness");
+    // Entry points over the original document-layer classes for the Rust src/sci port.
+    // Compiled before the original archive so MinGW resolves its references in one pass.
+    let sci_document_harness = manifest.join("tests/native_sci_document_reference.cxx");
+    println!("cargo:rerun-if-changed={}", sci_document_harness.display());
+    native.clone().file(sci_document_harness).compile("notex_sci_document_reference");
     native
         .clone()
         .define("Scintilla", "NotexReferenceScintilla")
