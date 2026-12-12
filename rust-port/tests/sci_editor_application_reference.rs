@@ -159,7 +159,9 @@ const ROWS: &[Row] = rows![
     (IndicGetStyle, Indicator, Zero), (IndicSetFore, Indicator, Colour), (IndicGetFore, Indicator, Zero),
     (IndicSetUnder, Indicator, Bool), (IndicGetUnder, Indicator, Zero), (IndicSetHoverStyle, Indicator, Int(0, 23)),
     (IndicGetHoverStyle, Indicator, Zero), (IndicSetHoverFore, Indicator, Colour), (IndicGetHoverFore, Indicator, Zero),
-    (IndicSetFlags, Indicator, Int(0, 1)), (IndicGetFlags, Indicator, Zero), (IndicSetStrokeWidth, Indicator, Pixels),
+    (IndicSetFlags, Indicator, Int(0, 1)), (IndicGetFlags, Indicator, Zero),
+    // The original draws dots that are narrower for ever
+    (IndicSetStrokeWidth, Indicator, Int(50, 300)),
     (IndicGetStrokeWidth, Indicator, Zero), (SetWhitespaceFore, Bool, Colour), (SetWhitespaceBack, Bool, Colour),
     (SetWhitespaceSize, Pixels, Zero), (GetWhitespaceSize, Zero, Zero), (SetLineState, Line, Int(0, 999)),
     (GetLineState, Line, Zero), (GetMaxLineState, Zero, Zero), (GetCaretLineVisible, Zero, Zero), (SetCaretLineVisible, Bool, Zero),

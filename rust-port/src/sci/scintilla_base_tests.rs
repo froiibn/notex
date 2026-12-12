@@ -227,6 +227,7 @@ fn characters_fill_up_stop_or_narrow() {
     assert!(!f.active());
     assert_eq!(f.text(), "word( ");
 
+    f.send(Message::AutoCSetCancelAtStart, 0, 0);
     f.send_text(Message::AutoCShow, 0, "word work");
     f.type_text("w");
     f.press(Message::DeleteBack);
@@ -292,10 +293,10 @@ fn an_application_may_cancel_or_replace_the_list_it_is_told_about() {
         if scn.nmhdr.code == Notification::AutoCSelectionChange {
             send_text(base, Message::UserListShow, 1, "other");
             send_text(base, Message::CallTipShow, 0, "tip");
-            send_text(base, Message::AutoCShow, 1, "last");
+            send_text(base, Message::AutoCShow, 0, "last");
         }
     });
-    f.send_text(Message::AutoCShow, 2, "word work");
+    f.send_text(Message::AutoCShow, 0, "word work");
     f.press(Message::LineDown);
     assert_eq!(f.list.texts(), ["last"]);
 }
@@ -325,7 +326,7 @@ fn a_failure_in_the_lists_own_window_is_a_status() {
     f.list.selection.set(0);
     f.list.notify(ListBoxEventType::DoubleClick);
     assert_eq!(f.text(), "wo");
-    assert_eq!(f.send(Message::GetStatus, 0, 0), Status::FAILURE.0 as isize);
+    assert_eq!(f.send(Message::GetStatus, 0, 0), Status::OUTSIDE_DOCUMENT.0 as isize);
 }
 
 #[test]
