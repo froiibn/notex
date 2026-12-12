@@ -494,7 +494,7 @@ impl Editor {
                 self.with_range(r, SelectionRange::clear_virtual_space);
             } else {
                 // Delete to the right so first realise the virtual space.
-                let caret = self.realize_virtual_space(self.range(r).caret)?;
+                let caret = self.realize_virtual_space_of_caret(r)?;
                 self.set_range(r, SelectionRange::single(caret));
             }
 

@@ -35,6 +35,17 @@ fn character_number(sv: &[u8], code_page: i32) -> EditorResult<i32> {
 impl Editor {
     /// Return the new position with no virtual space.
     pub fn realize_virtual_space(&self, position: SelectionPosition) -> EditorResult<SelectionPosition> {
+        self.realize_space(position, || position.position())
+    }
+
+    /// `RealizeVirtualSpace` for the caret of a range of the selection. The original is
+    /// given a reference to it. Inserting the spaces moves that caret behind them, so the
+    /// result is as much too far again, unless the spaces became indentation.
+    pub(super) fn realize_virtual_space_of_caret(&self, r: usize) -> EditorResult<SelectionPosition> {
+        self.realize_space(self.range(r).caret, || self.range(r).caret.position())
+    }
+
+    fn realize_space(&self, position: SelectionPosition, after: impl Fn() -> Position) -> EditorResult<SelectionPosition> {
         if position.virtual_space() == 0 {
             return Ok(position);
         }
@@ -47,7 +58,7 @@ impl Editor {
         }
         let space_text = vec![b' '; usize::try_from(position.virtual_space()).unwrap_or(0)];
         let length_inserted = doc.insert_string(position.position(), &space_text)?;
-        Ok(SelectionPosition::at(position.position() + length_inserted))
+        Ok(SelectionPosition::at(after() + length_inserted))
     }
 
     pub fn add_char(&self, ch: u8) -> EditorResult {
@@ -181,7 +192,7 @@ impl Editor {
             while r < self.selection_count() {
                 if !self.selection_range_contains_protected(&self.range(r)) {
                     self.clear_selection_range(r);
-                    let sel_start = self.realize_virtual_space(self.range(r).caret)?;
+                    let sel_start = self.realize_virtual_space_of_caret(r)?;
                     let length_inserted = doc.insert_string(sel_start.position(), text)?;
                     if length_inserted > 0 {
                         self.set_range(r, SelectionRange::at(sel_start.position() + length_inserted));
@@ -232,11 +243,11 @@ impl Editor {
     /// Pads the end of a line with spaces up to `x_insert`. Stops when nothing can be
     /// inserted, as when a notification made the document read-only, where the original
     /// tries for ever.
-    fn pad_to_x(&self, x_insert: i32, max_space_width: f64) -> EditorResult {
+    fn pad_to_x(&self, x_current: i32, x_insert: i32, max_space_width: f64) -> EditorResult {
         const MAX_BATCH_SPACES: Position = 8192;
         let x_caret = || self.x_from_position(self.range_main().caret);
         if self.doc().is_line_end_position(self.current_position()) {
-            let mut x_after_batch = x_caret();
+            let mut x_after_batch = x_current;
             while x_after_batch < x_insert && max_space_width > 0.0 {
                 let spaces_estimate = (f64::from(x_insert.wrapping_sub(x_after_batch)) / max_space_width) as Position;
                 if spaces_estimate <= 2 {
@@ -265,7 +276,8 @@ impl Editor {
         }
         let mut line = self.line_of(self.current_position());
         let _ug = UndoGroup::new(self.doc(), true);
-        let caret = self.realize_virtual_space(self.range_main().caret)?;
+        let main = self.model().sel.main();
+        let caret = self.realize_virtual_space_of_caret(main)?;
         self.model_mut().sel.range_main_mut().caret = caret;
         let x_insert = self.x_from_position(self.range_main().caret);
         let mut prev_cr = false;
@@ -285,8 +297,9 @@ impl Editor {
                 // Pad the end of lines with spaces if required
                 let position = self.position_from_line_x(line, x_insert);
                 self.model_mut().sel.range_main_mut().caret.set_position(position);
-                if self.x_from_position(self.range_main().caret) < x_insert && i + 1 < text.len() {
-                    self.pad_to_x(x_insert, max_space_width)?;
+                let x_current = self.x_from_position(self.range_main().caret);
+                if x_current < x_insert && i + 1 < text.len() {
+                    self.pad_to_x(x_current, x_insert, max_space_width)?;
                 }
                 prev_cr = ch == b'\r';
             } else {

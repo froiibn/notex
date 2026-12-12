@@ -132,7 +132,7 @@ impl Editor {
     }
 
     pub fn point_in_selection(&self, pt: Point) -> bool {
-        let pos = self.s_position_from_location(pt, false, true, false);
+        let pos = self.s_position_from_location(pt, false, true, true);
         let pt_pos = self.location_from_position(pos);
         // Not when just before or just after the selection
         self.model().sel.ranges_copy().iter().any(|range| {
@@ -143,13 +143,13 @@ impl Editor {
     /// The number of the range of the selection at a point.
     pub fn selection_from_point(&self, pt: Point) -> Option<usize> {
         // Prioritize checking inside non-empty selections since each character will be inside only 1
-        let pos_char = self.s_position_from_location(pt, true, true, false);
+        let pos_char = self.s_position_from_location(pt, true, true, true);
         if let Some(r) = self.model().sel.ranges_copy().iter().position(|range| range.contains_character_position(pos_char)) {
             return Some(r);
         }
 
         // Then check if near empty selections as may be near more than 1
-        let pos = self.s_position_from_location(pt, true, false, false);
+        let pos = self.s_position_from_location(pt, true, false, true);
         self.model().sel.ranges_copy().iter().position(|range| range.empty() && pos == range.caret)
     }
 
