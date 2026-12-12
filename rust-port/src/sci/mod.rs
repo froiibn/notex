@@ -34,8 +34,11 @@
 //! Stage 4e adds the two popups of `ScintillaBase`: the completion list (`AutoComplete`)
 //! and the call tip (`CallTip`), over the window and list box contracts of `Platform.h`
 //! (`platform_window`). Placing them and reacting to keys belongs to `ScintillaBase`.
+//!
+//! Stage 5 starts the Win32 platform (`win32`): windows, the list box, menus, cursors, DPI
+//! and bitmaps. The surfaces are still missing.
 
-#![allow(dead_code, reason = "stages 3 and 4 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
+#![allow(dead_code, reason = "stages 3 to 5 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
 
 pub mod auto_complete;
 pub mod call_tip;
@@ -72,6 +75,7 @@ pub mod undo_history;
 pub mod uni_conversion;
 pub mod unique_string;
 pub mod view_style;
+pub mod win32;
 pub mod xpm;
 
 #[cfg(test)]

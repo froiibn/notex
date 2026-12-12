@@ -14,7 +14,7 @@ use std::rc::{Rc, Weak};
 use super::auto_complete::AutoComplete;
 use super::call_tip::CallTip;
 use super::geometry::{ColourRGBA, PRectangle, Point};
-use super::platform_window::{IListBoxDelegate, ListBox, ListBoxEvent, ListBoxEventType, ListOptions, Window};
+use super::platform_window::{Cursor, IListBoxDelegate, ListBox, ListBoxEvent, ListBoxEventType, ListOptions, Window};
 use super::scintilla_types::{AutoCompleteOption, CaseInsensitiveBehaviour, Ordering, Technology};
 use super::surface::{Font, WindowId};
 use super::view_layer_tests::CallLog;
@@ -76,6 +76,21 @@ impl Window for FakeList {
     }
     fn invalidate_all(&self) {
         self.log("invalidate_all");
+    }
+    fn get_position(&self) -> PRectangle {
+        unreachable!("a popup is not asked where it is")
+    }
+    fn set_position(&self, _rc: PRectangle) {
+        unreachable!("the owner of the popup places it")
+    }
+    fn invalidate_rectangle(&self, _rc: PRectangle) {
+        unreachable!("a popup is drawn as a whole")
+    }
+    fn set_cursor(&self, _curs: Cursor) {
+        unreachable!("the owner of the popup sets the cursor")
+    }
+    fn get_monitor_rect(&self, _pt: Point) -> PRectangle {
+        unreachable!("the owner of the popup places it")
     }
 }
 
