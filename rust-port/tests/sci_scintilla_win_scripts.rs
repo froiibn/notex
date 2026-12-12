@@ -287,10 +287,22 @@ impl Generator {
             }
             4 => self.push(mouse(WM_LBUTTONDOWN, x, y)),
             5 => self.push(mouse(WM_LBUTTONUP, x, y)),
-            6 => self.push(mouse(WM_MOUSEMOVE, x, y)),
+            6 => {
+                // A second time without a move
+                for _ in 0..self.rng.range(1, 3) {
+                    self.push(mouse(WM_MOUSEMOVE, x, y));
+                }
+            }
             7 => self.push(mouse(WM_RBUTTONDOWN, x, y)),
             8 => self.push(Op::Send(WM_MOUSELEAVE, 0, 0)),
             9 | 10 => {
+                if self.rng.chance(20) {
+                    let lines = self.pick(&[3, u32::MAX]);
+                    self.push(change("lines of the wheel", move |session| session.wheel_lines.set(lines)));
+                    self.push(Op::Send(WM_SETTINGCHANGE, 0, 0));
+                    // Low enough for more than a page of text
+                    self.push(Op::Place(10, 20, 300, 60));
+                }
                 let message = if self.rng.chance(30) { WM_MOUSEHWHEEL } else { WM_MOUSEWHEEL };
                 let delta = self.pick(&[120, -120, 240, -360, 40, -50, 70]);
                 let keys = self.pick(&[0, 0, 0, 4, 8]);
@@ -299,6 +311,17 @@ impl Generator {
             }
             11 | 12 => {
                 let at = (!self.rng.chance(10)).then_some((x, y));
+                if self.rng.chance(20) {
+                    let enabled = self.rng.chance(50).into();
+                    self.push(send(Message::SetDragDropEnabled, enabled, 0));
+                    self.push(send(Message::SelectAll, 0, 0));
+                }
+                if self.rng.chance(20) {
+                    self.push(send(Message::StyleSetHotSpot, 1, 1));
+                    self.push(send(Message::SetEmptySelection, 0, 0));
+                    self.push(send(Message::StartStyling, 0, 0));
+                    self.push(Op::Within(Message::SetStyling, 60, 1));
+                }
                 self.push(Op::Cursor(at));
                 let hit = if self.rng.chance(85) { HTCLIENT } else { HTVSCROLL };
                 self.push(Op::Send(WM_SETCURSOR, 0, point_param(hit as i32, WM_MOUSEMOVE as i32)));
@@ -324,6 +347,9 @@ impl Generator {
                 // For dwelling
                 self.push(Op::Cursor(Some((x, y))));
                 self.push(Op::Timer(6));
+                if self.rng.chance(50) {
+                    self.keys();
+                }
             }
         }
     }
@@ -614,7 +640,8 @@ impl Generator {
             }
             14 => {
                 let dpi = self.pick(&[96, 120, 144, 192]);
-                self.push(Op::Send(WM_DPICHANGED, dpi | dpi << 16, 0));
+                // The second of them counts
+                self.push(Op::Send(WM_DPICHANGED, 96 | dpi << 16, 0));
             }
             15 => {
                 let (dpi, scale) = (self.pick(&[0, 96, 144]), self.pick(&[0, 100, 150, 250, -1]));
@@ -658,13 +685,13 @@ impl Generator {
             }
             20 => {
                 let (busy, step) = (self.rng.chance(30), self.pick(&[0.0, 1.0 / 1024.0, 1.0 / 64.0]));
-                let ticks = self.pick(&[0, 20, 60]);
+                let ticks = self.pick(&[0, 20, 49, 50, 51]);
                 self.push(change("pace", move |session| {
                     session.input_waits.set(busy);
                     session.clock_step.set(step);
                     session.ticks.set(session.ticks.get() + ticks);
                 }));
-                let started = self.pick(&[0, 100_000, 99_900]);
+                let started = self.pick(&[0, 100_000, 99_900, 100_020, 100_040]);
                 self.push(Op::Send(5001, started, 0));
             }
             _ => {
@@ -759,6 +786,8 @@ impl Generator {
             _ => {
                 let own = self.rng.chance(50);
                 self.push(Op::Focus(own));
+                self.push(text(Message::CallTipShow, 0, "tip"));
+                self.push(Op::FocusToCallTip);
             }
         }
         if self.rng.chance(40) {
@@ -821,8 +850,12 @@ impl Generator {
                 // Press on the selection and move until it is dragged.
                 let mouse = |message, x, y| Op::Mouse { message, keys: 1, x, y, modifiers: Vec::new() };
                 self.push(mouse(WM_LBUTTONDOWN, 30, 5));
-                self.push(mouse(WM_MOUSEMOVE, 33, 6));
-                self.push(mouse(WM_MOUSEMOVE, 60, 20));
+                // Up to and over the threshold of the system
+                let (x, y) = self.pick(&[(33, 6), (34, 5), (35, 5), (30, 9), (30, 10)]);
+                self.push(mouse(WM_MOUSEMOVE, x, y));
+                if self.rng.chance(70) {
+                    self.push(mouse(WM_MOUSEMOVE, 60, 20));
+                }
                 self.push(mouse(WM_LBUTTONUP, 60, 20));
             }
             9 => {
@@ -1043,7 +1076,7 @@ fn everything_together_matches_original() {
 fn case_folding_matches_original() {
     on_bench(|| {
         let mut encodings: Vec<(u32, isize)> = CHARACTER_SETS.into_iter().map(|character_set| (0, character_set)).collect();
-        encodings.extend(CODE_PAGES.into_iter().filter(|&code_page| code_page != 0).map(|code_page| (code_page, 0)));
+        encodings.extend(CODE_PAGES.into_iter().filter(|&code_page| code_page != 0).flat_map(|code_page| [(code_page, 0), (code_page, 1)]));
         // Single characters, and pairs that begin with anything outside ASCII
         let single: Vec<u8> = (1..=255).flat_map(|byte| [byte, b' ']).collect();
         let pairs: Vec<u8> = (0x80..=0xFF).flat_map(|first| (1..=0xFF).flat_map(move |second| [first, second, b'A'])).collect();
@@ -1075,7 +1108,9 @@ fn case_folding_matches_original() {
         };
         let (original, port) = (fold(Side::Original), fold(Side::Port));
         assert!(original == port);
-        assert!(original.iter().any(|folded| folded != &pairs && folded != &single));
+        // A full width letter, which a style with the default character set leaves to the
+        // encoding of the document
+        assert!(original.iter().any(|folded| folded.windows(3).any(|units| units == [0xA3, 0xE1, b'a']) && folded.windows(3).all(|units| units != [0xA3, 0xC1, b'a'])));
     });
 }
 

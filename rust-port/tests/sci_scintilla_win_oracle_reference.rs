@@ -272,6 +272,8 @@ enum Op {
     ContextMenu(Option<(i32, i32)>),
     /// Of the window, or else of its parent.
     Focus(bool),
+    /// Tell the window that the focus goes to its call tip.
+    FocusToCallTip,
     Place(i32, i32, i32, i32),
     Show(bool),
     Paint(Option<[i32; 4]>),
@@ -313,6 +315,7 @@ impl Debug for Op {
             Self::Wheel { message, delta, keys, inside } => write!(f, "Wheel {message:#x} {delta} {keys} {inside}"),
             Self::ContextMenu(at) => write!(f, "ContextMenu {at:?}"),
             Self::Focus(own) => write!(f, "Focus {own}"),
+            Self::FocusToCallTip => write!(f, "FocusToCallTip"),
             Self::Place(x, y, width, height) => write!(f, "Place {x} {y} {width} {height}"),
             Self::Show(show) => write!(f, "Show {show}"),
             Self::Paint(rc) => write!(f, "Paint {rc:?}"),
@@ -760,6 +763,10 @@ impl Bench {
             Op::Focus(own) => {
                 unsafe { SetFocus(if *own { self.hwnd } else { self.parent }) };
                 0
+            }
+            Op::FocusToCallTip => {
+                let [_, call_tip] = self.find_popups();
+                self.send(WM_KILLFOCUS, call_tip.expose_provenance(), 0)
             }
             Op::Place(x, y, width, height) => {
                 unsafe { SetWindowPos(self.hwnd, ptr::null_mut(), *x, *y, *width, *height, SWP_NOZORDER | SWP_NOACTIVATE) as isize }
