@@ -37,9 +37,23 @@ impl Editor {
         *self.model().sel.range_main()
     }
 
-    /// A copy of a range of the selection.
+    /// A copy of a range of the selection, the last when a notification removed that one
+    /// since its number was found. The original reads outside its array then.
     pub fn range(&self, r: usize) -> SelectionRange {
-        *self.model().sel.range(r)
+        let model = self.model();
+        *model.sel.range(r.min(model.sel.count() - 1))
+    }
+
+    /// Changes a range of the selection, unless a notification removed it.
+    pub(super) fn with_range(&self, r: usize, change: impl FnOnce(&mut SelectionRange)) {
+        let sel = &mut self.model_mut().sel;
+        if r < sel.count() {
+            change(sel.range_mut(r));
+        }
+    }
+
+    pub(super) fn set_range(&self, r: usize, range: SelectionRange) {
+        self.with_range(r, |current| *current = range);
     }
 
     /// The number of ranges in the selection.

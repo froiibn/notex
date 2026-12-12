@@ -73,7 +73,9 @@ pub use notification::{NotificationData, NotifyHeader};
 #[allow(unused_imports, reason = "the editor's API, not used by the product yet")]
 pub use params::{CharacterRange, RangeToFormat, RangeToFormatFull, TextRange, TextRangeFull, TextToFind, TextToFindFull};
 
-use super::document::{find_option, modification, ActionDuration, DocumentError, DocumentRef, Status};
+use doc_watcher::EditorWatcher;
+
+use super::document::{find_option, modification, ActionDuration, DocWatcher, DocumentError, DocumentRef, Status};
 use super::edit_model::EditModel;
 use super::edit_view::EditView;
 use super::geometry::{PRectangle, Point};
@@ -321,6 +323,8 @@ const WRAP_ONE_BYTE_MAXIMUM: f64 = WRAP_ONE_BYTE_EXPECTED * 10.0;
 pub struct Editor {
     me: Weak<Editor>,
     host: RefCell<Weak<dyn EditorHost>>,
+    /// What the document knows this editor by.
+    watcher: Rc<dyn DocWatcher>,
 
     /// The Scintilla parent window.
     pub w_main: Rc<dyn Window>,
@@ -372,6 +376,7 @@ pub struct Editor {
     pub dwelling: Cell<bool>,
     pub selection_unit: Cell<TextUnit>,
     pub pt_mouse_last: Cell<Point>,
+    auto_scroll_ticks_to_wait: Cell<i32>,
     pub drag_drop_enabled: Cell<bool>,
     pub in_drag_drop: Cell<DragDrop>,
     pub drop_went_outside: Cell<bool>,
@@ -438,6 +443,7 @@ impl Editor {
         let editor = Rc::new_cyclic(|me| Self {
             me: me.clone(),
             host: RefCell::new(host),
+            watcher: Rc::new(EditorWatcher::new(me)),
             w_main,
             w_margin,
             redraw_pending_text: Cell::new(false),
@@ -473,6 +479,7 @@ impl Editor {
             dwelling: Cell::new(false),
             selection_unit: Cell::new(TextUnit::Character),
             pt_mouse_last: Cell::default(),
+            auto_scroll_ticks_to_wait: Cell::new(0),
             drag_drop_enabled: Cell::new(true),
             in_drag_drop: Cell::new(DragDrop::None),
             drop_went_outside: Cell::new(false),
@@ -518,7 +525,7 @@ impl Editor {
             ctrl_id: Cell::new(0),
             error_status: Cell::new(Status::OK),
         });
-        editor.watch(&editor.doc());
+        editor.watch();
         editor.set_representations();
         editor
     }
