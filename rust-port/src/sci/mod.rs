@@ -51,6 +51,8 @@ pub mod decoration;
 pub mod document;
 pub mod edit_model;
 pub mod edit_view;
+pub mod editor;
+pub mod elapsed_period;
 pub mod geometry;
 pub mod indicator;
 pub mod key_map;

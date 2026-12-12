@@ -47,7 +47,7 @@ const fn eol_for_mode(eol_mode: EndOfLine) -> &'static [u8] {
     match eol_mode {
         EndOfLine::CrLf => b"\r\n",
         EndOfLine::Cr => b"\r",
-        EndOfLine::Lf => b"\n",
+        _ => b"\n",
     }
 }
 
@@ -253,6 +253,16 @@ impl Document {
         Ok(())
     }
 
+    /// Inserts `replacement`, then deletes the byte it stands for. Returns how far the last
+    /// byte of the line end moved. Where the document refuses both changes (it is read
+    /// only), the original also steps back over the byte it did not delete and looks at it
+    /// for ever; this goes on.
+    fn replace_line_end_byte(&mut self, pos: Position, replacement: &[u8]) -> Result<Position, DocumentError> {
+        let inserted = self.insert_string(pos, replacement)?;
+        let deleted = self.delete_chars(pos + inserted, 1);
+        Ok(if deleted || inserted != 0 { inserted - 1 } else { 0 })
+    }
+
     pub fn convert_line_ends(&mut self, eol_mode_set: EndOfLine) -> Result<(), DocumentError> {
         self.undo_group(true, |doc| {
             let mut pos = 0;
@@ -273,9 +283,7 @@ impl Document {
                         if eol_mode_set == EndOfLine::CrLf {
                             pos += doc.insert_string(pos + 1, b"\n")?; // Insert LF
                         } else if eol_mode_set == EndOfLine::Lf {
-                            pos += doc.insert_string(pos, b"\n")?; // Insert LF
-                            doc.delete_chars(pos, 1); // Delete CR
-                            pos -= 1;
+                            pos += doc.replace_line_end_byte(pos, b"\n")?;
                         }
                     }
                 } else if ch == b'\n' {
@@ -283,9 +291,7 @@ impl Document {
                     if eol_mode_set == EndOfLine::CrLf {
                         pos += doc.insert_string(pos, b"\r")?; // Insert CR
                     } else if eol_mode_set == EndOfLine::Cr {
-                        pos += doc.insert_string(pos, b"\r")?; // Insert CR
-                        doc.delete_chars(pos, 1); // Delete LF
-                        pos -= 1;
+                        pos += doc.replace_line_end_byte(pos, b"\r")?;
                     }
                 }
                 pos += 1;

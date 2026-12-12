@@ -7,8 +7,8 @@
 // Differences that follow from Rust rather than from behaviour:
 // - The model is created boxed (`EditModel::new`) because, as in the original, its
 //   address is the key of its view state in the document. It must stay in its box.
-// - The document is shared and reference counted, so the model holds it as a pointer
-//   it added a reference to and releases when dropped, as the original does.
+// - The document is shared and reference counted, so the model holds it as a
+//   `DocumentRef`, which adds a reference and releases it as the original does.
 // - `ModelState` keeps its two histories in `RefCell`s: the document reaches it through
 //   a shared `Rc<dyn ViewState>` to truncate them.
 // - `UniqueString` is `Option<Box<[u8]>>`; text ends at the first NUL as `strlen` would.
@@ -18,11 +18,10 @@
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::ptr::NonNull;
 use std::rc::Rc;
 
 use super::contraction_state::ContractionState;
-use super::document::{document_option, Document, ForwardRange, ViewState, CP_UTF8};
+use super::document::{document_option, Document, DocumentRef, ForwardRange, ViewState, CP_UTF8};
 use super::geometry::Point;
 use super::position_cache::{LineLayout, SpecialRepresentations};
 use super::selection::{InSelection, Selection, SelectionPosition};
@@ -219,7 +218,7 @@ pub struct EditModel {
     pub wrap_width: i32,
 
     /// The document, with a reference added by this model.
-    pub(crate) pdoc: NonNull<Document>,
+    pub document: DocumentRef,
 
     pub undo_selection_history_option: i32,
     pub need_redo_remembered: bool,
@@ -236,8 +235,9 @@ fn unique_string_copy(text: Option<&[u8]>) -> Option<Box<[u8]>> {
 impl EditModel {
     /// A model with a new empty document.
     pub fn new() -> Box<Self> {
-        let pdoc = NonNull::from(Box::leak(Document::new(document_option::DEFAULT)));
-        let mut model = Box::new(Self {
+        // The original picks a 32 or 64 bit line type from `pdoc->IsLarge()`; the Rust
+        // contraction state always uses `isize`.
+        Box::new(Self {
             in_overstrike: false,
             x_offset: 0,
             track_line_width: false,
@@ -262,15 +262,11 @@ impl EditModel {
             hover_indicator_pos: INVALID_POSITION,
             change_history_option: change_history_option::DISABLED,
             wrap_width: LineLayout::WRAP_WIDTH_INFINITE,
-            pdoc,
+            document: DocumentRef::new(Document::new(document_option::DEFAULT)),
             undo_selection_history_option: undo_selection_history_option::DISABLED,
             need_redo_remembered: false,
             model_state: None,
-        });
-        model.pdoc_mut().add_ref();
-        // The original picks a 32 or 64 bit line type from `pdoc->IsLarge()`; the Rust
-        // contraction state always uses `isize`.
-        model
+        })
     }
 
     /// The key of this model's view state in the document: its address.
@@ -279,18 +275,16 @@ impl EditModel {
     }
 
     pub fn pdoc(&self) -> &Document {
-        // SAFETY: the model holds a reference to the document, which keeps it alive.
-        unsafe { self.pdoc.as_ref() }
+        &self.document
     }
 
     pub fn pdoc_mut(&mut self) -> &mut Document {
-        // SAFETY: as for `pdoc`; the document is not otherwise borrowed through this model.
-        unsafe { self.pdoc.as_mut() }
+        &mut self.document
     }
 
     /// The document pointer, for sharing it with another view.
     pub fn pdoc_ptr(&self) -> *mut Document {
-        self.pdoc.as_ptr()
+        self.document.as_ptr()
     }
 
     pub fn bidirectional_enabled(&self) -> bool {
@@ -366,8 +360,5 @@ impl Drop for EditModel {
     fn drop(&mut self) {
         let key = self.view_key();
         self.pdoc_mut().set_view_state(key, None);
-        // SAFETY: the document came from `Box::leak` (here or in the view that shared
-        // it) and this model holds one of its references.
-        unsafe { Document::release(self.pdoc.as_ptr()) };
     }
 }

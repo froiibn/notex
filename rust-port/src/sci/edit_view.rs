@@ -52,7 +52,7 @@ use super::Line;
 #[allow(unused_imports, reason = "the view layer's API, not used by the product yet")]
 pub use layout::{LayoutSource, LineLayouter, Measurer, BYTES_PER_LAYOUT_THREAD};
 #[allow(unused_imports, reason = "the view layer's API, not used by the product yet")]
-pub use print::{CharacterRangeFull, Rectangle};
+pub use print::{CharacterRangeFull, PrintPage, Rectangle};
 #[allow(unused_imports, reason = "the view layer's API, not used by the product yet")]
 pub use styled_text::{draw_styled_text, draw_text_no_clip_phase, valid_styled_text, widest_line_width};
 

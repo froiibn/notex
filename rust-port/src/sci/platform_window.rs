@@ -14,9 +14,7 @@
 //   system can call back into the owner of the window while one of them runs (selecting
 //   an item notifies the delegate before `select` returns).
 // - Strings are `&[u8]` without their terminating NUL.
-// - `Window` has the methods the two popups need, here and in `ScintillaBase`. Those only
-//   the editor's main window needs (`SetPosition`, `InvalidateRectangle`, `SetCursor`,
-//   `GetMonitorRect`) are left to the stage that ports it.
+// - The implementation remembers the last cursor (`cursorLast`) and forgets it on `assign`.
 // - `ListBox::Append` and `ListBox::Find` are left out: nothing in Scintilla calls them
 //   and the Win32 list box implements neither.
 
@@ -25,6 +23,20 @@ use std::rc::Weak;
 use super::geometry::{ColourRGBA, PRectangle, Point};
 use super::scintilla_types::{AutoCompleteOption, Technology};
 use super::surface::{Font, WindowId};
+
+/// `Window::Cursor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cursor {
+    Invalid,
+    Text,
+    Arrow,
+    Up,
+    Wait,
+    Horizontal,
+    Vertical,
+    ReverseArrow,
+    Hand,
+}
 
 /// A window. It does not own the system window, which normally lives longer.
 pub trait Window {
@@ -42,6 +54,11 @@ pub trait Window {
     fn set_position_relative(&self, rc: PRectangle, relative_to: &dyn Window);
     fn show(&self, show: bool);
     fn invalidate_all(&self);
+    fn get_position(&self) -> PRectangle;
+    fn set_position(&self, rc: PRectangle);
+    fn invalidate_rectangle(&self, rc: PRectangle);
+    fn set_cursor(&self, curs: Cursor);
+    fn get_monitor_rect(&self, pt: Point) -> PRectangle;
 }
 
 /// `ListBoxEvent::EventType`.

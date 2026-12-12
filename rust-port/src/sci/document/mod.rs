@@ -26,6 +26,7 @@
 
 mod find;
 mod fold;
+mod handle;
 mod indent;
 pub mod interface;
 mod navigation;
@@ -34,7 +35,7 @@ pub mod regex;
 mod tests;
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
@@ -43,6 +44,7 @@ use super::cell_buffer::{CellBuffer, LineCharacterIndexType, LineEndType, PerLin
 use super::char_classify::{CharClassify, CharacterClass};
 use super::character_type::{is_space_or_tab, CharacterCategoryMap};
 use super::decoration::DecorationList;
+use super::elapsed_period::ElapsedPeriod;
 use super::per_line::{LineAnnotation, LineLevels, LineMarkers, LineState};
 use super::undo_history::ActionType;
 use super::{Line, Position, RuntimeError, INVALID_POSITION};
@@ -51,6 +53,8 @@ use super::{Line, Position, RuntimeError, INVALID_POSITION};
 pub use find::{BuiltinRegex, RegexSearchBase};
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
 pub use fold::HighlightDelimiter;
+#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+pub use handle::{DocumentEntry, DocumentRef, UndoGroup};
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
 pub use indent::transform_line_ends;
 pub use interface::LexInterface;
@@ -109,12 +113,16 @@ pub mod document_option {
 /// `SC_CP_UTF8`.
 pub const CP_UTF8: i32 = 65001;
 
-/// `Scintilla::EndOfLine`.
+/// `Scintilla::EndOfLine`. An application can set any number; those without a name
+/// behave as `Lf`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EndOfLine {
-    CrLf = 0,
-    Cr = 1,
-    Lf = 2,
+pub struct EndOfLine(pub i32);
+
+#[allow(non_upper_case_globals, reason = "the constants keep the original enumerator names")]
+impl EndOfLine {
+    pub const CrLf: Self = Self(0);
+    pub const Cr: Self = Self(1);
+    pub const Lf: Self = Self(2);
 }
 
 /// `Scintilla::Status`.
@@ -518,7 +526,9 @@ pub struct Document {
     idocument: crate::lexlib::document::IDocument,
     iloader: interface::ILoader,
     ieditable: interface::IDocumentEditable,
-    ref_count: i32,
+    ref_count: Cell<i32>,
+    /// Where the views find the document now; see `handle`.
+    access: Rc<handle::DocumentAccess>,
     cb: CellBuffer,
     char_class: CharClassify,
     char_map: CharacterCategoryMap,
@@ -568,7 +578,8 @@ impl Document {
             idocument: crate::lexlib::document::IDocument { vtbl: &interface::IDOCUMENT_VTBL },
             iloader: interface::ILoader { vtbl: &interface::ILOADER_VTBL },
             ieditable: interface::IDocumentEditable { vtbl: &interface::IDOCUMENT_EDITABLE_VTBL },
-            ref_count: 0,
+            ref_count: Cell::new(0),
+            access: Self::new_access(),
             cb,
             char_class: CharClassify::new(),
             char_map: CharacterCategoryMap::default(),
@@ -665,10 +676,8 @@ impl Document {
     // Reference counting
 
     /// Increase reference count and return its previous value.
-    pub fn add_ref(&mut self) -> i32 {
-        let previous = self.ref_count;
-        self.ref_count += 1;
-        previous
+    pub fn add_ref(&self) -> i32 {
+        self.ref_count.replace(self.ref_count.get() + 1)
     }
 
     /// Decrease the reference count and return the new value, freeing the document
@@ -679,8 +688,8 @@ impl Document {
     /// be used after the count reaches zero.
     pub unsafe fn release(this: *mut Self) -> i32 {
         let current = unsafe {
-            (*this).ref_count -= 1;
-            (*this).ref_count
+            (*this).ref_count.set((*this).ref_count.get() - 1);
+            (*this).ref_count.get()
         };
         if current == 0 {
             drop(unsafe { Box::from_raw(this) });
@@ -689,7 +698,7 @@ impl Document {
     }
 
     pub fn ref_count(&self) -> i32 {
-        self.ref_count
+        self.ref_count.get()
     }
 
     pub fn version(&self) -> i32 {
@@ -1588,10 +1597,10 @@ impl Document {
 
     pub fn style_to_adjusting_line_duration(&mut self, pos: Position) {
         let styling_start = self.get_end_styled();
-        let ep_styling = std::time::Instant::now();
+        let ep_styling = ElapsedPeriod::new();
         self.ensure_styled_to(pos);
         let actions = usize::try_from(pos - styling_start).unwrap_or(usize::MAX);
-        self.duration_style_one_byte.add_sample(actions, ep_styling.elapsed().as_secs_f64());
+        self.duration_style_one_byte.add_sample(actions, ep_styling.duration());
     }
 
     pub fn get_style_clock(&self) -> i32 {
