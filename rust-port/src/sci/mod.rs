@@ -70,6 +70,8 @@ pub mod xpm;
 #[cfg(test)]
 mod document_layer_tests;
 #[cfg(test)]
+mod edit_view_tests;
+#[cfg(test)]
 mod editor_model_tests;
 #[cfg(test)]
 mod view_layer_tests;

@@ -31,7 +31,7 @@ use crate::sci::scintilla_types::{
 };
 use crate::sci::style::{CaseForce, Style};
 use crate::sci::selection::{Selection, SelectionPosition, SelectionRange};
-use crate::sci::surface::{set_platform, Ends, Font, FontParameters, GradientOptions, IScreenLine, IScreenLineLayout, Platform, Surface, SurfaceId, SurfaceMode, WindowId};
+use crate::sci::surface::{set_platform, Ends, Font, FontParameters, GradientOptions, IScreenLine, IScreenLineLayout, Platform, Surface, SurfaceId, SurfaceMode, ThreadSafeMeasure, WindowId};
 use crate::sci::view_style::{CaretShape, ColourOptional, MarginStyle, ViewStyle};
 use crate::sci::xpm::{RgbaImage, RgbaImageSet, Xpm};
 use crate::sci::{Line, Position};
@@ -42,14 +42,14 @@ unsafe extern "C" {
 }
 
 /// Deterministic generator (SplitMix64) so failures reproduce from the seed.
-struct Rng(u64);
+pub(super) struct Rng(u64);
 
 impl Rng {
-    fn new(seed: u64) -> Self {
+    pub(super) fn new(seed: u64) -> Self {
         Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xD1B5_4A32_D192_ED03)
     }
 
-    fn next(&mut self) -> u64 {
+    pub(super) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -57,95 +57,95 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    fn below(&mut self, n: usize) -> usize {
+    pub(super) fn below(&mut self, n: usize) -> usize {
         if n == 0 { 0 } else { (self.next() % n as u64) as usize }
     }
 
-    fn range(&mut self, low: i64, high: i64) -> i64 {
+    pub(super) fn range(&mut self, low: i64, high: i64) -> i64 {
         if high <= low { low } else { low + self.below((high - low + 1) as usize) as i64 }
     }
 
-    fn chance(&mut self, percent: usize) -> bool {
+    pub(super) fn chance(&mut self, percent: usize) -> bool {
         self.below(100) < percent
     }
 
     /// A real with a few fractional bits, in `low..=high`.
-    fn real(&mut self, low: f64, high: f64) -> f64 {
+    pub(super) fn real(&mut self, low: f64, high: f64) -> f64 {
         let steps = ((high - low) * 4.0) as i64;
         low + self.range(0, steps) as f64 / 4.0
     }
 
-    fn fine(&mut self, low: f64, high: f64) -> f64 {
+    pub(super) fn fine(&mut self, low: f64, high: f64) -> f64 {
         low + (self.next() >> 11) as f64 / (1u64 << 53) as f64 * (high - low)
     }
 
-    fn colour(&mut self) -> i64 {
+    pub(super) fn colour(&mut self) -> i64 {
         i64::from(self.next() as u32 as i32)
     }
 }
 
 /// The inputs of one run: read in order by both sides.
 #[derive(Default, Clone)]
-struct Script {
-    ints: Vec<i64>,
-    reals: Vec<f64>,
-    text: Vec<u8>,
+pub(super) struct Script {
+    pub(super) ints: Vec<i64>,
+    pub(super) reals: Vec<f64>,
+    pub(super) text: Vec<u8>,
 }
 
 impl Script {
-    fn i(&mut self, v: i64) -> &mut Self {
+    pub(super) fn i(&mut self, v: i64) -> &mut Self {
         self.ints.push(v);
         self
     }
-    fn r(&mut self, v: f64) -> &mut Self {
+    pub(super) fn r(&mut self, v: f64) -> &mut Self {
         self.reals.push(v);
         self
     }
-    fn t(&mut self, bytes: &[u8]) -> &mut Self {
+    pub(super) fn t(&mut self, bytes: &[u8]) -> &mut Self {
         self.ints.push(bytes.len() as i64);
         self.text.extend_from_slice(bytes);
         self
     }
-    fn rect(&mut self, rc: PRectangle) -> &mut Self {
+    pub(super) fn rect(&mut self, rc: PRectangle) -> &mut Self {
         self.r(rc.left).r(rc.top).r(rc.right).r(rc.bottom)
     }
 }
 
-struct Reader<'a> {
+pub(super) struct Reader<'a> {
     s: &'a Script,
-    i: usize,
-    r: usize,
-    t: usize,
+    pub(super) i: usize,
+    pub(super) r: usize,
+    pub(super) t: usize,
 }
 
 impl<'a> Reader<'a> {
-    fn new(s: &'a Script) -> Self {
+    pub(super) fn new(s: &'a Script) -> Self {
         Self { s, i: 0, r: 0, t: 0 }
     }
-    fn i(&mut self) -> i64 {
+    pub(super) fn i(&mut self) -> i64 {
         let v = self.s.ints.get(self.i).copied().unwrap_or(0);
         self.i += 1;
         v
     }
-    fn int(&mut self) -> i32 {
+    pub(super) fn int(&mut self) -> i32 {
         self.i() as i32
     }
-    fn b(&mut self) -> bool {
+    pub(super) fn b(&mut self) -> bool {
         self.i() != 0
     }
-    fn r(&mut self) -> f64 {
+    pub(super) fn r(&mut self) -> f64 {
         let v = self.s.reals.get(self.r).copied().unwrap_or(0.0);
         self.r += 1;
         v
     }
-    fn rect(&mut self) -> PRectangle {
+    pub(super) fn rect(&mut self) -> PRectangle {
         let (l, t, r, b) = (self.r(), self.r(), self.r(), self.r());
         PRectangle::new(l, t, r, b)
     }
-    fn colour(&mut self) -> ColourRGBA {
+    pub(super) fn colour(&mut self) -> ColourRGBA {
         ColourRGBA::new(self.i() as i32)
     }
-    fn t(&mut self) -> &'a [u8] {
+    pub(super) fn t(&mut self) -> &'a [u8] {
         let length = self.i() as usize;
         let start = self.t.min(self.s.text.len());
         let end = (start + length).min(self.s.text.len());
@@ -156,34 +156,47 @@ impl<'a> Reader<'a> {
 
 // Shared state of the Rust side, as the harness keeps it in globals.
 thread_local! {
-    static LOG: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
-    static ALLOCATIONS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
-    static PIXEL_DIVISIONS: Cell<i32> = const { Cell::new(1) };
+    pub(super) static LOG: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    pub(super) static ALLOCATIONS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    pub(super) static PIXEL_DIVISIONS: Cell<i32> = const { Cell::new(1) };
+    /// How the surface answers; the edit view oracle changes it.
+    pub(super) static PLATFORM: Cell<SurfacePlatform> = const { Cell::new(SurfacePlatform { features: u32::MAX, quiet_measuring: false, screen_line_layout: None }) };
+}
+
+pub(super) type ScreenLineLayoutFn = fn(&dyn IScreenLine) -> Box<dyn IScreenLineLayout>;
+
+#[derive(Clone, Copy)]
+pub(super) struct SurfacePlatform {
+    /// A bit for each supported feature.
+    pub(super) features: u32,
+    /// Leave measuring out of the log and allow it from several threads.
+    pub(super) quiet_measuring: bool,
+    pub(super) screen_line_layout: Option<ScreenLineLayoutFn>,
 }
 
 /// The default font name and size the test platform reports; the oracle's start out
 /// as "Verdana" and 8 too.
 static DEFAULT_FONT: Mutex<(Vec<u8>, i32)> = Mutex::new((Vec::new(), 8));
 
-fn l(v: f64) {
+pub(super) fn l(v: f64) {
     LOG.with(|log| log.borrow_mut().push(v));
 }
-fn li(v: i64) {
+pub(super) fn li(v: i64) {
     l(v as f64);
 }
-fn lb(v: bool) {
+pub(super) fn lb(v: bool) {
     li(i64::from(v));
 }
-fn lrect(rc: PRectangle) {
+pub(super) fn lrect(rc: PRectangle) {
     l(rc.left);
     l(rc.top);
     l(rc.right);
     l(rc.bottom);
 }
-fn lcolour(c: ColourRGBA) {
+pub(super) fn lcolour(c: ColourRGBA) {
     l(f64::from(c.as_integer() as u32));
 }
-fn ltext(t: &[u8]) {
+pub(super) fn ltext(t: &[u8]) {
     li(t.len() as i64);
     for &c in t {
         li(i64::from(c));
@@ -194,10 +207,10 @@ fn lfill_stroke(fs: FillStroke) {
     lcolour(fs.stroke.colour);
     l(fs.stroke.width);
 }
-fn log_len() -> usize {
+pub(super) fn log_len() -> usize {
     LOG.with(|log| log.borrow().len())
 }
-fn log_truncate(length: usize) {
+pub(super) fn log_truncate(length: usize) {
     LOG.with(|log| log.borrow_mut().truncate(length));
 }
 
@@ -242,11 +255,11 @@ fn recording(font: Option<&dyn Font>) -> Option<&RecordingFont> {
     font.and_then(|font| (font as &dyn Any).downcast_ref::<RecordingFont>())
 }
 
-fn font_id(font: Option<&dyn Font>) -> f64 {
+pub(super) fn font_id(font: Option<&dyn Font>) -> f64 {
     recording(font).map_or(0.0, |font| f64::from(font.id))
 }
 
-struct Metrics {
+pub(super) struct Metrics {
     size: f64,
     weight: i32,
     italic: bool,
@@ -254,14 +267,14 @@ struct Metrics {
     mono: bool,
 }
 
-fn metrics_of(font: Option<&dyn Font>) -> Metrics {
+pub(super) fn metrics_of(font: Option<&dyn Font>) -> Metrics {
     match recording(font) {
         Some(rf) => Metrics { size: rf.size, weight: rf.weight, italic: rf.italic, stretch: rf.stretch, mono: rf.face.starts_with(b"Mono") },
         None => Metrics { size: 10.0, weight: 400, italic: false, stretch: 5, mono: false },
     }
 }
 
-fn byte_width(m: &Metrics, b: u8) -> f64 {
+pub(super) fn byte_width(m: &Metrics, b: u8) -> f64 {
     if m.mono {
         return m.size * 0.625;
     }
@@ -285,7 +298,7 @@ fn descent_of(m: &Metrics) -> f64 {
     m.size * 0.25 + if m.italic { 0.5 } else { 0.0 }
 }
 
-struct RecordingSurface;
+pub(super) struct RecordingSurface;
 
 impl RecordingSurface {
     fn draw_text_common(op: f64, rc: PRectangle, font: Option<&dyn Font>, ybase: f64, text: &[u8], fore: ColourRGBA) {
@@ -297,9 +310,14 @@ impl RecordingSurface {
         lcolour(fore);
     }
     fn measure(op: f64, font: Option<&dyn Font>, text: &[u8], positions: &mut [f64]) {
-        l(op);
-        l(font_id(font));
-        ltext(text);
+        if !PLATFORM.get().quiet_measuring {
+            l(op);
+            l(font_id(font));
+            ltext(text);
+        }
+        Self::measure_quietly(font, text, positions);
+    }
+    fn measure_quietly(font: Option<&dyn Font>, text: &[u8], positions: &mut [f64]) {
         let m = metrics_of(font);
         let mut x = 0.0;
         for (position, &b) in positions.iter_mut().zip(text) {
@@ -344,7 +362,7 @@ impl Surface for RecordingSurface {
     fn supports_feature(&mut self, feature: Supports) -> i32 {
         l(105.0);
         li(i64::from(feature.0));
-        1
+        ((PLATFORM.get().features >> feature.0) & 1) as i32
     }
     fn initialised(&mut self) -> bool {
         l(106.0);
@@ -463,9 +481,12 @@ impl Surface for RecordingSurface {
         l(from.x);
         l(from.y);
     }
-    fn layout(&mut self, _screen_line: &dyn IScreenLine) -> Option<Box<dyn IScreenLineLayout>> {
+    fn layout(&mut self, screen_line: &dyn IScreenLine) -> Option<Box<dyn IScreenLineLayout>> {
         l(16.0);
-        None
+        PLATFORM.get().screen_line_layout.map(|layout| layout(screen_line))
+    }
+    fn thread_safe_measure(&self) -> Option<&dyn ThreadSafeMeasure> {
+        if PLATFORM.get().quiet_measuring { Some(self) } else { None }
     }
     fn draw_text_no_clip(&mut self, rc: PRectangle, font: Option<&dyn Font>, ybase: XYPosition, text: &[u8], fore: ColourRGBA, back: ColourRGBA) {
         Self::draw_text_common(20.0, rc, font, ybase, text, fore);
@@ -543,7 +564,16 @@ impl Surface for RecordingSurface {
     }
 }
 
-struct TestPlatform;
+impl ThreadSafeMeasure for RecordingSurface {
+    fn measure_widths_shared(&self, font: Option<&dyn Font>, text: &[u8], positions: &mut [XYPosition]) {
+        Self::measure_quietly(font, text, positions);
+    }
+    fn measure_widths_utf8_shared(&self, font: Option<&dyn Font>, text: &[u8], positions: &mut [XYPosition]) {
+        Self::measure_quietly(font, text, positions);
+    }
+}
+
+pub(super) struct TestPlatform;
 
 impl Platform for TestPlatform {
     fn chrome(&self) -> ColourRGBA {
@@ -568,7 +598,7 @@ impl Platform for TestPlatform {
     }
 }
 
-fn set_default_font(name: &[u8], size: i32) {
+pub(super) fn set_default_font(name: &[u8], size: i32) {
     *DEFAULT_FONT.lock().unwrap() = (name.to_vec(), size);
 }
 
@@ -593,14 +623,19 @@ fn font_from_script(s: &mut Reader<'_>) -> Arc<dyn Font> {
 }
 
 #[derive(Debug)]
-struct Outcome {
-    status: i32,
-    log: Vec<f64>,
-    allocations: Vec<f64>,
+pub(super) struct Outcome {
+    pub(super) status: i32,
+    pub(super) log: Vec<f64>,
+    pub(super) allocations: Vec<f64>,
 }
 
 fn oracle(kind: i32, s: &Script) -> Outcome {
     let status = unsafe { notex_view_oracle_run(kind, s.ints.as_ptr(), s.ints.len(), s.reals.as_ptr(), s.reals.len(), s.text.as_ptr(), s.text.len()) };
+    oracle_outcome(status)
+}
+
+/// What the last run of the oracle left.
+pub(super) fn oracle_outcome(status: i32) -> Outcome {
     let read = |which| {
         let mut length = 0;
         let data = unsafe { notex_view_oracle_log(which, &mut length) };
@@ -633,8 +668,10 @@ fn port(kind: i32, s: &Script) -> Outcome {
 
 /// Runs a script on both sides and compares; returns the size of the log.
 fn compare(kind: i32, s: &Script, what: &str) -> usize {
-    let expected = oracle(kind, s);
-    let actual = port(kind, s);
+    compare_outcomes(&oracle(kind, s), &port(kind, s), what)
+}
+
+pub(super) fn compare_outcomes(expected: &Outcome, actual: &Outcome, what: &str) -> usize {
     assert_eq!(expected.status, actual.status, "{what}: status");
     if let Some(index) = (0..expected.log.len().max(actual.log.len())).find(|&i| expected.log.get(i).map(|v| v.to_bits()) != actual.log.get(i).map(|v| v.to_bits())) {
         let from = index.saturating_sub(12);
@@ -1334,7 +1371,7 @@ fn log_view_style(vs: &ViewStyle) {
 
 /// Names the styles without a font name when the fonts have several names (see the
 /// oracle: which font the original gives them is then arbitrary).
-fn name_nameless_styles(vs: &mut ViewStyle) {
+pub(super) fn name_nameless_styles(vs: &mut ViewStyle) {
     let mut names: Vec<&[u8]> = vs.styles.iter().filter_map(|style| style.spec.font_name.as_deref()).collect();
     names.sort_unstable();
     names.dedup();
@@ -1761,7 +1798,7 @@ fn log_layout(ll: &LineLayout, s: &mut Reader<'_>) {
     }
 }
 
-fn selection_from_script(s: &mut Reader<'_>) -> Selection {
+pub(super) fn selection_from_script(s: &mut Reader<'_>) -> Selection {
     let count = s.int();
     let mut selection = Selection::new();
     for r in 0..count {
