@@ -325,6 +325,20 @@ fn endless_loops_of_the_original_end() {
 }
 
 #[test]
+fn changing_an_insertion_that_is_under_way() {
+    let f = Fixture::answered("", |editor, scn| {
+        if scn.modification_type & 0x10_0000 != 0 {
+            send(editor, Message::ChangeInsertion, 3, c"two".as_ptr() as isize);
+        } else if scn.modification_type & 0x400 != 0 {
+            // The original goes on with the memory the first text was in
+            send(editor, Message::ChangeInsertion, 20, c"a text that is longer".as_ptr() as isize);
+        }
+    });
+    f.send_text(Message::InsertText, 0, "one");
+    assert_eq!(f.text(), "two");
+}
+
+#[test]
 fn clearing_a_document_that_is_changing() {
     let f = Fixture::answered("one\ntwo\nthree", |editor, scn| {
         if scn.nmhdr.code == Notification::Modified {

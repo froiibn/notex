@@ -628,6 +628,8 @@ pub(super) struct Application {
     next_answer: Cell<Option<(Call, Message, usize, isize)>>,
     /// Whether a call is being answered that is not between operations.
     disturbs: Cell<bool>,
+    /// Whether the call being answered asks what to insert.
+    checks_insertion: Cell<bool>,
     /// How many notifications that ask for styles are being answered.
     styling: Cell<u32>,
     /// How long the document was at the last click.
@@ -685,6 +687,7 @@ impl Application {
             highlights: Cell::new(false),
             next_answer: Cell::new(None),
             disturbs: Cell::new(false),
+            checks_insertion: Cell::new(false),
             styling: Cell::new(0),
             clicked_length: Cell::new(0),
             capture: Default::default(),
@@ -1596,6 +1599,7 @@ impl Application {
             self.send(editor, message, w, l);
         }
         if !call.is_query() {
+            self.checks_insertion.set(notification.is_some_and(|scn| scn.nmhdr.code == Notification::Modified && scn.modification_type & 0x10_0000 != 0));
             self.send_back(editor, call, code);
         }
         result
@@ -1692,6 +1696,7 @@ impl Application {
         *self.sent_back.borrow_mut().entry((call, code)).or_default() += 1;
         self.depth.set(self.depth.get() + 1);
         let disturbs = self.disturbs.replace(!between);
+        let checks_insertion = self.checks_insertion.get();
         if self.loud {
             eprintln!("    answering {call:?} {code}");
         }
@@ -1709,7 +1714,9 @@ impl Application {
             // Painting the margin styles the text to find the fold block to highlight, and
             // then goes on with the pixmap and the margins it had
             let keeps_margins = self.highlights.get() && (code == Notification::StyleNeeded.0 || self.styling.get() != 0) && !row.name.starts_with("Get");
-            if !endless && !keeps_text && !keeps_margins && !stops_padding && (between || !disturbing) {
+            // Later the original inserts from the memory this writes to or gives back
+            let keeps_insertion = !between && !checks_insertion && row.message == Message::ChangeInsertion;
+            if !endless && !keeps_insertion && !keeps_text && !keeps_margins && !stops_padding && (between || !disturbing) {
                 self.send_row(target, row);
             }
         }
