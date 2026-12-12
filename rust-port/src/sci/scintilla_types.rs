@@ -273,3 +273,6 @@ pub const MAX_MARGIN: usize = 4;
 pub const FONT_SIZE_MULTIPLIER: i32 = 100;
 /// `IndicatorMax`.
 pub const INDICATOR_MAX: usize = indicator_numbers::MAX;
+
+sci_enum!(PrintOption { Normal = 0, InvertLight = 1, BlackOnWhite = 2, ColourOnWhite = 3, ColourOnWhiteDefaultBG = 4, ScreenColours = 5 });
+sci_enum!(PhasesDraw { One = 0, Two = 1, Multiple = 2 });

@@ -163,6 +163,21 @@ pub trait Surface {
     fn pop_clip(&mut self);
     fn flush_cached_state(&mut self);
     fn flush_drawing(&mut self);
+
+    /// Measuring that several threads may share. A platform that answers
+    /// `Supports::ThreadSafeMeasureWidths` provides it; the original's threads share the
+    /// surface itself. Without it lines are laid out on the calling thread.
+    fn thread_safe_measure(&self) -> Option<&dyn ThreadSafeMeasure> {
+        None
+    }
+}
+
+/// The part of a surface that layout threads use at the same time.
+pub trait ThreadSafeMeasure: Sync {
+    /// `Surface::measure_widths` from any thread.
+    fn measure_widths_shared(&self, font: Option<&dyn Font>, text: &[u8], positions: &mut [XYPosition]);
+    /// `Surface::measure_widths_utf8` from any thread.
+    fn measure_widths_utf8_shared(&self, font: Option<&dyn Font>, text: &[u8], positions: &mut [XYPosition]);
 }
 
 /// The static platform functions of the original (`Platform::Chrome` and its

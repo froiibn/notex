@@ -28,6 +28,9 @@
 //! `LineLayout`, `BreakFinder`, `SpecialRepresentations`, the measurement cache).
 //! No platform implements the surface yet (stage 5).
 //!
+//! Stage 4d adds the views that draw the window from all of the above: the text area
+//! (`EditView`: layout, hit testing, drawing, printing) and the margins (`MarginView`).
+//!
 //! Stage 4e adds the two popups of `ScintillaBase`: the completion list (`AutoComplete`)
 //! and the call tip (`CallTip`), over the window and list box contracts of `Platform.h`
 //! (`platform_window`). Placing them and reacting to keys belongs to `ScintillaBase`.
@@ -47,10 +50,12 @@ pub mod dbcs;
 pub mod decoration;
 pub mod document;
 pub mod edit_model;
+pub mod edit_view;
 pub mod geometry;
 pub mod indicator;
 pub mod key_map;
 pub mod line_marker;
+pub mod margin_view;
 pub mod partitioning;
 pub mod per_line;
 pub mod platform_window;
@@ -71,6 +76,8 @@ pub mod xpm;
 
 #[cfg(test)]
 mod document_layer_tests;
+#[cfg(test)]
+mod edit_view_tests;
 #[cfg(test)]
 mod editor_model_tests;
 #[cfg(test)]

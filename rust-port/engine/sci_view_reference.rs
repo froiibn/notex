@@ -2,12 +2,16 @@ use std::path::Path;
 
 /// Compile the original Scintilla view layer (geometry, styles, indicators, markers,
 /// images, view style and layout caches) with the document layer it needs, unchanged,
-/// as the oracle for the Rust port in `src/sci` (`tests/sci_view_oracle_reference.rs`).
+/// as the oracle for the Rust port in `src/sci` (`tests/sci_view_oracle_reference.rs`), and
+/// on top of them the original EditView and MarginView with the editor model
+/// (`tests/sci_edit_view_oracle_reference.rs`).
 /// Defining `Scintilla` renames its namespace so it cannot meet the product's adapted
 /// copies or the other reference archives; the document layer is compiled again here
 /// under this archive's own names.
 pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
-    let harness = manifest.join("tests/native_sci_view_oracle.cxx");
+    // The edit view harness includes the view harness, whose surface and platform it uses.
+    let harness = manifest.join("tests/native_sci_edit_view_oracle.cxx");
+    let edit_view = manifest.join("tests/native_sci_edit_view_original.cxx");
     let originals = [
         "Geometry.cxx",
         "Style.cxx",
@@ -33,9 +37,14 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
         "CharacterCategoryMap.cxx",
         "CharacterType.cxx",
         "RESearch.cxx",
+        "ContractionState.cxx",
+        "EditModel.cxx",
+        "MarginView.cxx",
     ]
     .map(|file| repository.join("scintilla/src").join(file));
     println!("cargo:rerun-if-changed={}", harness.display());
+    println!("cargo:rerun-if-changed={}", manifest.join("tests/native_sci_view_oracle.cxx").display());
+    println!("cargo:rerun-if-changed={}", edit_view.display());
     for source in &originals {
         println!("cargo:rerun-if-changed={}", source.display());
     }
@@ -48,6 +57,7 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
         .define("LineStartIndex", "NotexViewOracleLineStartIndex")
         .define("BuiltinRegex", "NotexViewOracleBuiltinRegex")
         .file(harness)
+        .file(edit_view)
         .files(originals)
         .compile("notex_sci_view_oracle");
 }

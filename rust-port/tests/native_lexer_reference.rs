@@ -14,6 +14,8 @@ mod sci_regex_oracle_reference;
 mod sci_edit_model_oracle_reference;
 #[path = "sci_view_oracle_reference.rs"]
 mod sci_view_oracle_reference;
+#[path = "sci_edit_view_oracle_reference.rs"]
+mod sci_edit_view_oracle_reference;
 
 include!(concat!(env!("OUT_DIR"), "/notex_ported_lexers.rs"));
 
