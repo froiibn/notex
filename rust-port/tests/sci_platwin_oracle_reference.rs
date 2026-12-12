@@ -1034,7 +1034,10 @@ impl Drop for Platforms {
     }
 }
 
-fn run_original(kind: i32, script: &Script) -> (Vec<f64>, Vec<i64>) {
+/// What a run did, and what its owner was told.
+type Logs = (Vec<f64>, Vec<i64>);
+
+fn run_original(kind: i32, script: &Script) -> Logs {
     empty_queue();
     OWNER_LOG.take();
     let mut length = 0;
@@ -1054,7 +1057,7 @@ fn run_original(kind: i32, script: &Script) -> (Vec<f64>, Vec<i64>) {
     (log, OWNER_LOG.take())
 }
 
-fn run_port(kind: i32, script: &Script) -> (Vec<f64>, Vec<i64>) {
+fn run_port(kind: i32, script: &Script) -> Logs {
     empty_queue();
     OWNER_LOG.take();
     LOG.take();
@@ -1076,7 +1079,7 @@ fn run_port(kind: i32, script: &Script) -> (Vec<f64>, Vec<i64>) {
     (LOG.take(), OWNER_LOG.take())
 }
 
-fn assert_same(name: &str, original: (Vec<f64>, Vec<i64>), port: (Vec<f64>, Vec<i64>)) -> usize {
+fn assert_same(name: &str, original: Logs, port: Logs) -> usize {
     let same = |a: f64, b: f64| a.to_bits() == b.to_bits();
     if let Some(i) = (0..original.0.len().max(port.0.len())).find(|&i| match (original.0.get(i), port.0.get(i)) {
         (Some(&a), Some(&b)) => !same(a, b),
@@ -1100,7 +1103,7 @@ fn assert_same(name: &str, original: (Vec<f64>, Vec<i64>), port: (Vec<f64>, Vec<
 
 /// Run a script with a new owner for each side, at the same place.
 fn compare_with_owner(name: &str, kind: i32, style: u32, script: impl Fn(&mut Script, i64)) -> usize {
-    let run = |run: fn(i32, &Script) -> (Vec<f64>, Vec<i64>)| {
+    let run = |run: fn(i32, &Script) -> Logs| {
         let owner = Owner::new(style, OWNER_PLACE);
         let mut s = Script::default();
         script(&mut s, owner.id());
