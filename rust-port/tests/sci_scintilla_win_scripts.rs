@@ -31,7 +31,7 @@ const WORDS: [&str; 22] = [
 const XPM: &str = "/* XPM */\nstatic char *x[] = {\n/* */\n\"3 2 2 1\",\n\"  c None\",\n\". c #FF0000\",\n\". .\",\n\" . \"};\n";
 
 /// Text in a code page. What it does not have becomes a question mark.
-fn encode(code_page: u32, text: &str) -> Vec<u8> {
+pub(super) fn encode(code_page: u32, text: &str) -> Vec<u8> {
     if code_page == UTF8 {
         return text.as_bytes().to_vec();
     }

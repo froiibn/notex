@@ -6,8 +6,8 @@
 // happens goes through notex_win_log into one log, whose lines must be the same for both.
 //
 // This file adds what the original takes from other files that are not part of the
-// comparison: surfaces and fonts, which record their calls, the objects of Direct2D and
-// DXGI, OLE drag and drop, and the Hanja dictionary. A COM object is a table of methods
+// comparison: surfaces and fonts, which record their calls, unless a test wants those of
+// the original SurfaceGDI.cxx for GDI, the objects of Direct2D and DXGI, OLE drag and drop, and the Hanja dictionary. A COM object is a table of methods
 // made here, of which only those that the original uses do something; its place in the
 // table is found by calling it on an object whose methods are numbered.
 //
@@ -17,6 +17,7 @@
 #include "scintilla/win32/ScintillaWin.cxx"
 
 #include "scintilla/src/RESearch.h"
+#include "scintilla/win32/SurfaceGDI.h"
 
 bool notexWinPrepared = false;
 
@@ -28,6 +29,7 @@ double notex_win_clock() noexcept;
 double notex_win_font_metric(int metric, double size) noexcept;
 double notex_win_measure(int utf8, double size, const char *text, size_t length, double *positions) noexcept;
 int notex_win_replace_hanja(wchar_t *text, size_t length) noexcept;
+int notex_win_real_surfaces() noexcept;
 HRESULT notex_win_dropped_query(const FORMATETC *format) noexcept;
 HRESULT notex_win_dropped_get(const FORMATETC *format, STGMEDIUM *medium) noexcept;
 HRESULT notex_win_drag_loop(DWORD allowed, DWORD *effect) noexcept;
@@ -466,11 +468,15 @@ namespace Scintilla::Internal {
 
 std::shared_ptr<Font> Font::Allocate(const FontParameters &fp) {
 	Log("Font", { fp.size, N(fp.weight), N(fp.italic), N(fp.characterSet), N(fp.technology) }, fp.faceName);
+	if (fp.technology == Technology::Default && notex_win_real_surfaces())
+		return FontGDI_Allocate(fp);
 	return std::make_shared<OracleFont>(fp.size, fp.characterSet);
 }
 
 std::unique_ptr<Surface> Surface::Allocate(Technology technology) {
 	Log("Allocate", { N(technology) });
+	if (technology == Technology::Default && notex_win_real_surfaces())
+		return SurfaceGDI_Allocate();
 	return std::make_unique<OracleSurface>(technology);
 }
 

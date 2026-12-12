@@ -35,7 +35,7 @@ use super::{give_feedback, query_continue_drag, FormatEnumerator, ScintillaWin};
 use crate::sci::geometry::{ColourRGBA, ColourStop, Fill, FillStroke, Interval, PRectangle, Point, Stroke, XYPosition};
 use crate::sci::scintilla_types::{CharacterSet, Supports, Technology};
 use crate::sci::surface::{Ends, Font, FontParameters, GradientOptions, IScreenLine, IScreenLineLayout, Surface, SurfaceId, SurfaceMode, WindowId};
-use crate::sci::win32::{font_win, DcTarget, FontWin, SurfaceFactory};
+use crate::sci::win32::{font_win, surface_gdi, DcTarget, FontWin, SurfaceFactory};
 
 /// What the input method says about a composition.
 #[derive(Debug, Clone, Default)]
@@ -125,6 +125,9 @@ pub struct Session {
     pub drag_calls: RefCell<Option<Rc<dyn DragCalls>>>,
 
     pub live_targets: Cell<i32>,
+
+    /// Whether GDI draws, and not surfaces that write their calls into the log.
+    pub real_surfaces: Cell<bool>,
 }
 
 thread_local! {
@@ -662,6 +665,9 @@ impl FontWin for TestFont {
 
 pub fn allocate_font(fp: &FontParameters<'_>) -> Box<dyn FontWin> {
     log("Font", &[fp.size, fp.weight.0.into(), f64::from(u8::from(fp.italic)), fp.character_set.0.into(), f64::from(fp.technology.0)], fp.face_name);
+    if fp.technology == Technology::Default && session().real_surfaces.get() {
+        return surface_gdi::font::allocate(fp);
+    }
     Box::new(TestFont { size: fp.size, character_set: fp.character_set })
 }
 
@@ -887,6 +893,9 @@ pub struct TestSurfaces;
 impl SurfaceFactory for TestSurfaces {
     fn allocate(&self, technology: Technology) -> Box<dyn Surface> {
         log("Allocate", &[f64::from(technology.0)], &[]);
+        if technology == Technology::Default && session().real_surfaces.get() {
+            return surface_gdi::allocate();
+        }
         Box::new(TestSurface { technology, unicode: false })
     }
     fn create_dc_target(&self, dpi: f32) -> Option<Box<dyn DcTarget>> {
