@@ -624,6 +624,10 @@ pub(super) struct Application {
     padding: Cell<bool>,
     /// Whether a fold block may be highlighted.
     highlights: Cell<bool>,
+    /// Whether a call is being answered that is not between operations.
+    disturbs: Cell<bool>,
+    /// How many notifications that ask for styles are being answered.
+    styling: Cell<u32>,
     /// How long the document was at the last click.
     clicked_length: Cell<i64>,
     capture: [Cell<bool>; 2],
@@ -677,6 +681,8 @@ impl Application {
             budget: Cell::new(0),
             padding: Cell::new(false),
             highlights: Cell::new(false),
+            disturbs: Cell::new(false),
+            styling: Cell::new(0),
             clicked_length: Cell::new(0),
             capture: Default::default(),
             tickers: Default::default(),
@@ -1573,7 +1579,9 @@ impl Application {
         if let Some(scn) = notification
             && scn.nmhdr.code == Notification::StyleNeeded
         {
+            self.styling.set(self.styling.get() + 1);
             self.style_to(editor, scn.position as i64);
+            self.styling.set(self.styling.get() - 1);
         }
         if !call.is_query() {
             self.send_back(editor, call, code);
@@ -1646,7 +1654,8 @@ impl Application {
         // Between operations, so the application may do nearly everything. Elsewhere the
         // original uses positions, ranges and selections it had before, and what changes
         // them would leave it with memory that is not its own any more.
-        let between = call == Call::NotifyParent
+        let between = !self.disturbs.get()
+            && call == Call::NotifyParent
             && [
                 Notification::CharAdded,
                 Notification::UpdateUI,
@@ -1670,6 +1679,10 @@ impl Application {
             .any(|shallow| shallow.0 == code);
         *self.sent_back.borrow_mut().entry((call, code)).or_default() += 1;
         self.depth.set(self.depth.get() + 1);
+        let disturbs = self.disturbs.replace(!between);
+        if self.loud {
+            eprintln!("    answering {call:?} {code}");
+        }
         for _ in 0..self.below(2) + 1 {
             self.budget.set(self.budget.get().saturating_sub(1));
             let target = if self.config.second_view && self.chance(20) { 1 - editor } else { editor };
@@ -1683,11 +1696,12 @@ impl Application {
             let keeps_text = !between && row.message == Message::SetReadOnly;
             // Painting the margin styles the text to find the fold block to highlight, and
             // then goes on with the pixmap and the margins it had
-            let keeps_margins = self.highlights.get() && code == Notification::StyleNeeded.0 && !row.name.starts_with("Get");
+            let keeps_margins = self.highlights.get() && (code == Notification::StyleNeeded.0 || self.styling.get() != 0) && !row.name.starts_with("Get");
             if !endless && !keeps_text && !keeps_margins && !stops_padding && (between || !disturbing) {
                 self.send_row(target, row);
             }
         }
+        self.disturbs.set(disturbs);
         self.depth.set(self.depth.get() - 1);
     }
 

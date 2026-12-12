@@ -325,6 +325,21 @@ fn endless_loops_of_the_original_end() {
 }
 
 #[test]
+fn clearing_a_document_that_is_changing() {
+    let f = Fixture::answered("one\ntwo\nthree", |editor, scn| {
+        if scn.nmhdr.code == Notification::Modified {
+            send(editor, Message::ClearAll, 0, 0);
+        }
+    });
+    f.send(Message::HideLines, 1, 1);
+    f.send(Message::DeleteRange, 0, 1);
+    assert_eq!(f.text(), "ne\ntwo\nthree");
+    assert_eq!(f.send(Message::GetLineVisible, 1, 0), 0);
+    f.send_text(Message::ToggleFoldShowText, 2, "folded");
+    f.paint();
+}
+
+#[test]
 fn indicators_of_a_document_made_read_only_before_a_deletion() {
     // The deletion is announced but not made, so the indicator ends before the text does
     let f = Fixture::answered("some text to delete", |editor, scn| {

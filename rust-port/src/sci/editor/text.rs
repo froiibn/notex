@@ -381,7 +381,9 @@ impl Editor {
             if length != 0 {
                 doc.delete_chars(0, length);
             }
-            if !doc.is_read_only() {
+            // Nothing is deleted in a notification of a change. The original forgets the lines
+            // all the same, and later writes outside of what it has for them.
+            if !doc.is_read_only() && doc.length() == 0 {
                 self.model_mut().pcs.clear();
                 doc.annotation_clear_all();
                 doc.eol_annotation_clear_all();
