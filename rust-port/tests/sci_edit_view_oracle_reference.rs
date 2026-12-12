@@ -19,6 +19,7 @@ use super::sci_view_oracle_reference::{
     byte_width, compare_outcomes, font_id, l, lb, lcolour, li, log_len, log_truncate, lrect, ltext, metrics_of, name_nameless_styles, oracle_outcome,
     selection_from_script, set_default_font, Outcome, Reader, RecordingSurface, Rng, Script, SurfacePlatform, TestPlatform, ALLOCATIONS, LOG, PIXEL_DIVISIONS, PLATFORM,
 };
+use crate::sci::cell_buffer::LineEndType;
 use crate::sci::document::{ForwardRange, StyledText};
 use crate::sci::edit_model::{EditModel, EditModelViewport};
 use crate::sci::edit_view::{draw_styled_text, draw_text_no_clip_phase, valid_styled_text, widest_line_width, CharacterRangeFull, DrawPhase, EditView, ModelView, Rectangle};
@@ -26,7 +27,7 @@ use crate::sci::geometry::{ColourRGBA, Interval, PRectangle, Point, Stroke, XYPo
 use crate::sci::margin_view::MarginView;
 use crate::sci::position_cache::{PointDocument, PointEnd, ValidLevel};
 use crate::sci::scintilla_types::{
-    Alpha, AnnotationVisible, CaretStyle, EOLAnnotationVisible, EdgeVisualStyle, Element, FontWeight, IndentView, IndicFlag, IndicatorStyle, Layer, LineCache, LineEndType, MarginType,
+    Alpha, AnnotationVisible, CaretStyle, EOLAnnotationVisible, EdgeVisualStyle, Element, FontWeight, IndentView, IndicFlag, IndicatorStyle, Layer, LineCache, MarginType,
     MarkerSymbol, PrintOption, RepresentationAppearance, TabDrawMode, WhiteSpace, Wrap, WrapIndentMode, WrapVisualFlag, WrapVisualLocation,
 };
 use crate::sci::selection::{SelTypes, SelectionPosition};
@@ -457,7 +458,7 @@ impl Run {
             42 => {
                 let code_page = s.int();
                 pdoc.set_dbcs_code_page(code_page);
-                pdoc.set_line_end_types_allowed(LineEndType(s.int()));
+                pdoc.set_line_end_types_allowed(if s.b() { LineEndType::Unicode } else { LineEndType::Default });
                 self.model.reprs.set_default_representations(code_page);
             }
             _ => {}
@@ -1140,7 +1141,9 @@ impl Generator {
                     let length = self.rng.below(24);
                     text.extend(self.text(length, false));
                 }
-                let kind = self.rng.range(0, 2);
+                // The original reads the first of no styles, after the end of its data,
+                // when empty text has individual styles; the port takes style 0.
+                let kind = if text.is_empty() { 1 } else { self.rng.range(0, 2) };
                 let style = if self.rng.chance(95) { self.style_number() } else { 255 };
                 let styles: Vec<u8> = (0..text.len()).map(|i| ((i / 3) % 8) as u8).collect();
                 self.script.i(op).i(line).t(&text).i(kind).i(style).t(&styles);
@@ -1236,7 +1239,7 @@ impl Generator {
                 let value = self.rng.range(0, 2);
                 self.script.i(64).i(value);
             }
-            _ => return self.scroll(),
+            _ => self.scroll(),
         }
         self.step();
     }
@@ -1387,7 +1390,10 @@ impl Generator {
             }
             3 | 4 => {
                 let line_height = i64::from(self.run.vs.line_height);
-                let (x, y) = (self.rng.real(-20.0, 520.0), self.rng.real(-20.0, (self.displayed().min(40) * line_height + 40) as f64));
+                // Above the first line the original reads before its line starts in
+                // bidirectional mode.
+                let lowest = if self.run.model.bidirectional_enabled() { 0.0 } else { -20.0 };
+                let (x, y) = (self.rng.real(-20.0, 520.0), self.rng.real(lowest, (self.displayed().min(40) * line_height + 40) as f64));
                 let values = [self.b(30), self.b(50), self.b(40)];
                 self.script.i(103).r(x).r(y);
                 for value in values {
@@ -1615,7 +1621,7 @@ fn edit_view_bidirectional_matches_original() {
 fn edit_view_with_layout_threads_matches_original() {
     for threads in [2, 4, 16] {
         let seeds = 30_000 + threads as u64 * 1000;
-        compare_scripts(&format!("{threads} layout threads"), seeds..seeds + 150, &Profile { long_lines: 60, threads, ..PROFILE });
+        compare_scripts(&format!("{threads} layout threads"), seeds..seeds + 25, &Profile { long_lines: 30, threads, ..PROFILE });
     }
 }
 

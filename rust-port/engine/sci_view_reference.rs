@@ -11,6 +11,7 @@ use std::path::Path;
 pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
     // The edit view harness includes the view harness, whose surface and platform it uses.
     let harness = manifest.join("tests/native_sci_edit_view_oracle.cxx");
+    let edit_view = manifest.join("tests/native_sci_edit_view_original.cxx");
     let originals = [
         "Geometry.cxx",
         "Style.cxx",
@@ -38,12 +39,12 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
         "RESearch.cxx",
         "ContractionState.cxx",
         "EditModel.cxx",
-        "EditView.cxx",
         "MarginView.cxx",
     ]
     .map(|file| repository.join("scintilla/src").join(file));
     println!("cargo:rerun-if-changed={}", harness.display());
     println!("cargo:rerun-if-changed={}", manifest.join("tests/native_sci_view_oracle.cxx").display());
+    println!("cargo:rerun-if-changed={}", edit_view.display());
     for source in &originals {
         println!("cargo:rerun-if-changed={}", source.display());
     }
@@ -56,6 +57,7 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
         .define("LineStartIndex", "NotexViewOracleLineStartIndex")
         .define("BuiltinRegex", "NotexViewOracleBuiltinRegex")
         .file(harness)
+        .file(edit_view)
         .files(originals)
         .compile("notex_sci_view_oracle");
 }

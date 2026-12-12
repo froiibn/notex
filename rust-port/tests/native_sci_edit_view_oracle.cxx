@@ -15,6 +15,8 @@
 
 #include "native_sci_view_oracle.cxx"
 
+#include "ScintillaStructures.h"
+
 #include "scintilla/src/EditModel.h"
 #include "scintilla/src/MarginView.h"
 #include "scintilla/src/EditView.h"
