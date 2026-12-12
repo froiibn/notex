@@ -6,6 +6,8 @@ mod sci;
 mod sci_cell_buffer_reference;
 #[path = "native_sci_document_reference.rs"]
 mod sci_document_reference;
+#[path = "sci_document_oracle_reference.rs"]
+mod sci_document_oracle_reference;
 
 include!(concat!(env!("OUT_DIR"), "/notex_ported_lexers.rs"));
 

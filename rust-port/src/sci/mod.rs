@@ -9,7 +9,8 @@
 //! character indexes (`CellBuffer`), undo (`UndoHistory`), change history
 //! (`ChangeHistory`), per-line data (`PerLine`), indicators (`Decoration`), folding
 //! and wrapping visibility (`ContractionState`), character classes, case folding and
-//! double byte encodings. One file per original unit; behaviour follows the original
+//! double byte encodings, the document itself (`Document`, with its built-in regular
+//! expressions `RESearch`). One file per original unit; behaviour follows the original
 //! line for line. Stage 3 of `rust-port/CPP_REMOVAL_PLAN.md`: built and tested,
 //! not yet connected to the product.
 //!
@@ -22,11 +23,14 @@ pub mod case_folder;
 pub mod cell_buffer;
 pub mod change_history;
 pub mod char_classify;
+pub mod character_type;
 pub mod contraction_state;
 pub mod dbcs;
 pub mod decoration;
+pub mod document;
 pub mod partitioning;
 pub mod per_line;
+pub mod re_search;
 pub mod run_styles;
 pub mod sparse_vector;
 pub mod split_vector;

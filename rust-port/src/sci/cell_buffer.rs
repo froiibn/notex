@@ -52,6 +52,14 @@ pub trait PerLine {
     fn insert_line(&mut self, line: Line);
     fn insert_lines(&mut self, line: Line, lines: Line);
     fn remove_line(&mut self, line: Line);
+    /// The concrete per-line data, for an owner that installed it in the buffer
+    /// (the document keeps its markers, levels and annotations this way).
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        None
+    }
 }
 
 /// Owned per-line data, if any. The original holds a non-owning pointer.

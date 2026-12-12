@@ -126,6 +126,50 @@ pub fn utf8_classify(us: &[u8]) -> i32 {
     }
 }
 
+/// `unicodeReplacementChar`.
+pub const UNICODE_REPLACEMENT_CHAR: u32 = 0xFFFD;
+
+const START_FIRST: u8 = 0xC2;
+const START_LAST: u8 = 0xF4;
+const SUPPLEMENTAL_PLANE_FIRST: u32 = 0x10000;
+
+pub const fn utf8_is_first_byte(ch: u8) -> bool {
+    ch >= START_FIRST && ch <= START_LAST
+}
+
+/// `UnicodeFromUTF8(const unsigned char *)`: decodes the character the lead byte
+/// announces without validating it. Bytes the slice does not hold read as 0.
+pub fn unicode_from_utf8(us: &[u8]) -> u32 {
+    let at = |index: usize| u32::from(us.get(index).copied().unwrap_or(0));
+    match utf8_bytes_of_lead(at(0) as u8) {
+        1 => at(0),
+        2 => ((at(0) & 0x1F) << 6) + (at(1) & 0x3F),
+        3 => ((at(0) & 0x0F) << 12) + ((at(1) & 0x3F) << 6) + (at(2) & 0x3F),
+        _ => ((at(0) & 0x07) << 18) + ((at(1) & 0x3F) << 12) + ((at(2) & 0x3F) << 6) + (at(3) & 0x3F),
+    }
+}
+
+/// `UnicodeFromUTF8(std::string_view)`: the replacement character when the text is
+/// empty or shorter than its lead byte announces.
+pub fn unicode_from_utf8_view(sv: &[u8]) -> u32 {
+    if let Some(&lead) = sv.first()
+        && sv.len() >= utf8_bytes_of_lead(lead)
+    {
+        return unicode_from_utf8(sv);
+    }
+    UNICODE_REPLACEMENT_CHAR
+}
+
+/// `UTF16FromUTF32Character`: the UTF-16 code units of a code point and their count.
+pub fn utf16_from_utf32_character(val: u32) -> ([u16; 2], usize) {
+    if val < SUPPLEMENTAL_PLANE_FIRST {
+        return ([val as u16, 0], 1);
+    }
+    let lead = (((val - SUPPLEMENTAL_PLANE_FIRST) >> 10) + 0xD800) as u16;
+    let trail = ((val & 0x3FF) + 0xDC00) as u16;
+    ([lead, trail], 2)
+}
+
 /// `UTF8IsValid`: every character of the text is valid UTF-8.
 pub fn utf8_is_valid(mut text: &[u8]) -> bool {
     while !text.is_empty() {

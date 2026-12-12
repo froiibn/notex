@@ -1,15 +1,30 @@
 use std::path::Path;
 
 /// Compile the original Scintilla document layer, unchanged, as the oracle for the
-/// Rust port in `src/sci` (`tests/sci_cell_buffer_reference.rs`). Defining
-/// `Scintilla` renames its namespace so it cannot meet the product's adapted
-/// copies or the other reference archives.
+/// Rust port in `src/sci` (`tests/sci_cell_buffer_reference.rs` and
+/// `tests/sci_document_oracle_reference.rs`). Defining `Scintilla` renames its
+/// namespace so it cannot meet the product's adapted copies or the other reference
+/// archives.
 pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
-    let harness = manifest.join("tests/native_sci_cell_buffer_reference.cxx");
-    let originals = ["CellBuffer.cxx", "UndoHistory.cxx", "ChangeHistory.cxx", "RunStyles.cxx", "UniConversion.cxx"]
-        .map(|file| repository.join("scintilla/src").join(file));
-    println!("cargo:rerun-if-changed={}", harness.display());
-    for source in &originals {
+    let harnesses = ["tests/native_sci_cell_buffer_reference.cxx", "tests/native_sci_document_oracle.cxx"].map(|file| manifest.join(file));
+    let originals = [
+        "CellBuffer.cxx",
+        "UndoHistory.cxx",
+        "ChangeHistory.cxx",
+        "RunStyles.cxx",
+        "UniConversion.cxx",
+        "Document.cxx",
+        "PerLine.cxx",
+        "Decoration.cxx",
+        "CharClassify.cxx",
+        "CaseFolder.cxx",
+        "CaseConvert.cxx",
+        "CharacterCategoryMap.cxx",
+        "CharacterType.cxx",
+        "RESearch.cxx",
+    ]
+    .map(|file| repository.join("scintilla/src").join(file));
+    for source in harnesses.iter().chain(&originals) {
         println!("cargo:rerun-if-changed={}", source.display());
     }
     native
@@ -19,7 +34,10 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
         // the product has its own global LineVector, so rename them too.
         .define("LineVector", "NotexDocumentOracleLineVector")
         .define("LineStartIndex", "NotexDocumentOracleLineStartIndex")
-        .file(harness)
+        // Document.cxx declares BuiltinRegex at global scope, as the product's adapted
+        // copy does.
+        .define("BuiltinRegex", "NotexDocumentOracleBuiltinRegex")
+        .files(harnesses)
         .files(originals)
         .compile("notex_sci_cell_buffer_oracle");
 }
