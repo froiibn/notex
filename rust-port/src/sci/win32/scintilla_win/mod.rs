@@ -48,6 +48,9 @@
 //! - `WM_GETTEXT` that fails because it would end within a surrogate pair gives empty
 //!   text, not text without a NUL.
 //! - Text at a null address is empty, and a missing status address is not written to.
+//! - The window of candidates of an input method is placed for the height of a line after a
+//!   pending change of the styles. The original leaves to the compiler whether it takes
+//!   the height before or after that.
 //! - `SetCoalescableTimer` is not looked up, as every Windows this port runs on has it.
 
 mod clipboard;

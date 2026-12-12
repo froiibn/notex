@@ -157,7 +157,7 @@ fn registers_again_after_releasing() {
         for _ in 0..3 {
             let bench = Bench::new();
             assert_eq!(bench.send(Message::CallTipActive, 0, 0), 0);
-            bench.send(Message::CallTipShow, 0, b"tip\0".as_ptr().expose_provenance() as isize);
+            bench.send(Message::CallTipShow, 0, c"tip".as_ptr().expose_provenance() as isize);
             assert_eq!(bench.send(Message::CallTipActive, 0, 0), 1);
             bench.finish();
         }
@@ -194,11 +194,11 @@ fn survives_its_end_in_a_notification() {
             bench.paint();
         }),
         (Notification::AutoCSelection, |bench| {
-            bench.send(Message::AutoCShow, 0, b"one two\0".as_ptr().expose_provenance() as isize);
+            bench.send(Message::AutoCShow, 0, c"one two".as_ptr().expose_provenance() as isize);
             bench.send(Message::AutoCComplete, 0, 0);
         }),
         (Notification::CallTipClick, |bench| {
-            bench.send(Message::CallTipShow, 0, b"tip\0".as_ptr().expose_provenance() as isize);
+            bench.send(Message::CallTipShow, 0, c"tip".as_ptr().expose_provenance() as isize);
             let window = unsafe { Rc::from_raw(bench.pointer().cast::<ScintillaWin>()) };
             let tip = window.base.ct().w_call_tip.get_id();
             // The window's own reference

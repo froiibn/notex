@@ -48,6 +48,7 @@ macro_rules! system_functions {
             $(
                 /// # Safety
                 /// As for the function of Windows.
+                #[allow(clippy::too_many_arguments, reason = "TrackPopupMenu has seven")]
                 unsafe fn $name(&self, $($arg: $type),*) $(-> $result)? {
                     // SAFETY: passed on.
                     unsafe { $real($($arg),*) }
