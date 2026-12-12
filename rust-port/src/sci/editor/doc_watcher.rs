@@ -340,9 +340,4 @@ impl Editor {
         }
         end_need_shown
     }
-
-    /// The lines that wait for wrapping.
-    pub fn pending_wraps(&self) -> WrapPending {
-        self.wrap_pending.get()
-    }
 }

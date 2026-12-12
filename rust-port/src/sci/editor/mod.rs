@@ -605,4 +605,39 @@ impl Editor {
     pub fn doc(&self) -> DocumentRef {
         self.model.borrow().document.clone()
     }
+
+    /// The state that no other layer uses, in the order in which the test against the
+    /// original reads it there.
+    #[cfg(test)]
+    pub fn private_state(&self) -> Vec<f64> {
+        let size = self.size_rgba_image.get();
+        let work = self.work_needed.get();
+        let wrap = self.wrap_pending.get();
+        let flag = |value: bool| f64::from(u8::from(value));
+        vec![
+            size.x,
+            size.y,
+            f64::from(self.scale_rgba_image.get()),
+            self.hot_spot_click_pos.get() as f64,
+            self.line_anchor_pos.get() as f64,
+            self.original_anchor_pos.get() as f64,
+            self.word_select_anchor_start_pos.get() as f64,
+            self.word_select_anchor_end_pos.get() as f64,
+            self.word_select_initial_caret_pos.get() as f64,
+            self.pos_top_line.get() as f64,
+            f64::from(self.need_update_ui.get().0),
+            self.update_text_start.get() as f64,
+            flag(self.paint_abandoned_by_styling.get()),
+            flag(self.will_redraw_all.get()),
+            f64::from(work.items.0),
+            work.up_to as f64,
+            flag(self.need_idle_styling.get()),
+            self.search_anchor.get() as f64,
+            wrap.start as f64,
+            wrap.end as f64,
+            self.duration_wrap_one_byte.get().duration(),
+            flag(self.inside_wrap_scroll.get()),
+            flag(self.scroll_to_after_wrap.get().is_some()),
+        ]
+    }
 }
