@@ -7,10 +7,11 @@
 //
 // This file is the platform layer: OracleEditor and OracleBase
 // (native_sci_editor_platform.h) implement the pure virtual functions over Editor and over
-// ScintillaBase, and there are windows, a list box, a menu and surfaces that log. Every function that reaches the platform or the
-// application is passed to one function of tests/sci_editor_oracle_reference.rs, which
-// plays the application for both sides: it logs the call, answers it and may send
-// messages back. The Rust port has the same platform layer there. Keep the two in step.
+// ScintillaBase, and there are windows, a list box, a menu and surfaces that log. Every
+// function that reaches the platform or the application is passed to one function of
+// tests/sci_editor_oracle_reference.rs, which plays the application for both sides: it
+// logs the call, answers it and may send messages back. The Rust port has the same
+// platform layer there. Keep the two in step.
 //
 // Scintilla is Copyright 1998-2024 by Neil Hodgson <neilh@scintilla.org>; its
 // License.txt describes the conditions under which it may be distributed.
