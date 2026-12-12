@@ -8,13 +8,21 @@ use std::slice;
 const PRESORTED: c_int = 0;
 const CUSTOM: c_int = 2;
 
-struct Item {
+/// One entry of a list: the word is `start..key_end`, and `end` is the start of the next
+/// entry, so `start..end` includes the type and the separator.
+pub(crate) struct Item {
     start: usize,
     key_end: usize,
     end: usize,
 }
 
-fn items(list: &[u8], separator: u8, type_separator: u8) -> Vec<Item> {
+impl Item {
+    pub(crate) fn key<'a>(&self, list: &'a [u8]) -> &'a [u8] {
+        &list[self.start..self.key_end]
+    }
+}
+
+pub(crate) fn items(list: &[u8], separator: u8, type_separator: u8) -> Vec<Item> {
     let mut items = Vec::new();
     let mut pos = 0;
     loop {
@@ -43,7 +51,7 @@ fn items(list: &[u8], separator: u8, type_separator: u8) -> Vec<Item> {
     }
 }
 
-fn compare(left: &[u8], right: &[u8], ignore_case: bool) -> Ordering {
+pub(crate) fn compare(left: &[u8], right: &[u8], ignore_case: bool) -> Ordering {
     if ignore_case {
         left.iter()
             .map(|byte| byte.to_ascii_uppercase() as c_char)
@@ -80,10 +88,36 @@ unsafe extern "C" fn item_precedes(context: *const c_void, a: c_int, b: c_int) -
     let a = &context.items[a as usize];
     let b = &context.items[b as usize];
     compare(
-        &context.list[a.start..a.key_end],
-        &context.list[b.start..b.key_end],
+        a.key(context.list),
+        b.key(context.list),
         context.ignore_case,
     ) == Ordering::Less
+}
+
+/// The list with its items in the order of `matrix`. The caller's popup then holds them
+/// in that order, so `matrix` becomes the identity.
+pub(crate) fn sorted_list(
+    list: &[u8],
+    items: &[Item],
+    matrix: &mut [c_int],
+    separator: u8,
+) -> Vec<u8> {
+    let count = matrix.len();
+    let mut sorted = Vec::with_capacity(list.len() + 1);
+    for (index, entry) in matrix.iter_mut().enumerate() {
+        let item = &items[*entry as usize];
+        *entry = index as c_int;
+        let bytes = &list[item.start..item.end];
+        sorted.extend_from_slice(bytes);
+        if index + 1 == count {
+            if bytes.last() == Some(&separator) {
+                sorted.pop();
+            }
+        } else if bytes.last() != Some(&separator) {
+            sorted.push(separator);
+        }
+    }
+    sorted
 }
 
 #[repr(C)]
@@ -144,26 +178,85 @@ unsafe extern "C" fn notex_autocomplete_list(
         unsafe { (ops.set)(context, text) };
         return;
     }
-    let mut sorted = Vec::with_capacity(list.len() + 1);
-    for index in 0..count {
-        let item_index = unsafe { matrix.add(index).read() } as usize;
-        unsafe { matrix.add(index).write(index as c_int) };
-        let item = &items[item_index];
-        let bytes = &list[item.start..item.end];
-        sorted.extend_from_slice(bytes);
-        if index + 1 == count {
-            if bytes.last() == Some(&separator) {
-                sorted.pop();
-            }
-        } else if bytes.last() != Some(&separator) {
-            sorted.push(separator);
-        }
-    }
+    let matrix = unsafe { slice::from_raw_parts_mut(matrix, count) };
+    let mut sorted = sorted_list(list, &items, matrix, separator);
     sorted.push(0);
     unsafe { (ops.set)(context, sorted.as_ptr().cast()) };
 }
 
 type ItemText = unsafe extern "C" fn(*mut c_void, c_int) -> *const c_char;
+
+/// How `select_item` looks for a word.
+#[derive(Clone, Copy)]
+pub(crate) struct Matching {
+    /// The list is in its own order and `matrix` in alphabetical order.
+    pub(crate) custom_order: bool,
+    pub(crate) ignore_case: bool,
+    /// Prefer an item with the same case when `ignore_case` is set.
+    pub(crate) respect_case: bool,
+}
+
+/// The index of the item to select for `word`, searching the items in the order of
+/// `matrix`. `get` gives the text of an item and stops the search when it has none.
+pub(crate) fn select_item<T: AsRef<[u8]>>(
+    word: &[u8],
+    matrix: &[c_int],
+    matching: Matching,
+    mut get: impl FnMut(c_int) -> Option<T>,
+) -> Option<c_int> {
+    let Matching {
+        custom_order,
+        ignore_case,
+        respect_case,
+    } = matching;
+    let mut compare_item = |index: usize| {
+        let item = get(matrix[index])?;
+        Some(move |ignore| compare_prefix(word, item.as_ref(), ignore))
+    };
+    let mut start = 0;
+    let mut end = matrix.len().checked_sub(1)?;
+    while start <= end {
+        let mut pivot = start + (end - start) / 2;
+        match compare_item(pivot)?(ignore_case) {
+            Ordering::Less if pivot == 0 => break,
+            Ordering::Less => end = pivot - 1,
+            Ordering::Greater => start = pivot + 1,
+            Ordering::Equal => {
+                while pivot > start && compare_item(pivot - 1)?(ignore_case) == Ordering::Equal {
+                    pivot -= 1;
+                }
+                let mut selected = pivot;
+                if ignore_case && respect_case {
+                    for candidate in pivot..=end {
+                        let comparison = compare_item(candidate)?;
+                        if comparison(false) == Ordering::Equal {
+                            selected = candidate;
+                            break;
+                        }
+                        if comparison(true) != Ordering::Equal {
+                            break;
+                        }
+                    }
+                }
+                if custom_order {
+                    for candidate in selected + 1..=end {
+                        let comparison = compare_item(candidate)?;
+                        if comparison(true) != Ordering::Equal {
+                            break;
+                        }
+                        if matrix[candidate] < matrix[selected]
+                            && comparison(false) == Ordering::Equal
+                        {
+                            selected = candidate;
+                        }
+                    }
+                }
+                return Some(matrix[selected]);
+            }
+        }
+    }
+    None
+}
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn notex_autocomplete_select(
@@ -181,65 +274,20 @@ unsafe extern "C" fn notex_autocomplete_select(
     }
     let word = unsafe { CStr::from_ptr(word) }.to_bytes();
     let matrix = unsafe { slice::from_raw_parts(matrix, count) };
-    let compare_item = |index: usize| {
-        let item = unsafe { get(context, matrix[index]) };
-        if item.is_null() {
-            return None;
-        }
-        let item = unsafe { CStr::from_ptr(item) }.to_bytes();
-        Some(move |ignore| compare_prefix(word, item, ignore))
+    let matching = Matching {
+        custom_order: ordering == CUSTOM,
+        ignore_case,
+        respect_case,
     };
-    let select = || {
-        let mut start = 0;
-        let mut end = count - 1;
-        while start <= end {
-            let mut pivot = start + (end - start) / 2;
-            match compare_item(pivot)?(ignore_case) {
-                Ordering::Less if pivot == 0 => break,
-                Ordering::Less => end = pivot - 1,
-                Ordering::Greater => start = pivot + 1,
-                Ordering::Equal => {
-                    while pivot > start && compare_item(pivot - 1)?(ignore_case) == Ordering::Equal
-                    {
-                        pivot -= 1;
-                    }
-                    let mut selected = pivot;
-                    if ignore_case && respect_case {
-                        for candidate in pivot..=end {
-                            let comparison = compare_item(candidate)?;
-                            if comparison(false) == Ordering::Equal {
-                                selected = candidate;
-                                break;
-                            }
-                            if comparison(true) != Ordering::Equal {
-                                break;
-                            }
-                        }
-                    }
-                    if ordering == CUSTOM {
-                        for candidate in selected + 1..=end {
-                            let comparison = compare_item(candidate)?;
-                            if comparison(true) != Ordering::Equal {
-                                break;
-                            }
-                            if matrix[candidate] < matrix[selected]
-                                && comparison(false) == Ordering::Equal
-                            {
-                                selected = candidate;
-                            }
-                        }
-                    }
-                    return Some(matrix[selected]);
-                }
-            }
-        }
-        None
-    };
-    select().unwrap_or(-1)
+    select_item(word, matrix, matching, |index| {
+        let item = unsafe { get(context, index) };
+        (!item.is_null()).then(|| unsafe { CStr::from_ptr(item) }.to_bytes())
+    })
+    .unwrap_or(-1)
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn notex_autocomplete_move(current: c_int, count: c_int, delta: c_int) -> c_int {
+pub(crate) extern "C" fn notex_autocomplete_move(current: c_int, count: c_int, delta: c_int) -> c_int {
     current.wrapping_add(delta).min(count - 1).max(0)
 }
 

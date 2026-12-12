@@ -1,0 +1,110 @@
+// Rust port of the window and list box contracts in Scintilla's Platform.h that the
+// completion list and the call tip use.
+// Copyright 1998-2009 by Neil Hodgson <neilh@scintilla.org>
+// The License.txt file in the original Scintilla sources describes the conditions under
+// which this software may be distributed.
+//
+// Only the abstract contract lives here; the Win32 implementations (PlatWin.cxx,
+// ListBox.cxx) are stage 5 of rust-port/CPP_REMOVAL_PLAN.md. Differences that follow
+// from Rust:
+// - The original `Window` is a value holding a handle, with the platform's functions as
+//   its methods. Here it is a trait, so that a platform supplies the methods, and
+//   assigning a handle is `assign`. A window is shared as `Rc<dyn Window>`.
+// - Methods take `&self`: a window is a handle whose state lives in the system, and the
+//   system can call back into the owner of the window while one of them runs (selecting
+//   an item notifies the delegate before `select` returns).
+// - Strings are `&[u8]` without their terminating NUL.
+// - `Window` has the methods the two popups need, here and in `ScintillaBase`. Those only
+//   the editor's main window needs (`SetPosition`, `InvalidateRectangle`, `SetCursor`,
+//   `GetMonitorRect`) are left to the stage that ports it.
+// - `ListBox::Append` and `ListBox::Find` are left out: nothing in Scintilla calls them
+//   and the Win32 list box implements neither.
+
+use std::rc::Weak;
+
+use super::geometry::{ColourRGBA, PRectangle, Point};
+use super::scintilla_types::{AutoCompleteOption, Technology};
+use super::surface::{Font, WindowId};
+
+/// A window. It does not own the system window, which normally lives longer.
+pub trait Window {
+    /// `GetID`.
+    fn get_id(&self) -> WindowId;
+    /// Use another system window (`operator=(WindowID)`).
+    fn assign(&self, wid: WindowId);
+    fn created(&self) -> bool {
+        !self.get_id().is_null()
+    }
+    /// Destroy the system window, if there is one, and forget it.
+    fn destroy(&self);
+    fn get_client_position(&self) -> PRectangle;
+    /// Move to a rectangle in the client coordinates of `relative_to`, kept on the screen.
+    fn set_position_relative(&self, rc: PRectangle, relative_to: &dyn Window);
+    fn show(&self, show: bool);
+    fn invalidate_all(&self);
+}
+
+/// `ListBoxEvent::EventType`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListBoxEventType {
+    SelectionChange,
+    DoubleClick,
+}
+
+/// What happened in a list box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListBoxEvent {
+    pub event: ListBoxEventType,
+}
+
+/// Receives the events of a list box (`ScintillaBase` in the original).
+pub trait IListBoxDelegate {
+    fn list_notify(&self, event: ListBoxEvent);
+}
+
+/// The appearance of a list box. A colour that is not set is the system's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ListOptions {
+    pub fore: Option<ColourRGBA>,
+    pub back: Option<ColourRGBA>,
+    pub fore_selected: Option<ColourRGBA>,
+    pub back_selected: Option<ColourRGBA>,
+    pub options: AutoCompleteOption,
+    pub image_scale: f32,
+}
+
+impl Default for ListOptions {
+    fn default() -> Self {
+        Self { fore: None, back: None, fore_selected: None, back_selected: None, options: AutoCompleteOption::Normal, image_scale: 1.0 }
+    }
+}
+
+/// A popup list of words, each with an optional image.
+pub trait ListBox: Window {
+    fn set_font(&self, font: Option<&dyn Font>);
+    fn create(&self, parent: &dyn Window, ctrl_id: i32, location: Point, line_height: i32, unicode_mode: bool, technology: Technology);
+    fn set_average_char_width(&self, width: i32);
+    fn set_visible_rows(&self, rows: i32);
+    fn get_visible_rows(&self) -> i32;
+    fn get_desired_rect(&self) -> PRectangle;
+    fn caret_from_edge(&self) -> i32;
+    fn clear(&self);
+    /// The number of items.
+    fn length(&self) -> i32;
+    /// Select an item, or none for -1.
+    fn select(&self, n: i32);
+    /// The selected item, or -1.
+    fn get_selection(&self) -> i32;
+    /// The text of an item without its type; empty when there is no such item.
+    fn get_value(&self, n: i32) -> Vec<u8>;
+    fn register_image(&self, image_type: i32, xpm_data: &[u8]);
+    /// `pixels_image` holds `width * height` RGBA pixels.
+    fn register_rgba_image(&self, image_type: i32, width: i32, height: i32, pixels_image: &[u8]);
+    fn clear_registered_images(&self);
+    /// The delegate normally owns the list box, so the list box refers to it weakly.
+    fn set_delegate(&self, delegate: Option<Weak<dyn IListBoxDelegate>>);
+    /// Replace the items by those of `list`: words separated by `separator`, each with an
+    /// image number after `typesep` if it has one.
+    fn set_list(&self, list: &[u8], separator: u8, typesep: u8);
+    fn set_options(&self, options: ListOptions);
+}

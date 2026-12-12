@@ -41,6 +41,10 @@ unsafe extern "C" {
     fn notex_view_oracle_log(which: i32, length: *mut usize) -> *const f64;
 }
 
+/// The completion list and the call tip, which draw on this file's recording surface.
+#[path = "sci_popup_oracle_reference.rs"]
+mod sci_popup_oracle_reference;
+
 /// Deterministic generator (SplitMix64) so failures reproduce from the seed.
 struct Rng(u64);
 
