@@ -189,7 +189,7 @@ public:
 		Ask(Call::KeyDefault, { N(key), N(modifiers) });
 		return Editor::KeyDefault(key, modifiers);
 	}
-	void DisplayCursor(Window::Cursor c) override { Ask(Call::DisplayCursor, { N(c) }); Editor::DisplayCursor(c); }
+	void DisplayCursor(Window::Cursor c) override { const int number = static_cast<int>(c); Ask(Call::DisplayCursor, { (number < 0 || number > 8) ? 0 : number }); Editor::DisplayCursor(c); }
 	void StartDrag() override {
 		inDragDrop = DragDrop::dragging;
 		dropWentOutside = true;
@@ -388,7 +388,7 @@ void Window::InvalidateAll() { ToHost(WindowNumber(wid) - 1, Call::WindowInvalid
 void Window::InvalidateRectangle(PRectangle rc) {
 	ToHost(WindowNumber(wid) - 1, Call::WindowInvalidateRectangle, { N(rc.left), N(rc.top), N(rc.right), N(rc.bottom) });
 }
-void Window::SetCursor(Cursor curs) { ToHost(WindowNumber(wid) - 1, Call::WindowSetCursor, { N(curs) }); }
+void Window::SetCursor(Cursor curs) { ToHost(WindowNumber(wid) - 1, Call::WindowSetCursor, { (static_cast<int>(curs) < 0 || static_cast<int>(curs) > 8) ? 0 : N(curs) }); }
 PRectangle Window::GetMonitorRect(Point) { return clientRectangle; }
 
 }

@@ -270,17 +270,18 @@ impl Editor {
                 if pos < 0 {
                     break;
                 }
+                if pos + length_found == search_start {
+                    // Nothing new: an empty match of a regular expression, only virtual space
+                    // is selected, or the target is backwards. The original finds and selects
+                    // it again for ever.
+                    break;
+                }
                 self.model_mut().sel.add_selection(SelectionRange::from_positions(pos + length_found, pos));
                 self.container_needs_update(Update::Selection);
                 self.scroll_range(self.range_main());
                 self.redraw();
                 if add_number == AddNumber::One {
                     return Ok(());
-                }
-                if length_found <= 0 {
-                    // Found nothing with a regular expression, or only virtual space is
-                    // selected: the original finds and selects it again for ever
-                    break;
                 }
                 search_start = pos + length_found;
             }

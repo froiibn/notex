@@ -4,7 +4,6 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-use std::ffi::c_char;
 use std::slice;
 
 use super::super::params::{c_text, check_allocation, CharacterRangeFull, Params, TextRangeFull, TextToFindFull};

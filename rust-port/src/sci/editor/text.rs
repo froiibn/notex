@@ -3,6 +3,8 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
+use std::cmp::Ordering;
+
 use super::{CaseMapping, Editor, EditorResult, Message, PasteShape};
 use crate::sci::character_type::{is_eol_character, is_space_or_tab};
 use crate::sci::document::{transform_line_ends, DocumentError, UndoGroup, CP_UTF8};
@@ -242,21 +244,27 @@ impl Editor {
 
     /// Pads the end of a line with spaces up to `x_insert`. The original tries for ever
     /// when nothing can be inserted, as after a notification made the document read-only,
-    /// and when the line wraps before `x_insert`, so that each space that gets there is at
-    /// the start of another display line. This stops then.
+    /// when the style of the spaces is invisible, and when the line wraps before
+    /// `x_insert`, so that each space that gets there is at the start of another display
+    /// line. This stops then.
     fn pad_to_x(&self, x_current: i32, x_insert: i32, max_space_width: f64) -> EditorResult {
         const MAX_BATCH_SPACES: Position = 8192;
-        const STALLS: i32 = 3;
-        let mut stalls = 0;
+        const WRAPS: i32 = 3;
+        // Several spaces of a very small font are needed for a pixel
+        const IDLE_SPACES: Position = 64;
+        let mut wraps = 0;
+        let mut idle_spaces = 0;
         let mut x_before = x_current;
         // Where the caret is after inserting, if that still leads to `x_insert`
-        let mut x_after = || {
+        let mut x_after = |inserted: Position| {
             let x = self.x_from_position(self.range_main().caret);
-            if x <= x_before {
-                stalls += 1;
+            match x.cmp(&x_before) {
+                Ordering::Less => wraps += 1,
+                Ordering::Equal => idle_spaces += inserted,
+                Ordering::Greater => idle_spaces = 0,
             }
             x_before = x;
-            (stalls < STALLS).then_some(x)
+            (wraps < WRAPS && idle_spaces < IDLE_SPACES).then_some(x)
         };
         if self.doc().is_line_end_position(self.current_position()) {
             let mut x_after_batch = x_current;
@@ -265,10 +273,11 @@ impl Editor {
                 if spaces_estimate <= 2 {
                     break;
                 }
-                if !self.insert_at_main_caret(&vec![b' '; (spaces_estimate - 1).min(MAX_BATCH_SPACES) as usize])? {
+                let batch_spaces = (spaces_estimate - 1).min(MAX_BATCH_SPACES);
+                if !self.insert_at_main_caret(&vec![b' '; batch_spaces as usize])? {
                     return Ok(());
                 }
-                let Some(x) = x_after() else {
+                let Some(x) = x_after(batch_spaces) else {
                     return Ok(());
                 };
                 x_after_batch = x;
@@ -277,7 +286,7 @@ impl Editor {
 
         let mut x = self.x_from_position(self.range_main().caret);
         while x < x_insert && self.insert_at_main_caret(b" ")? {
-            let Some(after) = x_after() else {
+            let Some(after) = x_after(1) else {
                 break;
             };
             x = after;

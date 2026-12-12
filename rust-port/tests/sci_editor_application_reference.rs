@@ -734,6 +734,9 @@ impl Application {
     }
 
     fn operate(&self, editor: usize, op: Op, ints: [i64; 4], reals: [f64; 4], text: &[u8]) -> i64 {
+        if matches!(op, Op::Key | Op::Character | Op::Compose | Op::PasteShape | Op::Drop | Op::DragPosition) {
+            self.settle(editor);
+        }
         self.note(format!("[{editor}] {op:?} {ints:?} {reals:?} {:?}", String::from_utf8_lossy(text)));
         let result = self.side.operate(editor, op, ints, reals, text);
         self.log(result);
@@ -914,6 +917,9 @@ impl Application {
 
     /// Whether the original survives the message.
     fn allowed(&self, editor: usize, message: Message) -> bool {
+        if EDITING.contains(&message) || COMMANDS.contains(&message) {
+            self.settle(editor);
+        }
         match message {
             // Never find a word before a position behind the end of a DBCS document.
             Message::WordLeft
@@ -934,9 +940,11 @@ impl Application {
             Message::ParaUp | Message::ParaUpExtend => self.ask(editor, Message::GetLineVisible) != 0,
             // Splits line ends that do not fit for ever.
             Message::LinesSplit => self.ask(editor, Message::GetViewEOL) == 0,
-            // Adds the same empty range for ever when that is what it finds.
+            // Adds the same range for ever when it is empty or searches backwards.
             Message::MultipleSelectAddEach => {
-                self.carets_in_document(editor) && self.ask(editor, Message::GetSearchFlags) & 0x20_0000 == 0 && self.ask(editor, Message::GetCurrentPos) != self.ask(editor, Message::GetAnchor)
+                self.carets_in_document(editor)
+                    && self.ask(editor, Message::GetTargetStart) <= self.ask(editor, Message::GetTargetEnd)
+                    && self.ask(editor, Message::GetSearchFlags) & 0x20_0000 == 0 && self.ask(editor, Message::GetCurrentPos) != self.ask(editor, Message::GetAnchor)
             }
             Message::Paste | Message::ReplaceRectangular => self.allows_padding(editor, self.ask(editor, Message::GetSelectionStart)),
             _ => true,
@@ -952,7 +960,25 @@ impl Application {
     /// Whether a rectangle can be pasted at a position: lines that wrap before it can not
     /// be padded.
     fn allows_padding(&self, editor: usize, position: i64) -> bool {
-        self.ask(editor, Message::GetWrapMode) == 0 || self.side.send(editor, Message::PointXFromPosition, 0, position as isize) as i64 * 3 < self.width.get()
+        let margins: i64 = (0..self.ask(editor, Message::GetMargins)).map(|margin| self.side.send(editor, Message::GetMarginWidthN, margin as usize, 0) as i64).sum();
+        let x = self.side.send(editor, Message::PointXFromPosition, 0, position as isize) as i64;
+        // Spaces in an invisible style have no width
+        (0..40).all(|style| self.side.send(editor, Message::StyleGetVisible, style, 0) != 0)
+            && (self.ask(editor, Message::GetWrapMode) == 0 || (x - margins + 60) * 3 < self.width.get() - margins)
+    }
+
+    /// Brings styles up to date before something edits a rectangular selection. Otherwise
+    /// inserting a line end does so with the scroll bars, which selects the rectangle
+    /// again, and the original writes to where the selected ranges were.
+    fn settle(&self, editor: usize) {
+        if self.is_rectangle(editor) {
+            self.ask(editor, Message::PointXFromPosition);
+        }
+    }
+
+    /// Also when it is thin, as after typing.
+    fn is_rectangle(&self, editor: usize) -> bool {
+        matches!(self.ask(editor, Message::GetSelectionMode), 1 | 3)
     }
 
     fn send_row(&self, editor: usize, row: &Row) {
@@ -1140,6 +1166,10 @@ impl Application {
     fn read_history(&self, editor: usize) {
         self.note(format!("[{editor}] GetUndoAction..."));
         let actions = self.send(editor, Message::GetUndoActions, 0, 0) as usize;
+        if actions > 0 {
+            // Otherwise the original takes the texts from where they were before
+            self.send(editor, Message::GetUndoActionText, 0, 0);
+        }
         for action in actions.saturating_sub(4)..actions {
             self.send(editor, Message::GetUndoActionType, action, 0);
             self.send(editor, Message::GetUndoActionPosition, action, 0);
@@ -1588,6 +1618,7 @@ impl Application {
             let row = &ROWS[self.below(ROWS.len())];
             let endless = matches!(row.message, Message::ConvertEOLs | Message::ReplaceRectangular | Message::SetViewEOL | Message::HideLines | Message::SetSearchFlags);
             let disturbing = COMMANDS.contains(&row.message) || SELECTING.contains(&row.message) || EDITING.contains(&row.message);
+            let disturbing = disturbing || !row.name.starts_with("Get") && self.is_rectangle(editor);
             let stops_padding = self.padding.get() && (matches!(row.message, Message::SetWrapMode | Message::SetReadOnly) || row.name.starts_with("Style"));
             if !endless && !stops_padding && (between || !disturbing) {
                 self.send_row(target, row);
@@ -1668,6 +1699,11 @@ fn compare_steps(config: &Config, steps: usize, loud: bool, totals: &mut Totals,
             within(&sides[index], |application| {
                 run(application);
                 for editor in 0..2 {
+                    if loud {
+                        let [selections, main, mode, virtual_space, length] = [Message::GetSelections, Message::GetMainSelection, Message::GetSelectionMode, Message::GetSelectionNCaretVirtualSpace, Message::GetLength].map(|message| application.ask(editor, message));
+                        let ranges: Vec<_> = (0..selections).map(|n| [Message::GetSelectionNCaret, Message::GetSelectionNCaretVirtualSpace, Message::GetSelectionNAnchor, Message::GetSelectionNAnchorVirtualSpace].map(|message| application.side.send(editor, message, n as usize, 0))).collect();
+                        eprintln!("    <{editor}> length {length} selections {selections} main {main} mode {mode} {virtual_space} {ranges:?}");
+                    }
                     application.side.log_state(editor);
                 }
                 application.side.take_log()
