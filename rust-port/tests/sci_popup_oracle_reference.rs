@@ -21,7 +21,7 @@ use std::rc::{Rc, Weak};
 use super::*;
 use crate::sci::auto_complete::AutoComplete;
 use crate::sci::call_tip::CallTip;
-use crate::sci::platform_window::{IListBoxDelegate, ListBox, ListOptions, Window};
+use crate::sci::platform_window::{Cursor, IListBoxDelegate, ListBox, ListOptions, Window};
 use crate::sci::scintilla_types::{AutoCompleteOption, CaseInsensitiveBehaviour, Ordering};
 
 unsafe extern "C" {
@@ -100,6 +100,21 @@ impl Window for RecordingList {
     fn invalidate_all(&self) {
         l(303.0);
         lwindow(self);
+    }
+    fn get_position(&self) -> PRectangle {
+        unreachable!("a popup is not asked where it is");
+    }
+    fn set_position(&self, _rc: PRectangle) {
+        unreachable!("the owner of the popup places it");
+    }
+    fn invalidate_rectangle(&self, _rc: PRectangle) {
+        unreachable!("a popup is drawn as a whole");
+    }
+    fn set_cursor(&self, _curs: Cursor) {
+        unreachable!("the owner of the popup sets the cursor");
+    }
+    fn get_monitor_rect(&self, _pt: Point) -> PRectangle {
+        unreachable!("the owner of the popup places it");
     }
 }
 

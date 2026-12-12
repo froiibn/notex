@@ -283,7 +283,7 @@ unsafe extern "C" fn notex_scintilla_utf32_length(text: *const u8, length: usize
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf16_from_utf8(
+pub(crate) unsafe extern "C" fn notex_scintilla_utf16_from_utf8(
     text: *const u8,
     length: usize,
     dest: *mut u16,

@@ -1,7 +1,7 @@
 //! Windows character-set/message/IME attribute mapping and locale query guard.
 use std::ffi::c_void;
 #[unsafe(no_mangle)]
-extern "C" fn notex_windows_code_page(character_set: i32, document: u32) -> u32 {
+pub(crate) extern "C" fn notex_windows_code_page(character_set: i32, document: u32) -> u32 {
     if document == 65001 {
         return document;
     }

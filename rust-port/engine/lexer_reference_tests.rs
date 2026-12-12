@@ -1365,6 +1365,7 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     super::sci_cell_buffer_reference::build(repository, manifest, &native);
     super::sci_view_reference::build(repository, manifest, &native);
     super::sci_popup_reference::build(repository, manifest, &native);
+    super::sci_platwin_reference::build(repository, manifest, output, &native);
     // The original lexers, the original catalogue and the harnesses share one
     // copy of the original Lexilla support library. The product has none, so it
     // keeps its namespace; MinGW resolves archives in order, so it comes last.
