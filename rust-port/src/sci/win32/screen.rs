@@ -12,13 +12,18 @@ use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use super::test_support::fake_screen;
 
 pub fn cursor_pos() -> POINT {
+    try_cursor_pos().unwrap_or_default()
+}
+
+/// The position of the cursor, which the system does not tell on another desktop than
+/// the one for input.
+pub fn try_cursor_pos() -> Option<POINT> {
     #[cfg(test)]
     if let Some(cursor) = fake_screen(|screen| screen.cursor) {
-        return cursor;
+        return Some(cursor);
     }
     let mut pt = POINT::default();
-    unsafe { GetCursorPos(&mut pt) };
-    pt
+    (unsafe { GetCursorPos(&mut pt) } != 0).then_some(pt)
 }
 
 /// The monitor nearest to a rectangle.

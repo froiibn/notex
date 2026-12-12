@@ -1,7 +1,7 @@
 //! Windows editor keyboard, drag/drop and horizontal-range policies.
 use std::ffi::c_void;
 #[unsafe(no_mangle)]
-extern "C" fn notex_windows_translate_key(key: usize) -> i32 {
+pub(crate) extern "C" fn notex_windows_translate_key(key: usize) -> i32 {
     match key {
         0x28 => 300,
         0x26 => 301,
@@ -32,7 +32,7 @@ extern "C" fn notex_windows_translate_key(key: usize) -> i32 {
     }
 }
 #[unsafe(no_mangle)]
-extern "C" fn notex_windows_numeric_keypad(key: usize, parameter: isize) -> bool {
+pub(crate) extern "C" fn notex_windows_numeric_keypad(key: usize, parameter: isize) -> bool {
     parameter & 0x1000000 == 0
         && matches!(
             key,
@@ -40,7 +40,7 @@ extern "C" fn notex_windows_numeric_keypad(key: usize, parameter: isize) -> bool
         )
 }
 #[unsafe(no_mangle)]
-extern "C" fn notex_windows_drop_effect(internal: bool, keys: u32) -> u32 {
+pub(crate) extern "C" fn notex_windows_drop_effect(internal: bool, keys: u32) -> u32 {
     if keys & 8 != 0 {
         1
     } else if internal || keys & 32 != 0 {

@@ -6,7 +6,7 @@ use std::ptr;
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, InvalidateRect, HMONITOR};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreatePopupMenu, DestroyMenu, DestroyWindow, GetClientRect, GetWindowLongW, GetWindowRect, SetWindowPos, ShowWindow, SystemParametersInfoW, TrackPopupMenu,
+    CreatePopupMenu, DestroyMenu, DestroyWindow, GetClientRect, GetWindowLongW, GetWindowRect, SetWindowPos, ShowWindow, SystemParametersInfoW,
     GWL_STYLE, HMENU, SPI_GETWORKAREA, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, TPM_RIGHTBUTTON, WS_POPUP,
 };
 
@@ -14,6 +14,7 @@ use super::super::geometry::{trunc_i32, PRectangle, Point};
 use super::super::platform_window::{Cursor, PopUpMenu, Window};
 use super::super::surface::WindowId;
 use super::cursor::choose_cursor;
+use super::scintilla_win::system;
 use super::screen::{monitor_from_point, monitor_from_rect, monitor_work_area};
 use super::{hwnd_from_window_id, prectangle_from_rect, rect_from_prectangle};
 
@@ -200,7 +201,7 @@ impl Menu {
     /// destroy it. The choice arrives as a WM_COMMAND message to `w`.
     pub fn show(&self, pt: Point, w: &dyn Window) {
         unsafe {
-            TrackPopupMenu(self.mid.get(), TPM_RIGHTBUTTON, trunc_i32(pt.x - 4.0), trunc_i32(pt.y), 0, hwnd_from_window_id(w.get_id()), ptr::null());
+            system::track_popup_menu(self.mid.get(), TPM_RIGHTBUTTON, trunc_i32(pt.x - 4.0), trunc_i32(pt.y), 0, hwnd_from_window_id(w.get_id()), ptr::null());
         }
         self.destroy();
     }

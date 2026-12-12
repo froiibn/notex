@@ -6,8 +6,8 @@
 
 //! The Win32 implementations of the `Window`, `ListBox`, `Menu` and `Platform` contracts,
 //! with the DPI, monitor, cursor, bitmap and code page helpers they share with the
-//! window procedure of the editor. Stage 5 of `rust-port/CPP_REMOVAL_PLAN.md`: built and
-//! tested, not yet connected to the product.
+//! window procedure of the editor, and that window itself (`scintilla_win`). Stage 5 of
+//! `rust-port/CPP_REMOVAL_PLAN.md`: built and tested, not yet connected to the product.
 //!
 //! Drawing is not here. The surfaces and fonts (SurfaceGDI.cxx, SurfaceD2D.cxx) come
 //! later and are passed in: the list box takes a `SurfaceFactory`, `Win32Platform` a
@@ -26,6 +26,7 @@ pub mod cursor;
 pub mod dpi;
 pub mod list_box;
 pub mod platform;
+pub mod scintilla_win;
 mod screen;
 #[cfg(test)]
 pub(crate) mod test_support;

@@ -18,6 +18,8 @@ mod sci_view_oracle_reference;
 mod sci_edit_view_oracle_reference;
 #[path = "sci_platwin_oracle_reference.rs"]
 mod sci_platwin_oracle_reference;
+#[path = "sci_scintilla_win_oracle_reference.rs"]
+mod sci_scintilla_win_oracle_reference;
 #[path = "sci_editor_oracle_reference.rs"]
 mod sci_editor_oracle_reference;
 
