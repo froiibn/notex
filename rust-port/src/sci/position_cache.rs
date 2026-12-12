@@ -27,7 +27,7 @@ use super::document::{discard_last_combined_character, Document, EncodingFamily,
 use super::geometry::{ColourRGBA, Interval, Point, XYPosition};
 use super::scintilla_types::{flag_set, CaretStyle, LineCache, RepresentationAppearance, TabDrawMode, Wrap};
 use super::selection::{Selection, SelectionPosition, SelectionSegment};
-use super::surface::{Font, IScreenLine, Surface};
+use super::surface::{Font, IScreenLine, Surface, ThreadSafeMeasure};
 use super::uni_conversion::{utf8_draw_bytes, utf8_is_ascii};
 use super::view_style::ViewStyle;
 use super::{Line, Position};
@@ -249,11 +249,12 @@ impl std::ops::Deref for LineLayout {
 }
 
 /// Reads a byte the way the original reads its unchecked buffers.
-fn byte(buffer: &[u8], index: Position) -> u8 {
+pub(super) fn byte(buffer: &[u8], index: Position) -> u8 {
     usize::try_from(index).ok().and_then(|index| buffer.get(index)).copied().unwrap_or(0)
 }
 
-fn byte_slice(buffer: &[u8], start: Position, length: Position) -> &[u8] {
+/// Text from `start` for `length` bytes, kept inside the buffer.
+pub(super) fn byte_slice(buffer: &[u8], start: Position, length: Position) -> &[u8] {
     let start = usize::try_from(start).unwrap_or(0).min(buffer.len());
     let length = usize::try_from(length).unwrap_or(0);
     &buffer[start..start.saturating_add(length).min(buffer.len())]
@@ -1476,6 +1477,8 @@ pub trait IPositionCache: Send + Sync {
     fn get_size(&self) -> usize;
     #[allow(clippy::too_many_arguments, reason = "mirrors the original interface")]
     fn measure_widths(&self, surface: &mut dyn Surface, vstyle: &ViewStyle, style_number: u32, unicode: bool, sv: &[u8], positions: &mut [XYPosition], needs_locking: bool);
+    /// `measure_widths` for layout threads that share the platform's measuring.
+    fn measure_widths_shared(&self, measure: &dyn ThreadSafeMeasure, vstyle: &ViewStyle, style_number: u32, unicode: bool, sv: &[u8], positions: &mut [XYPosition]);
 }
 
 /// Caches the measured widths of short strings.
@@ -1499,30 +1502,9 @@ impl PositionCache {
     fn state(&self) -> std::sync::MutexGuard<'_, PositionCacheState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
 
-impl IPositionCache for PositionCache {
-    fn clear(&self) {
-        let mut state = self.state();
-        if !state.all_clear {
-            for pce in &mut state.pces {
-                pce.clear();
-            }
-        }
-        state.clock = 1;
-        state.all_clear = true;
-    }
-
-    fn set_size(&self, size: usize) {
-        self.clear();
-        self.state().pces.resize(size, PositionCacheEntry::default());
-    }
-
-    fn get_size(&self) -> usize {
-        self.state().pces.len()
-    }
-
-    fn measure_widths(&self, surface: &mut dyn Surface, vstyle: &ViewStyle, style_number: u32, unicode: bool, sv: &[u8], positions: &mut [XYPosition], _needs_locking: bool) {
+    /// Answers from the cache, or measures with `measure` and remembers the result.
+    fn measure_with(&self, measure: impl FnOnce(Option<&dyn Font>, &mut [XYPosition]), vstyle: &ViewStyle, style_number: u32, unicode: bool, sv: &[u8], positions: &mut [XYPosition]) {
         let style = vstyle.styles.get(style_number as usize);
         if let Some(style) = style
             && style.measurements.monospace_ascii
@@ -1560,11 +1542,7 @@ impl IPositionCache for PositionCache {
         }
 
         let font_style = style.and_then(|style| style.font_ref());
-        if unicode {
-            surface.measure_widths_utf8(font_style, sv, positions);
-        } else {
-            surface.measure_widths(font_style, sv, positions);
-        }
+        measure(font_style, positions);
         let mut state = self.state();
         if probe < state.pces.len() {
             // Store into cache
@@ -1582,6 +1560,50 @@ impl IPositionCache for PositionCache {
             let clock = state.clock;
             state.pces[probe].set(style_number, unicode, sv, positions, clock);
         }
+    }
+}
+
+impl IPositionCache for PositionCache {
+    fn clear(&self) {
+        let mut state = self.state();
+        if !state.all_clear {
+            for pce in &mut state.pces {
+                pce.clear();
+            }
+        }
+        state.clock = 1;
+        state.all_clear = true;
+    }
+
+    fn set_size(&self, size: usize) {
+        self.clear();
+        self.state().pces.resize(size, PositionCacheEntry::default());
+    }
+
+    fn get_size(&self) -> usize {
+        self.state().pces.len()
+    }
+
+    fn measure_widths(&self, surface: &mut dyn Surface, vstyle: &ViewStyle, style_number: u32, unicode: bool, sv: &[u8], positions: &mut [XYPosition], _needs_locking: bool) {
+        self.measure_with(
+            |font, positions| if unicode { surface.measure_widths_utf8(font, sv, positions) } else { surface.measure_widths(font, sv, positions) },
+            vstyle,
+            style_number,
+            unicode,
+            sv,
+            positions,
+        );
+    }
+
+    fn measure_widths_shared(&self, measure: &dyn ThreadSafeMeasure, vstyle: &ViewStyle, style_number: u32, unicode: bool, sv: &[u8], positions: &mut [XYPosition]) {
+        self.measure_with(
+            |font, positions| if unicode { measure.measure_widths_utf8_shared(font, sv, positions) } else { measure.measure_widths_shared(font, sv, positions) },
+            vstyle,
+            style_number,
+            unicode,
+            sv,
+            positions,
+        );
     }
 }
 

@@ -27,6 +27,9 @@
 //! (`XPM`, `RGBAImage`), `ViewStyle` and the layout caches (`PositionCache`:
 //! `LineLayout`, `BreakFinder`, `SpecialRepresentations`, the measurement cache).
 //! No platform implements the surface yet (stage 5).
+//!
+//! Stage 4d adds the views that draw the window from all of the above: the text area
+//! (`EditView`: layout, hit testing, drawing, printing) and the margins (`MarginView`).
 
 #![allow(dead_code, reason = "stages 3 and 4 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
 
@@ -41,10 +44,12 @@ pub mod dbcs;
 pub mod decoration;
 pub mod document;
 pub mod edit_model;
+pub mod edit_view;
 pub mod geometry;
 pub mod indicator;
 pub mod key_map;
 pub mod line_marker;
+pub mod margin_view;
 pub mod partitioning;
 pub mod per_line;
 pub mod position_cache;
