@@ -11,10 +11,11 @@
 //! take the focus nor move the mouse. For the same reason the position of the mouse is
 //! given by the script on both sides, and so are monitors other than the PC's own.
 //!
-//! Not compared here: smooth cursors drawn with Direct2D, the place of a menu that is
-//! shown, what the user sees of a window, and anything that the original leaves undefined:
-//! a line height of 0, image numbers that overflow, and a list box dropped by its
-//! delegate. Unit tests in `src/sci/win32/tests.rs` check the port's answers to these.
+//! Not compared here: smooth cursors drawn with Direct2D, the choice of an item in a menu,
+//! what the user sees of a window, moving between real monitors, and anything that the
+//! original leaves undefined: a line height of 0, image numbers that overflow, the
+//! rectangle of a list box without a window, and a list box dropped by its delegate. Unit
+//! tests in `src/sci/win32/tests.rs` check the port's answers to these.
 //!
 //! Scintilla is Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>; its
 //! License.txt describes the conditions under which it may be distributed.
@@ -1412,8 +1413,8 @@ fn list_box_frames_match_original() {
                 for items in [0, 3, 40] {
                     let name = format!("options {options} caret {caret} dpi {dpi} items {items}");
                     compare_with_owner(&name, 1, WS_OVERLAPPEDWINDOW, |s, owner| {
-                        let heights = [30.0, 60.0, 200.0];
-                        s.i(owner).i(8 + 8 * heights.len() as i64 + 8 * 3);
+                        let heights = [20, 27, 30, 33, 36, 41, 60, 200];
+                        s.i(owner).i(8 + 9 * heights.len() as i64 + 8 * 3);
                         s.i(30).i(dpi).i(0).i(0);
                         s.i(13).i(0).i(0).i(0).i(0).i(options);
                         s.i(0).i(5).r(10.0).r(caret).i(16).i(1).i(0);
@@ -1423,7 +1424,12 @@ fn list_box_frames_match_original() {
                         s.i(27);
                         s.i(16).i(1);
                         for height in heights {
-                            s.i(15).rect(PRectangle::new(300.0, 300.0, 520.0, 300.0 + height));
+                            s.i(15).rect(PRectangle::new(300.0, 300.0, 520.0, 300.0 + f64::from(height)));
+                            // Down the middle and down the right edge, in windows of even and odd heights
+                            s.i(23).i(2 * 106);
+                            for y in -2..=103 {
+                                s.i(0).i(110).i(y).i(0).i(218).i(y);
+                            }
                             for corner in 0..4 {
                                 s.i(23).i(25 * 25);
                                 for x in -12..=12 {
@@ -1809,18 +1815,19 @@ fn heap_in_use() -> usize {
 }
 
 /// Many rounds of a list that is made, filled, drawn, resized and destroyed leave no GDI
-/// or window objects behind. The original leaves the memory of each system list box.
+/// or window objects behind, and no memory in the heaps of the process.
 #[test]
 fn list_boxes_leave_nothing_behind() {
     on_private_desktop(|| {
         let _platforms = Platforms::start();
         let script = |owner: i64| {
             let mut s = Script::default();
-            s.i(owner).i(12);
+            s.i(owner).i(13);
             s.i(21).i(1).i(0);
             s.i(31).i(1).i(1).i(1).i(1);
             s.i(0).i(5).r(10.0).r(20.0).i(17).i(1).i(1);
             s.i(1).i(2).i(13).i(0);
+            s.i(1).i(2).i(14).i(0);
             s.i(9).i(1).t(XPM);
             s.i(12).i(i64::from(b' ')).i(i64::from(b'?')).t(b"alpha?1 beta?2 gamma?3 delta epsilon?1?2 zeta eta theta");
             s.i(33);

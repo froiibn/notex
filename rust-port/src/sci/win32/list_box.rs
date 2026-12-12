@@ -25,6 +25,7 @@
 //!   uses the freed object. Nothing in Scintilla drops one without destroying it first.
 //! - Turning redrawing on again for a list box that was destroyed meanwhile does nothing.
 //!   The original calls `RedrawWindow` without a window, which redraws the whole desktop.
+//! - Without a window its rectangle is empty; the original reads one that nothing has set.
 //! - A line height of 0 shows no item instead of dividing by zero.
 //! - `Append` and `Find`, which do nothing, are left out (see `platform_window`).
 

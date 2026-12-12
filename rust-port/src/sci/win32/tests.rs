@@ -214,10 +214,17 @@ impl Owner {
 }
 
 fn on_platform(test: impl FnOnce() + Send + 'static) {
+    struct Finalise;
+    impl Drop for Finalise {
+        fn drop(&mut self) {
+            platform_finalise(false);
+        }
+    }
     on_private_desktop(|| {
         assert!(platform_initialise(unsafe { GetModuleHandleW(ptr::null()) }));
+        // Also when the test fails, so that the next one can start.
+        let _finalise = Finalise;
         test();
-        platform_finalise(false);
     });
 }
 
@@ -251,6 +258,7 @@ fn a_list_box_tells_about_selections_and_double_clicks() {
         list.destroy();
         assert!(!list.created());
         assert_eq!(unsafe { IsWindow(popup) }, 0);
+        assert_eq!(list.get_position(), PRectangle::default());
         // The items are still there, the selection is not.
         assert_eq!((list.length(), list.get_selection()), (5, 0));
     });
@@ -305,7 +313,7 @@ fn a_dropped_list_box_stops_answering() {
             assert_eq!(unsafe { IsWindow(popup) }, 1);
             click(inner, WM_LBUTTONDOWN);
             assert_eq!(owner.events.borrow().len(), events);
-            assert_eq!(unsafe { SendMessageW(inner, LB_GETCOUNT, 0, 0) }, 5);
+            assert_eq!(unsafe { SendMessageW(inner, LB_GETCOUNT, 0, 0) }, 0);
             assert_ne!(unsafe { DestroyWindow(popup) }, 0);
         }
     });
