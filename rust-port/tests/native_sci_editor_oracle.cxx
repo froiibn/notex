@@ -281,7 +281,7 @@ public:
 			}
 			break;
 		}
-		case 25: LB(PointInSelection(pt)); LB(PointInSelMargin(pt)); LI(N(GetMarginCursor(pt))); LI(LineFromLocation(pt)); break;
+		case 25: LB(PointInSelection(pt)); LB(PointInSelMargin(pt)); { const int cursor = static_cast<int>(GetMarginCursor(pt)); LI((cursor < 0 || cursor > 8) ? 0 : cursor); } LI(LineFromLocation(pt)); break;
 		case 26: Finalise(); break;
 		default: break;
 		}

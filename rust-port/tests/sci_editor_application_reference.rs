@@ -622,8 +622,6 @@ pub(super) struct Application {
     /// where it starts, or convert line ends. What prevents that keeps the original busy
     /// for ever.
     padding: Cell<bool>,
-    /// In the notification before a deletion.
-    deleting: Cell<bool>,
     /// How long the document was at the last click.
     clicked_length: Cell<i64>,
     capture: [Cell<bool>; 2],
@@ -676,7 +674,6 @@ impl Application {
             depth: Cell::new(0),
             budget: Cell::new(0),
             padding: Cell::new(false),
-            deleting: Cell::new(false),
             clicked_length: Cell::new(0),
             capture: Default::default(),
             tickers: Default::default(),
@@ -947,13 +944,16 @@ impl Application {
             Message::ConvertEOLs => self.ask(editor, Message::GetReadOnly) == 0,
             // Never stop when there is no visible line before.
             Message::ParaUp | Message::ParaUpExtend => self.ask(editor, Message::GetLineVisible) != 0,
-            // The same at the end, but only where whole lines are selected.
+            // The same at the end, but only in the modes other than a plain selection.
             Message::ParaDown | Message::ParaDownExtend => {
                 let last = self.ask(editor, Message::GetLineCount) - 1;
-                self.ask(editor, Message::GetSelectionMode) != 2 || self.side.send(editor, Message::GetLineVisible, last as usize, 0) != 0
+                self.ask(editor, Message::GetSelectionMode) == 0 || self.side.send(editor, Message::GetLineVisible, last as usize, 0) != 0
             }
-            // Splits line ends that do not fit for ever.
-            Message::LinesSplit => self.ask(editor, Message::GetViewEOL) == 0,
+            // Splits CR LF that does not fit for ever.
+            Message::LinesSplit => {
+                self.ask(editor, Message::GetViewEOL) == 0
+                    || self.ask(editor, Message::GetEOLMode) != 0 && !self.copy_range(editor, 0, self.ask(editor, Message::GetLength)).contains(&b'\r')
+            }
             // Adds the same range for ever when it is empty or searches backwards.
             Message::MultipleSelectAddEach => {
                 self.carets_in_document(editor)
@@ -981,10 +981,26 @@ impl Application {
         let margins: i64 = (0..self.ask(editor, Message::GetMargins)).map(|margin| self.side.send(editor, Message::GetMarginWidthN, margin as usize, 0) as i64).sum();
         let x = self.side.send(editor, Message::PointXFromPosition, 0, position as isize) as i64 + self.ask(editor, Message::GetXOffset);
         let first = self.side.send(editor, Message::LineFromPosition, position as usize, 0);
+        if self.ask(editor, Message::GetWrapMode) == 0 {
+            // Until lines are unwrapped they are laid out as if wrapping were on
+            if self.side.send(editor, Message::GetLineVisible, first as usize, 0) == 0 {
+                return false;
+            }
+            self.side.send(editor, Message::EnsureVisible, first as usize, 0);
+        }
         // Spaces in an invisible style have no width
         (0..40).all(|style| self.side.send(editor, Message::StyleGetVisible, style, 0) != 0)
             && (self.ask(editor, Message::GetWrapMode) == 0
                 || (0..10).all(|line| self.side.send(editor, Message::WrapCount, first as usize + line, 0) == 1) && (x - margins + 60) * 3 < self.width.get() - margins)
+    }
+
+    /// Whether the order in which carets are typed at is certain: for more than 16
+    /// `std::sort` mixes those at the same place.
+    fn sorts_alike(&self, editor: usize) -> bool {
+        let count = self.ask(editor, Message::GetSelections) as usize;
+        let mut carets: Vec<_> = (0..count).map(|range| self.side.send(editor, Message::GetSelectionNStart, range, 0)).collect();
+        carets.sort();
+        count <= 16 || carets.windows(2).all(|two| two[0] != two[1])
     }
 
     /// Brings styles up to date before something edits a rectangular selection. Otherwise
@@ -1406,7 +1422,10 @@ impl Application {
                 } else {
                     text.truncate(2);
                 }
-                self.operate(editor, Op::Character, [self.pick(&[0, 0, 0, 2]), 0, 0, 0], none, &text);
+                let source = self.pick(&[0, 0, 0, 2]);
+                if self.sorts_alike(editor) {
+                    self.operate(editor, Op::Character, [source, 0, 0, 0], none, &text);
+                }
             }
             28..62 => {
                 self.time.set(self.time.get() + self.pick(&[10, 60, 200, 900]));
@@ -1554,10 +1573,7 @@ impl Application {
             self.style_to(editor, scn.position as i64);
         }
         if !call.is_query() {
-            let before = self.deleting.get();
-            self.deleting.set(before || notification.is_some_and(|scn| scn.modification_type & 0x800 != 0));
             self.send_back(editor, call, code);
-            self.deleting.set(before);
         }
         result
     }
@@ -1659,8 +1675,9 @@ impl Application {
             let disturbing = COMMANDS.contains(&row.message) || SELECTING.contains(&row.message) || EDITING.contains(&row.message);
             let disturbing = disturbing || !row.name.starts_with("Get") && self.is_rectangle(editor);
             let stops_padding = self.padding.get() && (matches!(row.message, Message::SetWrapMode | Message::SetReadOnly) || row.name.starts_with("Style"));
-            // Leaves indicators shorter than the text, which the original draws for ever
-            let keeps_text = self.deleting.get() && row.message == Message::SetReadOnly;
+            // In an announced deletion this leaves indicators shorter than the text, which the
+            // original draws for ever
+            let keeps_text = !between && row.message == Message::SetReadOnly;
             if !endless && !keeps_text && !stops_padding && (between || !disturbing) {
                 self.send_row(target, row);
             }

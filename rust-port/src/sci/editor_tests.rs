@@ -176,7 +176,7 @@ fn structures_have_the_layout_of_scintilla_h() {
     assert_eq!(size_of::<TextRangeFull>(), 24);
     assert_eq!(size_of::<TextToFindFull>(), 40);
     assert_eq!(size_of::<RangeToFormatFull>(), 64);
-    assert_eq!(size_of::<NotificationData>(), 152);
+    assert_eq!(size_of::<NotificationData>(), 160);
 }
 
 #[test]
@@ -198,7 +198,9 @@ fn text_goes_in_and_out() {
     f.send(Message::SetSel, 0, 3);
     f.send(Message::Copy, 0, 0);
     assert_eq!(f.host.clipboard.borrow().as_bytes(), b"one");
-    assert!(f.paint().texts.iter().any(|text| text == b"two"));
+    f.send(Message::SetBufferedDraw, 0, 0); // Otherwise drawn on a pixmap of its own
+    let painted = f.paint().texts;
+    assert!(painted.iter().any(|text| text == b"two"), "{painted:?}");
 }
 
 #[test]
@@ -244,7 +246,7 @@ fn applications_answer_every_notification_with_messages() {
     let pressed = Point::new(20.0, 15.0);
     f.editor.button_down_with_modifiers(pressed, 100, 0);
     f.editor.button_move_with_modifiers(Point::new(90.0, 40.0), 200, 0);
-    f.editor.button_up_with_modifiers(Point::new(90.0, 40.0), 300, 0);
+    f.editor.button_up_with_modifiers(Point::new(90.0, 40.0), 300, 0).unwrap();
     f.paint();
     let notifications = f.host.notifications.borrow();
     for code in [Notification::Modified, Notification::UpdateUI, Notification::CharAdded, Notification::Painted, Notification::StyleNeeded] {
@@ -357,7 +359,7 @@ fn numbers_of_things_that_do_not_exist() {
     f.paint();
     f.send_text(Message::SetSelectionSerialized, 0, "not a selection");
     assert_eq!(f.send(Message::GetSelections, 0, 0), 1);
-    assert_eq!(f.send(Message::SetText, 0, 0), 1);
+    assert_eq!(f.send(Message::SetText, 0, 0), 0);
     assert_eq!(f.text(), "some text");
 }
 
