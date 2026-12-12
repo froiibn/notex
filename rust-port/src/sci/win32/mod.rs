@@ -1,5 +1,5 @@
 // Rust port of the window side of Scintilla's Win32 platform layer: PlatWin.h,
-// PlatWin.cxx and ListBox.cxx.
+// PlatWin.cxx and ListBox.cxx, and of its drawing to GDI: SurfaceGDI.cxx.
 // Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
@@ -9,9 +9,10 @@
 //! window procedure of the editor, and that window itself (`scintilla_win`). Stage 5 of
 //! `rust-port/CPP_REMOVAL_PLAN.md`: built and tested, not yet connected to the product.
 //!
-//! Drawing is not here. The surfaces and fonts (SurfaceGDI.cxx, SurfaceD2D.cxx) come
-//! later and are passed in: the list box takes a `SurfaceFactory`, `Win32Platform` a
-//! `FontFactory`, and `cursor::load_reverse_arrow_cursor` an optional Direct2D painter.
+//! `surface_gdi` has the surface and the font for GDI. Those of SurfaceD2D.cxx are not here
+//! yet, so whoever knows both passes them in: the list box takes a `SurfaceFactory`,
+//! `Win32Platform` a `FontFactory`, and `cursor::load_reverse_arrow_cursor` an optional
+//! Direct2D painter.
 //! Fonts are handed around as `PlatformFont`, which wraps the platform's `FontWin`.
 //!
 //! Left out of the original files: `Platform::Assert`, `ShowAssertionPopUps`,
@@ -28,6 +29,7 @@ pub mod list_box;
 pub mod platform;
 pub mod scintilla_win;
 mod screen;
+pub mod surface_gdi;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]

@@ -172,6 +172,12 @@ unsafe extern "C" fn notex_win_replace_hanja(text: *mut u16, length: usize) -> i
     test_support::replace_hanja(unsafe { std::slice::from_raw_parts_mut(text, length) }).into()
 }
 
+/// Whether the original GDI surface draws.
+#[unsafe(no_mangle)]
+extern "C" fn notex_win_real_surfaces() -> i32 {
+    test_support::session().real_surfaces.get().into()
+}
+
 #[unsafe(no_mangle)]
 unsafe extern "C" fn notex_win_dropped_query(format: *const FORMATETC) -> HRESULT {
     OtherProgram.query_get_data(unsafe { &*format })
@@ -451,7 +457,12 @@ impl Bench {
     }
 
     fn registered(side: Side) -> Self {
+        Self::drawing(side, false)
+    }
+
+    fn drawing(side: Side, real_surfaces: bool) -> Self {
         let session = start_session();
+        session.real_surfaces.set(real_surfaces);
         REACTIONS.take();
         change_screen(|screen| screen.cursor = Some(FAR_AWAY));
         set_platform(Arc::new(Win32Platform::new(Box::new(allocate_font))));
@@ -937,3 +948,6 @@ fn on_bench(test: impl FnOnce() + Send + 'static) {
 
 #[path = "sci_scintilla_win_scripts.rs"]
 mod scripts;
+
+#[path = "sci_surface_gdi_window_reference.rs"]
+mod surface_gdi_window;

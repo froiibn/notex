@@ -323,11 +323,8 @@ const WRAP_ONE_BYTE_MINIMUM: f64 = WRAP_ONE_BYTE_EXPECTED / 100.0;
 const WRAP_ONE_BYTE_MAXIMUM: f64 = WRAP_ONE_BYTE_EXPECTED * 10.0;
 
 /// A surface to measure on for one call.
-fn lend<'a>(surface: &'a mut Option<Box<dyn Surface>>) -> Option<&'a mut (dyn Surface + 'a)> {
-    match surface {
-        Some(surface) => Some(&mut **surface),
-        None => None,
-    }
+fn lend(surface: &mut Option<Box<dyn Surface>>) -> Option<&mut dyn Surface> {
+    surface.as_deref_mut()
 }
 
 /// `Editor`. Fields are public where `ScintillaBase` and the platform layers use them.

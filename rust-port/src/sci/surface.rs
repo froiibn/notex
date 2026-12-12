@@ -105,7 +105,8 @@ pub enum GradientOptions {
 }
 
 /// A place to draw, mirroring the pure virtual `Surface` of Platform.h method for method.
-pub trait Surface {
+/// A platform finds its own surface type again through `Any`.
+pub trait Surface: Any {
     /// For measuring text.
     fn init(&mut self, wid: WindowId);
     /// For drawing.
