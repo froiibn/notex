@@ -3,7 +3,9 @@
 //!
 //! `NOTEX_EDITOR_SEED=<n>` runs one scenario of each kind and prints every step before it
 //! is taken, to find the one at which the original crashes. `NOTEX_EDITOR_SCENARIOS=<n>`
-//! runs another number of scenarios.
+//! runs another number of scenarios, `NOTEX_EDITOR_FIRST=<n>` starts at another seed, and
+//! `NOTEX_EDITOR_PORT=1` runs only the port, for a scenario that the original does not
+//! survive.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -620,6 +622,10 @@ pub(super) struct Application {
     /// where it starts, or convert line ends. What prevents that keeps the original busy
     /// for ever.
     padding: Cell<bool>,
+    /// In the notification before a deletion.
+    deleting: Cell<bool>,
+    /// How long the document was at the last click.
+    clicked_length: Cell<i64>,
     capture: [Cell<bool>; 2],
     /// A bit for each reason whose timer runs.
     tickers: [Cell<u32>; 2],
@@ -670,6 +676,8 @@ impl Application {
             depth: Cell::new(0),
             budget: Cell::new(0),
             padding: Cell::new(false),
+            deleting: Cell::new(false),
+            clicked_length: Cell::new(0),
             capture: Default::default(),
             tickers: Default::default(),
             time: Cell::new(1000),
@@ -848,7 +856,7 @@ impl Application {
             Key => self.key() | (self.modifiers() << 16),
             Command => loop {
                 let command = self.pick(COMMANDS);
-                if !matches!(command, Message::ParaUp | Message::ParaUpExtend) {
+                if !matches!(command, Message::ParaUp | Message::ParaUpExtend | Message::ParaDown | Message::ParaDownExtend) {
                     break command.0.into();
                 }
             },
@@ -939,6 +947,11 @@ impl Application {
             Message::ConvertEOLs => self.ask(editor, Message::GetReadOnly) == 0,
             // Never stop when there is no visible line before.
             Message::ParaUp | Message::ParaUpExtend => self.ask(editor, Message::GetLineVisible) != 0,
+            // The same at the end, but only where whole lines are selected.
+            Message::ParaDown | Message::ParaDownExtend => {
+                let last = self.ask(editor, Message::GetLineCount) - 1;
+                self.ask(editor, Message::GetSelectionMode) != 2 || self.side.send(editor, Message::GetLineVisible, last as usize, 0) != 0
+            }
             // Splits line ends that do not fit for ever.
             Message::LinesSplit => self.ask(editor, Message::GetViewEOL) == 0,
             // Adds the same range for ever when it is empty or searches backwards.
@@ -966,7 +979,7 @@ impl Application {
     /// be padded.
     fn allows_padding(&self, editor: usize, position: i64) -> bool {
         let margins: i64 = (0..self.ask(editor, Message::GetMargins)).map(|margin| self.side.send(editor, Message::GetMarginWidthN, margin as usize, 0) as i64).sum();
-        let x = self.side.send(editor, Message::PointXFromPosition, 0, position as isize) as i64;
+        let x = self.side.send(editor, Message::PointXFromPosition, 0, position as isize) as i64 + self.ask(editor, Message::GetXOffset);
         let first = self.side.send(editor, Message::LineFromPosition, position as usize, 0);
         // Spaces in an invisible style have no width
         (0..40).all(|style| self.side.send(editor, Message::StyleGetVisible, style, 0) != 0)
@@ -1375,7 +1388,7 @@ impl Application {
         match self.below(100) {
             0..12 => {
                 let ints = [self.key(), self.modifiers(), 0, 0];
-                if ints[0] == 91 && !self.allowed(editor, Message::ParaUp) || !self.allowed(editor, Message::Paste) || !self.allowed(editor, Message::WordLeft) {
+                if ints[0] == 91 && !self.allowed(editor, Message::ParaUp) || ints[0] == 93 && !self.allowed(editor, Message::ParaDown) || !self.allowed(editor, Message::Paste) || !self.allowed(editor, Message::WordLeft) {
                     return;
                 }
                 self.padding.set(true);
@@ -1402,6 +1415,14 @@ impl Application {
                 } else {
                     self.pick(&[Op::ButtonDown, Op::ButtonDown, Op::ButtonDown, Op::ButtonMove, Op::RightButtonDown])
                 };
+                if self.config.code_page != 0 && self.config.code_page != 65001 {
+                    // A double click extends from where the first click was, and the
+                    // original does not survive that behind the end of a DBCS document.
+                    let length = self.ask(editor, Message::GetLength);
+                    if length < self.clicked_length.replace(length) {
+                        self.time.set(self.time.get() + 5000);
+                    }
+                }
                 let ints = [self.time.get(), self.modifiers(), 0, 0];
                 let at = pointer(self);
                 self.operate(editor, op, ints, at, &[]);
@@ -1459,6 +1480,11 @@ impl Application {
             }
             91..94 => {
                 let op = self.pick(&[Op::Compose, Op::ComposeUndo, Op::ComposeCommit]);
+                if op == Op::ComposeUndo && self.ask(editor, Message::GetUndoCollection) == 0 {
+                    // What was typed since is in neither history and the original takes it
+                    // from the empty change history all the same.
+                    return;
+                }
                 let text: &[u8] = match self.config.code_page {
                     65001 => "한".as_bytes(),
                     932 => b"\x82\xa0",
@@ -1528,7 +1554,10 @@ impl Application {
             self.style_to(editor, scn.position as i64);
         }
         if !call.is_query() {
+            let before = self.deleting.get();
+            self.deleting.set(before || notification.is_some_and(|scn| scn.modification_type & 0x800 != 0));
             self.send_back(editor, call, code);
+            self.deleting.set(before);
         }
         result
     }
@@ -1630,7 +1659,9 @@ impl Application {
             let disturbing = COMMANDS.contains(&row.message) || SELECTING.contains(&row.message) || EDITING.contains(&row.message);
             let disturbing = disturbing || !row.name.starts_with("Get") && self.is_rectangle(editor);
             let stops_padding = self.padding.get() && (matches!(row.message, Message::SetWrapMode | Message::SetReadOnly) || row.name.starts_with("Style"));
-            if !endless && !stops_padding && (between || !disturbing) {
+            // Leaves indicators shorter than the text, which the original draws for ever
+            let keeps_text = self.deleting.get() && row.message == Message::SetReadOnly;
+            if !endless && !keeps_text && !stops_padding && (between || !disturbing) {
                 self.send_row(target, row);
             }
         }

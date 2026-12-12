@@ -34,6 +34,10 @@
 //! Stage 4e adds the two popups of `ScintillaBase`: the completion list (`AutoComplete`)
 //! and the call tip (`CallTip`), over the window and list box contracts of `Platform.h`
 //! (`platform_window`). Placing them and reacting to keys belongs to `ScintillaBase`.
+//!
+//! Stage 4f adds the editor itself (`editor`): the messages of an application, keys, mouse
+//! and painting over all of the above. What `ScintillaBase` and the Win32 window override
+//! in the original is the trait `EditorHost`.
 
 #![allow(dead_code, reason = "stages 3 and 4 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
 
@@ -82,6 +86,8 @@ mod document_layer_tests;
 mod edit_view_tests;
 #[cfg(test)]
 mod editor_model_tests;
+#[cfg(test)]
+mod editor_tests;
 #[cfg(test)]
 mod popup_tests;
 #[cfg(test)]

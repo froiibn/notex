@@ -822,7 +822,9 @@ impl Editor {
         if changing {
             self.redraw();
         }
-        self.notify_focus(focus_state);
+        // Redrawing may have told the application, which may have changed it
+        let has_focus = self.model().has_focus;
+        self.notify_focus(has_focus);
         if !self.model().has_focus {
             self.cancel_modes();
         }

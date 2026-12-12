@@ -93,6 +93,12 @@ impl EditView {
             while start_pos < pos_line_end {
                 let range_run = ForwardRange::new(deco.start_run(start_pos), deco.end_run(start_pos));
                 let end_pos = range_run.last().min(pos_line_end);
+                if end_pos <= start_pos {
+                    // The runs end before the text does when a document became read-only
+                    // in the notification before a deletion, which is then not made. The
+                    // original draws this for ever.
+                    break;
+                }
                 let value = deco.value_at(start_pos);
                 if value != 0 {
                     let hover = look.is_dynamic() && range_run.contains_character(model.hover_indicator_pos);
