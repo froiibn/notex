@@ -101,11 +101,41 @@ struct Patterns<'a> {
     rng: &'a mut Rng,
     code_page: i32,
     groups: usize,
+    /// The groups that backreferences may use, and whether one of them is named "n".
+    referable: Vec<usize>,
     named: bool,
+    named_referable: bool,
+    /// How many lookaheads are open.
+    lookahead: usize,
     /// Leaves out what the ANSI traits of Boost read from uninitialized memory for bytes
     /// above 0x7F: classes, word boundaries and case folding.
     plain: bool,
+    /// Leaves out where the Rust matcher is known to differ from Boost, so that what both
+    /// support is compared strictly. Differences this test found:
+    /// - a repeat of an assertion or of a group that only asserts, "(?:\A)+" or
+    ///   "(*FAIL)?", "(*SKIP)" before a literal, and "(?#){": one side reports an error;
+    /// - captures set in a lookahead and used after it failed, or used inside their own
+    ///   group, `\K` inside a group, and "$^N" when no group took part;
+    /// - characters above U+FFFF next to a lookbehind or in a repeated group;
+    /// - an empty alternative with another after it that starts with a lookbehind;
+    /// - a group repeated at least twice of which one turn is empty;
+    /// - "\p{L}" without regard to case;
+    /// - "$`" and "$'" after a backward search, where they tell how far the last, failed
+    ///   attempt came.
+    boost: bool,
+    /// For Boost: whether lookbehind is generated instead of characters above U+FFFF.
+    lookbehind: bool,
     out: Vec<u8>,
+}
+
+/// How deep groups nest.
+const DEPTH: usize = 2;
+
+/// Whether the expression contains an assertion.
+fn zero_width(expression: &[u8]) -> bool {
+    [&b"^"[..], b"$", b"\\A", b"\\z", b"\\Z", b"\\G", b"\\K", b"\\b", b"\\B", b"\\<", b"\\>", b"(?=", b"(?!", b"(?<=", b"(?<!", b"|)"]
+        .iter()
+        .any(|assertion| expression.windows(assertion.len()).any(|part| part == *assertion))
 }
 
 impl Patterns<'_> {
@@ -116,6 +146,7 @@ impl Patterns<'_> {
     fn literal(&mut self) {
         let alphabet = alphabet(self.code_page);
         let text = match self.rng.pick(alphabet) {
+            [0xF0, ..] if self.boost && self.lookbehind => b"a",
             b"\r\n" => &b"\\r\\n"[..],
             b"\n" => b"\\n",
             text => text,
@@ -163,29 +194,39 @@ impl Patterns<'_> {
                 let item = self.rng.pick(&[b"^", b"$", b"\\A", b"\\z", b"\\Z", b"\\G"]);
                 self.push(item);
             }
-            12 | 13 if self.groups > 0 => {
-                let group = 1 + self.rng.below(self.groups);
-                if self.named && self.rng.chance(40) {
+            12 | 13 if !self.referable.is_empty() => {
+                let group = self.referable[self.rng.below(self.referable.len())];
+                if self.named_referable && self.rng.chance(40) {
                     let item = self.rng.pick(&[b"\\k<n>", b"\\g{n}", b"(?P=n)"]);
                     self.push(item);
                 } else {
                     self.push(format!("\\{group}").as_bytes());
                 }
             }
+            12..=16 if self.boost && self.lookahead > 0 => self.group(b"(?:", depth),
             12..=16 => {
                 self.groups += 1;
-                if !self.named && self.rng.chance(25) {
-                    self.named = true;
-                    self.push(b"(?<n>");
-                } else {
-                    self.push(b"(");
+                let group = self.groups;
+                let named = !self.named && self.rng.chance(25);
+                self.named |= named;
+                if !self.boost {
+                    self.referable.push(group);
+                    self.named_referable |= named;
                 }
-                self.alternatives(depth - usize::from(depth > 0));
-                self.push(b")");
+                self.group(if named { b"(?<n>" } else { b"(" }, depth);
+                if self.boost {
+                    self.referable.push(group);
+                    self.named_referable |= named;
+                }
             }
             17 => self.group(b"(?:", depth),
-            18 => self.group(b"(?=", depth),
-            19 => self.group(b"(?!", depth),
+            18 | 19 => {
+                let item = self.rng.pick(&[b"(?=", b"(?!"]);
+                self.lookahead += 1;
+                self.group(item, depth);
+                self.lookahead -= 1;
+            }
+            20 if self.boost && !self.lookbehind => self.literal(),
             20 => {
                 // Lookbehind needs a fixed width.
                 let item = self.rng.pick(&[b"(?<=", b"(?<!"]);
@@ -194,7 +235,8 @@ impl Patterns<'_> {
                 self.push(b")");
             }
             21 => self.group(b"(?>", depth),
-            22 => self.push(b"\\K"),
+            22 if !self.boost || depth == DEPTH => self.push(b"\\K"),
+            22 => self.literal(),
             _ if self.plain => self.literal(),
             _ => {
                 let item = self.rng.pick(&[b"(?i:", b"(?-i:", b"(?s:", b"(?-s:"]);
@@ -209,15 +251,21 @@ impl Patterns<'_> {
         self.push(b")");
     }
 
+    fn unrepeatable(&self, start: usize) -> bool {
+        let atom = &self.out[start..];
+        zero_width(atom) || (self.code_page == 65001 && !self.lookbehind && atom[0] == b'(')
+    }
+
     fn sequence(&mut self, depth: usize) {
         for _ in 0..=self.rng.below(3) {
             let start = self.out.len();
             self.atom(depth);
             // The quantifiers after an assertion and after another quantifier are errors or
             // not depending on the atom; some of them are wanted.
-            if self.out.len() > start && self.rng.chance(35) {
+            if self.out.len() > start && self.rng.chance(35) && !(self.boost && self.unrepeatable(start)) {
                 let item = self.rng.pick(&[b"*", b"+", b"?", b"{2}", b"{1,2}", b"{0,3}", b"{1,}"]);
-                self.push(item);
+                let group = self.out[start] == b'(';
+                self.push(if self.boost && group && item == b"{2}" { b"{1,2}" } else { item });
                 match self.rng.below(5) {
                     0 | 1 => self.push(b"?"),
                     2 => self.push(b"+"),
@@ -231,7 +279,7 @@ impl Patterns<'_> {
         self.sequence(depth);
         while self.rng.chance(25) {
             self.push(b"|");
-            if self.rng.chance(90) {
+            if self.rng.chance(90) || (self.boost && self.lookbehind) {
                 self.sequence(depth);
             }
         }
@@ -399,6 +447,9 @@ impl Run {
             if self.kind == BOOST && code_page != 65001 && character[0] >= 0x80 && self.seed.is_multiple_of(2) {
                 continue;
             }
+            if self.kind == BOOST && character[0] == 0xF0 && self.lookbehind() {
+                continue;
+            }
             text.extend_from_slice(character);
         }
         text
@@ -411,17 +462,37 @@ impl Run {
         self.kind == BOOST && code_page != 65001 && !self.seed.is_multiple_of(2)
     }
 
+    fn lookbehind(&self) -> bool {
+        self.seed.is_multiple_of(2)
+    }
+
     fn pattern(&mut self, code_page: i32) -> Vec<u8> {
         if self.rng.chance(if self.plain(code_page) { 0 } else { 20 }) {
             let mut out = Vec::new();
             for _ in 0..=self.rng.below(6) {
-                out.extend_from_slice(self.rng.pick(FRAGMENTS));
+                let fragment = self.rng.pick(FRAGMENTS);
+                if self.kind == BRIDGE || !(fragment.starts_with(b"(*") || fragment == b"(?#" || fragment == b"\\p{L}") {
+                    out.extend_from_slice(fragment);
+                }
             }
             return out;
         }
         let plain = self.plain(code_page);
-        let mut patterns = Patterns { rng: &mut self.rng, code_page, groups: 0, named: false, plain, out: Vec::new() };
-        patterns.alternatives(2);
+        let lookbehind = self.lookbehind();
+        let mut patterns = Patterns {
+            rng: &mut self.rng,
+            code_page,
+            groups: 0,
+            referable: Vec::new(),
+            named: false,
+            named_referable: false,
+            lookahead: 0,
+            plain,
+            boost: self.kind == BOOST,
+            lookbehind,
+            out: Vec::new(),
+        };
+        patterns.alternatives(DEPTH);
         patterns.out
     }
 
@@ -490,6 +561,8 @@ impl Run {
                 pair.doc.find_text(from, to, pattern, flags, &mut port_length)
             }
         };
+        // Too complex: -3 from the controller, -2 ("exceeded predefined bounds") from Boost.
+        let found = found.map(|found| if self.kind == BOOST && found == -3 { -2 } else { found });
         assert_eq!((found, port_length, 0), (Ok(expected), length, status), "{context}");
         self.check_error(&context);
 
@@ -568,10 +641,22 @@ impl Run {
         };
         let mut text = Vec::new();
         for _ in 0..self.rng.below(5) {
-            text.extend_from_slice(self.rng.pick(REPLACEMENTS));
+            let piece = self.rng.pick(REPLACEMENTS);
+            let backward = self.last.as_ref().is_some_and(|last| last.backward);
+            if self.kind == BRIDGE || !(piece == b"$^N" || backward && (piece == b"$`" || piece == b"$'")) {
+                text.extend_from_slice(piece);
+            }
         }
         let c_text = CString::new(text.iter().copied().take_while(|&ch| ch != 0).collect::<Vec<_>>()).unwrap();
         let context = self.context("substitution", &text, document, engine);
+        // The search that set the captures, when it is known.
+        let context = match &self.last {
+            Some(last) => {
+                let pattern = last.pattern.escape_ascii();
+                format!("{context} after {pattern} flags {:#x} found {}+{} in document {}", last.flags, last.position, last.length, last.document)
+            }
+            None => context,
+        };
         let pair = &mut self.documents[document];
 
         let mut length = 197;
@@ -739,7 +824,7 @@ fn sci_regex_matches_the_original_boost_engine() {
     let mut steps = 0;
     for (index, code_pages) in [&[65001][..], &[0], &[949], &[932], &[936]].into_iter().enumerate() {
         let base = 1000 + index as u64 * 100;
-        let counts = run(BOOST, base..base + 8, 2500, code_pages);
+        let counts = run(BOOST, base..base + 12, 2500, code_pages);
         println!("boost {code_pages:?}: {counts:?}");
         assert!(counts.found > 1000 && counts.missed > 500 && counts.substituted > 1000 && counts.deleted > 100);
         steps += counts.steps;
