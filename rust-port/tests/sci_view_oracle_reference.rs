@@ -537,7 +537,12 @@ impl Surface for RecordingSurface {
         Self::draw_text_common(27.0, rc, font, ybase, text, fore);
     }
     fn measure_widths_utf8(&mut self, font: Option<&dyn Font>, text: &[u8], positions: &mut [XYPosition]) {
-        Self::measure(28.0, font, text, positions);
+        // Whether a font is monospaced, a question about a font
+        if PLATFORM.get().quiet_fonts && text.starts_with(b"Ayfi !") {
+            Self::measure_quietly(font, text, positions);
+        } else {
+            Self::measure(28.0, font, text, positions);
+        }
     }
     fn width_text_utf8(&mut self, font: Option<&dyn Font>, text: &[u8]) -> XYPosition {
         Self::width(29.0, font, text)

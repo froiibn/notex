@@ -1051,12 +1051,15 @@ impl Application {
                 if searching && row.w == Length {
                     w = l_text.as_ref().map_or(0, Vec::len);
                 }
-                let l = match &l_text {
+                let mut l = match &l_text {
                     // Styles are read for as many bytes as there is text, so give more.
                     Some(text) if row.name.ends_with("SetStyles") => keep.bytes(&text.iter().cycle().take(4000).map(|byte| byte % 8).collect::<Vec<_>>()),
                     Some(text) => keep.bytes(text),
                     None => self.value(editor, row, row.l) as isize,
                 };
+                if matches!(row.message, Message::IndicSetStyle | Message::IndicSetHoverStyle) && l == 12 {
+                    l = 13; // The original never finishes a dotted box that is a pixel wide
+                }
                 let shown_w = if w_text.is_some() { shown_w } else { (w as isize).to_string() };
                 let shown_l = l_text.as_ref().map_or_else(|| l.to_string(), |text| format!("{:?}", String::from_utf8_lossy(text)));
                 self.note(format!("[{editor}] {}({shown_w}, {shown_l})", row.name));

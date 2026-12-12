@@ -57,6 +57,13 @@ public:
 	int DeviceHeightFont(int points) override { return Quietly([&]() { return EditViewSurface::DeviceHeightFont(points); }); }
 	XYPOSITION WidthText(const Font *font_, std::string_view text) override { return Quietly([&]() { return EditViewSurface::WidthText(font_, text); }); }
 	XYPOSITION WidthTextUTF8(const Font *font_, std::string_view text) override { return Quietly([&]() { return EditViewSurface::WidthTextUTF8(font_, text); }); }
+	void MeasureWidthsUTF8(const Font *font_, std::string_view text, XYPOSITION *positions) override {
+		// Whether a font is monospaced is also asked in that order
+		if (quietFonts && text.substr(0, 6) == "Ayfi !")
+			MeasureQuietly(font_, text, positions);
+		else
+			EditViewSurface::MeasureWidthsUTF8(font_, text, positions);
+	}
 	XYPOSITION Ascent(const Font *font_) override { return Quietly([&]() { return EditViewSurface::Ascent(font_); }); }
 	XYPOSITION Descent(const Font *font_) override { return Quietly([&]() { return EditViewSurface::Descent(font_); }); }
 	XYPOSITION InternalLeading(const Font *font_) override { return Quietly([&]() { return EditViewSurface::InternalLeading(font_); }); }
