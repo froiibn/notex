@@ -21,7 +21,8 @@
 //! without its terminating NUL on the clipboard or in a drop, the buffer of a WM_GETTEXT
 //! that fails, a structure for reconversion
 //! that is too small, `WM_PAINT` inside `WM_PAINT`, and registering the classes a second
-//! time. Not covered at all: how real Direct2D, OLE and input methods behave.
+//! time. Scripts also avoid what never ends in the original: pasting a rectangle where lines
+//! are wrapped, and what `forget_first_click` and `Op::Within` tell. Not covered at all: how real Direct2D, OLE and input methods behave.
 //!
 //! Scintilla is Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>; its
 //! License.txt describes the conditions under which it may be distributed.
@@ -250,6 +251,9 @@ type Change = Rc<dyn Fn(&Session)>;
 #[derive(Clone)]
 enum Op {
     Send(u32, usize, isize),
+    /// With positions that are brought into the document. Those of a selection outside it
+    /// are accepted as they are, and moving its caret by word parts then never ends.
+    Within(Message, isize, isize),
     /// With text as the second parameter.
     Text(u32, usize, Vec<u8>),
     /// With room for a result of this length as the second parameter.
@@ -295,6 +299,7 @@ impl Debug for Op {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Send(message, w, l) => write!(f, "Send {message:#x}={message} {w} {l}"),
+            Self::Within(message, w, l) => write!(f, "Within {} {w} {l}", message.0),
             Self::Text(message, w, text) => write!(f, "Text {message} {w} \"{}\"", text.escape_ascii()),
             Self::Fetch(message, w, size) => write!(f, "Fetch {message} {w} {size}"),
             Self::EncodedFromUtf8(text) => write!(f, "EncodedFromUtf8 \"{}\"", text.escape_ascii()),
@@ -422,6 +427,8 @@ struct Bench {
     parent: HWND,
     hwnd: HWND,
     direct: (*const c_void, *const c_void, isize),
+    /// The greatest length of the document when the left button was pressed.
+    pressed_length: Cell<isize>,
 }
 
 const fn m(message: Message) -> u32 {
@@ -476,7 +483,7 @@ impl Bench {
             get(Message::GetDirectPointer),
         );
         session.say("created".to_owned());
-        Self { side, session, parent, hwnd, direct }
+        Self { side, session, parent, hwnd, direct, pressed_length: Cell::new(0) }
     }
 
     fn send(&self, message: u32, w_param: usize, l_param: isize) -> isize {
@@ -623,6 +630,18 @@ impl Bench {
         }
     }
 
+    /// A double click extends the selection from where a click was, maybe not the last one.
+    /// When that is outside a DBCS document by now, the original looks for the start of a
+    /// word for ever, so let this be a first click.
+    fn forget_first_click(&self) {
+        let length = self.ask(Message::GetLength);
+        let longest = self.pressed_length.get().max(length);
+        self.pressed_length.set(longest);
+        if length < longest && !matches!(self.ask(Message::GetCodePage), 0 | 65001) {
+            self.session.message_time.set(self.session.message_time.get() + 5000);
+        }
+    }
+
     fn with_keys(&self, modifiers: &[i32], action: impl FnOnce() -> isize) -> isize {
         self.session.keys.replace(modifiers.to_vec());
         let result = action();
@@ -634,6 +653,10 @@ impl Bench {
         let session = &self.session;
         match op {
             Op::Send(message, w_param, l_param) => self.send(*message, *w_param, *l_param),
+            Op::Within(message, first, second) => {
+                let length = self.ask(Message::GetLength);
+                self.send(m(*message), (*first).min(length) as usize, (*second).min(length))
+            }
             Op::Text(message, w_param, text) => {
                 let text = [&text[..], &[0]].concat();
                 self.send(*message, *w_param, text.as_ptr().expose_provenance() as isize)
@@ -680,7 +703,12 @@ impl Bench {
             }
             Op::Reconvert(request) => self.request_reconversion(*request),
             Op::Key { message, key, l_param, modifiers } => self.with_keys(modifiers, || self.send(*message, *key, *l_param)),
-            Op::Mouse { message, keys, x, y, modifiers } => self.with_keys(modifiers, || self.send(*message, *keys, point_param(*x, *y))),
+            Op::Mouse { message, keys, x, y, modifiers } => {
+                if *message == WM_LBUTTONDOWN {
+                    self.forget_first_click();
+                }
+                self.with_keys(modifiers, || self.send(*message, *keys, point_param(*x, *y)))
+            }
             Op::Wheel { message, delta, keys, inside } => {
                 let pt = if *inside { self.to_screen(30, 30) } else { POINT { x: 5, y: 5 } };
                 self.send(*message, *keys | ((*delta as u16 as usize) << 16), point_param(pt.x, pt.y))
@@ -832,12 +860,12 @@ fn run(side: Side, ops: &[Op]) -> Vec<String> {
     bench.finish()
 }
 
-/// Run a script on both sides. Returns the lines of the log.
-fn compare(name: &str, ops: &[Op]) -> usize {
+/// Run a script on both sides. Returns the log.
+fn compare(name: &str, ops: &[Op]) -> Vec<String> {
     let original = run(Side::Original, ops);
     let port = run(Side::Port, ops);
     if original == port {
-        return original.len();
+        return original;
     }
     let at = original.iter().zip(&port).position(|(a, b)| a != b).unwrap_or(original.len().min(port.len()));
     let operation = original[..at].iter().rev().find(|line| line.starts_with("== ")).map_or("the creation", |line| line);

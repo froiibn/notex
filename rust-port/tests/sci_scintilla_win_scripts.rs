@@ -11,6 +11,8 @@ use windows_sys::Win32::UI::Input::Ime::{
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 
 use super::*;
+use crate::sci::document::regex::exception_message;
+use crate::sci::document::{document_option, find_option, Document, RustRegexSearch};
 use crate::sci::scintilla_base::ScintillaBaseHost;
 use crate::sci::win32::scintilla_win::ScintillaWin;
 
@@ -79,14 +81,18 @@ enum Theme {
 struct Generator {
     rng: Rng,
     code_page: u32,
+    /// Whether lines are wrapped. The original then inserts spaces for ever when it pastes
+    /// a rectangle to the right of where lines end.
+    wraps: bool,
     ops: Vec<Op>,
 }
 
 impl Generator {
-    fn new(seed: u64) -> Self {
+    fn new(seed: u64, theme: Theme) -> Self {
         let mut rng = Rng::new(seed);
         let code_page = CODE_PAGES[if rng.chance(45) { 0 } else { rng.below(CODE_PAGES.len()) }];
-        Self { rng, code_page, ops: Vec::new() }
+        let wraps = rng.chance(30) && !matches!(theme, Theme::Clipboard | Theme::Drag);
+        Self { rng, code_page, wraps, ops: Vec::new() }
     }
 
     fn push(&mut self, op: Op) {
@@ -145,7 +151,6 @@ impl Generator {
             (Message::SetAdditionalSelectionTyping, 50, 1),
             (Message::SetMultiPaste, 30, 1),
             (Message::SetVirtualSpaceOptions, 35, 3),
-            (Message::SetWrapMode, 30, 3),
             (Message::SetEOLMode, 30, 2),
             (Message::SetCommandEvents, 30, 1),
             (Message::SetMouseDwellTime, 50, 900),
@@ -171,6 +176,10 @@ impl Generator {
                 self.push(send(message, value, 0));
             }
         }
+        if self.wraps {
+            let mode = self.rng.below(4);
+            self.push(send(Message::SetWrapMode, mode, 0));
+        }
         if self.rng.chance(30) {
             self.push(send(Message::SetMarginWidthN, 0, 24));
             self.push(send(Message::SetMarginSensitiveN, 0, 1));
@@ -179,6 +188,10 @@ impl Generator {
             self.push(send(Message::StyleSetHotSpot, 1, 1));
             self.push(send(Message::StartStyling, 3, 0));
             self.push(send(Message::SetStyling, 6, 1));
+        }
+        if self.rng.chance(25) {
+            self.push(change("the mouse vanishes", |session| session.mouse_vanishes.set(true)));
+            self.push(Op::Send(WM_SETTINGCHANGE, 0, 0));
         }
         if self.rng.chance(60) {
             self.push(Op::Focus(true));
@@ -190,10 +203,10 @@ impl Generator {
         let (anchor, caret) = (self.position(), self.position());
         match self.rng.below(8) {
             0 => self.push(send(Message::SetEmptySelection, caret.max(0) as usize, 0)),
-            1 => self.push(send(Message::AddSelection, caret.max(0) as usize, anchor.max(0))),
+            1 => self.push(Op::Within(Message::AddSelection, caret.max(0), anchor.max(0))),
             2 => {
-                self.push(send(Message::SetRectangularSelectionAnchor, anchor.max(0) as usize, 0));
-                self.push(send(Message::SetRectangularSelectionCaret, caret.max(0) as usize, 0));
+                self.push(Op::Within(Message::SetRectangularSelectionAnchor, anchor.max(0), 0));
+                self.push(Op::Within(Message::SetRectangularSelectionCaret, caret.max(0), 0));
             }
             3 => self.push(send(Message::SelectAll, 0, 0)),
             4 => self.push(send(Message::GotoPos, caret.max(0) as usize, 0)),
@@ -307,7 +320,11 @@ impl Generator {
                 }
             }
             14 => self.push(Op::Send(WM_CAPTURECHANGED, 0, 0)),
-            _ => self.push(Op::Timer(7)),
+            _ => {
+                // For dwelling
+                self.push(Op::Cursor(Some((x, y))));
+                self.push(Op::Timer(6));
+            }
         }
     }
 
@@ -332,6 +349,10 @@ impl Generator {
                 if self.rng.chance(40) {
                     self.push(Op::Send(WM_IME_STARTCOMPOSITION, 0, 0));
                 }
+                let read_only = self.rng.chance(8);
+                if read_only {
+                    self.push(send(Message::SetReadOnly, 1, 0));
+                }
                 for _ in 0..self.rng.range(1, 3) {
                     self.compose();
                     let flags = self.pick(&[GCS_COMPSTR, GCS_COMPSTR | GCS_CURSORPOS, GCS_COMPSTR | GCS_CURSORPOS | CS_NOMOVECARET, GCS_RESULTSTR, GCS_RESULTSTR | GCS_COMPSTR, 0]);
@@ -345,6 +366,9 @@ impl Generator {
                 }
                 if self.rng.chance(60) {
                     self.push(Op::Send(WM_IME_ENDCOMPOSITION, 0, 0));
+                }
+                if read_only {
+                    self.push(send(Message::SetReadOnly, 0, 0));
                 }
             }
             7 => {
@@ -829,29 +853,36 @@ impl Generator {
                     Theme::Keys,
                     Theme::Mouse,
                     Theme::Input,
-                    Theme::Clipboard,
                     Theme::Edit,
                     Theme::Window,
                     Theme::Direct2D,
                     Theme::Popups,
+                    Theme::Clipboard,
                     Theme::Drag,
-                ]);
+                ][..if self.wraps { 7 } else { 9 }]);
                 self.step(theme);
             }
         }
     }
 }
 
-/// How much more to try than every time, `NOTEX_WIN_ORACLE_ROUNDS`.
-fn rounds() -> u64 {
-    std::env::var("NOTEX_WIN_ORACLE_ROUNDS").ok().and_then(|rounds| rounds.parse().ok()).unwrap_or(1)
+/// The scripts to run: those of every time, as many times more as NOTEX_WIN_ORACLE_ROUNDS
+/// says, or only the one that NOTEX_WIN_ORACLE_SEED names.
+fn seeds(scripts: u64) -> std::ops::Range<u64> {
+    let variable = |name| std::env::var(name).ok().and_then(|value| value.parse().ok());
+    match variable("NOTEX_WIN_ORACLE_SEED") {
+        Some(seed) => seed..seed + 1,
+        None => 0..scripts * variable("NOTEX_WIN_ORACLE_ROUNDS").unwrap_or(1),
+    }
 }
 
-fn compare_theme(theme: Theme, scripts: u64, steps: usize) {
+/// `expected` are the starts of lines that must be in the logs, so that no change makes the
+/// scripts harmless.
+fn compare_theme(theme: Theme, scripts: u64, steps: usize, mut expected: Vec<&'static str>) {
     on_bench(move || {
         let (mut lines, mut operations) = (0, 0);
-        for seed in 0..scripts * rounds() {
-            let mut generator = Generator::new(seed * 64 + theme as u64);
+        for seed in seeds(scripts) {
+            let mut generator = Generator::new(seed * 64 + theme as u64, theme);
             generator.set_up();
             for _ in 0..steps {
                 generator.step(theme);
@@ -863,60 +894,148 @@ fn compare_theme(theme: Theme, scripts: u64, steps: usize) {
                 }
             }
             operations += generator.ops.len();
-            lines += compare(&format!("{theme:?} seed {seed}"), &generator.ops);
+            let log = compare(&format!("{theme:?} seed {seed}"), &generator.ops);
+            lines += log.len();
+            expected.retain(|start| !log.iter().any(|line| line.starts_with(start)));
         }
+        assert!(expected.is_empty() || std::env::var_os("NOTEX_WIN_ORACLE_SEED").is_some(), "never came: {expected:?}");
         eprintln!("{theme:?}: {operations} operations, {lines} lines");
     });
 }
 
 #[test]
 fn keys_match_original() {
-    compare_theme(Theme::Keys, 60, 40);
+    compare_theme(Theme::Keys, 60, 40, vec![
+        "WM_NOTIFY 77 main 77 2001",
+        "SetCursor none",
+        "WM_COMMAND 77 768 main",
+        "DefWindowProc main 0x104",
+        "SetCoalescableTimer",
+    ]);
 }
 
 #[test]
 fn mouse_matches_original() {
-    compare_theme(Theme::Mouse, 60, 30);
+    compare_theme(Theme::Mouse, 60, 30, vec![
+        "SetCursor ibeam",
+        "SetCursor arrow",
+        "SetCursor own",
+        "SetCursor hand",
+        "TrackPopupMenu",
+        "TrackMouseEvent",
+        "WM_NOTIFY 77 main 77 2006",
+        "WM_NOTIFY 77 main 77 2010",
+        "WM_NOTIFY 77 main 77 2016",
+        "WM_NOTIFY 77 main 77 2019",
+        "DefWindowProc main 0x20a",
+    ]);
 }
 
 #[test]
 fn input_method_matches_original() {
-    compare_theme(Theme::Input, 80, 25);
+    compare_theme(Theme::Input, 80, 25, vec![
+        "ImmSetCompositionWindow",
+        "ImmSetCandidateWindow",
+        "ImmSetCompositionFont",
+        "ImmSetCompositionString",
+        "ImmNotifyIME 21 4",
+        "ImmEscape 0x1008",
+        "GetHangulOfHanja",
+        "reconvert",
+        "DefWindowProc main 0x281",
+    ]);
 }
 
 #[test]
 fn clipboard_matches_original() {
-    compare_theme(Theme::Clipboard, 60, 35);
+    compare_theme(Theme::Clipboard, 60, 35, vec![
+        "SetClipboardData text",
+        "SetClipboardData MSDEVColumnSelect",
+        "SetClipboardData MSDEVLineSelect",
+        "SetClipboardData Borland",
+        "SetClipboardData Visual",
+        "Sleep 64",
+        "GetClipboardData Borland",
+    ]);
 }
 
 #[test]
 fn edit_messages_match_original() {
-    compare_theme(Theme::Edit, 60, 40);
+    compare_theme(Theme::Edit, 60, 40, vec![
+        "selection",
+        "range",
+        "fetched",
+        "behind it",
+        "encoded",
+        "direct",
+        "reaction",
+    ]);
 }
 
 #[test]
 fn window_matches_original() {
-    compare_theme(Theme::Window, 60, 40);
+    compare_theme(Theme::Window, 60, 40, vec![
+        "AllocatePixMap",
+        "posted main 0x138a",
+        "posted main 0x1389",
+        "MsgWait",
+        "DefWindowProc main 0x112",
+        "KillTimer",
+    ]);
 }
 
 #[test]
 fn direct2d_matches_original() {
-    compare_theme(Theme::Direct2D, 80, 35);
+    compare_theme(Theme::Direct2D, 80, 35, vec![
+        "CreateHwndRenderTarget",
+        "CreateDCRenderTarget",
+        "CreateSwapChainForHwnd",
+        "Present1",
+        "ResizeBuffers",
+        "Resize ",
+        "BindDC",
+        "SetRenderingParams 1 0",
+        "SetRenderingParams 1 1",
+        "Layout",
+    ]);
 }
 
 #[test]
 fn popups_match_original() {
-    compare_theme(Theme::Popups, 60, 30);
+    compare_theme(Theme::Popups, 60, 30, vec![
+        "WM_NOTIFY 77 main 77 2021",
+        "WM_NOTIFY 77 main 77 2022",
+        "WM_NOTIFY 77 main 77 2014",
+        "posted list",
+    ]);
 }
 
 #[test]
 fn drag_and_drop_matches_original() {
-    compare_theme(Theme::Drag, 60, 25);
+    compare_theme(Theme::Drag, 60, 25, vec![
+        "DoDragDrop",
+        "Query",
+        "Get(13, 1, -1, 1)",
+        "Next 0 1",
+        "Next 1 0",
+        "Format 13 1 -1 1",
+        "Drop { own: true",
+        "Drop { own: false",
+        "QueryGetData",
+        "GetData",
+        "Feedback",
+    ]);
 }
 
 #[test]
 fn everything_together_matches_original() {
-    compare_theme(Theme::Everything, 60, 60);
+    compare_theme(Theme::Everything, 60, 60, vec![
+        "DoDragDrop",
+        "TrackPopupMenu",
+        "SetClipboardData text",
+        "ImmSetCandidateWindow",
+        "Present1",
+    ]);
 }
 
 /// Every character of every code page, alone and in pairs.
@@ -960,29 +1079,21 @@ fn case_folding_matches_original() {
     });
 }
 
-/// The message of the last error of a regular expression. The engine of expressions is the
-/// port's on both sides.
+/// The message of the last error of a regular expression, with the same message on both
+/// sides.
 #[test]
 fn regular_expression_error_matches_original() {
     on_bench(|| {
-        let mut ops = vec![
-            text(Message::SetText, 0, "some text"),
-            send(Message::SetSearchFlags, 0x0020_0000, 0),
-            send(Message::TargetWholeDocument, 0, 0),
-            text(Message::SearchInTarget, 1, "("),
-        ];
-        for room in [0, 1, 2, 10, 300] {
-            ops.push(Op::Fetch(m(Message::GetBoostRegexErrmsg), room, 600));
-        }
-        ops.push(Op::Send(m(Message::GetBoostRegexErrmsg), 0, 0));
-        let port = run(Side::Port, &ops);
-        let message = crate::sci::document::regex::exception_message();
+        let mut doc = Document::new(document_option::DEFAULT);
+        doc.set_regex_search(Some(Box::new(RustRegexSearch::new())));
+        assert_eq!(doc.find_text(0, 0, b"(", find_option::REG_EXP, &mut 1), Ok(-2));
+        let message = exception_message();
         assert!(!message.is_empty());
         unsafe { notex_win_oracle_set_exception_message(message.as_ptr(), message.len()) };
-        let original = run(Side::Original, &ops);
+        let mut ops: Vec<Op> = [0, 1, 2, 10, 600].map(|room| Op::Fetch(m(Message::GetBoostRegexErrmsg), room, 600)).into();
+        ops.push(Op::Send(m(Message::GetBoostRegexErrmsg), 0, 0));
+        compare("the error of a regular expression", &ops);
         unsafe { notex_win_oracle_set_exception_message(ptr::null(), 0) };
-        let of_messages = |log: Vec<String>| -> Vec<String> { log.into_iter().skip_while(|line| !line.contains("Fetch")).collect() };
-        assert_eq!(of_messages(original), of_messages(port));
     });
 }
 
