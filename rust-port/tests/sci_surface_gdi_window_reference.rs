@@ -18,8 +18,8 @@ use super::*;
 use crate::sci::edit_view::{CharacterRangeFull, Rectangle};
 use crate::sci::editor::RangeToFormatFull;
 
-/// The scenes from here on are printed, where characters may be smaller than any font.
-const PRINTED: u64 = 20_000;
+/// An indicator, see `Scene::indicators`.
+const DOT_BOX: isize = 12;
 
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 200;
@@ -39,9 +39,6 @@ enum Step {
 
 struct Scene {
     rng: Rng,
-    /// Only letters and spaces, in sizes where each is wider than a pixel: the original does
-    /// not come back from drawing the dotted box around a single column of pixels.
-    plain: bool,
     steps: Vec<Step>,
     length: i64,
 }
@@ -80,7 +77,7 @@ impl Scene {
     }
 
     fn new(seed: u64) -> Self {
-        let mut scene = Self { rng: Rng::new(seed), plain: seed < PRINTED && seed % 8 == 7, steps: Vec::new(), length: 0 };
+        let mut scene = Self { rng: Rng::new(seed), steps: Vec::new(), length: 0 };
         scene.build();
         scene
     }
@@ -103,10 +100,9 @@ impl Scene {
     }
 
     fn styles(&mut self) {
-        let face_name = if self.plain { "Consolas" } else { self.pick(&FACES) };
+        let face_name = self.pick(&FACES);
         self.text(Message::StyleSetFont, 32, face_name.as_bytes());
-        let smallest = if self.plain { 1000 } else { 600 };
-        let size = self.rng.range(smallest, 1800) as isize;
+        let size = self.rng.range(600, 1800) as isize;
         self.send(Message::StyleSetSizeFractional, 32, size);
         let back = self.pick(&[0xFF_FFFF, 0xFF_FFFF, 0x20_2020, 0xE0_F0FF]);
         self.send(Message::StyleSetBack, 32, back);
@@ -121,14 +117,14 @@ impl Scene {
             self.maybe(30, Message::StyleSetWeight, style, weight);
             self.maybe(20, Message::StyleSetUnderline, style, 1);
             self.maybe(15, Message::StyleSetEOLFilled, style, 1);
-            let size = self.rng.range(smallest, 2200) as isize;
+            let size = self.rng.range(600, 2200) as isize;
             self.maybe(25, Message::StyleSetSizeFractional, style, size);
             let case = self.below(4);
             self.maybe(10, Message::StyleSetCase, style, case);
             self.maybe(5, Message::StyleSetVisible, style, 0);
             let character_set = self.pick(&[0, 2, 129, 128, 204, 162]);
             self.maybe(10, Message::StyleSetCharacterSet, style, character_set);
-            if !self.plain && self.rng.chance(35) {
+            if self.rng.chance(35) {
                 let face_name = self.pick(&FACES);
                 self.text(Message::StyleSetFont, style, face_name.as_bytes());
             }
@@ -138,9 +134,9 @@ impl Scene {
     fn document(&mut self, code_page: u32) {
         let mut text = Vec::new();
         for _ in 0..self.rng.range(20, 90) {
-            let word = if self.plain { self.pick(&["one ", "Two three ", "    ", "\r\n", "identifiers"]) } else { self.pick(&WORDS) };
+            let word = self.pick(&WORDS);
             text.extend(encode(code_page, word));
-            if !self.plain && self.rng.chance(2) {
+            if self.rng.chance(2) {
                 // Not a character of any code page
                 text.extend([0xFE, 0xFF, b' ']);
             }
@@ -213,12 +209,12 @@ impl Scene {
     }
 
     fn indicators(&mut self) {
-        // Neither the dotted box, as `plain` says, nor strokes of half a pixel, which hang the
-        // original too
+        // Without the dotted box and strokes of half a pixel: the original does not come back
+        // from drawing the first around a single column of pixels, and from some indicators
+        // with the second.
         for indicator in 0..24 {
-            const DOT_BOX: isize = 12;
-            let style = if self.plain && self.rng.chance(40) { DOT_BOX } else { self.below(24) };
-            self.send(Message::IndicSetStyle, indicator, if style == DOT_BOX && !self.plain { 6 } else { style });
+            let style = self.below(23);
+            self.send(Message::IndicSetStyle, indicator, if style < DOT_BOX { style } else { style + 1 });
             let fore = self.colour();
             self.send(Message::IndicSetFore, indicator, fore);
             let alpha = self.below(256);
@@ -264,7 +260,7 @@ impl Scene {
         self.maybe(50, Message::SetSelectionLayer, layer, 0);
         self.maybe(40, Message::SetSelEOLFilled, 1, 0);
         let zoom = self.pick(&[-4, 3, 8]) as usize;
-        self.maybe(if self.plain { 0 } else { 25 }, Message::SetZoom, zoom, 0);
+        self.maybe(25, Message::SetZoom, zoom, 0);
         let extra = self.below(6) as usize;
         self.maybe(30, Message::SetExtraAscent, extra, 0);
         let offset = self.below(40) as usize;
@@ -383,6 +379,33 @@ fn painted_windows_match_original() {
     });
 }
 
+/// The indicator that is left out of the random windows, around whole words.
+#[test]
+fn dotted_boxes_match_original() {
+    on_bench(|| {
+        let [original, port] = [Side::Original, Side::Port].map(|side| {
+            unsafe { notex_win_oracle_prepare_again() };
+            let bench = Bench::drawing(side, true);
+            let canvas = Canvas::new(Pixels::Section(32, true), WIDTH, HEIGHT);
+            canvas.fill_randomly(1);
+            bench.send(m(Message::SetText), 0, c"several words in a line\r\nand another line".as_ptr().expose_provenance() as isize);
+            for (indicator, from, length) in [(8, 0, 13), (9, 14, 4), (10, 25, 11)] {
+                bench.send(m(Message::IndicSetStyle), indicator, DOT_BOX);
+                bench.send(m(Message::IndicSetFore), indicator, 0x40_80C0);
+                bench.send(m(Message::IndicSetAlpha), indicator, 20 * indicator as isize);
+                bench.send(m(Message::IndicSetOutlineAlpha), indicator, 25 * indicator as isize);
+                bench.send(m(Message::SetIndicatorCurrent), indicator, 0);
+                bench.send(m(Message::IndicatorFillRange), from, length);
+            }
+            bench.send(WM_PRINTCLIENT, canvas.hdc.expose_provenance(), PRF_CLIENT as isize);
+            bench.finish();
+            canvas.read()
+        });
+        assert!(original == port, "{}", difference(&original, &port, WIDTH));
+        assert!(colours(&original) > 20);
+    });
+}
+
 /// The popups, which paint themselves: the call tip and the completion list with images.
 #[test]
 fn painted_popups_match_original() {
@@ -459,7 +482,7 @@ fn printed_pages_match_original() {
     on_bench(|| {
         let mut pages = 0;
         for seed in seeds(80) {
-            let [original, port] = both(seed + PRINTED, |bench| {
+            let [original, port] = both(seed + 20_000, |bench| {
                 print_settings(bench, seed);
                 let canvas = Canvas::new(Pixels::Section(32, true), 360, 260);
                 let page = Rectangle { left: 10, top: 12, right: 340, bottom: 250 };
@@ -492,7 +515,7 @@ fn printed_metafiles_match_original() {
         let (mut records, mut texts) = (0, 0);
         for seed in seeds(40) {
             let reference = printer.as_ref().filter(|_| seed % 4 != 0).map_or(screen, |printer| printer.0);
-            let [original, port] = both(seed + PRINTED + 10_000, |bench| {
+            let [original, port] = both(seed + 30_000, |bench| {
                 print_settings(bench, seed);
                 let mut ends = Vec::new();
                 let (metafile, bytes) = record(reference, |hdc| {
