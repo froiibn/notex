@@ -83,20 +83,21 @@ impl Editor {
     /// If stuttered and already at first/last row, scroll as normal.
     pub fn page_move(&self, direction: i32, selt: SelTypes, stuttered: bool) {
         let current_line = self.line_of(self.current_position());
-        let slop = self.caret_policies.get().y.slop;
+        // Finding a position may prepare styles, and the application may then change this
+        let slop = || self.caret_policies.get().y.slop;
         let point = |y: i32| Point::from_ints(self.last_x_chosen.get().wrapping_sub(self.model().x_offset), y);
         // The height of a number of lines, which finding a position may change by
         // preparing the styles
         let height = |lines: i32| self.vs().line_height.wrapping_mul(lines);
         let page = || self.lines_to_scroll() as i32;
-        let top_stutter_line = self.top_line.get() + slop as Line;
+        let top_stutter_line = self.top_line.get() + slop() as Line;
         let bottom = self.position_from_location(point(height(direction.wrapping_mul(page()))), false, false);
-        let bottom_stutter_line = self.line_of(bottom) - slop as Line - 1;
+        let bottom_stutter_line = self.line_of(bottom) - slop() as Line - 1;
 
         let (top_line_new, y) = if stuttered && direction < 0 && current_line > top_stutter_line {
-            (self.top_line.get(), height(slop))
+            (self.top_line.get(), height(slop()))
         } else if stuttered && direction > 0 && current_line < bottom_stutter_line {
-            (self.top_line.get(), height(page().wrapping_sub(slop)))
+            (self.top_line.get(), height(page().wrapping_sub(slop())))
         } else {
             let pt = self.location_from_position(self.current_position());
             let top_line_new = (self.top_line.get() + direction as Line * self.lines_to_scroll()).clamp(0, self.max_scroll_pos());

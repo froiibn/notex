@@ -617,7 +617,8 @@ pub(super) struct Application {
     depth: Cell<u32>,
     budget: Cell<u32>,
     /// In an operation that may paste a rectangle, padding lines until they are as wide as
-    /// where it starts. What prevents that keeps the original busy for ever.
+    /// where it starts, or convert line ends. What prevents that keeps the original busy
+    /// for ever.
     padding: Cell<bool>,
     capture: [Cell<bool>; 2],
     /// A bit for each reason whose timer runs.
@@ -944,7 +945,11 @@ impl Application {
             Message::MultipleSelectAddEach => {
                 self.carets_in_document(editor)
                     && self.ask(editor, Message::GetTargetStart) <= self.ask(editor, Message::GetTargetEnd)
-                    && self.ask(editor, Message::GetSearchFlags) & 0x20_0000 == 0 && self.ask(editor, Message::GetCurrentPos) != self.ask(editor, Message::GetAnchor)
+                    && self.ask(editor, Message::GetSearchFlags) & 0x20_0000 == 0 && {
+                        let main = self.ask(editor, Message::GetMainSelection) as usize;
+                        let [caret, anchor] = [Message::GetSelectionNCaret, Message::GetSelectionNAnchor].map(|end| self.side.send(editor, end, main, 0));
+                        caret != anchor
+                    }
             }
             Message::Paste | Message::ReplaceRectangular => self.allows_padding(editor, self.ask(editor, Message::GetSelectionStart)),
             _ => true,
@@ -986,7 +991,7 @@ impl Application {
             return;
         }
         if self.depth.get() == 0 {
-            self.padding.set(matches!(row.message, Message::Paste | Message::ReplaceRectangular));
+            self.padding.set(matches!(row.message, Message::Paste | Message::ReplaceRectangular | Message::ConvertEOLs));
         }
         let mut keep = Keep::default();
         let mut l_text = self.text_of(row.l);
