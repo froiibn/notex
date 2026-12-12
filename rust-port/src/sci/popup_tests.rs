@@ -21,17 +21,17 @@ use super::view_layer_tests::CallLog;
 use super::xpm::Xpm;
 
 /// A window and list box kept in memory, parsing lists like the Win32 one.
-struct FakeList {
+pub(super) struct FakeList {
     wid: Cell<WindowId>,
     client: Cell<PRectangle>,
     items: RefCell<Vec<Vec<u8>>>,
-    selection: Cell<i32>,
+    pub(super) selection: Cell<i32>,
     calls: RefCell<Vec<&'static str>>,
     delegate: RefCell<Option<Weak<dyn IListBoxDelegate>>>,
 }
 
 impl FakeList {
-    fn new() -> Rc<Self> {
+    pub(super) fn new() -> Rc<Self> {
         Rc::new(Self {
             wid: Cell::new(ptr::null_mut()),
             client: Cell::new(PRectangle::default()),
@@ -44,14 +44,20 @@ impl FakeList {
     fn log(&self, call: &'static str) {
         self.calls.borrow_mut().push(call);
     }
-    fn take_calls(&self) -> Vec<&'static str> {
+    pub(super) fn take_calls(&self) -> Vec<&'static str> {
         self.calls.take()
     }
-    fn texts(&self) -> Vec<String> {
+    pub(super) fn texts(&self) -> Vec<String> {
         self.items.borrow().iter().map(|item| String::from_utf8(item.clone()).unwrap()).collect()
     }
-    fn selected(&self) -> String {
+    pub(super) fn selected(&self) -> String {
         String::from_utf8(self.get_value(self.selection.get())).unwrap()
+    }
+    pub(super) fn notify(&self, event: ListBoxEventType) {
+        let delegate = self.delegate.borrow().as_ref().and_then(Weak::upgrade);
+        if let Some(delegate) = delegate {
+            delegate.list_notify(ListBoxEvent { event });
+        }
     }
 }
 
@@ -125,10 +131,7 @@ impl ListBox for FakeList {
     fn select(&self, n: i32) {
         self.log("select");
         self.selection.set(n);
-        let delegate = self.delegate.borrow().as_ref().and_then(Weak::upgrade);
-        if let Some(delegate) = delegate {
-            delegate.list_notify(ListBoxEvent { event: ListBoxEventType::SelectionChange });
-        }
+        self.notify(ListBoxEventType::SelectionChange);
     }
     fn get_selection(&self) -> i32 {
         self.selection.get()

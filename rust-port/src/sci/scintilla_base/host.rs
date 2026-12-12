@@ -21,6 +21,12 @@
 //! }
 //! ```
 //!
+//! Do not import `EditorHost` where a `ScintillaBase` is used: its functions have the names
+//! of the editor's and would be found first, as `ScintillaBase` is an `EditorHost`.
+//!
+//! Whoever calls a `ScintillaBase` keeps an `Rc` of it until the call returns, as a window
+//! may be destroyed by what the application does meanwhile.
+//!
 //! Functions that only `ScintillaWin` has, such as painting or `WM_*` messages, are not
 //! here, as nothing below it calls them. The windows and the menu are given to
 //! `ScintillaBase::new`, where the original makes them as members.

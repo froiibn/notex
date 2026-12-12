@@ -1642,8 +1642,16 @@ impl Application {
         self.log(scn.list_completion_method.0.into());
         self.log(scn.character_source.0.into());
         self.log(scn.message.0.into());
+        let about_list = base::LIST_NOTIFICATIONS.contains(&scn.nmhdr.code);
+        if about_list {
+            self.log(scn.w_param as i64);
+            self.log(scn.l_param as i64);
+        }
         if scn.text.is_null() {
             self.log(-1);
+        } else if about_list {
+            // SAFETY: an item of a list has a NUL.
+            self.log_bytes(unsafe { CStr::from_ptr(scn.text) }.to_bytes());
         } else {
             // SAFETY: the text of a modification has its length.
             self.log_bytes(unsafe { std::slice::from_raw_parts(scn.text.cast(), scn.length as usize) });

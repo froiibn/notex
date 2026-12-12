@@ -100,6 +100,8 @@ mod editor_tests;
 #[cfg(test)]
 mod popup_tests;
 #[cfg(test)]
+mod scintilla_base_tests;
+#[cfg(test)]
 mod view_layer_tests;
 
 use std::fmt;

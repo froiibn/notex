@@ -7,6 +7,8 @@
 //!
 //! Not compared, because the original reads or writes memory that is not its own:
 //! - another lexer set while a lexer is styling, which the original releases and then uses;
+//! - the order in which carets at one place are typed at when there are more than 16, for
+//!   which the original depends on `std::sort`;
 //! - a list style that has no entry in the table of styles;
 //! - a sorted list with a separator of NUL (see `auto_complete`), and null where a message
 //!   needs text;
@@ -51,6 +53,14 @@ pub(super) const BASE_ROWS: &[Row] = rows![
 
 /// The messages of `ScintillaBase` that may insert text.
 pub(super) const COMPLETING: &[Message] = &[Message::AutoCShow, Message::AutoCComplete];
+
+/// The notifications that have the text of an item.
+pub(super) const LIST_NOTIFICATIONS: &[Notification] = &[
+    Notification::AutoCSelection,
+    Notification::AutoCSelectionChange,
+    Notification::AutoCCompleted,
+    Notification::UserListSelection,
+];
 
 const LIST_SETTINGS: &[Message] = &[
     Message::AutoCSetSeparator,
@@ -184,7 +194,7 @@ impl Application {
             if i > 0 {
                 list.push(if separator == 0 { b' ' } else { separator });
             }
-            list.extend(self.word());
+            list.extend(self.word().into_iter().filter(|&byte| byte != separator));
             if type_separator != 0 && self.chance(25) {
                 list.push(type_separator);
                 list.extend_from_slice(self.pick(&[b"1" as &[u8], b"3", b"77", b""]));
@@ -327,7 +337,10 @@ impl Application {
             932 | 936 | 949 | 950 | 1361 if self.chance(10) => b"\xb0\xa1",
             _ => text,
         };
-        if self.sorts_alike(editor) {
+        // Completing at many carets may leave several at one place, and then the list's
+        // fill-up is typed at them in the order that `std::sort` gives
+        let fills_many = self.ask(editor, Message::AutoCActive) != 0 && self.ask(editor, Message::AutoCGetMulti) != 0 && self.ask(editor, Message::GetSelections) > 16;
+        if self.sorts_alike(editor) && !fills_many {
             self.settle(editor);
             self.operate(editor, Op::Character, [self.pick(&[0, 0, 0, 2]), 0, 0, 0], [0.0; 4], text);
         }
@@ -579,7 +592,14 @@ fn base_messages_match_original() {
 /// Scenarios that type with lists and tips, edit, click and paint with many settings.
 #[test]
 fn base_work_matches_original() {
-    compare_base(Plan::Work, false, 1000, 200).report("base work");
+    let totals = compare_base(Plan::Work, false, 1000, 200);
+    totals.report("base work");
+    if environment("NOTEX_EDITOR_SEED").is_none() && environment("NOTEX_EDITOR_SCENARIOS").is_none() {
+        let others = [Notification::AutoCCancelled, Notification::AutoCCharDeleted, Notification::CallTipClick];
+        for notification in LIST_NOTIFICATIONS.iter().chain(&others) {
+            assert!(totals.called.contains_key(&(Call::NotifyParent, notification.0)), "never notified: {}", notification.0);
+        }
+    }
 }
 
 /// The same with an application that sends messages from inside the editor's calls.
