@@ -494,6 +494,16 @@ fn a_lexer_styles_what_the_editor_needs() {
 }
 
 #[test]
+fn styling_for_the_editor_starts_with_a_line() {
+    let f = Fixture::new("one\ntwo\nthree");
+    let counts = Counts::default();
+    f.send(Message::SetILexer, 0, CountingLexer::raw(&counts) as isize);
+    f.send(Message::StartStyling, 6, 0);
+    Editor::notify_style_to_needed(&f.base, 10);
+    assert_eq!(counts.ranges.take(), [(4, 6)]);
+}
+
+#[test]
 fn a_lexer_replaced_while_it_styles_is_released_after() {
     let f = Fixture::new("one\ntwo");
     let (first, second) = (Counts::default(), Counts::default());

@@ -253,8 +253,17 @@ impl Application {
             38..46 => self.send_base(editor, LEXER_MESSAGES),
             46..48 => self.set_lexer(editor),
             48..51 => {
+                // With something to do again, and sometimes no way to do it
+                if self.chance(30) && self.allowed(editor, Message::Undo) {
+                    self.send(editor, Message::Undo, 0, 0);
+                }
+                let read_only = self.ask(editor, Message::GetReadOnly);
+                if self.chance(30) {
+                    self.send(editor, Message::SetReadOnly, 1, 0);
+                }
                 let at = [self.range(0, 299) as f64, self.range(0, 199) as f64, 0.0, 0.0];
                 self.operate(editor, Op::ContextMenu, [0; 4], at, &[]);
+                self.send(editor, Message::SetReadOnly, read_only as usize, 0);
             }
             51..54 => {
                 let command = self.range(0, 18);
