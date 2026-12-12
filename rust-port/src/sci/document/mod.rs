@@ -632,7 +632,7 @@ impl Document {
     }
 
     fn line_end_types_active(&self, allowed: LineEndType) -> LineEndType {
-        if allowed == LineEndType::Unicode && self.line_end_types_supported() == LineEndType::Unicode {
+        if allowed.0 & LineEndType::Unicode.0 != 0 && self.line_end_types_supported() == LineEndType::Unicode {
             LineEndType::Unicode
         } else {
             LineEndType::Default

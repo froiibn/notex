@@ -87,6 +87,7 @@ use super::scintilla_types::{
     AutomaticFold, CaretPolicy, CaretSticky, CharacterSet, CursorShape, IdleStyling, MarginOption, MultiPaste, Technology, Update, VirtualSpace, VisiblePolicy, TIME_FOREVER,
 };
 use super::selection::{SelectionPosition, SelectionSegment};
+use super::surface::Surface;
 use super::view_style::ViewStyle;
 use super::{Line, Position, INVALID_POSITION};
 
@@ -319,6 +320,14 @@ struct LineDocSub {
 const WRAP_ONE_BYTE_EXPECTED: f64 = 1.0 / 1_000_000.0;
 const WRAP_ONE_BYTE_MINIMUM: f64 = WRAP_ONE_BYTE_EXPECTED / 100.0;
 const WRAP_ONE_BYTE_MAXIMUM: f64 = WRAP_ONE_BYTE_EXPECTED * 10.0;
+
+/// A surface to measure on for one call.
+fn lend<'a>(surface: &'a mut Option<Box<dyn Surface>>) -> Option<&'a mut (dyn Surface + 'a)> {
+    match surface {
+        Some(surface) => Some(&mut **surface),
+        None => None,
+    }
+}
 
 /// `Editor`. Fields are public where `ScintillaBase` and the platform layers use them.
 pub struct Editor {

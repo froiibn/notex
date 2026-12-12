@@ -3,7 +3,7 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-use super::{CaretPolicies, CaretPolicySlop, DragDrop, Editor, PaintState, TickReason, TICKER_TOLERANCE_FRACTION};
+use super::{lend, CaretPolicies, CaretPolicySlop, DragDrop, Editor, PaintState, TickReason, TICKER_TOLERANCE_FRACTION};
 use crate::sci::edit_view::ModelView;
 use crate::sci::geometry::{trunc_i32, PRectangle, Point};
 use crate::sci::scintilla_types::{CaretPolicy, Update};
@@ -121,7 +121,7 @@ impl Editor {
     pub fn display_from_position(&self, pos: Position) -> Line {
         let mut surface = self.create_measurement_surface();
         let model = self.model();
-        self.view_mut().display_from_position(surface.as_deref_mut(), &ModelView::new(&model, self), pos, &self.vs())
+        self.view_mut().display_from_position(lend(&mut surface), &ModelView::new(&model, self), pos, &self.vs())
     }
 
     /// Ensure the caret is reasonably visible in context.

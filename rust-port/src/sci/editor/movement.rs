@@ -3,7 +3,7 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-use super::{Editor, EditorResult, Message};
+use super::{lend, Editor, EditorResult, Message};
 use crate::sci::document::{Range, UndoGroup};
 use crate::sci::edit_view::ModelView;
 use crate::sci::geometry::{trunc_i32, Point};
@@ -242,14 +242,14 @@ impl Editor {
         self.refresh_style_data();
         let mut surface = self.create_measurement_surface();
         let model = self.model();
-        self.view_mut().range_display_line(surface.as_deref_mut(), &ModelView::new(&model, self), line_visible, &self.vs())
+        self.view_mut().range_display_line(lend(&mut surface), &ModelView::new(&model, self), line_visible, &self.vs())
     }
 
     pub fn start_end_display_line(&self, pos: Position, start: bool) -> Position {
         self.refresh_style_data();
         let mut surface = self.create_measurement_surface();
         let model = self.model();
-        let pos_ret = self.view_mut().start_end_display_line(surface.as_deref_mut(), &ModelView::new(&model, self), pos, start, &self.vs());
+        let pos_ret = self.view_mut().start_end_display_line(lend(&mut surface), &ModelView::new(&model, self), pos, start, &self.vs());
         if pos_ret == INVALID_POSITION { pos } else { pos_ret }
     }
 

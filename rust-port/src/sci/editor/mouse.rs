@@ -5,7 +5,7 @@
 
 use super::caret::XYScrollOptions;
 use super::{CaretPolicies, CaretPolicySlop, DragDrop, Editor, EditorResult, SelectionText, TextUnit, TickReason, TICKER_INTERVAL, TICKER_TOLERANCE_FRACTION};
-use crate::sci::document::{Document, ForwardRange, UndoGroup};
+use crate::sci::document::{transform_line_ends, ForwardRange, UndoGroup};
 use crate::sci::geometry::{trunc_i32, Point};
 use crate::sci::key_map::key_mod;
 use crate::sci::platform_window::Cursor;
@@ -101,7 +101,7 @@ impl Editor {
             }
             position = position_after_deletion;
 
-            let converted_text = Document::transform_line_ends(value, self.doc().eol_mode);
+            let converted_text = transform_line_ends(value, self.doc().eol_mode);
 
             if rectangular {
                 self.paste_rectangular(position, &converted_text)?;

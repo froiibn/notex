@@ -8,6 +8,7 @@ use std::fmt;
 
 use super::change_history::ChangeHistory;
 use super::partitioning::{PartitionInt, Partitioning};
+use super::scintilla_types::sci_enum;
 use super::split_vector::SplitVector;
 use super::undo_history::{Action, ActionType, UndoHistory, COALESCE_FLAG};
 use super::uni_conversion::{
@@ -17,13 +18,10 @@ use super::uni_conversion::{
 };
 use super::{Line, Position, RuntimeError, INVALID_POSITION};
 
-/// `Scintilla::LineEndType`: the line ends the buffer recognises.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum LineEndType {
-    #[default]
-    Default = 0,
-    Unicode = 1,
-}
+sci_enum!(
+    /// `Scintilla::LineEndType`: the line ends the buffer recognises.
+    LineEndType { Default = 0, Unicode = 1 }
+);
 
 /// `Scintilla::LineCharacterIndexType` bit set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

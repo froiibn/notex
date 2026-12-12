@@ -4,7 +4,7 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-use super::{Editor, PaintState};
+use super::{lend, Editor, PaintState};
 use crate::sci::document::{ForwardRange, Range};
 use crate::sci::edit_model::EditModelViewport;
 use crate::sci::edit_view::ModelView;
@@ -159,7 +159,7 @@ impl Editor {
         self.refresh_style_data();
         let mut surface = self.create_measurement_surface();
         let model = self.model();
-        self.view_mut().location_from_position(surface.as_deref_mut(), &ModelView::new(&model, self), pos.into(), self.top_line.get(), &self.vs(), pe, rc_client)
+        self.view_mut().location_from_position(lend(&mut surface), &ModelView::new(&model, self), pos.into(), self.top_line.get(), &self.vs(), pe, rc_client)
     }
 
     pub fn x_from_position(&self, sp: SelectionPosition) -> i32 {
@@ -183,7 +183,7 @@ impl Editor {
         let ptdoc = self.document_point_from_view(pt);
         let model = self.model();
         self.view_mut().s_position_from_location(
-            surface.as_deref_mut(),
+            lend(&mut surface),
             &ModelView::new(&model, self),
             ptdoc,
             can_return_invalid,
@@ -208,7 +208,7 @@ impl Editor {
             return SelectionPosition::at(doc.length());
         }
         let mut surface = self.create_measurement_surface();
-        self.s_position_from_line_x_on(surface.as_deref_mut(), line_doc, x)
+        self.s_position_from_line_x_on(lend(&mut surface), line_doc, x)
     }
 
     pub(super) fn s_position_from_line_x_on(&self, surface: Option<&mut dyn Surface>, line_doc: Line, x: i32) -> SelectionPosition {

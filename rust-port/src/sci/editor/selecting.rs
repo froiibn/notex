@@ -4,7 +4,7 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-use super::{AddNumber, CaretPolicies, Editor, EditorResult, WorkItems, WrapScope, XYScrollOptions};
+use super::{lend, AddNumber, CaretPolicies, Editor, EditorResult, WorkItems, WrapScope, XYScrollOptions};
 use crate::sci::document::{DocumentError, Range, Status};
 use crate::sci::geometry::{trunc_i32, Point};
 use crate::sci::scintilla_types::{Update, VirtualSpace};
@@ -84,8 +84,8 @@ impl Editor {
         let mut line = line_anchor_rect;
         while line != line_caret + increment {
             let mut range = SelectionRange::new(
-                self.s_position_from_line_x_on(surface.as_deref_mut(), line, x_caret),
-                self.s_position_from_line_x_on(surface.as_deref_mut(), line, x_anchor),
+                self.s_position_from_line_x_on(lend(&mut surface), line, x_caret),
+                self.s_position_from_line_x_on(lend(&mut surface), line, x_anchor),
             );
             if !self.virtual_space_options.get().has(VirtualSpace::RectangularSelection) {
                 range.clear_virtual_space();

@@ -20,7 +20,7 @@ impl Editor {
 
     /// Text with the encoding of this document, ready for the clipboard.
     fn selection_text(&self, text: Vec<u8>, rectangular: bool, line_copy: bool) -> SelectionText {
-        let character_set = self.vs().styles[STYLE_DEFAULT].character_set;
+        let character_set = self.vs().styles[STYLE_DEFAULT].spec.character_set;
         SelectionText::new(text, self.doc().dbcs_code_page, character_set, rectangular, line_copy)
     }
 

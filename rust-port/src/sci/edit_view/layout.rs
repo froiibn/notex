@@ -68,6 +68,10 @@ impl<'a> LayoutSource<'a> {
     pub fn new(model: &'a EditModel) -> Self {
         Self { pdoc: model.pdoc(), reprs: &model.reprs }
     }
+
+    pub fn line_length(&self, line: Line) -> Position {
+        self.pdoc.line_length(line)
+    }
 }
 
 /// How a layout measures text.

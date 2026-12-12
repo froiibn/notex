@@ -112,7 +112,7 @@ impl LexInterface {
         if !self.instance.is_null() {
             // SAFETY: a live ILexer5.
             let supported = unsafe { (lexer_table(self.instance).line_end_types_supported)(self.instance) };
-            return if supported == LineEndType::Unicode as i32 { LineEndType::Unicode } else { LineEndType::Default };
+            return if supported == LineEndType::Unicode.0 { LineEndType::Unicode } else { LineEndType::Default };
         }
         LineEndType::Default
     }

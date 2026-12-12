@@ -219,6 +219,10 @@ pub(crate) const fn level_is_header(level: i32) -> bool {
     level & FOLD_LEVEL_HEADER_FLAG != 0
 }
 
+pub(crate) const fn level_is_whitespace(level: i32) -> bool {
+    level & FOLD_LEVEL_WHITE_FLAG != 0
+}
+
 /// Fold levels. Storage is allocated by the first `set_level` with one extra line.
 #[derive(Debug, Default)]
 pub(crate) struct LineLevels {

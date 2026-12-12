@@ -5,7 +5,7 @@
 
 use super::{CaseMapping, Editor, EditorResult, Message, PasteShape};
 use crate::sci::character_type::{is_eol_character, is_space_or_tab};
-use crate::sci::document::{Document, DocumentError, UndoGroup, CP_UTF8};
+use crate::sci::document::{transform_line_ends, DocumentError, UndoGroup, CP_UTF8};
 use crate::sci::edit_model::{undo_selection_history_option, UndoRedo};
 use crate::sci::scintilla_types::{CaretSticky, CharacterSource, MultiPaste, Update};
 use crate::sci::selection::{SelTypes, Selection, SelectionPosition, SelectionRange};
@@ -197,7 +197,7 @@ impl Editor {
     pub fn insert_paste_shape(&self, text: &[u8], shape: PasteShape) -> EditorResult {
         let mut doc = self.doc();
         // Convert line endings of the paste into our local line-endings mode
-        let converted_text = self.convert_pastes.get().then(|| Document::transform_line_ends(text, doc.eol_mode));
+        let converted_text = self.convert_pastes.get().then(|| transform_line_ends(text, doc.eol_mode));
         let text = converted_text.as_deref().unwrap_or(text);
         match shape {
             PasteShape::Rectangular => {
