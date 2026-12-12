@@ -158,6 +158,12 @@ impl ScintillaBase {
         self.list_type.get()
     }
 
+    /// The settings that no other layer uses, for the test against the original.
+    #[cfg(test)]
+    pub fn private_list_state(&self) -> [i32; 2] {
+        [self.max_list_width.get(), self.multi_auto_c_mode.get().0]
+    }
+
     pub fn base_finalise(&self) {
         self.editor.base_finalise();
         self.popup.destroy();

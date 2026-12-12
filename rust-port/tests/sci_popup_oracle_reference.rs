@@ -23,6 +23,7 @@ use crate::sci::auto_complete::AutoComplete;
 use crate::sci::call_tip::CallTip;
 use crate::sci::platform_window::{Cursor, IListBoxDelegate, ListBox, ListOptions, Window};
 use crate::sci::scintilla_types::{AutoCompleteOption, CaseInsensitiveBehaviour, Ordering};
+use crate::sci::xpm::Xpm;
 
 unsafe extern "C" {
     fn notex_popup_oracle_run(kind: i32, ints: *const i64, n_ints: usize, reals: *const f64, n_reals: usize, text: *const u8, n_text: usize, length: *mut usize) -> *const f64;
