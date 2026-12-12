@@ -1,7 +1,8 @@
 // Oracle for the Rust port of Scintilla's EditView and MarginView (src/sci/edit_view.rs
 // and its modules, src/sci/margin_view.rs). EditView.cxx, MarginView.cxx, EditModel.cxx
 // and ContractionState.cxx are compiled unchanged into the view oracle archive with
-// everything native_sci_view_oracle.cxx already drives there.
+// everything native_sci_view_oracle.cxx already drives there. Only the way MinGW builds
+// start layout threads differs, see native_sci_edit_view_original.cxx.
 //
 // A script is a list of operations on one document, view style, model, EditView and
 // MarginView: some set state the way Editor does, others ask for positions, wrap, paint
