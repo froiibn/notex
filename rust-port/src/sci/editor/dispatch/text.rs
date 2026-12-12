@@ -7,7 +7,7 @@
 use std::ffi::c_char;
 use std::slice;
 
-use super::super::params::{c_text, check_allocation, CharacterRangeFull, Params, TextRange, TextRangeFull, TextToFind, TextToFindFull};
+use super::super::params::{c_text, check_allocation, CharacterRangeFull, Params, TextRangeFull, TextToFindFull};
 use super::super::{Editor, EditorResult, Message, PasteShape, ReplaceType};
 use super::Reply::{self, Done, Elsewhere, Value};
 use crate::sci::char_classify::CharacterClass;
@@ -18,21 +18,6 @@ use crate::sci::{Position, INVALID_POSITION};
 
 /// `UndoFlags::MayCoalesce`.
 const UNDO_MAY_COALESCE: isize = 1;
-
-/// The range and the buffer of a `TextRange` or, with `full`, a `TextRangeFull`.
-///
-/// # Safety
-/// The second parameter is null or points to that structure.
-unsafe fn text_range(p: Params, full: bool) -> Option<(CharacterRangeFull, *mut c_char)> {
-    // SAFETY: the caller's promise.
-    unsafe {
-        if full {
-            (p.l as *const TextRangeFull).as_ref().map(|range| (range.chrg, range.text))
-        } else {
-            (p.l as *const TextRange).as_ref().map(|range| (range.chrg.full(), range.text))
-        }
-    }
-}
 
 impl Editor {
     /// Copies text of the document and a NUL to a buffer. Returns the length of the text.
@@ -150,15 +135,15 @@ impl Editor {
             Message::GetTextRange | Message::GetTextRangeFull => {
                 // SAFETY: null or the structure with a buffer for its range and a NUL.
                 Value(unsafe {
-                    text_range(p, message == Message::GetTextRangeFull).map_or(0, |(chrg, buffer)| {
+                    (p.l as *const TextRangeFull).as_ref().map_or(0, |&TextRangeFull { chrg, text }| {
                         let cp_end = if chrg.cp_max == -1 { doc.length() } else { chrg.cp_max };
-                        self.copy_text_range(buffer.cast(), chrg.cp_min, cp_end - chrg.cp_min)
+                        self.copy_text_range(text.cast(), chrg.cp_min, cp_end - chrg.cp_min)
                     })
                 })
             }
             Message::GetStyledText | Message::GetStyledTextFull => {
                 // SAFETY: null or the structure with a buffer for its range and two NULs.
-                Value(unsafe { text_range(p, message == Message::GetStyledTextFull).map_or(0, |(chrg, buffer)| self.copy_styled_text(buffer.cast(), chrg)) })
+                Value(unsafe { (p.l as *const TextRangeFull).as_ref().map_or(0, |&TextRangeFull { chrg, text }| self.copy_styled_text(text.cast(), chrg)) })
             }
             // `char` is signed
             Message::GetCharAt => Value(doc.char_at(p.position()) as i8 as isize),
@@ -410,20 +395,8 @@ impl Editor {
             Message::GetUndoSelectionHistory => Reply::int(self.model().undo_selection_history_option),
 
             // Searching
-            Message::FindText => {
+            Message::FindText | Message::FindTextFull => {
                 // SAFETY: null or the structure, whose text is null or has a NUL.
-                Value(unsafe {
-                    let ft = p.l as *mut TextToFind;
-                    let found = if ft.is_null() { None } else { self.find_range((*ft).chrg.full(), c_text((*ft).text), p.w_int())? };
-                    found.map_or(INVALID_POSITION, |found| {
-                        (*ft).chrg_text.cp_min = found.cp_min as i32;
-                        (*ft).chrg_text.cp_max = found.cp_max as i32;
-                        found.cp_min
-                    })
-                })
-            }
-            Message::FindTextFull => {
-                // SAFETY: as for `FindText`.
                 Value(unsafe {
                     let ft = p.l as *mut TextToFindFull;
                     let found = if ft.is_null() { None } else { self.find_range((*ft).chrg, c_text((*ft).text), p.w_int())? };
@@ -447,9 +420,10 @@ impl Editor {
             }
             Message::GetSearchFlags => Reply::int(self.search_flags.get()),
             Message::GetTag => {
-                let tag = self.get_tag(p.w_int())?;
+                let (tag, length) = self.get_tag(p.w_int())?;
                 // SAFETY: null or a buffer for the text and a NUL.
-                Value(unsafe { p.write_string(&tag) })
+                unsafe { p.write_string(&tag) };
+                Value(length)
             }
 
             // The target

@@ -14,7 +14,7 @@ use std::rc::Rc;
 use super::super::sci_view_oracle_reference::{Rng, ALLOCATIONS};
 use super::{notex_editor_oracle_load, Call, Op, Original, Port, Side, APPLICATION};
 use crate::sci::edit_view::{CharacterRangeFull, Rectangle};
-use crate::sci::editor::{CharacterRange, Message, NotificationData, RangeToFormat, RangeToFormatFull, TextRange, TextRangeFull, TextToFind, TextToFindFull};
+use crate::sci::editor::{Message, NotificationData, RangeToFormatFull, TextRangeFull, TextToFindFull};
 use crate::sci::scintilla_types::Notification;
 
 /// What a parameter of a message means.
@@ -34,9 +34,7 @@ enum Kind {
     /// Bytes and their styles.
     Cells,
     Range,
-    RangeFull,
     FindText,
-    FindTextFull,
     Colour,
     ColourAlpha,
     Style,
@@ -44,6 +42,8 @@ enum Kind {
     Margin,
     Indicator,
     Selection,
+    /// The original breaks when the main range does not exist.
+    MainSelection,
     Element,
     Symbol,
     Mask,
@@ -93,7 +93,7 @@ const ROWS: &[Row] = rows![
     (ClearAll, Zero, Zero), (DeleteRange, Position, Int(0, 12)), (ClearDocumentStyle, Zero, Zero), (GetLength, Zero, Zero),
     (GetCharAt, Position, Zero), (GetCurrentPos, Zero, Zero), (GetAnchor, Zero, Zero), (GetStyleAt, Position, Zero),
     (GetStyleIndexAt, Position, Zero), (Redo, Zero, Zero), (SelectAll, Zero, Zero), (SetSavePoint, Zero, Zero),
-    (GetStyledText, Zero, Range), (GetStyledTextFull, Zero, RangeFull), (CanRedo, Zero, Zero),
+    (GetStyledText, Zero, Range), (GetStyledTextFull, Zero, Range), (CanRedo, Zero, Zero),
     (MarkerLineFromHandle, Int(0, 60), Zero), (MarkerDeleteHandle, Int(0, 60), Zero), (MarkerHandleFromLine, Line, Int(-1, 40)),
     (MarkerNumberFromLine, Line, Int(-1, 40)), (GetUndoCollection, Zero, Zero), (GetViewWS, Zero, Zero),
     (SetViewWS, Int(0, 4), Zero), (GetTabDrawMode, Zero, Zero), (SetTabDrawMode, Int(0, 3), Zero),
@@ -155,12 +155,12 @@ const ROWS: &[Row] = rows![
     (GetSelectionStart, Zero, Zero), (SetSelectionEnd, Position, Zero), (GetSelectionEnd, Zero, Zero),
     (SetEmptySelection, Position, Zero), (SetPrintMagnification, Int(-8, 8), Zero), (GetPrintMagnification, Zero, Zero),
     (SetPrintColourMode, Int(0, 6), Zero), (GetPrintColourMode, Zero, Zero), (FindText, Find, FindText),
-    (FindTextFull, Find, FindTextFull), (SetChangeHistory, ChangeHistory, Zero), (GetChangeHistory, Zero, Zero),
+    (FindTextFull, Find, FindText), (SetChangeHistory, ChangeHistory, Zero), (GetChangeHistory, Zero, Zero),
     (SetUndoSelectionHistory, Int(0, 3), Zero), (GetUndoSelectionHistory, Zero, Zero), (SetSelectionSerialized, Zero, Serialized),
     (GetSelectionSerialized, Zero, Out), (GetFirstVisibleLine, Zero, Zero), (GetLine, Line, Out), (GetLineCount, Zero, Zero),
     (AllocateLines, Int(0, 900), Zero), (SetMarginLeft, Zero, Pixels), (GetMarginLeft, Zero, Zero), (SetMarginRight, Zero, Pixels),
     (GetMarginRight, Zero, Zero), (GetModify, Zero, Zero), (SetSel, Position, Position), (GetSelText, Zero, Out),
-    (GetTextRange, Zero, Range), (GetTextRangeFull, Zero, RangeFull), (HideSelection, Bool, Zero), (GetSelectionHidden, Zero, Zero),
+    (GetTextRange, Zero, Range), (GetTextRangeFull, Zero, Range), (HideSelection, Bool, Zero), (GetSelectionHidden, Zero, Zero),
     (PointXFromPosition, Zero, Position), (PointYFromPosition, Zero, Position), (LineFromPosition, Position, Zero),
     (PositionFromLine, Line, Zero), (LineScroll, Int(0, 90), Line), (ScrollVertical, Line, Int(0, 3)), (ScrollCaret, Zero, Zero),
     (ScrollRange, Position, Position), (ReplaceSel, Zero, Text), (SetReadOnly, Bool, Zero), (CanPaste, Zero, Zero),
@@ -189,7 +189,7 @@ const ROWS: &[Row] = rows![
     (SetWrapStartIndent, Pixels, Zero), (GetWrapStartIndent, Zero, Zero), (SetWrapIndentMode, Int(0, 4), Zero),
     (GetWrapIndentMode, Zero, Zero), (SetLayoutCache, Int(0, 4), Zero), (GetLayoutCache, Zero, Zero),
     (SetScrollWidth, Pixels, Zero), (GetScrollWidth, Zero, Zero), (SetScrollWidthTracking, Bool, Zero),
-    (GetScrollWidthTracking, Zero, Zero), (TextWidth, Style, Text), (SetEndAtLastLine, Bool, Zero), (GetEndAtLastLine, Zero, Zero),
+    (GetScrollWidthTracking, Zero, Zero), (TextWidth, Int(0, 127), Text), (SetEndAtLastLine, Bool, Zero), (GetEndAtLastLine, Zero, Zero),
     (TextHeight, Line, Zero), (SetVScrollBar, Bool, Zero), (GetVScrollBar, Zero, Zero), (AppendText, Length, Text),
     (GetPhasesDraw, Zero, Zero), (SetPhasesDraw, Int(0, 2), Zero), (SetFontQuality, Int(0, 17), Zero), (GetFontQuality, Zero, Zero),
     (SetFirstVisibleLine, Line, Zero), (SetMultiPaste, Int(0, 1), Zero), (GetMultiPaste, Zero, Zero), (GetTag, Int(0, 10), Out),
@@ -268,7 +268,7 @@ const ROWS: &[Row] = rows![
     (GetAdditionalCaretsBlink, Zero, Zero), (SetAdditionalCaretsVisible, Bool, Zero), (GetAdditionalCaretsVisible, Zero, Zero),
     (GetSelections, Zero, Zero), (GetSelectionEmpty, Zero, Zero), (ClearSelections, Zero, Zero), (SetSelection, Position, Position),
     (AddSelection, Position, Position), (SelectionFromPoint, Pixels, Pixels), (DropSelectionN, Selection, Zero),
-    (SetMainSelection, Selection, Zero), (GetMainSelection, Zero, Zero), (SetSelectionNCaret, Selection, Position),
+    (SetMainSelection, MainSelection, Zero), (GetMainSelection, Zero, Zero), (SetSelectionNCaret, Selection, Position),
     (GetSelectionNCaret, Selection, Zero), (SetSelectionNAnchor, Selection, Position), (GetSelectionNAnchor, Selection, Zero),
     (SetSelectionNCaretVirtualSpace, Selection, Int(0, 6)), (GetSelectionNCaretVirtualSpace, Selection, Zero),
     (SetSelectionNAnchorVirtualSpace, Selection, Int(0, 6)), (GetSelectionNAnchorVirtualSpace, Selection, Zero),
@@ -818,6 +818,7 @@ impl Application {
             Marker => self.range(0, 33),
             Margin => self.range(0, 7),
             Indicator => self.range(0, 45),
+            MainSelection => self.range(0, self.ask(editor, Message::GetSelections) - 1),
             Selection => {
                 let count = self.ask(editor, Message::GetSelections);
                 if row.name.starts_with("Get") { self.range(0, count - 1) } else { self.range(0, count) }
@@ -836,7 +837,12 @@ impl Application {
             CodePage => i64::from(self.config.code_page),
             Pixels => self.pick(&[0, 1, 5, 20, 33, 60, 100, 150, 250, 299, 400, -10]),
             Key => self.key() | (self.modifiers() << 16),
-            Command => i64::from(self.pick(COMMANDS).0),
+            Command => loop {
+                let command = self.pick(COMMANDS);
+                if !matches!(command, Message::ParaUp | Message::ParaUpExtend) {
+                    break command.0.into();
+                }
+            },
             Threads => if self.config.threads { self.range(0, 4) } else { 1 },
             _ => 0,
         }
@@ -901,13 +907,19 @@ impl Application {
 
     // ------------------------------------------------------------ messages
 
-    fn allowed(row: &Row, read_only: bool) -> bool {
-        // The original never finishes converting the line ends of a document that cannot change.
-        row.message != Message::ConvertEOLs || !read_only
+    /// Whether the original survives the message.
+    fn allowed(&self, editor: usize, message: Message) -> bool {
+        match message {
+            // Never finishes converting the line ends of a document that cannot change.
+            Message::ConvertEOLs => self.ask(editor, Message::GetReadOnly) == 0,
+            // Never stop when there is no visible line before.
+            Message::ParaUp | Message::ParaUpExtend => self.ask(editor, Message::GetLineVisible) != 0,
+            _ => true,
+        }
     }
 
     fn send_row(&self, editor: usize, row: &Row) {
-        if row.message == Message::ConvertEOLs && !Self::allowed(row, self.ask(editor, Message::GetReadOnly) != 0) {
+        if !self.allowed(editor, row.message) {
             return;
         }
         let mut keep = Keep::default();
@@ -934,42 +946,28 @@ impl Application {
                 self.send(editor, row.message, w, buffer);
                 self.log_memory(buffer, size);
             }
-            Range | RangeFull => {
+            Range => {
                 let (a, b) = (self.position(editor, false), self.position(editor, false));
                 let (start, end) = (a.min(b), if self.chance(10) { -1 } else { a.max(b) });
                 self.note(format!("[{editor}] {}({start}..{end})", row.name));
                 let size = (a.max(b).max(self.ask(editor, Message::GetLength)) as usize) * 2 + 16;
                 let buffer = keep.buffer(size);
-                let l = if row.l == Range {
-                    keep.structure(TextRange { chrg: CharacterRange { cp_min: start as i32, cp_max: end as i32 }, text: buffer as *mut c_char })
-                } else {
-                    keep.structure(TextRangeFull { chrg: CharacterRangeFull { cp_min: start as isize, cp_max: end as isize }, text: buffer as *mut c_char })
-                };
+                let l = keep.structure(TextRangeFull { chrg: CharacterRangeFull { cp_min: start as isize, cp_max: end as isize }, text: buffer as *mut c_char });
                 self.send(editor, row.message, 0, l);
                 self.log_memory(buffer, size);
             }
-            FindText | FindTextFull => {
+            FindText => {
                 let (start, end) = (self.position(editor, false), self.position(editor, false));
                 let text = self.needle(editor, w as i64);
                 self.note(format!("[{editor}] {}({shown_w}, {start}..{end}, {:?})", row.name, String::from_utf8_lossy(&text)));
                 let text = keep.bytes(&text) as *const c_char;
-                if row.l == FindText {
-                    let none = CharacterRange { cp_min: -7, cp_max: -7 };
-                    let l = keep.structure(TextToFind { chrg: CharacterRange { cp_min: start as i32, cp_max: end as i32 }, text, chrg_text: none });
-                    self.send(editor, row.message, w, l);
-                    // SAFETY: the structure just passed.
-                    let found = unsafe { (*(l as *const TextToFind)).chrg_text };
-                    self.log(found.cp_min.into());
-                    self.log(found.cp_max.into());
-                } else {
-                    let none = CharacterRangeFull { cp_min: -7, cp_max: -7 };
-                    let l = keep.structure(TextToFindFull { chrg: CharacterRangeFull { cp_min: start as isize, cp_max: end as isize }, text, chrg_text: none });
-                    self.send(editor, row.message, w, l);
-                    // SAFETY: the structure just passed.
-                    let found = unsafe { (*(l as *const TextToFindFull)).chrg_text };
-                    self.log(found.cp_min as i64);
-                    self.log(found.cp_max as i64);
-                }
+                let none = CharacterRangeFull { cp_min: -7, cp_max: -7 };
+                let l = keep.structure(TextToFindFull { chrg: CharacterRangeFull { cp_min: start as isize, cp_max: end as isize }, text, chrg_text: none });
+                self.send(editor, row.message, w, l);
+                // SAFETY: the structure just passed.
+                let found = unsafe { (*(l as *const TextToFindFull)).chrg_text };
+                self.log(found.cp_min as i64);
+                self.log(found.cp_max as i64);
             }
             _ => {
                 let searching = matches!(row.message, Message::SearchNext | Message::SearchPrev | Message::SearchInTarget);
@@ -994,7 +992,7 @@ impl Application {
     /// Something to search for, which is often there.
     fn needle(&self, editor: usize, flags: i64) -> Vec<u8> {
         if flags & 0x200000 != 0 {
-            return self.pick(&[b"a" as &[u8], b"[a-z]+", b"^.", b".$", b"\\(W\\)o", b"(x)(y)", b"o\\>", b"\\s+", b"[", b"w.r", b"^$", b"é*"]).to_vec();
+            return self.pick(&[b"a" as &[u8], b"[a-z]+", b"^.", b".$", b"\\(W\\)o", b"(x)(y)", b"o\\>", b"\\s+", b"[", b"w.r", b"^$", b"\xc3\xa9*"]).to_vec();
         }
         if self.chance(60) {
             let start = self.position(editor, false);
@@ -1009,7 +1007,10 @@ impl Application {
 
     fn copy_range(&self, editor: usize, start: i64, length: i64) -> Vec<u8> {
         let end = (start + length).min(self.ask(editor, Message::GetLength));
-        let mut buffer = vec![0_u8; (end - start).max(0) as usize + 1];
+        if end <= start {
+            return Vec::new(); // The original would write before the buffer
+        }
+        let mut buffer = vec![0_u8; (end - start) as usize + 1];
         let range = TextRangeFull { chrg: CharacterRangeFull { cp_min: start as isize, cp_max: end as isize }, text: buffer.as_mut_ptr().cast() };
         self.side.send(editor, Message::GetTextRangeFull, 0, ptr::from_ref(&range) as isize);
         buffer.pop();
@@ -1061,15 +1062,9 @@ impl Application {
                 let rc = Rectangle { left: 10, top: 10, right: 10 + self.range(60, 400) as i32, bottom: 10 + self.range(30, 300) as i32 };
                 let hdc = 5 as *mut c_void;
                 self.note(format!("[{editor}] FormatRange({draw}, {start}..{end}, {rc:?})"));
-                if self.chance(50) {
-                    let chrg = CharacterRange { cp_min: start as i32, cp_max: end as i32 };
-                    let l = keep.structure(RangeToFormat { hdc, hdc_target: hdc, rc, rc_page: rc, chrg });
-                    self.send(editor, Message::FormatRange, draw, l);
-                } else {
-                    let chrg = CharacterRangeFull { cp_min: start as isize, cp_max: end as isize };
-                    let l = keep.structure(RangeToFormatFull { hdc, hdc_target: hdc, rc, rc_page: rc, chrg });
-                    self.send(editor, Message::FormatRangeFull, draw, l);
-                }
+                let chrg = CharacterRangeFull { cp_min: start as isize, cp_max: end as isize };
+                let l = keep.structure(RangeToFormatFull { hdc, hdc_target: hdc, rc, rc_page: rc, chrg });
+                self.send(editor, self.pick(&[Message::FormatRange, Message::FormatRangeFull]), draw, l);
                 self.send(editor, Message::FormatRange, 0, 0);
             }
             4 => {
@@ -1149,6 +1144,7 @@ impl Application {
                 let pointer = self.send_quietly(editor, Message::CreateDocument, self.below(300), options);
                 self.log(i64::from(pointer != 0));
                 self.documents.borrow_mut().push((pointer, 1));
+                self.show_document(editor, pointer);
             }
             2 if held < 4 => {
                 self.note(format!("[{editor}] CreateLoader"));
@@ -1160,6 +1156,7 @@ impl Application {
                 if !pointer.is_null() {
                     self.documents.borrow_mut().push((pointer as isize, 1));
                 }
+                self.show_document(editor, pointer as isize);
             }
             3 => {
                 if let Some((pointer, _)) = holding(chosen) {
@@ -1203,10 +1200,21 @@ impl Application {
         }
     }
 
+    /// Shows a new document, or the same one again. Until one is set, the original has lost
+    /// which lines of the document it shows are visible and writes outside its arrays.
+    fn show_document(&self, editor: usize, new: isize) {
+        let current = self.send_quietly(editor, Message::GetDocPointer, 0, 0);
+        self.send(editor, Message::AddRefDocument, 0, current);
+        self.send(editor, Message::SetDocPointer, 0, if new != 0 && self.chance(60) { new } else { current });
+        self.send(editor, Message::ReleaseDocument, 0, current);
+    }
+
     // ------------------------------------------------------------ steps
 
     fn start(&self) {
         for editor in 0..if self.config.second_view { 2 } else { 1 } {
+            // Until then most styles have no font, for which the original takes any
+            self.send(editor, Message::StyleClearAll, 0, 0);
             self.send(editor, Message::SetCodePage, self.config.code_page as usize, 0);
             let mut keep = Keep::default();
             let mut text = self.document_text();
@@ -1283,6 +1291,9 @@ impl Application {
         match self.below(100) {
             0..12 => {
                 let ints = [self.key(), self.modifiers(), 0, 0];
+                if ints[0] == 91 && !self.allowed(editor, Message::ParaUp) {
+                    return;
+                }
                 self.operate(editor, Op::Key, ints, none, &[]);
             }
             12..28 => {
@@ -1606,6 +1617,9 @@ fn compare(config: &Config, steps: usize, loud: bool, totals: &mut Totals) {
         let [original, port] = &logs;
         let differs = (0..original.len().max(port.len())).find(|&i| original.get(i).map(|v| v.to_bits()) != port.get(i).map(|v| v.to_bits()));
         if let Some(index) = differs {
+            if loud {
+                eprintln!("original: {original:?}\nport: {port:?}");
+            }
             let near = |log: &[f64]| log[index.saturating_sub(40).min(log.len())..(index + 20).min(log.len())].to_vec();
             let [first, second] = [0, 1].map(|index| sides[index].trace.borrow().clone());
             let from = first.len().saturating_sub(30);

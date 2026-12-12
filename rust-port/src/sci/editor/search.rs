@@ -86,13 +86,16 @@ impl Editor {
     }
 
     /// The text of a group of the last regular expression found, empty when there is none.
-    pub fn get_tag(&self, tag_number: i32) -> EditorResult<Vec<u8>> {
+    /// The text of a tagged expression and its length, which is that of the pattern when
+    /// nothing was searched for yet.
+    pub fn get_tag(&self, tag_number: i32) -> EditorResult<(Vec<u8>, Position)> {
         if !(1..=9).contains(&tag_number) {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), 0));
         }
         let name = [b'\\', b'0' + tag_number as u8];
         let mut length = name.len() as Position;
-        Ok(self.doc().substitute_by_position(&name, &mut length)?.unwrap_or_default())
+        let text = self.doc().substitute_by_position(&name, &mut length)?.unwrap_or_default();
+        Ok((text, length))
     }
 
     pub fn replace_target(&self, replace_type: ReplaceType, text: &[u8]) -> EditorResult<Position> {

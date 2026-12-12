@@ -1213,7 +1213,7 @@ fn log_style(style: &Style) {
     lcolour(style.back);
     lb(style.eol_filled);
     lb(style.underline);
-    li(style.case_force as i64);
+    li(style.case_force.0.into());
     lb(style.visible);
     lb(style.changeable);
     lb(style.hotspot);

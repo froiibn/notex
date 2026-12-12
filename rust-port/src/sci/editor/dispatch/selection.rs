@@ -270,7 +270,10 @@ impl Editor {
                 Done
             }
             Message::SetMainSelection => {
-                self.model_mut().sel.set_main(p.w);
+                // The original then uses a range outside its array when there are not as many
+                if p.w < self.model().sel.count() {
+                    self.model_mut().sel.set_main(p.w);
+                }
                 self.selection_changed_by_message();
                 Done
             }

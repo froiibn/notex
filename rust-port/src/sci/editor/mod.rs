@@ -69,9 +69,9 @@ use std::rc::{Rc, Weak};
 
 pub use host::{DetachedHost, EditorHost};
 pub use messages::Message;
-pub use notification::{NotificationData, NotifyHeader};
+pub use notification::NotificationData;
 #[allow(unused_imports, reason = "the editor's API, not used by the product yet")]
-pub use params::{CharacterRange, RangeToFormat, RangeToFormatFull, TextRange, TextRangeFull, TextToFind, TextToFindFull};
+pub use params::{RangeToFormatFull, TextRangeFull, TextToFindFull};
 
 use caret::XYScrollOptions;
 use doc_watcher::EditorWatcher;

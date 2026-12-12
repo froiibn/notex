@@ -650,7 +650,7 @@ impl Port {
                 d.set_lex_interface(Some(Box::new(pli)));
                 0
             }
-            104 => d.line_end_types_supported() as i64,
+            104 => d.line_end_types_supported().0 as i64,
             105 => b(d.set_line_end_types_allowed(if a[0] != 0 { LineEndType::Unicode } else { LineEndType::Default })),
             106 => i64::from(d.get_character_and_width(a0).0),
             107 => b(d.matches_word_options(a[0] != 0, a[1] != 0, a2, a[3] as Position)),

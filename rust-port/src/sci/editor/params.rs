@@ -19,26 +19,9 @@ use crate::sci::geometry::Point;
 use crate::sci::surface::SurfaceId;
 use crate::sci::{Line, Position};
 
-/// `CharacterRange`, with positions as the rich edit control has them.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CharacterRange {
-    pub cp_min: i32,
-    pub cp_max: i32,
-}
-
-impl CharacterRange {
-    pub fn full(self) -> CharacterRangeFull {
-        CharacterRangeFull { cp_min: self.cp_min as Position, cp_max: self.cp_max as Position }
-    }
-}
-
-#[repr(C)]
-#[derive(Debug, Clone, Copy)]
-pub struct TextRange {
-    pub chrg: CharacterRange,
-    pub text: *mut c_char,
-}
+// `Sci_PositionCR` is as wide as a position in the Scintilla of Notepad++, so the
+// structures without `Full` (`CharacterRange`, `TextRange`, `TextToFind`,
+// `RangeToFormat`) are the same as those with it, and each pair of messages is one.
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -49,28 +32,10 @@ pub struct TextRangeFull {
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub struct TextToFind {
-    pub chrg: CharacterRange,
-    pub text: *const c_char,
-    pub chrg_text: CharacterRange,
-}
-
-#[repr(C)]
-#[derive(Debug, Clone, Copy)]
 pub struct TextToFindFull {
     pub chrg: CharacterRangeFull,
     pub text: *const c_char,
     pub chrg_text: CharacterRangeFull,
-}
-
-#[repr(C)]
-#[derive(Debug, Clone, Copy)]
-pub struct RangeToFormat {
-    pub hdc: SurfaceId,
-    pub hdc_target: SurfaceId,
-    pub rc: Rectangle,
-    pub rc_page: Rectangle,
-    pub chrg: CharacterRange,
 }
 
 #[repr(C)]

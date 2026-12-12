@@ -4,7 +4,7 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-use super::super::params::{check_allocation, Params, RangeToFormat, RangeToFormatFull};
+use super::super::params::{check_allocation, Params, RangeToFormatFull};
 use super::super::{Editor, EditorResult, Message};
 use super::Reply::{self, Done, Elsewhere, Value};
 use crate::sci::contraction_state::ContractionState;
@@ -266,12 +266,7 @@ impl Editor {
             Message::GetVScrollBar => Reply::flag(self.vertical_scroll_bar_visible.get()),
 
             // Printing
-            Message::FormatRange => {
-                // SAFETY: null or the structure, with surfaces of the platform.
-                let range = unsafe { (p.l as *const RangeToFormat).as_ref() }.copied();
-                Value(range.map_or(0, |range| self.format_range(p.w_true(), range.chrg.full(), range.rc, range.hdc, range.hdc_target)))
-            }
-            Message::FormatRangeFull => {
+            Message::FormatRange | Message::FormatRangeFull => {
                 // SAFETY: null or the structure, with surfaces of the platform.
                 let range = unsafe { (p.l as *const RangeToFormatFull).as_ref() }.copied();
                 Value(range.map_or(0, |range| self.format_range(p.w_true(), range.chrg, range.rc, range.hdc, range.hdc_target)))

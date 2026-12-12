@@ -5,7 +5,7 @@
 
 use std::rc::Weak;
 
-use super::{Editor, NotificationData, PaintState, WorkItems, WrapPending};
+use super::{Editor, NotificationData, PaintState, WorkItems};
 use crate::sci::document::{modification, DocModification, DocWatcher, Document, Range, Status};
 use crate::sci::edit_model::{change_history_option, undo_selection_history_option, UndoRedo};
 use crate::sci::position_cache::ValidLevel;

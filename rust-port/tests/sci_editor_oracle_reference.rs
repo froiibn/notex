@@ -653,7 +653,7 @@ impl Side for Port {
     /// As `OracleEditor::LogState`.
     fn log_state(&self, editor: usize) {
         let editor = &*self.editors[editor];
-        let doc = editor.doc();
+        let mut doc = editor.doc();
         let model = editor.model();
         lb(model.in_overstrike);
         li(model.x_offset.into());
@@ -676,8 +676,8 @@ impl Side for Port {
             lrange(range);
         }
         lrange(sel.rectangular_copy());
-        li(model.hotspot.start as i64);
-        li(model.hotspot.end as i64);
+        li(model.hotspot.to_range().start as i64);
+        li(model.hotspot.to_range().end as i64);
         li(model.hover_indicator_pos as i64);
         li(model.wrap_width.into());
         li(model.change_history_option.into());
@@ -732,8 +732,8 @@ impl Side for Port {
         li(-3);
         let vs = editor.vs();
         li(vs.line_height.into());
-        li(vs.max_ascent.into());
-        li(vs.max_descent.into());
+        li(vs.max_ascent as i64);
+        li(vs.max_descent as i64);
         li(vs.fixed_column_width.into());
         li(vs.text_start.into());
         li(vs.ms.len() as i64);
