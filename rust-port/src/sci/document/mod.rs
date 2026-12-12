@@ -643,11 +643,7 @@ impl Document {
     }
 
     fn line_end_types_active(&self, allowed: LineEndType) -> LineEndType {
-        if allowed.0 & self.line_end_types_supported().0 & LineEndType::Unicode.0 != 0 {
-            LineEndType::Unicode
-        } else {
-            LineEndType::Default
-        }
+        LineEndType(allowed.0 & self.line_end_types_supported().0)
     }
 
     pub fn set_dbcs_code_page(&mut self, dbcs_code_page: i32) -> bool {

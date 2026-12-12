@@ -122,7 +122,8 @@ impl ScintillaBase {
         self.ac.start(&*self.w_main, ID_AUTO_COMPLETE, caret, location, len_entered, line_height, self.is_unicode_mode(), self.technology.get(), options);
 
         let rc_client = self.get_client_rectangle();
-        let mut pt = self.location_from_position(self.model().sel.main_caret().wrapping_sub(len_entered));
+        let caret = self.model().sel.main_caret();
+        let mut pt = self.location_from_position(caret.wrapping_sub(len_entered));
         let mut rc_popup_bounds = self.w_main.get_monitor_rect(pt);
         if rc_popup_bounds.height() == 0.0 {
             rc_popup_bounds = rc_client;

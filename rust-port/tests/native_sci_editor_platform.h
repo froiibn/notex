@@ -174,7 +174,16 @@ public:
 		case 30: DrawImeIndicator(static_cast<int>(i[0]), i[1]); break;
 		// As a click in the list, or two
 		case 31: if (ac.Active()) ac.lb->Select(static_cast<int>(i[0])); break;
-		case 32: static_cast<OracleListBox *>(ac.lb.get())->DoubleClick(); break;
+		case 32:
+			// ListBoxX lets no exception out of its window procedure. The port sets the status.
+			try {
+				static_cast<OracleListBox *>(ac.lb.get())->DoubleClick();
+			} catch (const Failure &failure) {
+				errorStatus = failure.status;
+			} catch (...) {
+				errorStatus = Status::Failure;
+			}
+			break;
 		case 33: ct.MouseClick(pt); CallTipClick(); break;
 		case 34: {
 			OracleSurface surface;

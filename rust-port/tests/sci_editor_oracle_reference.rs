@@ -304,6 +304,14 @@ impl PortWindow {
     fn kind(&self) -> i64 {
         self.0.get() as i64 / 1000
     }
+    /// A window that the application has made the editor destroy meanwhile. Windows ignores
+    /// what is done with it.
+    fn gone(&self) -> bool {
+        if !self.created() {
+            li(-320);
+        }
+        !self.created()
+    }
 }
 
 impl Window for PortWindow {
@@ -324,13 +332,19 @@ impl Window for PortWindow {
     }
     fn set_position_relative(&self, rc: PRectangle, relative_to: &dyn Window) {
         lrect(rc);
-        to_host(self.editor(), Call::WindowPosition, &[self.kind(), relative_to.get_id() as i64 / 1000], &[], None);
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowPosition, &[self.kind(), relative_to.get_id() as i64 / 1000], &[], None);
+        }
     }
     fn show(&self, show: bool) {
-        to_host(self.editor(), Call::WindowShow, &[self.kind(), show.into()], &[], None);
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowShow, &[self.kind(), show.into()], &[], None);
+        }
     }
     fn invalidate_all(&self) {
-        to_host(self.editor(), Call::WindowInvalidateAll, &[self.kind()], &[], None);
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowInvalidateAll, &[self.kind()], &[], None);
+        }
     }
     fn get_position(&self) -> PRectangle {
         CLIENT.get()
@@ -338,7 +352,9 @@ impl Window for PortWindow {
     fn set_position(&self, _rc: PRectangle) {}
     fn invalidate_rectangle(&self, rc: PRectangle) {
         let [left, top, right, bottom] = rectangle_ints(rc);
-        to_host(self.editor(), Call::WindowInvalidateRectangle, &[left, top, right, bottom, self.kind()], &[], None);
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowInvalidateRectangle, &[left, top, right, bottom, self.kind()], &[], None);
+        }
     }
     fn set_cursor(&self, curs: Cursor) {
         to_host(self.editor(), Call::WindowSetCursor, &[curs as i64], &[], None);

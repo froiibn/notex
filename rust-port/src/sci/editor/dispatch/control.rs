@@ -44,6 +44,7 @@ impl Editor {
                 Value(doc.as_document_editable() as isize)
             }
             Message::SetDocPointer => {
+                drop(doc); // It may end with the editor's own reference
                 self.cancel_modes();
                 // SAFETY: null or a live document.
                 self.set_doc_pointer(unsafe { DocumentRef::from_editable(p.l as *mut IDocumentEditable) });

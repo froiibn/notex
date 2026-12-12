@@ -278,6 +278,15 @@ std::unique_ptr<Surface> Surface::Allocate(Technology technology) {
 }
 
 Window::~Window() noexcept = default;
+
+// A window that the application has made the editor destroy meanwhile. Windows ignores what
+// is done with it.
+static bool Gone(WindowID wid) {
+	if (!wid)
+		LI(-320);
+	return !wid;
+}
+
 void Window::Destroy() noexcept {
 	if (wid)
 		ToHost(EditorOf(wid), Call::WindowDestroy, { KindOf(wid) });
@@ -287,12 +296,16 @@ PRectangle Window::GetPosition() const { return clientRectangle; }
 void Window::SetPosition(PRectangle) {}
 void Window::SetPositionRelative(PRectangle rc, const Window *relativeTo) {
 	LRect(rc);
+	if (Gone(wid))
+		return;
 	ToHost(EditorOf(wid), Call::WindowPosition, { KindOf(wid), KindOf(relativeTo->GetID()) });
 }
 PRectangle Window::GetClientPosition() const { return clientRectangle; }
-void Window::Show(bool show) { ToHost(EditorOf(wid), Call::WindowShow, { KindOf(wid), show }); }
-void Window::InvalidateAll() { ToHost(EditorOf(wid), Call::WindowInvalidateAll, { KindOf(wid) }); }
+void Window::Show(bool show) { if (!Gone(wid)) ToHost(EditorOf(wid), Call::WindowShow, { KindOf(wid), show }); }
+void Window::InvalidateAll() { if (!Gone(wid)) ToHost(EditorOf(wid), Call::WindowInvalidateAll, { KindOf(wid) }); }
 void Window::InvalidateRectangle(PRectangle rc) {
+	if (Gone(wid))
+		return;
 	ToHost(EditorOf(wid), Call::WindowInvalidateRectangle, { N(rc.left), N(rc.top), N(rc.right), N(rc.bottom), KindOf(wid) });
 }
 void Window::SetCursor(Cursor curs) { ToHost(EditorOf(wid), Call::WindowSetCursor, { (static_cast<int>(curs) < 0 || static_cast<int>(curs) > 8) ? 0 : N(curs) }); }
