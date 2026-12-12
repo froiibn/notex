@@ -52,7 +52,7 @@ pub struct RangeToFormatFull {
 ///
 /// # Safety
 /// `text` is null or points to such text, which stays as it is while the result is used.
-pub(super) unsafe fn c_text<'a>(text: *const c_char) -> &'a [u8] {
+pub(in crate::sci) unsafe fn c_text<'a>(text: *const c_char) -> &'a [u8] {
     if text.is_null() {
         return &[];
     }
@@ -65,7 +65,7 @@ pub(super) unsafe fn c_text<'a>(text: *const c_char) -> &'a [u8] {
 /// The methods that read or write memory are unsafe because only the message says which
 /// parameter is an address, and of what.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Params {
+pub(in crate::sci) struct Params {
     pub w: usize,
     pub l: isize,
 }
@@ -172,7 +172,7 @@ impl Params {
 
 /// Fails as the original's allocation does where this port's collections would end the
 /// process. Only sizes an application chooses freely need it.
-pub(super) fn check_allocation(count: usize, size_of_one: usize) -> EditorResult {
+pub(in crate::sci) fn check_allocation(count: usize, size_of_one: usize) -> EditorResult {
     const CERTAIN: usize = 0x10_0000;
     let bytes = count.saturating_mul(size_of_one);
     if bytes > CERTAIN && Vec::<u8>::new().try_reserve_exact(bytes).is_err() {

@@ -1021,10 +1021,8 @@ impl ListBox for ListBoxX {
 
     /// `xpm_data` is the text form; an image that the original rejects with an exception
     /// is not registered.
-    fn register_image(&self, image_type: i32, xpm_data: &[u8]) {
-        if let Ok(xpm) = Xpm::from_text(xpm_data) {
-            self.state.images.borrow_mut().add_image(image_type, Box::new(RgbaImage::from_xpm(&xpm)));
-        }
+    fn register_image(&self, image_type: i32, image: &Xpm) {
+        self.state.images.borrow_mut().add_image(image_type, Box::new(RgbaImage::from_xpm(image)));
     }
 
     fn register_rgba_image(&self, image_type: i32, width: i32, height: i32, pixels_image: &[u8]) {

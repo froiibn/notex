@@ -262,6 +262,9 @@ sci_enum!(Supports {
 sci_enum!(AutoCompleteOption { Normal = 0, FixedSize = 1, SelectFirstItem = 2 });
 sci_enum!(CaseInsensitiveBehaviour { RespectCase = 0, IgnoreCase = 1 });
 sci_enum!(Ordering { PreSorted = 0, PerformSort = 1, Custom = 2 });
+sci_enum!(MultiAutoComplete { Once = 0, Each = 1 });
+sci_enum!(PopUp { Never = 0, All = 1, Text = 2 });
+sci_enum!(TypeProperty { Boolean = 0, Integer = 1, String = 2 });
 
 /// `MarkerMax`: the highest marker number.
 pub const MARKER_MAX: i32 = 31;

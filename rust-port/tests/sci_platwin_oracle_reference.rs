@@ -52,6 +52,7 @@ use crate::sci::win32::platform::Win32Platform;
 use crate::sci::win32::test_support::{change_screen, on_private_desktop, override_dpi, DpiOverride, FakeMonitor, FakeScreen};
 use crate::sci::win32::text::{code_page_from_char_set, text_wide};
 use crate::sci::win32::window::{Menu, Win32Window};
+use crate::sci::xpm::Xpm;
 use crate::sci::win32::{
     colour_from_sys, platform_finalise, platform_initialise, point_from_win_point, prectangle_from_rect, rect_from_prectangle, size_of_rect,
     win_point_from_point, DcTarget, FontWin, MouseWheelDelta, PlatformFont, SurfaceFactory,
@@ -560,7 +561,9 @@ impl ListRun {
             8 => ltext(&list.get_value(s.int())),
             9 => {
                 let image_type = s.int();
-                list.register_image(image_type, s.t());
+                if let Ok(image) = Xpm::from_text(s.t()) {
+                    list.register_image(image_type, &image);
+                }
             }
             10 => {
                 let (image_type, width, height) = (s.int(), s.int(), s.int());

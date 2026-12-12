@@ -304,11 +304,12 @@ impl CallTip {
         }
     }
 
-    pub fn call_tip_cancel(&mut self) {
+    /// The tip is over. Returns its window, if there is one, for the caller to destroy:
+    /// destroying a window runs window procedures, which may ask for this tip again.
+    #[must_use]
+    pub fn call_tip_cancel(&mut self) -> Option<Rc<dyn Window>> {
         self.in_call_tip_mode = false;
-        if self.w_call_tip.created() {
-            self.w_call_tip.destroy();
-        }
+        self.w_call_tip.created().then(|| Rc::clone(&self.w_call_tip))
     }
 
     /// Set a range of characters to be displayed in a highlight style.

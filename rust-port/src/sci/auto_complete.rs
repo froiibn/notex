@@ -8,6 +8,11 @@
 // product's existing Rust halves of the original (`crate::scintilla_autocomplete`); this
 // file owns the state and the calls to the list box.
 //
+// A list box tells its owner about a selection before `select` returns, and the owner may
+// answer by changing, closing or showing the list again. So all methods take `&self`, the
+// state is in cells, and no borrow is alive across a call of the list box that is not a
+// question about its items.
+//
 // Differences from the original:
 // - The list box is passed in rather than allocated by a static platform function.
 // - Items with equal words keep their order when a list is sorted. The original uses
@@ -18,6 +23,7 @@
 // - A list box with more items than the last list had is searched as far as that list
 //   went. The original reads beyond its sort matrix.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::geometry::Point;
@@ -28,71 +34,71 @@ use crate::scintilla_autocomplete::{compare, items, notex_autocomplete_move, sel
 
 /// The completion list: its settings, the words in it and the selected word.
 pub struct AutoComplete {
-    active: bool,
-    stop_chars: Vec<u8>,
-    fill_up_chars: Vec<u8>,
-    separator: u8,
-    typesep: u8,
+    active: Cell<bool>,
+    stop_chars: RefCell<Vec<u8>>,
+    fill_up_chars: RefCell<Vec<u8>>,
+    separator: Cell<u8>,
+    typesep: Cell<u8>,
     /// The indices of the list box's items in alphabetical order.
-    pub(crate) sort_matrix: Vec<i32>,
+    pub(crate) sort_matrix: RefCell<Vec<i32>>,
 
-    pub ignore_case: bool,
-    pub choose_single: bool,
-    pub options: AutoCompleteOption,
-    pub image_scale: f32,
+    pub ignore_case: Cell<bool>,
+    pub choose_single: Cell<bool>,
+    pub options: Cell<AutoCompleteOption>,
+    pub image_scale: Cell<f32>,
     pub lb: Rc<dyn ListBox>,
-    pub pos_start: Position,
-    pub start_len: Position,
+    pub pos_start: Cell<Position>,
+    pub start_len: Cell<Position>,
     /// Should autocompletion be cancelled if editor's currentPos <= startPos?
-    pub cancel_at_start_pos: bool,
-    pub auto_hide: bool,
-    pub drop_rest_of_word: bool,
-    pub ignore_case_behaviour: CaseInsensitiveBehaviour,
-    pub width_lb_default: i32,
-    pub height_lb_default: i32,
+    pub cancel_at_start_pos: Cell<bool>,
+    pub auto_hide: Cell<bool>,
+    pub drop_rest_of_word: Cell<bool>,
+    pub ignore_case_behaviour: Cell<CaseInsensitiveBehaviour>,
+    pub width_lb_default: Cell<i32>,
+    pub height_lb_default: Cell<i32>,
     /// `PreSorted`: assume the list is presorted; selection will fail if it is not
     /// alphabetical.
     /// `PerformSort`: sort the list alphabetically; start up performance cost for sorting.
     /// `Custom`: handle non-alphabetical entries; start up performance cost for generating
     /// a sorted lookup table.
-    pub auto_sort: Ordering,
+    pub auto_sort: Cell<Ordering>,
 }
 
 impl AutoComplete {
     pub fn new(lb: Rc<dyn ListBox>) -> Self {
         Self {
-            active: false,
-            stop_chars: Vec::new(),
-            fill_up_chars: Vec::new(),
-            separator: b' ',
-            typesep: b'?',
-            sort_matrix: Vec::new(),
-            ignore_case: false,
-            choose_single: false,
-            options: AutoCompleteOption::Normal,
-            image_scale: 1.0,
+            active: Cell::new(false),
+            stop_chars: RefCell::default(),
+            fill_up_chars: RefCell::default(),
+            separator: Cell::new(b' '),
+            typesep: Cell::new(b'?'),
+            sort_matrix: RefCell::default(),
+            ignore_case: Cell::new(false),
+            choose_single: Cell::new(false),
+            options: Cell::new(AutoCompleteOption::Normal),
+            image_scale: Cell::new(1.0),
             lb,
-            pos_start: 0,
-            start_len: 0,
-            cancel_at_start_pos: true,
-            auto_hide: true,
-            drop_rest_of_word: false,
-            ignore_case_behaviour: CaseInsensitiveBehaviour::RespectCase,
-            width_lb_default: 100,
-            height_lb_default: 100,
-            auto_sort: Ordering::PreSorted,
+            pos_start: Cell::new(0),
+            start_len: Cell::new(0),
+            cancel_at_start_pos: Cell::new(true),
+            auto_hide: Cell::new(true),
+            drop_rest_of_word: Cell::new(false),
+            ignore_case_behaviour: Cell::new(CaseInsensitiveBehaviour::RespectCase),
+            width_lb_default: Cell::new(100),
+            height_lb_default: Cell::new(100),
+            auto_sort: Cell::new(Ordering::PreSorted),
         }
     }
 
     /// Is the auto completion list displayed?
     pub fn active(&self) -> bool {
-        self.active
+        self.active.get()
     }
 
     /// Display the auto completion list positioned to be near a character position.
     #[expect(clippy::too_many_arguments, reason = "the original signature")]
     pub fn start(
-        &mut self,
+        &self,
         parent: &dyn Window,
         ctrl_id: i32,
         position: Position,
@@ -103,71 +109,75 @@ impl AutoComplete {
         technology: Technology,
         list_options: ListOptions,
     ) {
-        if self.active {
+        if self.active.get() {
             self.cancel();
         }
         self.lb.set_options(list_options);
         self.lb.create(parent, ctrl_id, location, line_height, unicode_mode, technology);
         self.lb.clear();
-        self.active = true;
-        self.start_len = start_len;
-        self.pos_start = position;
+        self.active.set(true);
+        self.start_len.set(start_len);
+        self.pos_start.set(position);
     }
 
     /// The stop chars are characters which, when typed, cause the auto completion list to
     /// disappear.
-    pub fn set_stop_chars(&mut self, stop_chars: &[u8]) {
-        self.stop_chars = stop_chars.to_vec();
+    pub fn set_stop_chars(&self, stop_chars: &[u8]) {
+        self.stop_chars.replace(stop_chars.to_vec());
     }
 
     pub fn is_stop_char(&self, ch: u8) -> bool {
-        ch != 0 && self.stop_chars.contains(&ch)
+        ch != 0 && self.stop_chars.borrow().contains(&ch)
     }
 
     /// The fillup chars are characters which, when typed, fill up the selected word.
-    pub fn set_fill_up_chars(&mut self, fill_up_chars: &[u8]) {
-        self.fill_up_chars = fill_up_chars.to_vec();
+    pub fn set_fill_up_chars(&self, fill_up_chars: &[u8]) {
+        self.fill_up_chars.replace(fill_up_chars.to_vec());
     }
 
     pub fn is_fill_up_char(&self, ch: u8) -> bool {
-        ch != 0 && self.fill_up_chars.contains(&ch)
+        ch != 0 && self.fill_up_chars.borrow().contains(&ch)
     }
 
     /// The separator character is used when interpreting the list in `set_list`.
-    pub fn set_separator(&mut self, separator: u8) {
-        self.separator = separator;
+    pub fn set_separator(&self, separator: u8) {
+        self.separator.set(separator);
     }
 
     pub fn get_separator(&self) -> u8 {
-        self.separator
+        self.separator.get()
     }
 
     /// The typesep character is used for separating the word from the type.
-    pub fn set_typesep(&mut self, separator: u8) {
-        self.typesep = separator;
+    pub fn set_typesep(&self, separator: u8) {
+        self.typesep.set(separator);
     }
 
     pub fn get_typesep(&self) -> u8 {
-        self.typesep
+        self.typesep.get()
     }
 
     /// The list string contains a sequence of words separated by the separator character.
-    pub fn set_list(&mut self, list: &[u8]) {
-        if self.auto_sort == Ordering::PreSorted {
-            self.lb.set_list(list, self.separator, self.typesep);
-            self.sort_matrix = (0..self.lb.length()).collect();
+    pub fn set_list(&self, list: &[u8]) {
+        let (separator, typesep, auto_sort) = (self.separator.get(), self.typesep.get(), self.auto_sort.get());
+        if auto_sort == Ordering::PreSorted {
+            self.lb.set_list(list, separator, typesep);
+            self.sort_matrix.replace((0..self.lb.length()).collect());
             return;
         }
 
-        let items = items(list, self.separator, self.typesep);
-        self.sort_matrix = (0..items.len() as i32).collect();
-        self.sort_matrix.sort_by(|&a, &b| compare(items[a as usize].key(list), items[b as usize].key(list), self.ignore_case));
-        if self.auto_sort == Ordering::Custom || self.sort_matrix.len() < 2 {
-            self.lb.set_list(list, self.separator, self.typesep);
+        let items = items(list, separator, typesep);
+        let mut sort_matrix: Vec<i32> = (0..items.len() as i32).collect();
+        let ignore_case = self.ignore_case.get();
+        sort_matrix.sort_by(|&a, &b| compare(items[a as usize].key(list), items[b as usize].key(list), ignore_case));
+        if auto_sort == Ordering::Custom || sort_matrix.len() < 2 {
+            self.sort_matrix.replace(sort_matrix);
+            self.lb.set_list(list, separator, typesep);
             return;
         }
-        let sorted = sorted_list(list, &items, &mut self.sort_matrix, self.separator);
-        self.lb.set_list(&sorted, self.separator, self.typesep);
+        let sorted = sorted_list(list, &items, &mut sort_matrix, separator);
+        self.sort_matrix.replace(sort_matrix);
+        self.lb.set_list(&sorted, separator, typesep);
     }
 
     /// The position of the currently selected list item.
@@ -187,11 +197,11 @@ impl AutoComplete {
         }
     }
 
-    pub fn cancel(&mut self) {
+    pub fn cancel(&self) {
         if self.lb.created() {
             self.lb.clear();
             self.lb.destroy();
-            self.active = false;
+            self.active.set(false);
         }
     }
 
@@ -203,16 +213,20 @@ impl AutoComplete {
     }
 
     /// Select a list element that starts with word as the current element.
-    pub fn select(&mut self, word: &[u8]) {
-        let count = usize::try_from(self.lb.length()).unwrap_or(0).min(self.sort_matrix.len());
+    pub fn select(&self, word: &[u8]) {
         let matching = Matching {
-            custom_order: self.auto_sort == Ordering::Custom,
-            ignore_case: self.ignore_case,
-            respect_case: self.ignore_case_behaviour == CaseInsensitiveBehaviour::RespectCase,
+            custom_order: self.auto_sort.get() == Ordering::Custom,
+            ignore_case: self.ignore_case.get(),
+            respect_case: self.ignore_case_behaviour.get() == CaseInsensitiveBehaviour::RespectCase,
         };
-        match select_item(word, &self.sort_matrix[..count], matching, |item| Some(self.lb.get_value(item))) {
+        let found = {
+            let sort_matrix = self.sort_matrix.borrow();
+            let count = usize::try_from(self.lb.length()).unwrap_or(0).min(sort_matrix.len());
+            select_item(word, &sort_matrix[..count], matching, |item| Some(self.lb.get_value(item)))
+        };
+        match found {
             Some(location) => self.lb.select(location),
-            None if self.auto_hide => self.cancel(),
+            None if self.auto_hide.get() => self.cancel(),
             None => self.lb.select(-1),
         }
     }

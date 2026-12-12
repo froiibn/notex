@@ -45,14 +45,14 @@ impl Editor {
     }
 
     /// Changes a range of the selection, unless a notification removed it.
-    pub(super) fn with_range(&self, r: usize, change: impl FnOnce(&mut SelectionRange)) {
+    pub(in crate::sci) fn with_range(&self, r: usize, change: impl FnOnce(&mut SelectionRange)) {
         let sel = &mut self.model_mut().sel;
         if r < sel.count() {
             change(sel.range_mut(r));
         }
     }
 
-    pub(super) fn set_range(&self, r: usize, range: SelectionRange) {
+    pub(in crate::sci) fn set_range(&self, r: usize, range: SelectionRange) {
         self.with_range(r, |current| *current = range);
     }
 

@@ -57,6 +57,7 @@ pub use fold::HighlightDelimiter;
 pub use handle::{DocumentEntry, DocumentRef, UndoGroup};
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
 pub use indent::transform_line_ends;
+pub(in crate::sci) use interface::lexer_table;
 pub use interface::{IDocumentEditable, LexInterface};
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
 pub use navigation::discard_last_combined_character;
@@ -147,6 +148,16 @@ pub enum DocumentError {
     Runtime(RuntimeError),
     /// `RegexError`: the regular expression could not be used.
     Regex,
+}
+
+impl DocumentError {
+    /// What the platform layer of the original reports for an exception.
+    pub fn status(self) -> Status {
+        match self {
+            Self::Failure(status) => status,
+            Self::Runtime(_) | Self::Regex => Status::FAILURE,
+        }
+    }
 }
 
 impl From<RuntimeError> for DocumentError {
@@ -632,7 +643,7 @@ impl Document {
     }
 
     fn line_end_types_active(&self, allowed: LineEndType) -> LineEndType {
-        if allowed.0 & LineEndType::Unicode.0 != 0 && self.line_end_types_supported() == LineEndType::Unicode {
+        if allowed.0 & self.line_end_types_supported().0 & LineEndType::Unicode.0 != 0 {
             LineEndType::Unicode
         } else {
             LineEndType::Default

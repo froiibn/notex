@@ -119,38 +119,40 @@ fn class_text(
     c"".as_ptr()
 }
 
-type This = *mut LexerObject;
+pub(crate) type This = *mut LexerObject;
 
+/// The functions of any `ILexer5`, so also those of one that is not made here: the
+/// object is passed as it was received.
 #[repr(C)]
 pub struct ILexer5Vtbl {
-    version: unsafe extern "system-unwind" fn(This) -> i32,
-    release: unsafe extern "system-unwind" fn(This),
-    property_names: unsafe extern "system-unwind" fn(This) -> *const c_char,
-    property_type: unsafe extern "system-unwind" fn(This, *const c_char) -> i32,
-    describe_property: unsafe extern "system-unwind" fn(This, *const c_char) -> *const c_char,
-    property_set: unsafe extern "system-unwind" fn(This, *const c_char, *const c_char) -> Position,
-    describe_word_list_sets: unsafe extern "system-unwind" fn(This) -> *const c_char,
-    word_list_set: unsafe extern "system-unwind" fn(This, i32, *const c_char) -> Position,
-    lex: unsafe extern "system-unwind" fn(This, usize, Position, i32, *mut IDocument),
-    fold: unsafe extern "system-unwind" fn(This, usize, Position, i32, *mut IDocument),
-    private_call: unsafe extern "system-unwind" fn(This, i32, *mut c_void) -> *mut c_void,
-    line_end_types_supported: unsafe extern "system-unwind" fn(This) -> i32,
-    allocate_sub_styles: unsafe extern "system-unwind" fn(This, i32, i32) -> i32,
-    sub_styles_start: unsafe extern "system-unwind" fn(This, i32) -> i32,
-    sub_styles_length: unsafe extern "system-unwind" fn(This, i32) -> i32,
-    style_from_sub_style: unsafe extern "system-unwind" fn(This, i32) -> i32,
-    primary_style_from_style: unsafe extern "system-unwind" fn(This, i32) -> i32,
-    free_sub_styles: unsafe extern "system-unwind" fn(This),
-    set_identifiers: unsafe extern "system-unwind" fn(This, i32, *const c_char),
-    distance_to_secondary_styles: unsafe extern "system-unwind" fn(This) -> i32,
-    get_sub_style_bases: unsafe extern "system-unwind" fn(This) -> *const c_char,
-    named_styles: unsafe extern "system-unwind" fn(This) -> i32,
-    name_of_style: unsafe extern "system-unwind" fn(This, i32) -> *const c_char,
-    tags_of_style: unsafe extern "system-unwind" fn(This, i32) -> *const c_char,
-    description_of_style: unsafe extern "system-unwind" fn(This, i32) -> *const c_char,
-    get_name: unsafe extern "system-unwind" fn(This) -> *const c_char,
-    get_identifier: unsafe extern "system-unwind" fn(This) -> i32,
-    property_get: unsafe extern "system-unwind" fn(This, *const c_char) -> *const c_char,
+    pub(crate) version: unsafe extern "system-unwind" fn(This) -> i32,
+    pub(crate) release: unsafe extern "system-unwind" fn(This),
+    pub(crate) property_names: unsafe extern "system-unwind" fn(This) -> *const c_char,
+    pub(crate) property_type: unsafe extern "system-unwind" fn(This, *const c_char) -> i32,
+    pub(crate) describe_property: unsafe extern "system-unwind" fn(This, *const c_char) -> *const c_char,
+    pub(crate) property_set: unsafe extern "system-unwind" fn(This, *const c_char, *const c_char) -> Position,
+    pub(crate) describe_word_list_sets: unsafe extern "system-unwind" fn(This) -> *const c_char,
+    pub(crate) word_list_set: unsafe extern "system-unwind" fn(This, i32, *const c_char) -> Position,
+    pub(crate) lex: unsafe extern "system-unwind" fn(This, usize, Position, i32, *mut IDocument),
+    pub(crate) fold: unsafe extern "system-unwind" fn(This, usize, Position, i32, *mut IDocument),
+    pub(crate) private_call: unsafe extern "system-unwind" fn(This, i32, *mut c_void) -> *mut c_void,
+    pub(crate) line_end_types_supported: unsafe extern "system-unwind" fn(This) -> i32,
+    pub(crate) allocate_sub_styles: unsafe extern "system-unwind" fn(This, i32, i32) -> i32,
+    pub(crate) sub_styles_start: unsafe extern "system-unwind" fn(This, i32) -> i32,
+    pub(crate) sub_styles_length: unsafe extern "system-unwind" fn(This, i32) -> i32,
+    pub(crate) style_from_sub_style: unsafe extern "system-unwind" fn(This, i32) -> i32,
+    pub(crate) primary_style_from_style: unsafe extern "system-unwind" fn(This, i32) -> i32,
+    pub(crate) free_sub_styles: unsafe extern "system-unwind" fn(This),
+    pub(crate) set_identifiers: unsafe extern "system-unwind" fn(This, i32, *const c_char),
+    pub(crate) distance_to_secondary_styles: unsafe extern "system-unwind" fn(This) -> i32,
+    pub(crate) get_sub_style_bases: unsafe extern "system-unwind" fn(This) -> *const c_char,
+    pub(crate) named_styles: unsafe extern "system-unwind" fn(This) -> i32,
+    pub(crate) name_of_style: unsafe extern "system-unwind" fn(This, i32) -> *const c_char,
+    pub(crate) tags_of_style: unsafe extern "system-unwind" fn(This, i32) -> *const c_char,
+    pub(crate) description_of_style: unsafe extern "system-unwind" fn(This, i32) -> *const c_char,
+    pub(crate) get_name: unsafe extern "system-unwind" fn(This) -> *const c_char,
+    pub(crate) get_identifier: unsafe extern "system-unwind" fn(This) -> i32,
+    pub(crate) property_get: unsafe extern "system-unwind" fn(This, *const c_char) -> *const c_char,
 }
 
 /// A Rust lexer as native callers see it: an `ILexer5` object.

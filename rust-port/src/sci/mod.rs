@@ -39,6 +39,10 @@
 //! and painting over all of the above. What `ScintillaBase` and the Win32 window override
 //! in the original is the trait `EditorHost`.
 //!
+//! Stage 4g adds `ScintillaBase` (`scintilla_base`), the layer over the editor with the
+//! popups, the context menu and the messages for lexers. What the Win32 window overrides of
+//! both is the trait `ScintillaBaseHost`.
+//!
 //! Stage 5 starts the Win32 platform (`win32`): windows, the list box, menus, cursors, DPI
 //! and bitmaps. The surfaces are still missing.
 
@@ -71,6 +75,7 @@ pub mod platform_window;
 pub mod position_cache;
 pub mod re_search;
 pub mod run_styles;
+pub mod scintilla_base;
 pub mod scintilla_types;
 pub mod selection;
 pub mod sparse_vector;
