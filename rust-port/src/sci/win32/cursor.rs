@@ -11,7 +11,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::System::WindowsProgramming::MulDiv;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateIconIndirect, LoadCursorW, SetCursor, HCURSOR, ICONINFO, IDC_ARROW, IDC_HAND, IDC_IBEAM, IDC_SIZENS, IDC_SIZEWE, IDC_UPARROW, IDC_WAIT,
+    CreateIconIndirect, LoadCursorW, HCURSOR, ICONINFO, IDC_ARROW, IDC_HAND, IDC_IBEAM, IDC_SIZENS, IDC_SIZEWE, IDC_UPARROW, IDC_WAIT,
     SM_CXCURSOR, SM_CYCURSOR,
 };
 
@@ -19,6 +19,7 @@ use super::super::geometry::lround;
 use super::super::platform_window::Cursor;
 use super::bitmap::GdiBitMap;
 use super::dpi::system_metrics_for_dpi;
+use super::scintilla_win::system;
 use super::screen::UserKey;
 use super::USER_DEFAULT_SCREEN_DPI;
 
@@ -38,7 +39,7 @@ const fn system_cursor(curs: Cursor) -> PCWSTR {
 
 /// Show a system cursor until the next one is set.
 pub fn choose_cursor(curs: Cursor) {
-    unsafe { SetCursor(LoadCursorW(ptr::null_mut(), system_cursor(curs))) };
+    unsafe { system::set_cursor(LoadCursorW(ptr::null_mut(), system_cursor(curs))) };
 }
 
 /// `CursorHelper`: draws a cursor into a bitmap.

@@ -63,6 +63,8 @@ mod scroll;
 pub mod seam;
 pub mod system;
 #[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
 mod tests;
 mod timers;
 

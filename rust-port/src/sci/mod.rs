@@ -44,7 +44,8 @@
 //! both is the trait `ScintillaBaseHost`.
 //!
 //! Stage 5 starts the Win32 platform (`win32`): windows, the list box, menus, cursors, DPI
-//! and bitmaps. The surfaces are still missing.
+//! and bitmaps, and the editor window itself (`win32::scintilla_win`). The surfaces and
+//! whatever else needs COM are still missing.
 
 #![allow(dead_code, reason = "stages 3 to 5 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
 

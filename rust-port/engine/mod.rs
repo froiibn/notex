@@ -23,6 +23,7 @@ mod ported_lexers;
 mod sci_cell_buffer_reference;
 mod sci_platwin_reference;
 mod sci_popup_reference;
+mod sci_scintilla_win_reference;
 mod sci_view_reference;
 mod scintilla_annotation_runs_sources;
 mod scintilla_annotation_sources;
