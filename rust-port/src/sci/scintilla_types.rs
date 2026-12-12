@@ -24,6 +24,8 @@ macro_rules! sci_enum {
     };
 }
 
+pub(crate) use sci_enum;
+
 /// Whether any bit of `test` is set in `value` (`FlagSet`).
 pub const fn flag_set(value: i32, test: i32) -> bool {
     (value & test) != 0
@@ -276,3 +278,75 @@ pub const INDICATOR_MAX: usize = indicator_numbers::MAX;
 
 sci_enum!(PrintOption { Normal = 0, InvertLight = 1, BlackOnWhite = 2, ColourOnWhite = 3, ColourOnWhiteDefaultBG = 4, ScreenColours = 5 });
 sci_enum!(PhasesDraw { One = 0, Two = 1, Multiple = 2 });
+
+// Used by the editor.
+sci_enum!(FoldAction { Contract = 0, Expand = 1, Toggle = 2, ContractEveryLevel = 4 });
+sci_enum!(AutomaticFold { None = 0x0000, Show = 0x0001, Click = 0x0002, Change = 0x0004 });
+sci_enum!(IdleStyling { None = 0, ToVisible = 1, AfterVisible = 2, All = 3 });
+sci_enum!(MultiPaste { Once = 0, Each = 1 });
+sci_enum!(VisiblePolicy { None = 0, Slop = 0x01, Strict = 0x04 });
+sci_enum!(CaretPolicy { None = 0, Slop = 0x01, Strict = 0x04, Jumps = 0x10, Even = 0x08 });
+sci_enum!(SelectionMode { Stream = 0, Rectangle = 1, Lines = 2, Thin = 3 });
+sci_enum!(CaretSticky { Off = 0, On = 1, WhiteSpace = 2 });
+sci_enum!(MarginOption { None = 0, SubLineSelect = 1 });
+sci_enum!(VirtualSpace { None = 0, RectangularSelection = 1, UserAccessible = 2, NoWrapLineStart = 4 });
+sci_enum!(Update { None = 0x0, Content = 0x1, Selection = 0x2, VScroll = 0x4, HScroll = 0x8, Text = 0x10, LineCount = 0x20 });
+sci_enum!(CompletionMethods { FillUp = 1, DoubleClick = 2, Tab = 3, Newline = 4, Command = 5, SingleChoice = 6 });
+sci_enum!(CharacterSource { DirectInput = 0, TentativeInput = 1, ImeResult = 2 });
+sci_enum!(Notification {
+    StyleNeeded = 2000,
+    CharAdded = 2001,
+    SavePointReached = 2002,
+    SavePointLeft = 2003,
+    ModifyAttemptRO = 2004,
+    Key = 2005,
+    DoubleClick = 2006,
+    UpdateUI = 2007,
+    Modified = 2008,
+    MacroRecord = 2009,
+    MarginClick = 2010,
+    NeedShown = 2011,
+    Painted = 2013,
+    UserListSelection = 2014,
+    URIDropped = 2015,
+    DwellStart = 2016,
+    DwellEnd = 2017,
+    Zoom = 2018,
+    HotSpotClick = 2019,
+    HotSpotDoubleClick = 2020,
+    CallTipClick = 2021,
+    AutoCSelection = 2022,
+    IndicatorClick = 2023,
+    IndicatorRelease = 2024,
+    AutoCCancelled = 2025,
+    AutoCCharDeleted = 2026,
+    HotSpotReleaseClick = 2027,
+    FocusIn = 2028,
+    FocusOut = 2029,
+    AutoCCompleted = 2030,
+    MarginRightClick = 2031,
+    AutoCSelectionChange = 2032,
+});
+
+/// `TimeForever`.
+pub const TIME_FOREVER: i32 = 10_000_000;
+
+macro_rules! sci_flags {
+    ($($name:ident),*) => {
+        $(impl $name {
+            /// Whether any bit of `test` is set (`FlagSet`).
+            pub const fn has(self, test: Self) -> bool {
+                flag_set(self.0, test.0)
+            }
+        }
+
+        impl std::ops::BitOr for $name {
+            type Output = Self;
+            fn bitor(self, other: Self) -> Self {
+                Self(self.0 | other.0)
+            }
+        })*
+    };
+}
+
+sci_flags!(AutomaticFold, VisiblePolicy, CaretPolicy, MarginOption, VirtualSpace, Update, FoldAction);

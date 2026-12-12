@@ -388,6 +388,31 @@ impl MarginView {
         }
     }
 
+    /// The part of `paint_margin` before a margin's markers and text.
+    pub fn paint_margin_background(&mut self, surface: &mut dyn Surface, rc_one_margin: PRectangle, margin_style: &MarginStyle, pt_origin: Point, vs: &ViewStyle) {
+        if margin_style.style != MarginType::Number && margin_style.shows_folding() {
+            // Required because of special way brush is created for selection margin
+            // Ensure patterns line up when scrolling with separate margin view
+            // by choosing correctly aligned variant.
+            let invert_phase = trunc_i32(pt_origin.y) & 1 != 0;
+            let pattern = if invert_phase { &mut self.pixmap_sel_pattern } else { &mut self.pixmap_sel_pattern_offset1 };
+            if let Some(pattern) = pattern {
+                surface.fill_rectangle_pattern(rc_one_margin, &mut **pattern);
+            }
+        } else {
+            let colour = match margin_style.style {
+                MarginType::Back => vs.styles[STYLE_DEFAULT].back,
+                MarginType::Fore => vs.styles[STYLE_DEFAULT].fore,
+                MarginType::Colour => margin_style.back,
+                _ => vs.styles[STYLE_LINE_NUMBER].back,
+            };
+            surface.fill_rectangle(rc_one_margin, colour.into());
+        }
+    }
+
+    /// `PaintMargin` in one call. Finding the highlighted fold block may have the container
+    /// style the document, so an editor, whose view the container may change while doing
+    /// that, takes the same steps itself (`Editor::paint_sel_margin`).
     #[allow(clippy::too_many_arguments, reason = "mirrors the original function")]
     pub fn paint_margin(
         &mut self,
@@ -410,24 +435,7 @@ impl MarginView {
             rc_one_margin.left = rc_one_margin.right;
             rc_one_margin.right = rc_one_margin.left + f64::from(margin_style.width);
 
-            if margin_style.style != MarginType::Number && margin_style.shows_folding() {
-                // Required because of special way brush is created for selection margin
-                // Ensure patterns line up when scrolling with separate margin view
-                // by choosing correctly aligned variant.
-                let invert_phase = trunc_i32(pt_origin.y) & 1 != 0;
-                let pattern = if invert_phase { &mut self.pixmap_sel_pattern } else { &mut self.pixmap_sel_pattern_offset1 };
-                if let Some(pattern) = pattern {
-                    surface.fill_rectangle_pattern(rc_one_margin, &mut **pattern);
-                }
-            } else {
-                let colour = match margin_style.style {
-                    MarginType::Back => vs.styles[STYLE_DEFAULT].back,
-                    MarginType::Fore => vs.styles[STYLE_DEFAULT].fore,
-                    MarginType::Colour => margin_style.back,
-                    _ => vs.styles[STYLE_LINE_NUMBER].back,
-                };
-                surface.fill_rectangle(rc_one_margin, colour.into());
-            }
+            self.paint_margin_background(surface, rc_one_margin, margin_style, pt_origin, vs);
 
             if margin_style.shows_folding() && self.highlight_delimiter.is_enabled() {
                 let last_line = model.pcs.doc_from_display(top_line + viewport.lines_on_screen()) + 1;

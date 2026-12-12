@@ -80,7 +80,9 @@ public:
 		return std::make_unique<EditViewSurface>();
 	}
 	int SupportsFeature(Supports feature) noexcept override {
-		L(105); LI(static_cast<int>(feature));
+		if (!quietMeasuring) {	// Asked by each thread that lays out
+			L(105); LI(static_cast<int>(feature));
+		}
 		return (surfaceFeatures >> static_cast<int>(feature)) & 1;
 	}
 	std::unique_ptr<IScreenLineLayout> Layout(const IScreenLine *screenLine) override {

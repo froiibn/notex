@@ -35,6 +35,10 @@
 //! and the call tip (`CallTip`), over the window and list box contracts of `Platform.h`
 //! (`platform_window`). Placing them and reacting to keys belongs to `ScintillaBase`.
 //!
+//! Stage 4f adds the editor itself (`editor`): the messages of an application, keys, mouse
+//! and painting over all of the above. What `ScintillaBase` and the Win32 window override
+//! in the original is the trait `EditorHost`.
+//!
 //! Stage 5 starts the Win32 platform (`win32`): windows, the list box, menus, cursors, DPI
 //! and bitmaps. The surfaces are still missing.
 
@@ -54,6 +58,8 @@ pub mod decoration;
 pub mod document;
 pub mod edit_model;
 pub mod edit_view;
+pub mod editor;
+pub mod elapsed_period;
 pub mod geometry;
 pub mod indicator;
 pub mod key_map;
@@ -84,6 +90,8 @@ mod document_layer_tests;
 mod edit_view_tests;
 #[cfg(test)]
 mod editor_model_tests;
+#[cfg(test)]
+mod editor_tests;
 #[cfg(test)]
 mod popup_tests;
 #[cfg(test)]

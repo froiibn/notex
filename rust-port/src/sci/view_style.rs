@@ -788,6 +788,12 @@ impl ViewStyle {
         }
     }
 
+    /// The look of an indicator of a document. An application can fill one that does not
+    /// exist, for which the original reads what is behind its array.
+    pub fn indicator(&self, number: i32) -> Option<&Indicator> {
+        usize::try_from(number).ok().and_then(|number| self.indicators.get(number))
+    }
+
     pub fn set_font_locale_name(&mut self, name: &[u8]) {
         self.locale_name = name.iter().position(|&byte| byte == 0).map_or(name, |nul| &name[..nul]).to_vec();
     }

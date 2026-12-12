@@ -41,12 +41,12 @@ unsafe extern "C" {
 }
 
 /// The same fake layout of a screen line as the oracle's.
-struct FakeScreenLineLayout {
+pub(super) struct FakeScreenLineLayout {
     x: Vec<XYPosition>,
 }
 
 impl FakeScreenLineLayout {
-    fn create(screen_line: &dyn IScreenLine) -> Box<dyn IScreenLineLayout> {
+    pub(super) fn create(screen_line: &dyn IScreenLine) -> Box<dyn IScreenLineLayout> {
         let text = screen_line.text();
         ltext(text);
         li(screen_line.length() as i64);
@@ -805,7 +805,7 @@ impl Generator {
         set_platform(Arc::new(TestPlatform));
         set_default_font(b"Verdana", 8);
         PIXEL_DIVISIONS.set(1);
-        PLATFORM.set(SurfacePlatform { features: u32::MAX, quiet_measuring: false, screen_line_layout: Some(FakeScreenLineLayout::create) });
+        PLATFORM.set(SurfacePlatform { features: u32::MAX, quiet_measuring: false, quiet_fonts: false, screen_line_layout: Some(FakeScreenLineLayout::create) });
         LOG.with(|log| log.borrow_mut().clear());
         ALLOCATIONS.with(|allocations| allocations.borrow_mut().clear());
         let mut rng = Rng::new(seed);
@@ -1629,7 +1629,7 @@ fn compare_scripts(what: &str, seeds: std::ops::Range<u64>, profile: &Profile) {
             *totals.by_operation.entry(op).or_default() += 1;
         }
     }
-    PLATFORM.set(SurfacePlatform { features: u32::MAX, quiet_measuring: false, screen_line_layout: None });
+    PLATFORM.set(SurfacePlatform { features: u32::MAX, quiet_measuring: false, quiet_fonts: false, screen_line_layout: None });
     eprintln!("{what}: {} scripts, {} steps, {} values compared; steps by operation {:?}", totals.scripts, totals.steps, totals.values, totals.by_operation);
 }
 

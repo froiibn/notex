@@ -164,7 +164,7 @@ thread_local! {
     pub(super) static ALLOCATIONS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     pub(super) static PIXEL_DIVISIONS: Cell<i32> = const { Cell::new(1) };
     /// How the surface answers; the edit view oracle changes it.
-    pub(super) static PLATFORM: Cell<SurfacePlatform> = const { Cell::new(SurfacePlatform { features: u32::MAX, quiet_measuring: false, screen_line_layout: None }) };
+    pub(super) static PLATFORM: Cell<SurfacePlatform> = const { Cell::new(SurfacePlatform { features: u32::MAX, quiet_measuring: false, quiet_fonts: false, screen_line_layout: None }) };
 }
 
 pub(super) type ScreenLineLayoutFn = fn(&dyn IScreenLine) -> Box<dyn IScreenLineLayout>;
@@ -175,6 +175,9 @@ pub(super) struct SurfacePlatform {
     pub(super) features: u32,
     /// Leave measuring out of the log and allow it from several threads.
     pub(super) quiet_measuring: bool,
+    /// Leave the questions about fonts out of the log: the original asks them in an
+    /// order that depends on addresses when the fonts have several names.
+    pub(super) quiet_fonts: bool,
     pub(super) screen_line_layout: Option<ScreenLineLayoutFn>,
 }
 
@@ -302,6 +305,14 @@ fn descent_of(m: &Metrics) -> f64 {
     m.size * 0.25 + if m.italic { 0.5 } else { 0.0 }
 }
 
+/// Logs a question about a font.
+fn asked(op: f64, font: Option<&dyn Font>) {
+    if !PLATFORM.get().quiet_fonts {
+        l(op);
+        l(font_id(font));
+    }
+}
+
 pub(super) struct RecordingSurface;
 
 impl RecordingSurface {
@@ -330,9 +341,10 @@ impl RecordingSurface {
         }
     }
     fn width(op: f64, font: Option<&dyn Font>, text: &[u8]) -> f64 {
-        l(op);
-        l(font_id(font));
-        ltext(text);
+        if !PLATFORM.get().quiet_fonts {
+            asked(op, font);
+            ltext(text);
+        }
         let m = metrics_of(font);
         let mut x = 0.0;
         for &b in text {
@@ -364,8 +376,10 @@ impl Surface for RecordingSurface {
         l(104.0);
     }
     fn supports_feature(&mut self, feature: Supports) -> i32 {
-        l(105.0);
-        li(i64::from(feature.0));
+        if !PLATFORM.get().quiet_measuring {
+            l(105.0);
+            li(i64::from(feature.0));
+        }
         ((PLATFORM.get().features >> feature.0) & 1) as i32
     }
     fn initialised(&mut self) -> bool {
@@ -381,8 +395,10 @@ impl Surface for RecordingSurface {
         PIXEL_DIVISIONS.with(Cell::get)
     }
     fn device_height_font(&mut self, points: i32) -> i32 {
-        l(109.0);
-        li(i64::from(points));
+        if !PLATFORM.get().quiet_fonts {
+            l(109.0);
+            li(i64::from(points));
+        }
         points * 4 / 3
     }
     fn line_draw(&mut self, start: Point, end: Point, stroke: Stroke) {
@@ -521,35 +537,35 @@ impl Surface for RecordingSurface {
         Self::draw_text_common(27.0, rc, font, ybase, text, fore);
     }
     fn measure_widths_utf8(&mut self, font: Option<&dyn Font>, text: &[u8], positions: &mut [XYPosition]) {
-        Self::measure(28.0, font, text, positions);
+        // Whether a font is monospaced, a question about a font
+        if PLATFORM.get().quiet_fonts && text.starts_with(b"Ayfi !") {
+            Self::measure_quietly(font, text, positions);
+        } else {
+            Self::measure(28.0, font, text, positions);
+        }
     }
     fn width_text_utf8(&mut self, font: Option<&dyn Font>, text: &[u8]) -> XYPosition {
         Self::width(29.0, font, text)
     }
     fn ascent(&mut self, font: Option<&dyn Font>) -> XYPosition {
-        l(30.0);
-        l(font_id(font));
+        asked(30.0, font);
         ascent_of(&metrics_of(font))
     }
     fn descent(&mut self, font: Option<&dyn Font>) -> XYPosition {
-        l(31.0);
-        l(font_id(font));
+        asked(31.0, font);
         descent_of(&metrics_of(font))
     }
     fn internal_leading(&mut self, font: Option<&dyn Font>) -> XYPosition {
-        l(32.0);
-        l(font_id(font));
+        asked(32.0, font);
         metrics_of(font).size * 0.1
     }
     fn height(&mut self, font: Option<&dyn Font>) -> XYPosition {
-        l(33.0);
-        l(font_id(font));
+        asked(33.0, font);
         let m = metrics_of(font);
         ascent_of(&m) + descent_of(&m)
     }
     fn average_char_width(&mut self, font: Option<&dyn Font>) -> XYPosition {
-        l(34.0);
-        l(font_id(font));
+        asked(34.0, font);
         let m = metrics_of(font);
         m.size * 0.55 + f64::from(m.stretch) * 0.1
     }
@@ -1204,7 +1220,7 @@ fn log_style(style: &Style) {
     lcolour(style.back);
     lb(style.eol_filled);
     lb(style.underline);
-    li(style.case_force as i64);
+    li(style.case_force.0.into());
     lb(style.visible);
     lb(style.changeable);
     lb(style.hotspot);

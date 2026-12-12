@@ -369,7 +369,7 @@ impl Port {
                 reply.bytes = cb.range_pointer(a, b)[..b as usize].to_vec();
                 0
             }
-            72 => cb.get_line_end_types() as isize,
+            72 => cb.get_line_end_types().0 as isize,
             _ => unreachable!("operation {op}"),
         };
         reply

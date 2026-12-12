@@ -624,17 +624,25 @@ impl Document {
         self.char_class.class(ch as u8)
     }
 
+    /// The character before `pos` for a search that goes back over it. Behind the end of a
+    /// DBCS document, where a selection can be, `character_before` has no width. The
+    /// original searches there for ever; this goes back to the text.
+    fn step_before(&self, pos: Position) -> CharacterExtracted {
+        let ce = self.character_before(pos);
+        CharacterExtracted::new(ce.character, ce.width_bytes.max(1))
+    }
+
     /// Used by commands that want to select whole words. Finds the start of word at
     /// pos when delta < 0 or the end of the word when delta >= 0.
     pub fn extend_word_select(&self, mut pos: Position, delta: i32, only_word_characters: bool) -> Position {
         let mut cc_start = CharacterClass::Word;
         if delta < 0 {
             if !only_word_characters {
-                let ce = self.character_before(pos);
+                let ce = self.step_before(pos);
                 cc_start = self.word_character_class(ce.character);
             }
             while pos > 0 {
-                let ce = self.character_before(pos);
+                let ce = self.step_before(pos);
                 if self.word_character_class(ce.character) != cc_start {
                     break;
                 }
@@ -661,17 +669,17 @@ impl Document {
     pub fn next_word_start(&self, mut pos: Position, delta: i32) -> Position {
         if delta < 0 {
             while pos > 0 {
-                let ce = self.character_before(pos);
+                let ce = self.step_before(pos);
                 if self.word_character_class(ce.character) != CharacterClass::Space {
                     break;
                 }
                 pos -= ce.width_bytes as Position;
             }
             if pos > 0 {
-                let ce = self.character_before(pos);
+                let ce = self.step_before(pos);
                 let cc_start = self.word_character_class(ce.character);
                 while pos > 0 {
-                    let ce = self.character_before(pos);
+                    let ce = self.step_before(pos);
                     if self.word_character_class(ce.character) != cc_start {
                         break;
                     }
@@ -704,11 +712,11 @@ impl Document {
     pub fn next_word_end(&self, mut pos: Position, delta: i32) -> Position {
         if delta < 0 {
             if pos > 0 {
-                let ce = self.character_before(pos);
+                let ce = self.step_before(pos);
                 let cc_start = self.word_character_class(ce.character);
                 if cc_start != CharacterClass::Space {
                     while pos > 0 {
-                        let ce = self.character_before(pos);
+                        let ce = self.step_before(pos);
                         if self.word_character_class(ce.character) != cc_start {
                             break;
                         }
@@ -716,7 +724,7 @@ impl Document {
                     }
                 }
                 while pos > 0 {
-                    let ce = self.character_before(pos);
+                    let ce = self.step_before(pos);
                     if self.word_character_class(ce.character) != CharacterClass::Space {
                         break;
                     }
@@ -802,7 +810,7 @@ impl Document {
     }
 
     pub fn word_part_left(&self, mut pos: Position) -> Position {
-        let before = |pos: Position| self.character_before(pos).width_bytes as Position;
+        let before = |pos: Position| self.step_before(pos).width_bytes as Position;
         let after = |pos: Position| self.character_after(pos);
         if pos > 0 {
             pos -= before(pos);

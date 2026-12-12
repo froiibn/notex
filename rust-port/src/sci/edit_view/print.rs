@@ -98,6 +98,20 @@ fn printing_style(vs: &ViewStyle, magnification: i32, colour_mode: PrintOption) 
     (vs_print, line_number_index)
 }
 
+/// What `EditView::prepare_print` found out for a page: how it looks and which lines may
+/// fit on it.
+pub struct PrintPage {
+    draw: bool,
+    chrg: CharacterRangeFull,
+    rc: Rectangle,
+    vs_print: ViewStyle,
+    line_number_width: i32,
+    line_print_start: Line,
+    line_print_last: Line,
+    /// The end of the text on the page, as far as which the document has to be styled.
+    pub end_pos_print: Position,
+}
+
 impl EditView {
     /// Formats, and with `draw` draws, the text from the start of `chrg` that fits into
     /// `rc`. Returns the position where the next page starts. Styles the document as far
@@ -114,6 +128,24 @@ impl EditView {
         viewport: &dyn EditModelViewport,
         vs: &ViewStyle,
     ) -> Position {
+        let page = self.prepare_print(draw, chrg, rc, surface_measure, model, vs);
+        // Ensure we are styled to where we are formatting.
+        model.pdoc_mut().ensure_styled_to(page.end_pos_print);
+        self.print_page(page, surface, surface_measure, &ModelView::new(model, viewport))
+    }
+
+    /// The first part of `format_range`. Before the second the caller styles the document
+    /// to `end_pos_print`, for which it must not be using this view: the container may
+    /// style it, and changes the view as it does so.
+    pub fn prepare_print(
+        &mut self,
+        draw: bool,
+        chrg: CharacterRangeFull,
+        rc: Rectangle,
+        surface_measure: &mut dyn Surface,
+        model: &EditModel,
+        vs: &ViewStyle,
+    ) -> PrintPage {
         // Can't use measurements cached for screen
         self.pos_cache.clear();
 
@@ -148,10 +180,13 @@ impl EditView {
             end_pos_print = model.pdoc().line_start(line_print_last + 1);
         }
 
-        // Ensure we are styled to where we are formatting.
-        model.pdoc_mut().ensure_styled_to(end_pos_print);
+        PrintPage { draw, chrg, rc, vs_print, line_number_width, line_print_start, line_print_last, end_pos_print }
+    }
 
-        let model = ModelView::new(model, viewport);
+    /// The second part of `format_range`, once the document is styled.
+    pub fn print_page(&mut self, page: PrintPage, surface: &mut dyn Surface, surface_measure: &mut dyn Surface, model: &ModelView<'_>) -> Position {
+        let PrintPage { draw, chrg, rc, vs_print, line_number_width, line_print_start, line_print_last, .. } = page;
+        let line_height = vs_print.line_height;
         let pdoc = model.pdoc();
         let x_origin = vs_print.fixed_column_width + rc.left;
         let mut ypos = rc.top;
@@ -175,7 +210,7 @@ impl EditView {
             let line_start_doc = pdoc.line_start(line_doc);
             let next_line_start = pdoc.line_start(line_doc + 1);
             let mut ll = LineLayout::new(line_doc, (next_line_start - line_start_doc + 1) as i32);
-            self.layout_line(&model, surface_measure, &vs_print, &mut ll, width_print);
+            self.layout_line(model, surface_measure, &vs_print, &mut ll, width_print);
 
             ll.contains_caret = false;
 
@@ -217,7 +252,7 @@ impl EditView {
                         if draw {
                             rc_line.top = f64::from(ypos);
                             rc_line.bottom = f64::from(ypos + line_height);
-                            self.draw_line(surface, &LineDraw::new(model, &vs_print, &ll, line_doc, line_visible as Line, x_origin, rc_line, iwl), DrawPhase::ALL);
+                            self.draw_line(surface, &LineDraw::new(*model, &vs_print, &ll, line_doc, line_visible as Line, x_origin, rc_line, iwl), DrawPhase::ALL);
                         }
                         ypos += line_height;
                     }

@@ -68,6 +68,10 @@ impl<'a> LayoutSource<'a> {
     pub fn new(model: &'a EditModel) -> Self {
         Self { pdoc: model.pdoc(), reprs: &model.reprs }
     }
+
+    pub fn line_length(&self, line: Line) -> Position {
+        self.pdoc.line_length(line)
+    }
 }
 
 /// How a layout measures text.
@@ -116,7 +120,8 @@ fn apply_case_force(case_force: CaseForce, ch_doc: u8, ch_previous: u8) -> u8 {
         CaseForce::Mixed => ch_doc,
         CaseForce::Lower => ch_doc.to_ascii_lowercase(),
         CaseForce::Upper => ch_doc.to_ascii_uppercase(),
-        CaseForce::Camel => {
+        // Camel, and what an application sets that is none of these
+        _ => {
             if is_upper_or_lower_case(ch_doc) && !is_upper_or_lower_case(ch_previous) {
                 ch_doc.to_ascii_uppercase()
             } else {

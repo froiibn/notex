@@ -8,7 +8,6 @@ use super::line_drawing::{draw_text_blob, selection_foreground, LineDraw};
 use super::{DrawTabArrowFn, EditView};
 use crate::sci::document::ForwardRange;
 use crate::sci::geometry::{cpp_max, cpp_min, trunc_i32, ColourRGBA, Interval, PRectangle, Point, Stroke, XYPosition};
-use crate::sci::indicator::Indicator;
 use crate::sci::per_line::level_is_header;
 use crate::sci::position_cache::{byte, byte_slice, BreakFinder, BreakFor, Representation, TextSegment};
 use crate::sci::scintilla_types::{
@@ -67,7 +66,9 @@ fn indicator_text_fore(d: &LineDraw<'_>, start_pos: Position, mut text_fore: Col
         if indicator_value == 0 {
             continue;
         }
-        let indicator: &Indicator = &d.vs.indicators[deco.indicator() as usize];
+        let Some(indicator) = d.vs.indicator(deco.indicator()) else {
+            continue;
+        };
         let hover =
             indicator.is_dynamic() && ForwardRange::new(deco.start_run(start_pos), deco.end_run(start_pos)).contains_character(d.model.hover_indicator_pos);
         if hover {

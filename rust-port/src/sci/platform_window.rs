@@ -13,13 +13,14 @@
 //   system can call back into the owner of the window while one of them runs (selecting
 //   an item notifies the delegate before `select` returns).
 // - Strings are `&[u8]` without their terminating NUL.
+// - `cursorLast` is left out: the Win32 platform never reads it.
 // - `ListBox::Append` and `ListBox::Find` are left out: nothing in Scintilla calls them
 //   and the Win32 list box implements neither.
 
 use std::rc::Weak;
 
 use super::geometry::{ColourRGBA, PRectangle, Point};
-use super::scintilla_types::{AutoCompleteOption, Technology};
+use super::scintilla_types::{AutoCompleteOption, CursorShape, Technology};
 use super::surface::{Font, WindowId};
 
 /// `Window::Cursor`.
@@ -34,6 +35,24 @@ pub enum Cursor {
     Vertical,
     ReverseArrow,
     Hand,
+}
+
+impl Cursor {
+    /// The cursor an application asks for by its number in `CursorShape`, the same as in
+    /// this enumeration. Other numbers give the cursor for `Invalid`.
+    pub fn from_shape(shape: CursorShape) -> Self {
+        match shape.0 {
+            1 => Self::Text,
+            2 => Self::Arrow,
+            3 => Self::Up,
+            4 => Self::Wait,
+            5 => Self::Horizontal,
+            6 => Self::Vertical,
+            7 => Self::ReverseArrow,
+            8 => Self::Hand,
+            _ => Self::Invalid,
+        }
+    }
 }
 
 /// A window. It does not own the system window, which normally lives longer.
