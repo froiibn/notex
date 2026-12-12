@@ -205,6 +205,44 @@ impl Range {
     }
 }
 
+/// A range of text ordered so that the start is always less than or equal to the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ForwardRange {
+    start: Position,
+    end: Position,
+}
+
+impl ForwardRange {
+    pub const fn new(start: Position, end: Position) -> Self {
+        Self { start, end }
+    }
+
+    pub const fn from_range(range: Range) -> Self {
+        Self { start: range.start, end: range.end }
+    }
+
+    pub const fn to_range(self) -> Range {
+        Range { start: self.start, end: self.end }
+    }
+
+    pub fn empty(&self) -> bool {
+        self.start == self.end
+    }
+
+    pub fn first(&self) -> Position {
+        self.start
+    }
+
+    pub fn last(&self) -> Position {
+        self.end
+    }
+
+    /// Is the character after pos within the range?
+    pub fn contains_character(&self, pos: Position) -> bool {
+        pos >= self.start && pos < self.end
+    }
+}
+
 /// Text with styles from per-line data (margins and annotations).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StyledText<'a> {
@@ -234,8 +272,10 @@ impl StyledText<'_> {
     }
 }
 
-/// View state that a document holds for its views without understanding it.
-pub trait ViewState {
+/// View state that a document holds for its views without understanding it. A view
+/// gets its own type back by upcasting to `Rc<dyn Any>` and downcasting, as the
+/// original's `std::dynamic_pointer_cast` does.
+pub trait ViewState: Any {
     fn truncate_undo(&self, index: i32);
 }
 

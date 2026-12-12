@@ -14,11 +14,16 @@
 //! line for line. Stage 3 of `rust-port/CPP_REMOVAL_PLAN.md`: built and tested,
 //! not yet connected to the product.
 //!
+//! Stage 4 adds the editor model without drawing: the selection (`Selection`), key
+//! bindings (`KeyMap`), Unicode case conversion (`CaseConvert`) and the state shared by
+//! the editor and its view (`EditModel`).
+//!
 //! Positions are `isize` (`Sci::Position`), so a large document can address more
 //! than 4 GiB on 64-bit Windows.
 
-#![allow(dead_code, reason = "stage 3 of CPP_REMOVAL_PLAN.md: the product does not use the Rust document layer yet")]
+#![allow(dead_code, reason = "stages 3 and 4 of CPP_REMOVAL_PLAN.md: the product does not use the Rust engine yet")]
 
+pub mod case_convert;
 pub mod case_folder;
 pub mod cell_buffer;
 pub mod change_history;
@@ -28,10 +33,13 @@ pub mod contraction_state;
 pub mod dbcs;
 pub mod decoration;
 pub mod document;
+pub mod edit_model;
+pub mod key_map;
 pub mod partitioning;
 pub mod per_line;
 pub mod re_search;
 pub mod run_styles;
+pub mod selection;
 pub mod sparse_vector;
 pub mod split_vector;
 pub mod undo_history;
@@ -39,6 +47,8 @@ pub mod uni_conversion;
 
 #[cfg(test)]
 mod document_layer_tests;
+#[cfg(test)]
+mod editor_model_tests;
 
 use std::fmt;
 
