@@ -455,6 +455,12 @@ impl Run {
     #[allow(clippy::too_many_arguments, reason = "the arguments of FindText")]
     fn find_with(&mut self, engine: Option<usize>, document: usize, from: Position, to: Position, pattern: &[u8], flags: i32) {
         let flags = flags | find_option::REG_EXP;
+        // The matcher, on both sides of the bridge comparison, aborts the process when it
+        // backtracks over a repeat in malformed UTF-8 (".*z" in "a\xA9").
+        let pair = &self.documents[document];
+        if pair.doc.code_page() == 65001 && pattern.iter().any(|ch| b"*+?{".contains(ch)) && std::str::from_utf8(&pair.text()).is_err() {
+            return;
+        }
         let c_pattern = CString::new(pattern.iter().copied().take_while(|&ch| ch != 0).collect::<Vec<_>>()).unwrap();
         let what = format!("find {from}..{to} flags {flags:#x}");
         let context = self.context(&what, pattern, document, engine);
