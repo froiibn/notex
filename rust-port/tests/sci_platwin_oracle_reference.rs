@@ -1820,6 +1820,26 @@ fn heap_in_use() -> usize {
     bytes
 }
 
+/// Does `round` many times and fails if that leaves GDI or USER objects behind. One run in
+/// about thirty counted a single USER object more after all the rounds, from a cause that was
+/// not found, so a count that grew is taken again: what every round leaves behind makes it
+/// grow each time. Returns the bytes that each round of the last count left in the heaps.
+fn assert_no_objects_left(what: &str, round: impl Fn()) -> f64 {
+    const ROUNDS: usize = 500;
+    let mut counts = Vec::new();
+    for _ in 0..3 {
+        let (before, heap_before) = (gui_resources(), heap_in_use());
+        (0..ROUNDS).for_each(|_| round());
+        let (after, heap_after) = (gui_resources(), heap_in_use());
+        if before == after {
+            return (heap_after as f64 - heap_before as f64) / ROUNDS as f64;
+        }
+        println!("{what}: GDI and USER objects {before:?} before, {after:?} after {ROUNDS} rounds");
+        counts.push((before, after));
+    }
+    panic!("{what} leaves GDI or USER objects behind: {counts:?}");
+}
+
 /// Many rounds of a list that is made, filled, drawn, resized and destroyed leave no GDI
 /// or window objects behind, and no memory in the heaps of the process.
 #[test]
@@ -1844,21 +1864,16 @@ fn list_boxes_leave_nothing_behind() {
             s.i(25).i(1);
             s
         };
-        const ROUNDS: usize = 500;
         let mut leaked = Vec::new();
-        for run in [run_original, run_port] {
+        for (what, run) in [("the original's list box", run_original as fn(i32, &Script) -> _), ("the port's list box", run_port)] {
             let owner = owner();
             let s = script(owner.id());
             for _ in 0..20 {
                 run(1, &s);
             }
-            let (before, heap_before) = (gui_resources(), heap_in_use());
-            for _ in 0..ROUNDS {
+            leaked.push(assert_no_objects_left(what, || {
                 run(1, &s);
-            }
-            let (after, heap_after) = (gui_resources(), heap_in_use());
-            assert_eq!(before, after, "GDI and USER objects");
-            leaked.push((heap_after as f64 - heap_before as f64) / ROUNDS as f64);
+            }));
         }
         // The count sees what is really left.
         let before = heap_in_use();
@@ -1876,8 +1891,6 @@ fn list_boxes_leave_nothing_behind() {
             menu.create_pop_up();
         };
         (0..20).for_each(|_| round());
-        let before = gui_resources();
-        (0..ROUNDS).for_each(|_| round());
-        assert_eq!(before, gui_resources(), "GDI and USER objects of cursors and menus");
+        assert_no_objects_left("a cursor and a menu", round);
     });
 }
