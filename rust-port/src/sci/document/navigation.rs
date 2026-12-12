@@ -401,6 +401,12 @@ impl Document {
             // Else invalid UTF-8 so return position of isolated trail byte
             return CHARACTER_BAD_BYTE;
         }
+        if position > self.length() {
+            // As wide as the other encodings have it. The original's width of 0 has every
+            // search for a word before such a position, which a selection can have, go on
+            // for ever.
+            return CharacterExtracted::new(0, 1);
+        }
         // Moving backwards in DBCS is complex so use NextPosition
         let pos_start_character = self.next_position(position, -1);
         self.character_after(pos_start_character)
