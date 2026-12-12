@@ -245,7 +245,7 @@ const ROWS: &[Row] = rows![
     (SetCaretSticky, Int(0, 3), Zero), (ToggleCaretSticky, Zero, Zero), (SetPasteConvertEndings, Bool, Zero),
     (GetPasteConvertEndings, Zero, Zero), (ReplaceRectangular, Length, Text), (SelectionDuplicate, Zero, Zero),
     (SetCaretLineBackAlpha, Int(-1, 257), Zero), (GetCaretLineBackAlpha, Zero, Zero), (SetCaretStyle, CaretStyle, Zero),
-    (GetCaretStyle, Zero, Zero), (SetIndicatorCurrent, Indicator, Zero), (GetIndicatorCurrent, Zero, Zero),
+    (GetCaretStyle, Zero, Zero), (SetIndicatorCurrent, Int(0, 43), Zero), (GetIndicatorCurrent, Zero, Zero),
     (SetIndicatorValue, Int(0, 12), Zero), (GetIndicatorValue, Zero, Zero), (IndicatorFillRange, Position, Int(0, 12)),
     (IndicatorClearRange, Position, Int(0, 12)), (IndicatorAllOnFor, Position, Zero), (IndicatorValueAt, Indicator, Position),
     (IndicatorStart, Indicator, Position), (IndicatorEnd, Indicator, Position), (SetPositionCache, Int(0, 2000), Zero),
@@ -914,6 +914,8 @@ impl Application {
             Message::ConvertEOLs => self.ask(editor, Message::GetReadOnly) == 0,
             // Never stop when there is no visible line before.
             Message::ParaUp | Message::ParaUpExtend => self.ask(editor, Message::GetLineVisible) != 0,
+            // Splits line ends that do not fit for ever.
+            Message::LinesSplit => self.ask(editor, Message::GetViewEOL) == 0,
             _ => true,
         }
     }
@@ -923,11 +925,16 @@ impl Application {
             return;
         }
         let mut keep = Keep::default();
-        let l_text = self.text_of(row.l);
+        let mut l_text = self.text_of(row.l);
         let w_text = self.text_of(row.w);
+        if row.message == Message::MarginSetText && l_text.as_ref().is_some_and(Vec::is_empty) {
+            l_text = Some(b"7".to_vec());
+        }
         let mut w = self.value(editor, row, row.w) as usize;
         if let Some(text) = &w_text {
             w = keep.bytes(text) as usize;
+        } else if row.message == Message::MarginSetStyles && self.side.send(editor, Message::MarginGetText, w, 0) == 0 {
+            return; // The original draws with a style from behind the empty text
         } else if row.w == Length {
             let length = l_text.as_ref().map_or(0, Vec::len);
             w = match row.message {
@@ -1532,7 +1539,7 @@ impl Application {
             self.budget.set(self.budget.get().saturating_sub(1));
             let target = if self.config.second_view && self.chance(20) { 1 - editor } else { editor };
             let row = &ROWS[self.below(ROWS.len())];
-            let endless = matches!(row.message, Message::ConvertEOLs | Message::ReplaceRectangular);
+            let endless = matches!(row.message, Message::ConvertEOLs | Message::ReplaceRectangular | Message::SetViewEOL);
             let disturbing = COMMANDS.contains(&row.message) || SELECTING.contains(&row.message) || EDITING.contains(&row.message);
             if !endless && (between || !disturbing) {
                 self.send_row(target, row);

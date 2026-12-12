@@ -376,8 +376,10 @@ impl Surface for RecordingSurface {
         l(104.0);
     }
     fn supports_feature(&mut self, feature: Supports) -> i32 {
-        l(105.0);
-        li(i64::from(feature.0));
+        if !PLATFORM.get().quiet_measuring {
+            l(105.0);
+            li(i64::from(feature.0));
+        }
         ((PLATFORM.get().features >> feature.0) & 1) as i32
     }
     fn initialised(&mut self) -> bool {

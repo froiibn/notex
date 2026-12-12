@@ -7,6 +7,7 @@ use super::caret::XYScrollOptions;
 use super::{CaretPolicies, CaretPolicySlop, DragDrop, Editor, EditorResult, SelectionText, TextUnit, TickReason, TICKER_INTERVAL, TICKER_TOLERANCE_FRACTION};
 use crate::sci::document::{transform_line_ends, ForwardRange, UndoGroup};
 use crate::sci::geometry::{trunc_i32, Point};
+use crate::sci::indicator::Indicator;
 use crate::sci::key_map::key_mod;
 use crate::sci::platform_window::Cursor;
 use crate::sci::scintilla_types::{CaretPolicy, CursorShape, MarginOption, Update, VirtualSpace, TIME_FOREVER};
@@ -513,7 +514,7 @@ impl Editor {
             let vs = self.vs();
             if vs.indicators_dynamic && position != INVALID_POSITION {
                 let doc = self.doc();
-                let dynamic = |indicator: i32| vs.indicators[indicator as usize].is_dynamic() && doc.decorations.value_at(indicator, position) != 0;
+                let dynamic = |indicator: i32| vs.indicator(indicator).is_some_and(Indicator::is_dynamic) && doc.decorations.value_at(indicator, position) != 0;
                 if doc.decorations.view().iter().any(|deco| dynamic(deco.indicator())) {
                     hover = position;
                 }

@@ -396,11 +396,16 @@ impl Editor {
         while line <= line_end {
             if let Some(mut surface) = self.create_measurement_surface() {
                 let pos_line_start = doc.line_start(line);
+                // When line ends are shown and wider than the width, the original splits them
+                // off one after the other for ever
+                let only_line_end = doc.line_end_position(line) == pos_line_start;
                 let (ll, _) = self.lay_out_line(&mut *surface, line, pixel_width);
                 let mut length_inserted_total = 0;
                 let mut sub_line = 1;
                 // The layout is in the cache, where inserting text can bring it up to date
-                while let Some(start) = with_layout(&ll, |ll| (sub_line < ll.lines).then(|| ll.line_start(sub_line))) {
+                while !only_line_end
+                    && let Some(start) = with_layout(&ll, |ll| (sub_line < ll.lines).then(|| ll.line_start(sub_line)))
+                {
                     let length_inserted = doc.insert_string(pos_line_start + length_inserted_total + start as Position, eol)?;
                     self.extend_target(length_inserted);
                     length_inserted_total += length_inserted;

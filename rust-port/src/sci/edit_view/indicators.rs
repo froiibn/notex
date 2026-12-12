@@ -86,19 +86,18 @@ impl EditView {
         let second_after = |pos: Position| pdoc.move_position_outside_char(pos + 1, 1, true) - pos_line_start;
 
         for deco in pdoc.decorations.view() {
-            let indicator = deco.indicator() as usize;
-            if under != vs.indicators[indicator].under {
+            let Some(look) = vs.indicator(deco.indicator()).filter(|look| look.under == under) else {
                 continue;
-            }
+            };
             let mut start_pos = pos_start;
             while start_pos < pos_line_end {
                 let range_run = ForwardRange::new(deco.start_run(start_pos), deco.end_run(start_pos));
                 let end_pos = range_run.last().min(pos_line_end);
                 let value = deco.value_at(start_pos);
                 if value != 0 {
-                    let hover = vs.indicators[indicator].is_dynamic() && range_run.contains_character(model.hover_indicator_pos);
+                    let hover = look.is_dynamic() && range_run.contains_character(model.hover_indicator_pos);
                     let run = IndicatorRun {
-                        indicator,
+                        indicator: deco.indicator() as usize,
                         start: start_pos - pos_line_start,
                         end: end_pos - pos_line_start,
                         second_character: second_after(range_run.first()),
