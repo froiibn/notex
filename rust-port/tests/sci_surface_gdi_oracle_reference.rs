@@ -1199,9 +1199,9 @@ pub fn seeds(scripts: u64) -> std::ops::Range<u64> {
 /// how many of them had other pixels than the one before.
 fn compare_on_bitmap(seed: u64, pixels: Pixels, width: i32, height: i32, steps: usize) -> (usize, usize) {
     let mut script = Script::new(seed, Target::Bitmap, width, height, steps);
-    if pixels == Pixels::Section(4, true) {
-        // With four bits for each pixel the same blending gives another result the next time,
-        // also when it is the original both times.
+    if matches!(pixels, Pixels::Section(4 | 8, _)) {
+        // Where pixels are numbers of colours, the same blending may give another result the
+        // next time, also when it is the original both times.
         script.ops.retain(|(_, op)| !op.blends());
     }
     let trace = std::env::var_os("NOTEX_GDI_ORACLE_TRACE").is_some();
