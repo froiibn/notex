@@ -1012,6 +1012,17 @@ impl Application {
         count <= 16 || carets.windows(2).all(|two| two[0] != two[1])
     }
 
+    /// A double click extends from where the first click was, and the original does not
+    /// survive that behind the end of a DBCS document. So there is none after a change.
+    fn settle_clicks(&self, editor: usize) {
+        if self.config.code_page != 0 && self.config.code_page != 65001 {
+            let length = self.ask(editor, Message::GetLength);
+            if length != self.clicked_length.replace(length) {
+                self.time.set(self.time.get() + 5000);
+            }
+        }
+    }
+
     /// Brings styles up to date before something edits a rectangular selection. Otherwise
     /// inserting a line end does so with the scroll bars, which selects the rectangle
     /// again, and the original writes to where the selected ranges were.
@@ -1443,14 +1454,7 @@ impl Application {
                 } else {
                     self.pick(&[Op::ButtonDown, Op::ButtonDown, Op::ButtonDown, Op::ButtonMove, Op::RightButtonDown])
                 };
-                if self.config.code_page != 0 && self.config.code_page != 65001 {
-                    // A double click extends from where the first click was, and the
-                    // original does not survive that behind the end of a DBCS document.
-                    let length = self.ask(editor, Message::GetLength);
-                    if length < self.clicked_length.replace(length) {
-                        self.time.set(self.time.get() + 5000);
-                    }
-                }
+                self.settle_clicks(editor);
                 let ints = [self.time.get(), self.modifiers(), 0, 0];
                 let at = pointer(self);
                 self.operate(editor, op, ints, at, &[]);
@@ -1463,6 +1467,7 @@ impl Application {
                     // A click, and perhaps another one at the same place
                     for _ in 0..self.pick(&[0, 2, 4]) {
                         self.time.set(self.time.get() + 40);
+                        self.settle_clicks(editor);
                         let op = if self.pressed.get() { Op::ButtonUp } else { Op::ButtonDown };
                         self.operate(editor, op, [self.time.get(), ints[1], 0, 0], at, &[]);
                         self.pressed.set(op == Op::ButtonDown);
@@ -1689,7 +1694,7 @@ impl Application {
             let row = &ROWS[self.below(ROWS.len())];
             let endless = matches!(row.message, Message::ConvertEOLs | Message::ReplaceRectangular | Message::SetViewEOL | Message::HideLines | Message::SetSearchFlags);
             let disturbing = COMMANDS.contains(&row.message) || SELECTING.contains(&row.message) || EDITING.contains(&row.message);
-            let disturbing = disturbing || !row.name.starts_with("Get") && self.is_rectangle(editor);
+            let disturbing = disturbing || !row.name.starts_with("Get") && self.is_rectangle(target);
             let stops_padding = self.padding.get() && (matches!(row.message, Message::SetWrapMode | Message::SetReadOnly) || row.name.starts_with("Style"));
             // In an announced deletion this leaves indicators shorter than the text, which the
             // original draws for ever

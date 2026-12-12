@@ -216,6 +216,9 @@ impl Editor {
     }
 
     pub fn para_up_or_down(&self, direction: i32, selt: SelTypes) {
+        // An application may put the caret back once or twice
+        const IDLE_MOVES: i32 = 8;
+        let mut idle_moves = 0;
         let saved_pos = self.current_position();
         loop {
             let caret = self.current_position();
@@ -231,7 +234,8 @@ impl Editor {
                 }
                 break;
             }
-            if self.current_position() == caret {
+            idle_moves = if self.current_position() == caret { idle_moves + 1 } else { 0 };
+            if idle_moves == IDLE_MOVES {
                 // Where the start of the document is hidden the original never ends
                 break;
             }
