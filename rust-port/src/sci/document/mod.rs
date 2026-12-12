@@ -205,6 +205,45 @@ impl Range {
     }
 }
 
+/// A range of text ordered so that the start is less than or equal to the end
+/// (`ForwardRange`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ForwardRange {
+    start: Position,
+    end: Position,
+}
+
+impl ForwardRange {
+    pub const fn new(start: Position, end: Position) -> Self {
+        Self { start, end }
+    }
+
+    pub const fn from_range(range: Range) -> Self {
+        Self { start: range.start, end: range.end }
+    }
+
+    pub const fn to_range(self) -> Range {
+        Range { start: self.start, end: self.end }
+    }
+
+    pub const fn empty(&self) -> bool {
+        self.start == self.end
+    }
+
+    pub const fn first(&self) -> Position {
+        self.start
+    }
+
+    pub const fn last(&self) -> Position {
+        self.end
+    }
+
+    /// Is the character after pos within the range?
+    pub const fn contains_character(&self, pos: Position) -> bool {
+        pos >= self.start && pos < self.end
+    }
+}
+
 /// Text with styles from per-line data (margins and annotations).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StyledText<'a> {

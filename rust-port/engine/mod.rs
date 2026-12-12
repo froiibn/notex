@@ -21,6 +21,7 @@ mod regex_policy_sources;
 mod localization;
 mod ported_lexers;
 mod sci_cell_buffer_reference;
+mod sci_view_reference;
 mod scintilla_annotation_runs_sources;
 mod scintilla_annotation_sources;
 mod scintilla_annotation_width_sources;
