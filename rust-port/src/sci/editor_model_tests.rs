@@ -8,7 +8,7 @@ use super::case_convert::{case_convert, case_convert_string, case_convert_string
 use super::document::ViewState;
 use super::edit_model::{
     bidirectional, change_history_option, fold_display_text_style, undo_selection_history_option, EditModel, UndoRedo,
-    STYLE_BRACE_BAD, WRAP_WIDTH_INFINITE,
+    STYLE_BRACE_BAD,
 };
 use super::key_map::{key_mod, keys, message, KeyMap, KeyModifiers, MAP_DEFAULT};
 use super::selection::{InSelection, SelTypes, Selection, SelectionPosition, SelectionRange, SelectionSegment};
@@ -215,7 +215,7 @@ fn edit_model_starts_like_the_original() {
     assert_eq!(model.braces_match_style, STYLE_BRACE_BAD);
     assert_eq!(model.pos_drag.position(), -1);
     assert_eq!(model.hover_indicator_pos, -1);
-    assert_eq!(model.wrap_width, WRAP_WIDTH_INFINITE);
+    assert_eq!(model.wrap_width, super::position_cache::LineLayout::WRAP_WIDTH_INFINITE);
     assert_eq!(model.caret.period, 500);
     assert_eq!(model.pdoc().ref_count(), 1);
     assert!(model.get_default_fold_display_text().is_none());

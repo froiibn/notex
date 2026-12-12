@@ -170,6 +170,42 @@ pub fn utf16_from_utf32_character(val: u32) -> ([u16; 2], usize) {
     ([lead, trail], 2)
 }
 
+/// `UTF8FromUTF32Character`: the UTF-8 bytes of a code point, NUL terminated, and their
+/// count without the NUL. Values beyond the Unicode range keep the original's
+/// truncation of the lead byte.
+pub fn utf8_from_utf32_character(uch: i32) -> ([u8; UTF8_MAX_BYTES + 1], usize) {
+    let lead = |length_value: u32, value: i32| (length_value | value as u32) as u8;
+    let trail = |value: i32| (0x80 | (value as u32 & 0x3F)) as u8;
+    let mut putf = [0u8; UTF8_MAX_BYTES + 1];
+    let k = if uch < 0x80 {
+        putf[0] = lead(0, uch);
+        1
+    } else if uch < 0x800 {
+        putf[0] = lead(0xC0, uch >> 6);
+        putf[1] = trail(uch);
+        2
+    } else if uch < SUPPLEMENTAL_PLANE_FIRST as i32 {
+        putf[0] = lead(0xE0, uch >> 12);
+        putf[1] = trail(uch >> 6);
+        putf[2] = trail(uch);
+        3
+    } else {
+        putf[0] = lead(0xF0, uch >> 18);
+        putf[1] = trail(uch >> 12);
+        putf[2] = trail(uch >> 6);
+        putf[3] = trail(uch);
+        4
+    };
+    (putf, k)
+}
+
+/// `UTF8DrawBytes`: how many bytes to draw as one character; invalid bytes are drawn
+/// one at a time.
+pub fn utf8_draw_bytes(s: &[u8]) -> usize {
+    let utf8_status_next = utf8_classify(s);
+    if utf8_status_next & UTF8_MASK_INVALID != 0 { 1 } else { (utf8_status_next & UTF8_MASK_WIDTH) as usize }
+}
+
 /// `UTF8IsValid`: every character of the text is valid UTF-8.
 pub fn utf8_is_valid(mut text: &[u8]) -> bool {
     while !text.is_empty() {

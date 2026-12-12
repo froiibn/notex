@@ -14,11 +14,6 @@
 // - `UniqueString` is `Option<Box<[u8]>>`; text ends at the first NUL as `strlen` would.
 // - Scintilla enum classes are `i32` with constant modules so that any value the
 //   original can hold can be stored.
-// - Drawing state that belongs to the view half of stage 4 is held without being
-//   interpreted: `reprs` (`SpecialRepresentations`, in PositionCache) is an opaque box,
-//   and `SurfaceMode`, the viewport `Point` and `LineLayout::wrapWidthInfinite` are
-//   defined here until they are unified with `surface.rs`, `geometry.rs` and
-//   `position_cache.rs`.
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -28,14 +23,14 @@ use std::rc::Rc;
 
 use super::contraction_state::ContractionState;
 use super::document::{document_option, Document, ForwardRange, ViewState, CP_UTF8};
+use super::geometry::Point;
+use super::position_cache::{LineLayout, SpecialRepresentations};
 use super::selection::{InSelection, Selection, SelectionPosition};
+use super::surface::SurfaceMode;
 use super::{Line, Position, INVALID_POSITION};
 
 /// `StyleBraceBad`.
 pub const STYLE_BRACE_BAD: i32 = 35;
-
-/// `LineLayout::wrapWidthInfinite`. To be taken from `position_cache.rs` once merged.
-pub const WRAP_WIDTH_INFINITE: i32 = 0x7ffffff;
 
 /// `Scintilla::IMEInteraction`.
 pub mod ime_interaction {
@@ -81,21 +76,6 @@ pub mod undo_selection_history_option {
     pub const DISABLED: i32 = 0;
     pub const ENABLED: i32 = 1;
     pub const SCROLL: i32 = 2;
-}
-
-/// `SurfaceMode` from Platform.h: how text is measured and drawn. To be unified with
-/// `surface.rs`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct SurfaceMode {
-    pub code_page: i32,
-    pub bidi_r2l: bool,
-}
-
-/// A point in pixels, the `Point` of Geometry.h. To be unified with `geometry.rs`.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Point {
-    pub x: f64,
-    pub y: f64,
 }
 
 /// The caret blink state.
@@ -210,8 +190,7 @@ pub struct EditModel {
     pub x_offset: i32,
     pub track_line_width: bool,
 
-    /// `SpecialRepresentations`, owned by the view half of stage 4.
-    pub reprs: Option<Box<dyn Any>>,
+    pub reprs: Box<SpecialRepresentations>,
     pub caret: Caret,
     pub pos_drag: SelectionPosition,
     pub braces: [Position; 2],
@@ -262,7 +241,7 @@ impl EditModel {
             in_overstrike: false,
             x_offset: 0,
             track_line_width: false,
-            reprs: None,
+            reprs: Box::default(),
             caret: Caret::default(),
             pos_drag: SelectionPosition::at(INVALID_POSITION),
             braces: [INVALID_POSITION, INVALID_POSITION],
@@ -282,7 +261,7 @@ impl EditModel {
             hotspot_single_line: true,
             hover_indicator_pos: INVALID_POSITION,
             change_history_option: change_history_option::DISABLED,
-            wrap_width: WRAP_WIDTH_INFINITE,
+            wrap_width: LineLayout::WRAP_WIDTH_INFINITE,
             pdoc,
             undo_selection_history_option: undo_selection_history_option::DISABLED,
             need_redo_remembered: false,

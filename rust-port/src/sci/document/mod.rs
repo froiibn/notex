@@ -205,7 +205,8 @@ impl Range {
     }
 }
 
-/// A range of text ordered so that the start is always less than or equal to the end.
+/// A range of text ordered so that the start is less than or equal to the end
+/// (`ForwardRange`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ForwardRange {
     start: Position,
@@ -225,20 +226,20 @@ impl ForwardRange {
         Range { start: self.start, end: self.end }
     }
 
-    pub fn empty(&self) -> bool {
+    pub const fn empty(&self) -> bool {
         self.start == self.end
     }
 
-    pub fn first(&self) -> Position {
+    pub const fn first(&self) -> Position {
         self.start
     }
 
-    pub fn last(&self) -> Position {
+    pub const fn last(&self) -> Position {
         self.end
     }
 
     /// Is the character after pos within the range?
-    pub fn contains_character(&self, pos: Position) -> bool {
+    pub const fn contains_character(&self, pos: Position) -> bool {
         pos >= self.start && pos < self.end
     }
 }

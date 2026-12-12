@@ -20,8 +20,15 @@
 //!
 //! Positions are `isize` (`Sci::Position`), so a large document can address more
 //! than 4 GiB on 64-bit Windows.
+//!
+//! Stage 4a adds the drawing primitives, styles and layout of the view: geometry and
+//! colours (`Geometry`), the abstract drawing surface and fonts (`Platform.h`'s
+//! `Surface`, `Font`, `IScreenLine`), `Style`, `Indicator`, `LineMarker`, images
+//! (`XPM`, `RGBAImage`), `ViewStyle` and the layout caches (`PositionCache`:
+//! `LineLayout`, `BreakFinder`, `SpecialRepresentations`, the measurement cache).
+//! No platform implements the surface yet (stage 5).
 
-#![allow(dead_code, reason = "stages 3 and 4 of CPP_REMOVAL_PLAN.md: the product does not use the Rust engine yet")]
+#![allow(dead_code, reason = "stages 3 and 4 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
 
 pub mod case_convert;
 pub mod case_folder;
@@ -34,21 +41,33 @@ pub mod dbcs;
 pub mod decoration;
 pub mod document;
 pub mod edit_model;
+pub mod geometry;
+pub mod indicator;
 pub mod key_map;
+pub mod line_marker;
 pub mod partitioning;
 pub mod per_line;
+pub mod position_cache;
 pub mod re_search;
 pub mod run_styles;
+pub mod scintilla_types;
 pub mod selection;
 pub mod sparse_vector;
 pub mod split_vector;
+pub mod style;
+pub mod surface;
 pub mod undo_history;
 pub mod uni_conversion;
+pub mod unique_string;
+pub mod view_style;
+pub mod xpm;
 
 #[cfg(test)]
 mod document_layer_tests;
 #[cfg(test)]
 mod editor_model_tests;
+#[cfg(test)]
+mod view_layer_tests;
 
 use std::fmt;
 
