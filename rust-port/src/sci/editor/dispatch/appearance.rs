@@ -684,6 +684,8 @@ impl Editor {
                 self.set_indicator_appearance(p, p.l as f64 / f64::from(STROKE_WIDTH_SCALE), |indicator| &mut indicator.stroke_width)
             }
             Message::IndicSetAlpha | Message::IndicSetOutlineAlpha | Message::IndicSetStrokeWidth => Done,
+            // The only value of an indicator that does not return at once when there is none
+            Message::IndicGetStrokeWidth if p.w >= self.vs().indicators.len() => Done,
             Message::IndicGetStrokeWidth => self.indicator_value(p, |indicator| lround(indicator.stroke_width * f64::from(STROKE_WIDTH_SCALE))),
             Message::BraceHighlightIndicator => {
                 if (0..self.vs().indicators.len() as isize).contains(&p.l) {

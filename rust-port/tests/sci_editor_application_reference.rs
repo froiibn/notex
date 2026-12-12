@@ -622,6 +622,8 @@ pub(super) struct Application {
     /// where it starts, or convert line ends. What prevents that keeps the original busy
     /// for ever.
     padding: Cell<bool>,
+    /// Whether a fold block may be highlighted.
+    highlights: Cell<bool>,
     /// How long the document was at the last click.
     clicked_length: Cell<i64>,
     capture: [Cell<bool>; 2],
@@ -674,6 +676,7 @@ impl Application {
             depth: Cell::new(0),
             budget: Cell::new(0),
             padding: Cell::new(false),
+            highlights: Cell::new(false),
             clicked_length: Cell::new(0),
             capture: Default::default(),
             tickers: Default::default(),
@@ -732,6 +735,9 @@ impl Application {
     /// For results that are addresses.
     fn send_quietly(&self, editor: usize, message: Message, w: usize, l: isize) -> isize {
         *self.sent.borrow_mut().entry(message.0).or_default() += 1;
+        if message == Message::MarkerEnableHighlight {
+            self.highlights.set(self.highlights.get() || w != 0);
+        }
         self.side.send(editor, message, w, l)
     }
 
@@ -942,18 +948,15 @@ impl Application {
             }
             // Never finishes converting the line ends of a document that cannot change.
             Message::ConvertEOLs => self.ask(editor, Message::GetReadOnly) == 0,
-            // Never stop when there is no visible line before.
-            Message::ParaUp | Message::ParaUpExtend => self.ask(editor, Message::GetLineVisible) != 0,
-            // The same at the end, but only in the modes other than a plain selection.
-            Message::ParaDown | Message::ParaDownExtend => {
-                let last = self.ask(editor, Message::GetLineCount) - 1;
-                self.ask(editor, Message::GetSelectionMode) == 0 || self.side.send(editor, Message::GetLineVisible, last as usize, 0) != 0
+            // Never stops when there is no visible line before, and in either direction when
+            // the mode of the selection keeps the caret in a hidden line.
+            Message::ParaUp | Message::ParaUpExtend | Message::ParaDown | Message::ParaDownExtend => {
+                let up = matches!(message, Message::ParaUp | Message::ParaUpExtend);
+                self.ask(editor, Message::GetAllLinesVisible) != 0
+                    || self.ask(editor, Message::GetSelectionMode) == 0 && (!up || self.ask(editor, Message::GetLineVisible) != 0)
             }
-            // Splits CR LF that does not fit for ever.
-            Message::LinesSplit => {
-                self.ask(editor, Message::GetViewEOL) == 0
-                    || self.ask(editor, Message::GetEOLMode) != 0 && !self.copy_range(editor, 0, self.ask(editor, Message::GetLength)).contains(&b'\r')
-            }
+            // Splits line ends that do not fit for ever.
+            Message::LinesSplit => self.ask(editor, Message::GetViewEOL) == 0,
             // Adds the same range for ever when it is empty or searches backwards.
             Message::MultipleSelectAddEach => {
                 self.carets_in_document(editor)
@@ -1678,7 +1681,10 @@ impl Application {
             // In an announced deletion this leaves indicators shorter than the text, which the
             // original draws for ever
             let keeps_text = !between && row.message == Message::SetReadOnly;
-            if !endless && !keeps_text && !stops_padding && (between || !disturbing) {
+            // Painting the margin styles the text to find the fold block to highlight, and
+            // then goes on with the pixmap and the margins it had
+            let keeps_margins = self.highlights.get() && code == Notification::StyleNeeded.0 && !row.name.starts_with("Get");
+            if !endless && !keeps_text && !keeps_margins && !stops_padding && (between || !disturbing) {
                 self.send_row(target, row);
             }
         }
