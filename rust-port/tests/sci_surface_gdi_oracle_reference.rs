@@ -1309,14 +1309,27 @@ pub fn record(reference: HDC, draw: impl FnOnce(HDC)) -> (HENHMETAFILE, Vec<u8>)
 }
 
 /// The records of a metafile: their type and all their bytes.
-pub fn metafile_records(mut bytes: &[u8]) -> Vec<(u32, &[u8])> {
+pub fn metafile_records(mut bytes: &[u8]) -> Vec<(u32, Vec<u8>)> {
     let mut records = Vec::new();
     while bytes.len() >= 8 {
         let number = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
         let (kind, size) = (number(0), number(4) as usize);
-        let (record, rest) = bytes.split_at(size.clamp(8, bytes.len()));
+        let mut record = bytes[..size.clamp(8, bytes.len())].to_vec();
+        let unit = match kind {
+            EMR_EXTTEXTOUTA => 1,
+            EMR_EXTTEXTOUTW => 2,
+            _ => 0,
+        };
+        if unit != 0 {
+            // The text is followed by distances at a multiple of four bytes. GDI leaves what
+            // was in its memory between them.
+            let (length, text, distances) = (number(44) as usize, number(48) as usize, number(72) as usize);
+            if let Some(gap) = record.get_mut(text + length * unit..distances) {
+                gap.fill(0);
+            }
+        }
+        bytes = &bytes[record.len()..];
         records.push((kind, record));
-        bytes = rest;
     }
     records
 }

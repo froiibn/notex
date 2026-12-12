@@ -18,6 +18,9 @@ use super::*;
 use crate::sci::edit_view::{CharacterRangeFull, Rectangle};
 use crate::sci::editor::RangeToFormatFull;
 
+/// The scenes from here on are printed, where characters may be smaller than any font.
+const PRINTED: u64 = 20_000;
+
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 200;
 
@@ -36,6 +39,9 @@ enum Step {
 
 struct Scene {
     rng: Rng,
+    /// Only letters and spaces, in sizes where each is wider than a pixel: the original does
+    /// not come back from drawing the dotted box around a single column of pixels.
+    plain: bool,
     steps: Vec<Step>,
     length: i64,
 }
@@ -74,7 +80,7 @@ impl Scene {
     }
 
     fn new(seed: u64) -> Self {
-        let mut scene = Self { rng: Rng::new(seed), steps: Vec::new(), length: 0 };
+        let mut scene = Self { rng: Rng::new(seed), plain: seed < PRINTED && seed % 8 == 7, steps: Vec::new(), length: 0 };
         scene.build();
         scene
     }
@@ -97,9 +103,10 @@ impl Scene {
     }
 
     fn styles(&mut self) {
-        let face_name = self.pick(&FACES);
+        let face_name = if self.plain { "Consolas" } else { self.pick(&FACES) };
         self.text(Message::StyleSetFont, 32, face_name.as_bytes());
-        let size = self.rng.range(600, 1800) as isize;
+        let smallest = if self.plain { 1000 } else { 600 };
+        let size = self.rng.range(smallest, 1800) as isize;
         self.send(Message::StyleSetSizeFractional, 32, size);
         let back = self.pick(&[0xFF_FFFF, 0xFF_FFFF, 0x20_2020, 0xE0_F0FF]);
         self.send(Message::StyleSetBack, 32, back);
@@ -114,14 +121,14 @@ impl Scene {
             self.maybe(30, Message::StyleSetWeight, style, weight);
             self.maybe(20, Message::StyleSetUnderline, style, 1);
             self.maybe(15, Message::StyleSetEOLFilled, style, 1);
-            let size = self.rng.range(600, 2200) as isize;
+            let size = self.rng.range(smallest, 2200) as isize;
             self.maybe(25, Message::StyleSetSizeFractional, style, size);
             let case = self.below(4);
             self.maybe(10, Message::StyleSetCase, style, case);
             self.maybe(5, Message::StyleSetVisible, style, 0);
             let character_set = self.pick(&[0, 2, 129, 128, 204, 162]);
             self.maybe(10, Message::StyleSetCharacterSet, style, character_set);
-            if self.rng.chance(35) {
+            if !self.plain && self.rng.chance(35) {
                 let face_name = self.pick(&FACES);
                 self.text(Message::StyleSetFont, style, face_name.as_bytes());
             }
@@ -131,9 +138,9 @@ impl Scene {
     fn document(&mut self, code_page: u32) {
         let mut text = Vec::new();
         for _ in 0..self.rng.range(20, 90) {
-            let word = self.pick(&WORDS);
+            let word = if self.plain { self.pick(&["one ", "Two three ", "    ", "\r\n", "identifiers"]) } else { self.pick(&WORDS) };
             text.extend(encode(code_page, word));
-            if self.rng.chance(2) {
+            if !self.plain && self.rng.chance(2) {
                 // Not a character of any code page
                 text.extend([0xFE, 0xFF, b' ']);
             }
@@ -206,16 +213,19 @@ impl Scene {
     }
 
     fn indicators(&mut self) {
+        // Neither the dotted box, as `plain` says, nor strokes of half a pixel, which hang the
+        // original too
         for indicator in 0..24 {
-            let style = self.below(24);
-            self.send(Message::IndicSetStyle, indicator, style);
+            const DOT_BOX: isize = 12;
+            let style = if self.plain && self.rng.chance(40) { DOT_BOX } else { self.below(24) };
+            self.send(Message::IndicSetStyle, indicator, if style == DOT_BOX && !self.plain { 6 } else { style });
             let fore = self.colour();
             self.send(Message::IndicSetFore, indicator, fore);
             let alpha = self.below(256);
             self.send(Message::IndicSetAlpha, indicator, alpha);
             let alpha = self.below(256);
             self.send(Message::IndicSetOutlineAlpha, indicator, alpha);
-            let width = self.pick(&[100, 100, 50, 150, 300]);
+            let width = self.pick(&[100, 100, 60, 150, 300]);
             self.send(Message::IndicSetStrokeWidth, indicator, width);
             let under = self.below(2);
             self.send(Message::IndicSetUnder, indicator, under);
@@ -254,7 +264,7 @@ impl Scene {
         self.maybe(50, Message::SetSelectionLayer, layer, 0);
         self.maybe(40, Message::SetSelEOLFilled, 1, 0);
         let zoom = self.pick(&[-4, 3, 8]) as usize;
-        self.maybe(25, Message::SetZoom, zoom, 0);
+        self.maybe(if self.plain { 0 } else { 25 }, Message::SetZoom, zoom, 0);
         let extra = self.below(6) as usize;
         self.maybe(30, Message::SetExtraAscent, extra, 0);
         let offset = self.below(40) as usize;
@@ -310,6 +320,9 @@ impl Scene {
 /// The same on both sides, and the results.
 fn both<T>(seed: u64, with: impl Fn(&Bench) -> T) -> [T; 2] {
     [Side::Original, Side::Port].map(|side| {
+        if std::env::var_os("NOTEX_GDI_ORACLE_TRACE").is_some() {
+            eprintln!("{side:?} {seed}");
+        }
         unsafe { notex_win_oracle_prepare_again() };
         let bench = Bench::drawing(side, true);
         Scene::new(seed).set_up(&bench);
@@ -446,7 +459,7 @@ fn printed_pages_match_original() {
     on_bench(|| {
         let mut pages = 0;
         for seed in seeds(80) {
-            let [original, port] = both(seed + 20_000, |bench| {
+            let [original, port] = both(seed + PRINTED, |bench| {
                 print_settings(bench, seed);
                 let canvas = Canvas::new(Pixels::Section(32, true), 360, 260);
                 let page = Rectangle { left: 10, top: 12, right: 340, bottom: 250 };
@@ -466,6 +479,11 @@ fn printed_pages_match_original() {
 /// Printing into a metafile for a printer, when the PC has one that makes files, or for the
 /// screen. The port also records how it puts the pen and the brush back after each line, so
 /// what is compared is everything but the choice of objects.
+///
+/// The text is measured on the device and not in the metafile. The original selects the
+/// fonts of the styles by the addresses of their names, so which one would be selected last
+/// changes from run to run, and Windows refuses to record an opaque rectangle made with
+/// `ExtTextOutA` and no text unless the selected font is for symbols or a DBCS code page.
 #[test]
 fn printed_metafiles_match_original() {
     on_bench(|| {
@@ -474,13 +492,13 @@ fn printed_metafiles_match_original() {
         let (mut records, mut texts) = (0, 0);
         for seed in seeds(40) {
             let reference = printer.as_ref().filter(|_| seed % 4 != 0).map_or(screen, |printer| printer.0);
-            let [original, port] = both(seed + 30_000, |bench| {
+            let [original, port] = both(seed + PRINTED + 10_000, |bench| {
                 print_settings(bench, seed);
                 let mut ends = Vec::new();
                 let (metafile, bytes) = record(reference, |hdc| {
                     let scale = unsafe { windows_sys::Win32::Graphics::Gdi::GetDeviceCaps(hdc, windows_sys::Win32::Graphics::Gdi::LOGPIXELSY as i32) };
                     let page = Rectangle { left: scale / 4, top: scale / 4, right: scale * 4, bottom: scale * 3 };
-                    ends = print_pages(bench, hdc, hdc, page);
+                    ends = print_pages(bench, hdc, reference, page);
                 });
                 unsafe { windows_sys::Win32::Graphics::Gdi::DeleteEnhMetaFile(metafile) };
                 (ends, bytes)
@@ -493,7 +511,14 @@ fn printed_metafiles_match_original() {
                 metafile_records(bytes).into_iter().filter(|(kind, _)| !OBJECTS.contains(kind)).collect::<Vec<_>>()
             });
             if let Some(at) = a.iter().zip(&b).position(|(a, b)| a != b) {
-                panic!("seed {seed}: record {at} of {} and {}\n  original {:?}\n  port     {:?}", a.len(), b.len(), a[at], b[at]);
+                let around = |records: &[(u32, Vec<u8>)]| {
+                    let mut lines = String::new();
+                    for (kind, record) in &records[at.saturating_sub(4)..records.len().min(at + 4)] {
+                        writeln!(lines, "    {kind} {record:?}").unwrap();
+                    }
+                    lines
+                };
+                panic!("seed {seed}: record {at} of {} and {}\n  original\n{}  port\n{}", a.len(), b.len(), around(&a), around(&b));
             }
             assert_eq!(a.len(), b.len(), "seed {seed}");
             records += a.len();

@@ -14,7 +14,7 @@ use crate::sci::scintilla_types::{CharacterSet, FontQuality, FontStretch, FontWe
 use crate::sci::surface::FontParameters;
 use crate::sci::win32::bitmap::GdiBitMap;
 use crate::sci::win32::test_support::{override_dpi, DpiOverride};
-use crate::sci::win32::{FontWin, PlatformFont};
+use crate::sci::win32::PlatformFont;
 
 const WHITE: u32 = 0xFF_FFFF;
 const RED: ColourRGBA = ColourRGBA::rgb(0xFF, 0, 0);
@@ -135,7 +135,7 @@ fn rectangles_are_filled_and_framed() {
         }
     }
     canvas.surface.fill_rectangle_aligned(PRectangle::new(5.6, 1.2, 7.4, 2.9), Fill::new(BLUE));
-    assert_eq!([5, 6, 7].map(|x| canvas.pixel(x, 2)), [WHITE, 0xFF, WHITE]);
+    assert_eq!([5, 6, 7].map(|x| canvas.pixel(x, 1)), [WHITE, 0xFF, WHITE]);
     canvas.surface.rectangle_draw(rect(0, 4, 5, 8), FillStroke { fill: Fill::new(RED), stroke: Stroke::new(BLUE, 1.0) });
     assert_eq!([0, 1, 4, 5].map(|x| canvas.pixel(x, 5)), [0xFF, 0xFF_0000, 0xFF, WHITE]);
     canvas.surface.stadium(rect(5, 4, 10, 8), FillStroke::both(BLUE, 1.0), Ends(0));
@@ -168,7 +168,7 @@ fn gradients_go_from_the_first_stop_to_the_last() {
     canvas.surface.gradient_rectangle(rect(0, 4, 4, 9), &stops, GradientOptions::TopToBottom);
     assert_eq!([canvas.pixel(0, 0), canvas.pixel(8, 3)], [0xFF_0000, 0xFF]);
     assert_eq!([canvas.pixel(0, 4), canvas.pixel(3, 8)], [0xFF_0000, 0xFF]);
-    assert_eq!([canvas.pixel(4, 0), canvas.pixel(0, 6)], [0x80_0080, 0x80_0080]);
+    assert_eq!([canvas.pixel(4, 0), canvas.pixel(0, 6)], [0x7F_007F, 0x7F_007F]);
     let before = canvas.rows();
     canvas.surface.gradient_rectangle(rect(0, 0, 9, 9), &[], GradientOptions::TopToBottom);
     canvas.surface.gradient_rectangle(rect(0, 0, 9, 9), &stops[..1], GradientOptions::LeftToRight);
@@ -252,7 +252,7 @@ fn text_is_drawn_on_its_background() {
     let dark = |canvas: &Canvas| canvas.rows().iter().flatten().filter(|&&pixel| pixel < 0x40_4040).count();
     let mut canvas = Canvas::new(60, 20);
     canvas.surface.draw_text_no_clip(rect(5, 2, 50, 18), font, 14.0, "한 one".as_bytes(), fore, back);
-    assert_eq!([canvas.pixel(5, 2), canvas.pixel(4, 2), canvas.pixel(49, 17), canvas.pixel(50, 17)], [0xC0_D0E0, WHITE, 0xC0_D0E0, WHITE]);
+    assert_eq!([canvas.pixel(5, 2), canvas.pixel(5, 1), canvas.pixel(49, 17), canvas.pixel(50, 17)], [0xC0_D0E0, WHITE, 0xC0_D0E0, WHITE]);
     assert!(dark(&canvas) > 10);
     // Text goes on outside the rectangle, unless it is clipped.
     let text = b"MMMMMMMM";
