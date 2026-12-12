@@ -56,7 +56,7 @@ impl Editor {
 
     /// `AddStyledText`. The buffer consists of alternating character bytes and style bytes.
     fn add_styled_text(&self, buffer: &[u8]) -> EditorResult {
-        let (text, styles): (Vec<u8>, Vec<u8>) = buffer.chunks_exact(2).map(|cell| (cell[0], cell[1])).unzip();
+        let (text, styles): (Vec<u8>, Vec<u8>) = buffer.as_chunks::<2>().0.iter().map(|&[byte, style]| (byte, style)).unzip();
         let mut doc = self.doc();
         let length_inserted = doc.insert_string(self.current_position(), &text)?;
         doc.start_styling(self.current_position());

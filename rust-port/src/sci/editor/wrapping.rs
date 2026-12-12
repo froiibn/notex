@@ -131,7 +131,7 @@ impl Editor {
             };
             std::thread::scope(|scope| {
                 for _ in 0..threads {
-                    scope.spawn(&wrap);
+                    scope.spawn(wrap);
                 }
             });
             return lines_after_wrap.into_iter().map(AtomicI32::into_inner).collect();

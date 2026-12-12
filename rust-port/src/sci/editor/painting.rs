@@ -120,7 +120,7 @@ impl Editor {
             let last_line = model.pcs.doc_from_display(self.top_line.get() + self.lines_on_screen()) + 1;
             (model.pdoc().sci_line_from_position(model.sel.main_caret()), last_line)
         };
-        let mut highlight_delimiter = self.margin_view().highlight_delimiter.clone();
+        let mut highlight_delimiter = self.margin_view().highlight_delimiter;
         self.doc().get_highlight_delimiters(&mut highlight_delimiter, line_caret, last_line);
         let mut margin_view = self.margin_view_mut();
         highlight_delimiter.set_enabled(margin_view.highlight_delimiter.is_enabled());
