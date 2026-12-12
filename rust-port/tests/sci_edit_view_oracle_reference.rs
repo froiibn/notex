@@ -1295,9 +1295,16 @@ impl Generator {
         let line = self.visible_line();
         match self.rng.below(8) {
             6 | 7 if line + 4 < self.lines() => {
-                // A contracted block at the end of another one, before a blank line
-                let after = [0x1401, 0x1402, 0x401][self.rng.below(3)];
-                for (offset, level) in [0x2400, 0x2401, 0x402, after, 0x400].into_iter().enumerate() {
+                // A contracted block inside another one, before a line that may be blank,
+                // drawn with markers that show which part of a highlighted block they are
+                let (after, last) = ([0x1401, 0x1402, 0x401][self.rng.below(3)], [0x400, 0x401][self.rng.below(2)]);
+                for marker in [25, 30] {
+                    let symbol = [13, 19][self.rng.below(2)]; // BoxPlusConnected, CirclePlusConnected
+                    let (fore, back, selected) = (self.colour(), self.colour(), self.colour());
+                    self.script.i(3).i(marker).i(symbol).i(fore).i(back).i(selected).i(0).i(256).r(1.0);
+                    self.step();
+                }
+                for (offset, level) in [0x2400, 0x2401, 0x402, after, last].into_iter().enumerate() {
                     self.script.i(33).i(line + offset as i64).i(level);
                     self.step();
                 }
