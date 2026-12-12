@@ -118,7 +118,8 @@ impl Editor {
         self.set_annotation_heights(line_doc, line_doc + lines + 2);
     }
 
-    fn notify_modified(&self, mh: &DocModification) {
+    /// `NotifyModified`.
+    pub(super) fn notify_modified(&self, mh: &DocModification) {
         let flags = mh.modification_type;
         let has = |test: i32| flags & test != 0;
         let range = Range::new(mh.position, mh.position + mh.length);

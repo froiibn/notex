@@ -18,6 +18,7 @@ use std::ops::{Deref, DerefMut};
 use std::ptr;
 use std::rc::Rc;
 
+use super::interface::{editable_doc, IDocumentEditable};
 use super::Document;
 
 /// Where the views of a document find it. Null until the first `DocumentRef`.
@@ -84,6 +85,26 @@ impl DocumentRef {
         let reference = Self { access };
         reference.ref_count.set(reference.ref_count.get() + 1);
         reference
+    }
+
+    /// The document behind what an application holds of it; `None` for null.
+    ///
+    /// # Safety
+    /// `editable` is null or came from a document that is still there.
+    pub unsafe fn from_editable(editable: *mut IDocumentEditable) -> Option<Self> {
+        // SAFETY: the caller's promise.
+        (!editable.is_null()).then(|| unsafe { Self::from_ptr(editable_doc(editable)) })
+    }
+
+    /// Takes back a reference that an application has. Does nothing for null.
+    ///
+    /// # Safety
+    /// As for `from_editable`, and the application does not use its reference again.
+    pub unsafe fn release_editable(editable: *mut IDocumentEditable) {
+        if !editable.is_null() {
+            // SAFETY: the caller's promise.
+            unsafe { Document::release(editable_doc(editable)) };
+        }
     }
 
     pub fn as_ptr(&self) -> *mut Document {

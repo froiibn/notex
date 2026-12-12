@@ -73,6 +73,7 @@ pub use notification::{NotificationData, NotifyHeader};
 #[allow(unused_imports, reason = "the editor's API, not used by the product yet")]
 pub use params::{CharacterRange, RangeToFormat, RangeToFormatFull, TextRange, TextRangeFull, TextToFind, TextToFindFull};
 
+use caret::XYScrollOptions;
 use doc_watcher::EditorWatcher;
 
 use super::document::{find_option, modification, ActionDuration, DocWatcher, DocumentError, DocumentRef, Status};

@@ -14,7 +14,7 @@ use std::rc::{Rc, Weak};
 use super::auto_complete::AutoComplete;
 use super::call_tip::CallTip;
 use super::geometry::{ColourRGBA, PRectangle, Point};
-use super::platform_window::{IListBoxDelegate, ListBox, ListBoxEvent, ListBoxEventType, ListOptions, Window};
+use super::platform_window::{Cursor, IListBoxDelegate, ListBox, ListBoxEvent, ListBoxEventType, ListOptions, Window};
 use super::scintilla_types::{AutoCompleteOption, CaseInsensitiveBehaviour, Ordering, Technology};
 use super::surface::{Font, WindowId};
 use super::view_layer_tests::CallLog;
@@ -76,6 +76,21 @@ impl Window for FakeList {
     }
     fn invalidate_all(&self) {
         self.log("invalidate_all");
+    }
+    fn get_position(&self) -> PRectangle {
+        self.client.get()
+    }
+    fn set_position(&self, _rc: PRectangle) {
+        self.log("set_position");
+    }
+    fn invalidate_rectangle(&self, _rc: PRectangle) {
+        self.log("invalidate_rectangle");
+    }
+    fn set_cursor(&self, _curs: Cursor) {
+        self.log("set_cursor");
+    }
+    fn get_monitor_rect(&self, _pt: Point) -> PRectangle {
+        self.client.get()
     }
 }
 

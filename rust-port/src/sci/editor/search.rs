@@ -46,11 +46,11 @@ impl Editor {
     /// multiple incremental interactive searches to be macro recorded
     /// while still setting the selection to found text so the find/select
     /// operation is self-contained.
-    pub fn search_anchor(&self) {
+    pub fn anchor_search(&self) {
         self.search_anchor.set(self.selection_start().position());
     }
 
-    /// Find text from current search anchor: Must call `search_anchor` first.
+    /// Find text from current search anchor: Must call `anchor_search` first.
     /// Used for next text and previous text requests, `SearchNext` and `SearchPrev`.
     /// Returns the position of the found text, -1 if not found.
     pub fn search_text(&self, message: Message, flags: i32, text: &[u8]) -> EditorResult<Position> {

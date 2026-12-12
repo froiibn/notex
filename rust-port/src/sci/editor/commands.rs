@@ -8,6 +8,106 @@ use crate::sci::scintilla_types::{CaretSticky, Update};
 use crate::sci::selection::SelTypes;
 use crate::sci::Position;
 
+/// Whether a message is one of the commands that keys are for.
+pub(super) fn is_key_command(message: Message) -> bool {
+    matches!(
+        message,
+        Message::LineDown
+            | Message::LineDownExtend
+            | Message::ParaDown
+            | Message::ParaDownExtend
+            | Message::LineUp
+            | Message::LineUpExtend
+            | Message::ParaUp
+            | Message::ParaUpExtend
+            | Message::CharLeft
+            | Message::CharLeftExtend
+            | Message::CharRight
+            | Message::CharRightExtend
+            | Message::WordLeft
+            | Message::WordLeftExtend
+            | Message::WordRight
+            | Message::WordRightExtend
+            | Message::WordLeftEnd
+            | Message::WordLeftEndExtend
+            | Message::WordRightEnd
+            | Message::WordRightEndExtend
+            | Message::Home
+            | Message::HomeExtend
+            | Message::LineEnd
+            | Message::LineEndExtend
+            | Message::HomeWrap
+            | Message::HomeWrapExtend
+            | Message::LineEndWrap
+            | Message::LineEndWrapExtend
+            | Message::DocumentStart
+            | Message::DocumentStartExtend
+            | Message::DocumentEnd
+            | Message::DocumentEndExtend
+            | Message::ScrollToStart
+            | Message::ScrollToEnd
+            | Message::StutteredPageUp
+            | Message::StutteredPageUpExtend
+            | Message::StutteredPageDown
+            | Message::StutteredPageDownExtend
+            | Message::PageUp
+            | Message::PageUpExtend
+            | Message::PageDown
+            | Message::PageDownExtend
+            | Message::EditToggleOvertype
+            | Message::Cancel
+            | Message::DeleteBack
+            | Message::Tab
+            | Message::LineIndent
+            | Message::BackTab
+            | Message::LineDedent
+            | Message::NewLine
+            | Message::FormFeed
+            | Message::VCHome
+            | Message::VCHomeExtend
+            | Message::VCHomeWrap
+            | Message::VCHomeWrapExtend
+            | Message::VCHomeDisplay
+            | Message::VCHomeDisplayExtend
+            | Message::ZoomIn
+            | Message::ZoomOut
+            | Message::DelWordLeft
+            | Message::DelWordRight
+            | Message::DelWordRightEnd
+            | Message::DelLineLeft
+            | Message::DelLineRight
+            | Message::LineCopy
+            | Message::LineCut
+            | Message::LineDelete
+            | Message::LineTranspose
+            | Message::LineReverse
+            | Message::LineDuplicate
+            | Message::LowerCase
+            | Message::UpperCase
+            | Message::LineScrollDown
+            | Message::LineScrollUp
+            | Message::WordPartLeft
+            | Message::WordPartLeftExtend
+            | Message::WordPartRight
+            | Message::WordPartRightExtend
+            | Message::DeleteBackNotLine
+            | Message::HomeDisplay
+            | Message::HomeDisplayExtend
+            | Message::LineEndDisplay
+            | Message::LineEndDisplayExtend
+            | Message::LineDownRectExtend
+            | Message::LineUpRectExtend
+            | Message::CharLeftRectExtend
+            | Message::CharRightRectExtend
+            | Message::HomeRectExtend
+            | Message::VCHomeRectExtend
+            | Message::LineEndRectExtend
+            | Message::PageUpRectExtend
+            | Message::PageDownRectExtend
+            | Message::SelectionDuplicate
+    )
+}
+
 impl Editor {
     /// The start of the first and the end of the last selected line.
     fn selected_lines(&self) -> (Position, Position) {

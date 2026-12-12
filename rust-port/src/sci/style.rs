@@ -15,7 +15,7 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use super::geometry::{ColourRGBA, XYPosition, BLACK, WHITE};
-use super::scintilla_types::{CharacterSet, FontQuality, FontStretch, FontWeight, FONT_SIZE_MULTIPLIER};
+use super::scintilla_types::{sci_enum, CharacterSet, FontQuality, FontStretch, FontWeight, FONT_SIZE_MULTIPLIER};
 use super::surface::{platform, Font};
 use super::unique_string::UniqueString;
 
@@ -139,14 +139,10 @@ impl Default for FontMeasurements {
     }
 }
 
-/// `Style::CaseForce`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CaseForce {
-    Mixed,
-    Upper,
-    Lower,
-    Camel,
-}
+sci_enum!(
+    /// `Style::CaseForce`. An application may set any number, and others are like `Mixed`.
+    CaseForce { Mixed = 0, Upper = 1, Lower = 2, Camel = 3 }
+);
 
 /// The font and colours of one style.
 #[derive(Clone)]

@@ -57,7 +57,7 @@ pub use fold::HighlightDelimiter;
 pub use handle::{DocumentEntry, DocumentRef, UndoGroup};
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
 pub use indent::transform_line_ends;
-pub use interface::LexInterface;
+pub use interface::{IDocumentEditable, LexInterface};
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
 pub use navigation::discard_last_combined_character;
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]

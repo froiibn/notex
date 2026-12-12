@@ -173,6 +173,12 @@ impl SelectionPosition {
 }
 
 /// `SelectionPosition::ToString`: the position, then 'v' and the virtual space if any.
+impl From<Position> for SelectionPosition {
+    fn from(position: Position) -> Self {
+        Self::at(position)
+    }
+}
+
 impl fmt::Display for SelectionPosition {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.position)?;

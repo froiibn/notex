@@ -336,7 +336,7 @@ unsafe extern "system-unwind" fn loader_convert_to_document(this: *mut ILoader) 
 pub(super) static ILOADER_VTBL: ILoaderVtbl =
     ILoaderVtbl { release: loader_release, add_data: loader_add_data, convert_to_document: loader_convert_to_document };
 
-unsafe fn editable_doc(this: *const IDocumentEditable) -> *mut Document {
+pub(super) unsafe fn editable_doc(this: *const IDocumentEditable) -> *mut Document {
     unsafe { this.cast::<u8>().cast_mut().sub(offset_of!(Document, ieditable)).cast::<Document>() }
 }
 
