@@ -56,11 +56,11 @@ extern "C" fn notex_windows_edit_message(message: u32) -> i32 {
     }
 }
 #[unsafe(no_mangle)]
-extern "C" fn notex_windows_visual_character(character: u16) -> bool {
+pub(crate) extern "C" fn notex_windows_visual_character(character: u16) -> bool {
     character >= 32 && character != 127
 }
 #[unsafe(no_mangle)]
-extern "C" fn notex_windows_korean_ime(page: i32) -> bool {
+pub(crate) extern "C" fn notex_windows_korean_ime(page: i32) -> bool {
     page == 949 || page == 1361
 }
 #[unsafe(no_mangle)]

@@ -593,6 +593,11 @@ impl Editor {
         self.kmap.borrow_mut()
     }
 
+    /// What `SCI_SETLENGTHFORENCODE` set, for `SCI_ENCODEDFROMUTF8`. Negative without.
+    pub fn length_for_encode(&self) -> Position {
+        self.length_for_encode.get()
+    }
+
     /// The dragged text. A copy, because dropping it changes the document.
     pub fn drag(&self) -> SelectionText {
         self.drag.borrow().clone()

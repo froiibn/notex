@@ -211,7 +211,7 @@ unsafe extern "C" fn notex_scintilla_fix_utf8(
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf8_length(text: *const u16, length: usize) -> usize {
+pub(crate) unsafe extern "C" fn notex_scintilla_utf8_length(text: *const u16, length: usize) -> usize {
     utf16_codepoints(unsafe { input(text, length) })
         .map(|value| match value {
             0..=0x7f => 1,
@@ -241,7 +241,7 @@ unsafe extern "C" fn notex_scintilla_utf8_position(
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf8_from_utf16(
+pub(crate) unsafe extern "C" fn notex_scintilla_utf8_from_utf16(
     text: *const u16,
     length: usize,
     dest: *mut u8,
@@ -271,7 +271,7 @@ unsafe extern "C" fn notex_scintilla_utf8_from_utf32(value: c_int, dest: *mut u8
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf16_length(text: *const u8, length: usize) -> usize {
+pub(crate) unsafe extern "C" fn notex_scintilla_utf16_length(text: *const u8, length: usize) -> usize {
     utf8_units(unsafe { input(text, length) })
         .map(|(width, unit)| 1 + usize::from(width == 4 && unit.len() == width))
         .sum()

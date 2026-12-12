@@ -26,6 +26,7 @@ pub mod cursor;
 pub mod dpi;
 pub mod list_box;
 pub mod platform;
+pub mod scintilla_win;
 mod screen;
 #[cfg(test)]
 pub(crate) mod test_support;

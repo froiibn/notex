@@ -76,7 +76,7 @@ extern "C" fn notex_windows_format_skip(position: u32, count: u32) -> u32 {
     position.wrapping_add(count)
 }
 #[unsafe(no_mangle)]
-extern "C" fn notex_windows_drag_continue(escape: i32, keys: u32) -> i32 {
+pub(crate) extern "C" fn notex_windows_drag_continue(escape: i32, keys: u32) -> i32 {
     if escape != 0 {
         0x40101
     } else if keys & 1 == 0 {
