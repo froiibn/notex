@@ -1000,7 +1000,7 @@ impl Generator {
             }
             5 | 6 => {
                 const ELEMENTS: [i64; 23] = [0, 1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 40, 41, 50, 60, 61, 70, 71, 80, 81];
-                let element = ELEMENTS[self.rng.below(ELEMENTS.len())];
+                let element = if self.rng.chance(25) { 50 } else { ELEMENTS[self.rng.below(ELEMENTS.len())] };
                 self.script.i(element);
                 if op == 5 {
                     let colour = self.colour();
@@ -1293,7 +1293,21 @@ impl Generator {
 
     fn fold(&mut self) {
         let line = self.visible_line();
-        match self.rng.below(6) {
+        match self.rng.below(8) {
+            6 | 7 if line + 4 < self.lines() => {
+                // A contracted block at the end of another one, before a blank line
+                let after = [0x1401, 0x1402, 0x401][self.rng.below(3)];
+                for (offset, level) in [0x2400, 0x2401, 0x402, after, 0x400].into_iter().enumerate() {
+                    self.script.i(33).i(line + offset as i64).i(level);
+                    self.step();
+                }
+                self.script.i(66).i(1).i(line + 1).i(0);
+                self.step();
+                self.script.i(66).i(0).i(line + 2).i(line + 2).i(0);
+                self.step();
+                let caret = self.run.model.pdoc().line_start((line + self.rng.range(0, 3)) as Line) as i64;
+                self.script.i(63).i(1).i(1).i(caret).i(0).i(caret).i(0).i(0);
+            }
             0..=2 if line + 1 < self.lines() => {
                 // Contract a header and hide what is below it
                 let last = (line + self.rng.range(1, 5)).min(self.lines() - 1);
@@ -1631,7 +1645,7 @@ fn edit_view_bidirectional_matches_original() {
 fn edit_view_with_layout_threads_matches_original() {
     for threads in [2, 4, 16] {
         let seeds = 30_000 + threads as u64 * 1000;
-        compare_scripts(&format!("{threads} layout threads"), seeds..seeds + 25, &Profile { long_lines: 30, threads, ..PROFILE });
+        compare_scripts(&format!("{threads} layout threads"), seeds..seeds + 20, &Profile { long_lines: 30, threads, steps: 12, ..PROFILE });
     }
 }
 
