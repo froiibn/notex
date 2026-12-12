@@ -27,9 +27,15 @@
 //! (`XPM`, `RGBAImage`), `ViewStyle` and the layout caches (`PositionCache`:
 //! `LineLayout`, `BreakFinder`, `SpecialRepresentations`, the measurement cache).
 //! No platform implements the surface yet (stage 5).
+//!
+//! Stage 4e adds the two popups of `ScintillaBase`: the completion list (`AutoComplete`)
+//! and the call tip (`CallTip`), over the window and list box contracts of `Platform.h`
+//! (`platform_window`). Placing them and reacting to keys belongs to `ScintillaBase`.
 
 #![allow(dead_code, reason = "stages 3 and 4 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
 
+pub mod auto_complete;
+pub mod call_tip;
 pub mod case_convert;
 pub mod case_folder;
 pub mod cell_buffer;
@@ -47,6 +53,7 @@ pub mod key_map;
 pub mod line_marker;
 pub mod partitioning;
 pub mod per_line;
+pub mod platform_window;
 pub mod position_cache;
 pub mod re_search;
 pub mod run_styles;
@@ -66,6 +73,8 @@ pub mod xpm;
 mod document_layer_tests;
 #[cfg(test)]
 mod editor_model_tests;
+#[cfg(test)]
+mod popup_tests;
 #[cfg(test)]
 mod view_layer_tests;
 

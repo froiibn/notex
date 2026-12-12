@@ -27,13 +27,13 @@ use super::xpm::{RgbaImage, RgbaImageSet, Xpm, XpmError};
 /// Records the name of each drawing call and the text of text calls; measures every
 /// byte as 10 pixels wide.
 #[derive(Default)]
-struct CallLog {
-    calls: Vec<&'static str>,
-    texts: Vec<Vec<u8>>,
+pub(super) struct CallLog {
+    pub(super) calls: Vec<&'static str>,
+    pub(super) texts: Vec<Vec<u8>>,
 }
 
 impl CallLog {
-    fn count(&self, name: &str) -> usize {
+    pub(super) fn count(&self, name: &str) -> usize {
         self.calls.iter().filter(|&&call| call == name).count()
     }
 }

@@ -257,6 +257,9 @@ sci_enum!(Supports {
     PixelModification = 4,
     ThreadSafeMeasureWidths = 5,
 });
+sci_enum!(AutoCompleteOption { Normal = 0, FixedSize = 1, SelectFirstItem = 2 });
+sci_enum!(CaseInsensitiveBehaviour { RespectCase = 0, IgnoreCase = 1 });
+sci_enum!(Ordering { PreSorted = 0, PerformSort = 1, Custom = 2 });
 
 /// `MarkerMax`: the highest marker number.
 pub const MARKER_MAX: i32 = 31;
