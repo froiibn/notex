@@ -277,6 +277,11 @@ impl Editor {
                 if add_number == AddNumber::One {
                     return Ok(());
                 }
+                if length_found <= 0 {
+                    // Found nothing with a regular expression, or only virtual space is
+                    // selected: the original finds and selects it again for ever
+                    break;
+                }
                 search_start = pos + length_found;
             }
         }

@@ -616,11 +616,15 @@ pub(super) struct Application {
     /// How deep in calls from the editor it is, and how much it may still send back.
     depth: Cell<u32>,
     budget: Cell<u32>,
-    painting: Cell<bool>,
+    /// In an operation that may paste a rectangle, padding lines until they are as wide as
+    /// where it starts. What prevents that keeps the original busy for ever.
+    padding: Cell<bool>,
     capture: [Cell<bool>; 2],
     /// A bit for each reason whose timer runs.
     tickers: [Cell<u32>; 2],
     time: Cell<i64>,
+    /// Of the window.
+    width: Cell<i64>,
     pressed: Cell<bool>,
     /// The documents it has references to.
     documents: RefCell<Vec<(isize, u32)>>,
@@ -664,10 +668,11 @@ impl Application {
             favourites: RefCell::default(),
             depth: Cell::new(0),
             budget: Cell::new(0),
-            painting: Cell::new(false),
+            padding: Cell::new(false),
             capture: Default::default(),
             tickers: Default::default(),
             time: Cell::new(1000),
+            width: Cell::new(300),
             pressed: Cell::new(false),
             documents: RefCell::default(),
             sent: RefCell::default(),
@@ -916,13 +921,27 @@ impl Application {
             Message::ParaUp | Message::ParaUpExtend => self.ask(editor, Message::GetLineVisible) != 0,
             // Splits line ends that do not fit for ever.
             Message::LinesSplit => self.ask(editor, Message::GetViewEOL) == 0,
+            // Adds the same empty range for ever when that is what it finds.
+            Message::MultipleSelectAddEach => {
+                self.ask(editor, Message::GetSearchFlags) & 0x20_0000 == 0 && self.ask(editor, Message::GetCurrentPos) != self.ask(editor, Message::GetAnchor)
+            }
+            Message::Paste | Message::ReplaceRectangular => self.allows_padding(editor, self.ask(editor, Message::GetSelectionStart)),
             _ => true,
         }
+    }
+
+    /// Whether a rectangle can be pasted at a position: lines that wrap before it can not
+    /// be padded.
+    fn allows_padding(&self, editor: usize, position: i64) -> bool {
+        self.ask(editor, Message::GetWrapMode) == 0 || self.side.send(editor, Message::PointXFromPosition, 0, position as isize) as i64 * 3 < self.width.get()
     }
 
     fn send_row(&self, editor: usize, row: &Row) {
         if !self.allowed(editor, row.message) {
             return;
+        }
+        if self.depth.get() == 0 {
+            self.padding.set(matches!(row.message, Message::Paste | Message::ReplaceRectangular));
         }
         let mut keep = Keep::default();
         let mut l_text = self.text_of(row.l);
@@ -1244,6 +1263,7 @@ impl Application {
 
     fn step(&self) {
         self.budget.set(12);
+        self.padding.set(false);
         let editor = if self.config.second_view && self.chance(25) { 1 } else { 0 };
         match self.config.plan {
             Plan::Messages => match self.below(100) {
@@ -1280,9 +1300,7 @@ impl Application {
             let (left, top) = (self.range(0, 200), self.range(0, 150));
             [left as f64, top as f64, (left + self.range(1, 200)) as f64, (top + self.range(1, 80)) as f64]
         };
-        self.painting.set(true);
         self.operate(editor, Op::Paint, [everything.into(), 0, 0, 0], reals, &[]);
-        self.painting.set(false);
     }
 
     /// What a user, a timer or the platform does.
@@ -1298,9 +1316,10 @@ impl Application {
         match self.below(100) {
             0..12 => {
                 let ints = [self.key(), self.modifiers(), 0, 0];
-                if ints[0] == 91 && !self.allowed(editor, Message::ParaUp) {
+                if ints[0] == 91 && !self.allowed(editor, Message::ParaUp) || !self.allowed(editor, Message::Paste) {
                     return;
                 }
+                self.padding.set(true);
                 self.operate(editor, Op::Key, ints, none, &[]);
             }
             12..28 => {
@@ -1359,15 +1378,24 @@ impl Application {
                 let text = self.text(6);
                 let at = self.position(editor, false);
                 let op = self.pick(&[Op::Drop, Op::DragPosition]);
+                if !self.allows_padding(editor, at) {
+                    return;
+                }
+                self.padding.set(true);
                 self.operate(editor, op, [at, self.pick(&[0, 0, 3]), self.range(0, 1), self.range(0, 1)], none, &text);
             }
             85..88 => {
                 let right = self.pick(&[40.0, 150.0, 300.0, 300.0, 700.0]);
                 let bottom = self.pick(&[10.0, 60.0, 200.0, 200.0, 500.0]);
+                self.width.set(right as i64);
                 self.operate(editor, Op::Resize, [0; 4], [0.0, 0.0, right, bottom], &[]);
             }
             88..91 => {
                 let text = self.text(8);
+                if !self.allowed(editor, Message::Paste) {
+                    return;
+                }
+                self.padding.set(true);
                 self.operate(editor, Op::PasteShape, [self.range(0, 2), 0, 0, 0], none, &text);
             }
             91..94 => {
@@ -1539,9 +1567,10 @@ impl Application {
             self.budget.set(self.budget.get().saturating_sub(1));
             let target = if self.config.second_view && self.chance(20) { 1 - editor } else { editor };
             let row = &ROWS[self.below(ROWS.len())];
-            let endless = matches!(row.message, Message::ConvertEOLs | Message::ReplaceRectangular | Message::SetViewEOL);
+            let endless = matches!(row.message, Message::ConvertEOLs | Message::ReplaceRectangular | Message::SetViewEOL | Message::HideLines | Message::SetSearchFlags);
             let disturbing = COMMANDS.contains(&row.message) || SELECTING.contains(&row.message) || EDITING.contains(&row.message);
-            if !endless && (between || !disturbing) {
+            let stops_padding = self.padding.get() && (matches!(row.message, Message::SetWrapMode | Message::SetReadOnly) || row.name.starts_with("Style"));
+            if !endless && !stops_padding && (between || !disturbing) {
                 self.send_row(target, row);
             }
         }
@@ -1601,14 +1630,19 @@ fn within<T>(application: &Rc<Application>, run: impl FnOnce(&Application) -> T)
     result
 }
 
-fn compare(config: &Config, steps: usize, loud: bool, totals: &mut Totals) {
+/// Starts both sides and lets both take the steps, and compares after each. Step 0 is
+/// the start and the one after the last the end.
+fn compare_steps(config: &Config, steps: usize, loud: bool, totals: &mut Totals, take_step: &dyn Fn(&Application, usize)) {
     ALLOCATIONS.with(|allocations| allocations.borrow_mut().clear());
     let sides = [
         Application::new(Box::new(Original::start(config)), config, loud),
-        Application::new(Box::new(Port::start(config)), config, false),
+        Application::new(Box::new(Port::start(config)), config, loud && std::env::var("NOTEX_EDITOR_PORT").is_ok()),
     ];
     let mut run = |step: usize, run: &dyn Fn(&Application)| {
         let logs = [0, 1].map(|index| {
+            if index == 0 && std::env::var("NOTEX_EDITOR_PORT").is_ok() {
+                return Vec::new();
+            }
             if loud && index == 1 {
                 eprintln!("  (port)");
             }
@@ -1623,7 +1657,7 @@ fn compare(config: &Config, steps: usize, loud: bool, totals: &mut Totals) {
         totals.values += logs[0].len();
         let [original, port] = &logs;
         let differs = (0..original.len().max(port.len())).find(|&i| original.get(i).map(|v| v.to_bits()) != port.get(i).map(|v| v.to_bits()));
-        if let Some(index) = differs {
+        if let Some(index) = differs.filter(|_| !logs[0].is_empty()) {
             if loud {
                 eprintln!("original: {original:?}\nport: {port:?}");
             }
@@ -1647,12 +1681,16 @@ fn compare(config: &Config, steps: usize, loud: bool, totals: &mut Totals) {
         if loud {
             eprintln!("step {step}");
         }
-        run(step, &|application| application.step());
+        run(step, &|application| take_step(application, step));
     }
     run(steps + 1, &|application| application.finish());
     totals.scenarios += 1;
     totals.steps += steps;
     totals.add(&sides[0]);
+}
+
+fn compare(config: &Config, steps: usize, loud: bool, totals: &mut Totals) {
+    compare_steps(config, steps, loud, totals, &|application, _| application.step());
 }
 
 fn environment(name: &str) -> Option<u64> {
@@ -1672,20 +1710,74 @@ fn compare_many(plan: Plan, reentrant: bool, scenarios: u64, steps: usize) -> To
     totals
 }
 
+/// Scenarios whose steps are messages of any kind. Every message of `WndProc` is sent.
 #[test]
 fn editor_messages_match_original() {
-    let totals = compare_many(Plan::Messages, false, 300, 250);
+    let totals = compare_many(Plan::Messages, false, 500, 250);
     totals.report("messages");
+    if environment("NOTEX_EDITOR_SEED").is_none() && environment("NOTEX_EDITOR_SCENARIOS").is_none() {
+        let missing: Vec<i32> = ROWS.iter().map(|row| row.message).chain(SPECIAL.iter().copied()).map(|message| message.0).filter(|message| !totals.sent.contains_key(message)).collect();
+        assert!(missing.is_empty(), "never sent: {missing:?}");
+        let least = totals.sent.iter().min_by_key(|(_, count)| **count);
+        println!("{} messages, the rarest {least:?} times", totals.sent.len());
+    }
 }
 
+/// Scenarios that edit, click, scroll, fold and paint with many settings.
 #[test]
 fn editor_work_matches_original() {
-    let totals = compare_many(Plan::Work, false, 400, 200);
-    totals.report("work");
+    compare_many(Plan::Work, false, 800, 200).report("work");
 }
 
+/// The same with an application that sends messages from inside the editor's calls.
 #[test]
 fn editor_answered_with_messages_matches_original() {
-    let totals = compare_many(Plan::Work, true, 400, 150);
-    totals.report("answered");
+    compare_many(Plan::Work, true, 800, 150).report("answered");
+}
+
+/// Every number a message can have, without parameters, so also those that are none.
+#[test]
+fn every_message_number_without_parameters_matches_original() {
+    const ADDRESSES: &[Message] = &[Message::GetCharacterPointer, Message::GetRangePointer, Message::GetDocPointer, Message::CreateDocument, Message::CreateLoader];
+    /// The original reads what they point to without a check, and `GetUndoActionText`
+    /// an action that is not there.
+    const NEED_PARAMETERS: &[Message] = &[
+        Message::MarkerDefinePixmap,
+        Message::FindText,
+        Message::FindTextFull,
+        Message::StyleSetInvisibleRepresentation,
+        Message::TextWidth,
+        Message::SearchNext,
+        Message::SearchPrev,
+        Message::AddRefDocument,
+        Message::ReleaseDocument,
+        Message::SetRepresentation,
+        Message::GetRepresentation,
+        Message::ClearRepresentation,
+        Message::SetRepresentationAppearance,
+        Message::GetRepresentationAppearance,
+        Message::SetRepresentationColour,
+        Message::GetRepresentationColour,
+        Message::GetUndoActionText,
+        Message::SetCopySeparator,
+    ];
+    let mut totals = Totals::default();
+    for seed in [1, 2, 3, 4] {
+        let config = Config::new(seed, Plan::Work, false);
+        let loud = environment("NOTEX_EDITOR_SEED").is_some();
+        compare_steps(&config, 3100, loud, &mut totals, &|application, step| {
+            let message = Message(1950 + step as i32);
+            if !application.allowed(0, message) || NEED_PARAMETERS.contains(&message) {
+                return;
+            }
+            application.note(format!("message {}", message.0));
+            if ADDRESSES.contains(&message) {
+                let result = application.send_quietly(0, message, 0, 0);
+                application.log(i64::from(result != 0));
+            } else {
+                application.send(0, message, 0, 0);
+            }
+        });
+    }
+    totals.report("numbers");
 }

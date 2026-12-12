@@ -309,8 +309,10 @@ impl Editor {
                 Done
             }
             Message::SetSelectionSerialized => {
-                // SAFETY: text with a NUL.
-                self.set_selection_from_serialized(unsafe { p.text() }.unwrap_or_default())?;
+                // SAFETY: null or text with a NUL.
+                if let Some(text) = unsafe { p.text() } {
+                    self.set_selection_from_serialized(text)?;
+                }
                 Done
             }
             Message::GetSelectionSerialized => {

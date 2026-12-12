@@ -156,7 +156,7 @@ impl Editor {
             }
             Message::GetMarginOptions => Reply::int(self.margin_options.get().0),
             Message::AssignCmdKey | Message::ClearCmdKey => {
-                let command = if message == Message::AssignCmdKey { p.l_int() } else { 0 };
+                let command = if message == Message::AssignCmdKey { p.l_int() } else { Message::Null.0 };
                 self.kmap_mut().assign_cmd_key((p.w & 0xffff) as i32, (p.w >> 16) as i32, command);
                 Done
             }
