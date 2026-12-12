@@ -3,15 +3,16 @@
 
 use windows_sys::Win32::System::Com::{DATADIR_GET, DATADIR_SET};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
-use windows_sys::Win32::UI::Controls::{EM_LINEFROMCHAR, EM_SETSEL, WM_MOUSELEAVE};
+use windows_sys::Win32::UI::Controls::{EM_LINEFROMCHAR, EM_REPLACESEL, EM_SETSEL, WM_MOUSELEAVE};
 use windows_sys::Win32::UI::Input::Ime::{
     ATTR_CONVERTED, ATTR_INPUT, ATTR_TARGET_CONVERTED, ATTR_TARGET_NOTCONVERTED, CS_NOMOVECARET, GCS_COMPSTR, GCS_CURSORPOS, GCS_RESULTSTR,
     IMR_DOCUMENTFEED, IMR_RECONVERTSTRING,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 
-use super::super::sci_platwin_oracle_reference::XPM;
 use super::*;
+use crate::sci::scintilla_base::ScintillaBaseHost;
+use crate::sci::win32::scintilla_win::ScintillaWin;
 
 const UTF8: u32 = 65001;
 /// The code pages of documents; 0 is for a single byte each.
@@ -24,6 +25,8 @@ const WORDS: [&str; 22] = [
     "one", "Two three", " ", "\t", "\r\n", "\n", "long identifier_with_underscores", "()", "{[x]}", "éÈß", "ΣΛάνδρος", "Привет", "한글 漢字",
     "漢", "字한", "日本語テキスト", "中文", "İı", "😀", "a𝒳b", "ﬁ", "0123456789",
 ];
+
+const XPM: &str = "/* XPM */\nstatic char *x[] = {\n/* */\n\"3 2 2 1\",\n\"  c None\",\n\". c #FF0000\",\n\". .\",\n\" . \"};\n";
 
 /// Text in a code page. What it does not have becomes a question mark.
 fn encode(code_page: u32, text: &str) -> Vec<u8> {
@@ -507,10 +510,11 @@ impl Generator {
             }
             15 => {
                 let words = self.document_text(3);
-                self.push(text(Message::ReplaceSel, 0, words));
+                self.push(Op::Text(EM_REPLACESEL, 0, words));
+                self.push(Op::Fetch(WM_USER + 62, 0, 400)); // EM_GETSELTEXT
             }
             16 => {
-                let message = self.pick(&[WM_USER + 52, WM_USER + 59, 0xC6, 0xCD, 0xCE, 0xBA, 0xBB, 0xB6, 0xB7, 0xCF]);
+                let message = self.pick(&[WM_USER + 63, 0xC6, 0xCD, 0xCE, 0xBA, 0xBB, 0xB6, 0xB7, 0xCF]);
                 let first = self.rng.below(3);
                 let second = self.rng.range(-2, 2) as isize;
                 self.push(Op::Send(message, first, second));
@@ -709,7 +713,7 @@ impl Generator {
             5 => {
                 self.push(Op::CallTip(WM_NCHITTEST, 0, 0));
                 self.push(Op::CallTip(WM_SETCURSOR, 0, 1));
-                self.push(Op::CallTip(WM_GETTEXTLENGTH, 0, 0));
+                self.push(Op::CallTip(WM_ERASEBKGND, 0, 0));
             }
             6 => self.push(send(Message::CallTipCancel, 0, 0)),
             7 | 8 => {
@@ -765,7 +769,8 @@ impl Generator {
                     self.push(Op::Paint(None));
                 }
                 let (keys, x, y) = self.drag_point();
-                self.push(Op::Drag(if self.rng.chance(75) { DragStep::Drop { own: false, keys, x, y } } else { DragStep::Leave }));
+                let dropped = self.rng.chance(75);
+                self.push(Op::Drag(if dropped { DragStep::Drop { own: false, keys, x, y } } else { DragStep::Leave }));
             }
             3..=8 => {
                 let mut steps = Vec::new();
@@ -912,4 +917,91 @@ fn drag_and_drop_matches_original() {
 #[test]
 fn everything_together_matches_original() {
     compare_theme(Theme::Everything, 60, 60);
+}
+
+/// Every character of every code page, alone and in pairs.
+#[test]
+fn case_folding_matches_original() {
+    on_bench(|| {
+        let mut encodings: Vec<(u32, isize)> = CHARACTER_SETS.into_iter().map(|character_set| (0, character_set)).collect();
+        encodings.extend(CODE_PAGES.into_iter().filter(|&code_page| code_page != 0).map(|code_page| (code_page, 0)));
+        // Single characters, and pairs that begin with anything outside ASCII
+        let single: Vec<u8> = (1..=255).flat_map(|byte| [byte, b' ']).collect();
+        let pairs: Vec<u8> = (0x80..=0xFF).flat_map(|first| (1..=0xFF).flat_map(move |second| [first, second, b'A'])).collect();
+        let fold = |side: Side| -> Vec<Vec<u8>> {
+            let bench = Bench::new(side);
+            let mut results = Vec::new();
+            for &(code_page, character_set) in &encodings {
+                bench.run(&send(Message::SetCodePage, code_page as usize, 0));
+                bench.run(&send(Message::StyleSetCharacterSet, 32, character_set));
+                for text in [&single, &pairs] {
+                    // Not a length of characters for UTF-8, which is folded elsewhere
+                    if code_page == UTF8 {
+                        continue;
+                    }
+                    let mut folded = vec![0u8; text.len()];
+                    match side {
+                        Side::Original => unsafe { notex_win_oracle_fold(bench.hwnd, text.as_ptr(), text.len(), folded.as_mut_ptr()) },
+                        Side::Port => {
+                            // SAFETY: the pointer of the window, which exists.
+                            let window = unsafe { &*ptr::with_exposed_provenance::<ScintillaWin>(bench.direct.2 as usize) };
+                            window.case_folder_for_encoding(&window.base).fold(&mut folded, text);
+                        }
+                    }
+                    results.push(folded);
+                }
+            }
+            bench.finish();
+            results
+        };
+        let (original, port) = (fold(Side::Original), fold(Side::Port));
+        assert!(original == port);
+        assert!(original.iter().any(|folded| folded != &pairs && folded != &single));
+    });
+}
+
+/// The message of the last error of a regular expression. The engine of expressions is the
+/// port's on both sides.
+#[test]
+fn regular_expression_error_matches_original() {
+    on_bench(|| {
+        let mut ops = vec![
+            text(Message::SetText, 0, "some text"),
+            send(Message::SetSearchFlags, 0x0020_0000, 0),
+            send(Message::TargetWholeDocument, 0, 0),
+            text(Message::SearchInTarget, 1, "("),
+        ];
+        for room in [0, 1, 2, 10, 300] {
+            ops.push(Op::Fetch(m(Message::GetBoostRegexErrmsg), room, 600));
+        }
+        ops.push(Op::Send(m(Message::GetBoostRegexErrmsg), 0, 0));
+        let port = run(Side::Port, &ops);
+        let message = crate::sci::document::regex::exception_message();
+        assert!(!message.is_empty());
+        unsafe { notex_win_oracle_set_exception_message(message.as_ptr(), message.len()) };
+        let original = run(Side::Original, &ops);
+        unsafe { notex_win_oracle_set_exception_message(ptr::null(), 0) };
+        let of_messages = |log: Vec<String>| -> Vec<String> { log.into_iter().skip_while(|line| !line.contains("Fetch")).collect() };
+        assert_eq!(of_messages(original), of_messages(port));
+    });
+}
+
+/// Why the differential tests prepare the original again each time: it registers the class
+/// of call tips once in a process, although releasing the resources unregisters it.
+#[test]
+fn only_the_port_shows_call_tips_after_registering_again() {
+    on_bench(|| {
+        let shows_tip = |side: Side| {
+            let bench = Bench::registered(side);
+            bench.run(&text(Message::CallTipShow, 0, "tip"));
+            let shown = !bench.find_popups()[1].is_null();
+            bench.finish();
+            shown
+        };
+        unsafe { notex_win_oracle_prepare_again() };
+        assert!(shows_tip(Side::Original));
+        assert!(!shows_tip(Side::Original));
+        assert!(shows_tip(Side::Port));
+        assert!(shows_tip(Side::Port));
+    });
 }

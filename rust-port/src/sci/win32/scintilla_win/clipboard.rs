@@ -115,7 +115,8 @@ struct Clipboard;
 
 impl Clipboard {
     fn open(hwnd: HWND) -> Option<Self> {
-        open_clipboard_retry(hwnd).then_some(Self)
+        // Not `then_some`, which would make and drop one that closes
+        open_clipboard_retry(hwnd).then(|| Self)
     }
 
     fn has(&self, format: u16) -> bool {

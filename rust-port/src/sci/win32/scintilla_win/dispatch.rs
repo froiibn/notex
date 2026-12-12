@@ -105,7 +105,10 @@ impl ScintillaWin {
                 }
             }
             WM_COMMAND => base.command(low_word(w_param) as i32)?,
-            WM_PAINT => self.wnd_paint(),
+            WM_PAINT => {
+                self.wnd_paint();
+                return Ok(0);
+            }
             WM_PRINTCLIENT => {
                 let hdc = ptr::with_exposed_provenance_mut(w_param);
                 if !self.is_compatible_dc(hdc) {
@@ -117,7 +120,10 @@ impl ScintillaWin {
             WM_HSCROLL => self.horizontal_scroll_message(w_param),
             WM_SIZE => self.size_window(),
             WM_TIMER => self.timer_message(w_param),
-            SC_WIN_IDLE | SC_WORK_IDLE => self.idle_message(message, w_param, l_param),
+            SC_WIN_IDLE | SC_WORK_IDLE => {
+                self.idle_message(message, w_param, l_param);
+                return Ok(0);
+            }
             WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_MOUSEMOVE | WM_MOUSELEAVE | WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
                 return self.mouse_message(message, w_param, l_param);
             }
@@ -136,7 +142,10 @@ impl ScintillaWin {
                 base.invalidate_style_redraw();
             }
             WM_GETDLGCODE => return Ok((DLGC_HASSETSEL | DLGC_WANTALLKEYS) as isize),
-            WM_KILLFOCUS | WM_SETFOCUS => self.focus_message(message, w_param),
+            WM_KILLFOCUS | WM_SETFOCUS => {
+                self.focus_message(message, w_param);
+                return Ok(0);
+            }
             WM_SYSCOLORCHANGE => {
                 base.update_base_elements();
                 base.invalidate_style_data();
@@ -157,8 +166,12 @@ impl ScintillaWin {
                     base.set_vertical_scroll_pos();
                     base.set_horizontal_scroll_pos();
                 }
+                return Ok(0);
             }
-            WM_CAPTURECHANGED => self.captured_mouse.set(false),
+            WM_CAPTURECHANGED => {
+                self.captured_mouse.set(false);
+                return Ok(0);
+            }
 
             // These are not handled in Scintilla and its faster to dispatch them here.
             // Also moves time out to here so profile doesn't count lots of empty message calls.
@@ -177,9 +190,11 @@ impl ScintillaWin {
             EM_LINEFROMCHAR | EM_EXLINEFROMCHAR | EM_GETSEL | EM_EXGETSEL | EM_SETSEL | EM_EXSETSEL => {
                 return Ok(unsafe { self.edit_message(message, w_param, l_param) });
             }
-            _ => return unsafe { self.sci_message(message_from_em(message), w_param, l_param) },
+            _ => {}
         }
-        Ok(0)
+        // Also for the messages above that do not return: they reach the default window
+        // procedure after what is done here.
+        unsafe { self.sci_message(message_from_em(message), w_param, l_param) }
     }
 
     fn change_dpi(&self, dpi: u32) {

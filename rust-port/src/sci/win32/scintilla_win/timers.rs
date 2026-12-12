@@ -6,7 +6,7 @@ use std::cell::Cell;
 use std::ptr;
 
 use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
-use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, SendMessageW, QS_HOTKEY, QS_INPUT};
+use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, SendMessageW, QS_HOTKEY, QS_INPUT, QS_POINTER, QS_TOUCH};
 
 use super::{system, ScintillaWin};
 use crate::sci::editor::{TickReason, WorkItems};
@@ -156,5 +156,7 @@ impl ScintillaWin {
 
 /// Whether the user has nothing in the queue of this thread.
 fn no_input_waits() -> bool {
-    unsafe { system::msg_wait_for_multiple_objects(0, ptr::null(), 0, 0, QS_INPUT | QS_HOTKEY) == WAIT_TIMEOUT }
+    /// `QS_INPUT` since Windows 8.
+    const ANY_INPUT: u32 = QS_INPUT | QS_TOUCH | QS_POINTER;
+    unsafe { system::msg_wait_for_multiple_objects(0, ptr::null(), 0, 0, ANY_INPUT | QS_HOTKEY) == WAIT_TIMEOUT }
 }

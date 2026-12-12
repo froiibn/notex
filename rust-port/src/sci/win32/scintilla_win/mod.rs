@@ -45,6 +45,8 @@
 //!   region behind.
 //! - Unregistering the classes allows to register them again completely. The original
 //!   registers the class of the call tip only once in a process.
+//! - `WM_GETTEXT` that fails because it would end within a surrogate pair gives empty
+//!   text, not text without a NUL.
 //! - Text at a null address is empty, and a missing status address is not written to.
 //! - `SetCoalescableTimer` is not looked up, as every Windows this port runs on has it.
 

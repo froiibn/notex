@@ -32,7 +32,7 @@ use super::seam::{
 };
 use super::system::System;
 use super::{give_feedback, query_continue_drag, FormatEnumerator, ScintillaWin};
-use crate::sci::geometry::{ColourRGBA, ColourStop, Fill, FillStroke, PRectangle, Point, Stroke, XYPosition};
+use crate::sci::geometry::{ColourRGBA, ColourStop, Fill, FillStroke, Interval, PRectangle, Point, Stroke, XYPosition};
 use crate::sci::scintilla_types::{CharacterSet, Supports, Technology};
 use crate::sci::surface::{Ends, Font, FontParameters, GradientOptions, IScreenLine, IScreenLineLayout, Surface, SurfaceId, SurfaceMode, WindowId};
 use crate::sci::win32::{font_win, DcTarget, FontWin, SurfaceFactory};
@@ -401,7 +401,8 @@ impl System for Session {
 
     unsafe fn imm_get_composition_string(&self, _himc: HIMC, index: u32, buffer: *mut c_void, length: u32) -> i32 {
         let composition = self.composition.borrow();
-        self.say(format!("ImmGetCompositionString {index:#x} {length}"));
+        // The original passes the error for the length on as the size of no buffer.
+        self.say(format!("ImmGetCompositionString {index:#x} {}", length.cast_signed().max(0)));
         if let Some(error) = composition.error {
             return error;
         }
@@ -703,6 +704,22 @@ fn flag(value: bool) -> f64 {
     value.into()
 }
 
+/// The layout of a line of so many bytes. Every one is as wide, from left to right,
+/// whatever the direction of the text.
+struct TestLayout(usize);
+
+impl IScreenLineLayout for TestLayout {
+    fn position_from_x(&mut self, x_distance: XYPosition, _char_position: bool) -> usize {
+        ((x_distance.max(0.0) / 8.0) as usize).min(self.0)
+    }
+    fn x_from_position(&mut self, caret_position: usize) -> XYPosition {
+        caret_position as f64 * 8.0
+    }
+    fn find_range_intervals(&mut self, start: usize, end: usize) -> Vec<Interval> {
+        vec![Interval { left: self.x_from_position(start), right: self.x_from_position(end) }]
+    }
+}
+
 pub struct TestSurface {
     technology: Technology,
     unicode: bool,
@@ -802,8 +819,9 @@ impl Surface for TestSurface {
     fn copy(&mut self, rc: PRectangle, from: Point, _surface_source: &mut dyn Surface) {
         Self::shape("Copy", rc, &[from.x, from.y]);
     }
-    fn layout(&mut self, _screen_line: &dyn IScreenLine) -> Option<Box<dyn IScreenLineLayout>> {
-        None
+    fn layout(&mut self, screen_line: &dyn IScreenLine) -> Option<Box<dyn IScreenLineLayout>> {
+        log("Layout", &[screen_line.width(), screen_line.representation_count() as f64], screen_line.text());
+        Some(Box::new(TestLayout(screen_line.length())))
     }
     fn draw_text_no_clip(&mut self, rc: PRectangle, font: Option<&dyn Font>, ybase: XYPosition, text: &[u8], fore: ColourRGBA, back: ColourRGBA) {
         Self::text("DrawTextNoClip", rc, font, ybase, text, fore, Some(back));

@@ -60,6 +60,8 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
         .define("LineStartIndex", "NotexWinOracleLineStartIndex")
         .define("BuiltinRegex", "NotexWinOracleBuiltinRegex")
         .define("ListBoxX", "NotexWinOracleListBoxX")
+        .define("PositionCacheEntry", "NotexWinOraclePositionCacheEntry")
+        .define("PositionCache", "NotexWinOraclePositionCache")
         .define("g_exceptionMessage", "notexWinOracleExceptionMessage")
         .define("Scintilla_RegisterClasses", "notex_win_oracle_register_classes")
         .define("Scintilla_ReleaseResources", "notex_win_oracle_release_resources")
@@ -70,5 +72,7 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
     window.flag(force).flag(&system);
     window.clone().define("NOTEX_WIN_ORACLE_WINDOW", None).file(harness).compile("notex_sci_scintilla_win_oracle");
     window.file(platform).file(list_box).compile("notex_sci_scintilla_win_platform_oracle");
+    // The macro for the fake function also renames `Window::SetCursor`, everywhere.
+    base.define("SetCursor", "notex_win_set_cursor");
     base.file(edit_view).file(editor).files(originals).compile("notex_sci_scintilla_win_editor_oracle");
 }

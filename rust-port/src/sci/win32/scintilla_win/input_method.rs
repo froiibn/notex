@@ -53,7 +53,7 @@ impl ImContext {
     /// None when the window has no context, as without an input method.
     pub fn new(hwnd: HWND) -> Option<Self> {
         let himc = unsafe { system::imm_get_context(hwnd) };
-        (!himc.is_null()).then_some(Self { hwnd, himc })
+        (!himc.is_null()).then(|| Self { hwnd, himc })
     }
 
     /// The size of a part of the composition in bytes, or an error of the input method.
@@ -83,9 +83,7 @@ impl ImContext {
     /// `GetCompositionString`. As for the attributes, except for the error "no data".
     fn composition(&self, index: u32) -> EditorResult<Vec<u16>> {
         let mut text = vec![0u16; usize::try_from(self.byte_length(index) / WIDE as i32).map_err(|_| FAILURE)?];
-        if !text.is_empty() {
-            unsafe { system::imm_get_composition_string(self.himc, index, text.as_mut_ptr().cast(), (text.len() * WIDE) as u32) };
-        }
+        unsafe { system::imm_get_composition_string(self.himc, index, text.as_mut_ptr().cast(), (text.len() * WIDE) as u32) };
         Ok(text)
     }
 

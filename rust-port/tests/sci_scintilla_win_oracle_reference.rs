@@ -18,7 +18,8 @@
 //! Not compared, as the original's behaviour is undefined or differs on purpose (see
 //! `scintilla_win/mod.rs`): a change of the technology or the end of the window while it
 //! calls the application, a composition with fewer attributes than characters, text
-//! without its terminating NUL on the clipboard or in a drop, a structure for reconversion
+//! without its terminating NUL on the clipboard or in a drop, the buffer of a WM_GETTEXT
+//! that fails, a structure for reconversion
 //! that is too small, `WM_PAINT` inside `WM_PAINT`, and registering the classes a second
 //! time. Not covered at all: how real Direct2D, OLE and input methods behave.
 //!
@@ -39,6 +40,7 @@ use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CreateCompatibleDC, Dele
 use windows_sys::Win32::System::Com::{FORMATETC, STGMEDIUM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+use windows_sys::Win32::UI::Controls::EM_GETSEL;
 use windows_sys::Win32::UI::Input::Ime::{ImmDisableIME, CANDIDATEFORM, COMPOSITIONFORM, HIMC, RECONVERTSTRING};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetCapture, GetFocus, SetFocus, HKL, TRACKMOUSEEVENT};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -46,13 +48,13 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use super::sci_view_oracle_reference::Rng;
 use crate::sci::editor::{Message, NotificationData};
 use crate::sci::scintilla_types::Notification;
-use crate::sci::surface::{set_platform, SurfaceId};
+use crate::sci::surface::set_platform;
 use crate::sci::win32::platform::Win32Platform;
 use crate::sci::win32::scintilla_win::test_support::{
     self, allocate_font, end_session, reconvert_fields, session, start_session, DragCalls, DragStep, OtherProgram, Session, TestServices,
 };
 use crate::sci::win32::scintilla_win::seam::DroppedData;
-use crate::sci::win32::scintilla_win::{register_classes, release_resources, system, ScintillaWin, CALL_TIP_CLASS_NAME, SCINTILLA_CLASS_NAME};
+use crate::sci::win32::scintilla_win::{register_classes, release_resources, system, SCINTILLA_CLASS_NAME};
 use crate::sci::win32::test_support::{change_screen, on_private_desktop, override_dpi, DpiOverride, FakeScreen};
 
 unsafe extern "C" {
@@ -237,6 +239,10 @@ impl DragCalls for OriginalDragCalls {
     }
 }
 
+/// Messages of rich edit controls.
+const EM_EXGETSEL: u32 = WM_USER + 52;
+const EM_EXSETSEL: u32 = WM_USER + 55;
+
 // The operations of a script.
 
 type Change = Rc<dyn Fn(&Session)>;
@@ -246,8 +252,6 @@ enum Op {
     Send(u32, usize, isize),
     /// With text as the second parameter.
     Text(u32, usize, Vec<u8>),
-    /// With text as the first parameter.
-    TextFirst(u32, Vec<u8>, isize),
     /// With room for a result of this length as the second parameter.
     Fetch(u32, usize, usize),
     EncodedFromUtf8(Vec<u8>),
@@ -272,7 +276,7 @@ enum Op {
     Pump,
     Timer(usize),
     Session(&'static str, Change),
-    /// Where the mouse is, in the client area.
+    /// Where the mouse is, in the client area or else far away.
     Cursor(Option<(i32, i32)>),
     /// On the drop target, with the point in the client area.
     Drag(DragStep),
@@ -292,7 +296,6 @@ impl Debug for Op {
         match self {
             Self::Send(message, w, l) => write!(f, "Send {message:#x}={message} {w} {l}"),
             Self::Text(message, w, text) => write!(f, "Text {message} {w} \"{}\"", text.escape_ascii()),
-            Self::TextFirst(message, text, l) => write!(f, "TextFirst {message} \"{}\" {l}", text.escape_ascii()),
             Self::Fetch(message, w, size) => write!(f, "Fetch {message} {w} {size}"),
             Self::EncodedFromUtf8(text) => write!(f, "EncodedFromUtf8 \"{}\"", text.escape_ascii()),
             Self::GetSel => write!(f, "GetSel"),
@@ -407,6 +410,9 @@ enum Side {
     Port,
 }
 
+/// Not the place of the user's mouse.
+const FAR_AWAY: POINT = POINT { x: -5000, y: -5000 };
+
 const PARENT_CLASS: PCWSTR = w!("NoteXScintillaWinTestParent");
 
 /// A window of one side with its application.
@@ -427,16 +433,20 @@ const fn point_param(x: i32, y: i32) -> isize {
 }
 
 impl Bench {
+    /// With the whole of the original prepared, as in a new process.
     fn new(side: Side) -> Self {
+        unsafe { notex_win_oracle_prepare_again() };
+        Self::registered(side)
+    }
+
+    fn registered(side: Side) -> Self {
         let session = start_session();
         REACTIONS.take();
+        change_screen(|screen| screen.cursor = Some(FAR_AWAY));
         set_platform(Arc::new(Win32Platform::new(Box::new(allocate_font))));
         let class_name = match side {
             Side::Original => {
-                unsafe {
-                    notex_win_oracle_prepare_again();
-                    assert_ne!(notex_win_oracle_register_classes(instance()), 0, "register the original classes");
-                }
+                assert_ne!(unsafe { notex_win_oracle_register_classes(instance()) }, 0, "register the original classes");
                 w!("Scintilla")
             }
             Side::Port => {
@@ -628,16 +638,19 @@ impl Bench {
                 let text = [&text[..], &[0]].concat();
                 self.send(*message, *w_param, text.as_ptr().expose_provenance() as isize)
             }
-            Op::TextFirst(message, text, l_param) => {
-                let text = [&text[..], &[0]].concat();
-                self.send(*message, text.as_ptr().expose_provenance(), *l_param)
-            }
             Op::Fetch(message, w_param, size) => {
                 // Aligned for UTF-16
                 let mut buffer = vec![0xABAB_u16; size / 2 + 8];
                 let result = self.send(*message, *w_param, buffer.as_mut_ptr().expose_provenance() as isize);
                 let bytes: Vec<u8> = buffer.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-                session.line("fetched", &[], &bytes);
+                if *message == WM_GETTEXT {
+                    // The original may write text without its NUL and fail after that.
+                    let written = if result == 0 { 0 } else { result as usize * 2 + 2 };
+                    session.line("fetched", &[], &bytes[..written]);
+                    session.line("behind it", &[], &bytes[*size..]);
+                } else {
+                    session.line("fetched", &[], &bytes);
+                }
                 result
             }
             Op::EncodedFromUtf8(text) => {
@@ -707,8 +720,8 @@ impl Bench {
                 0
             }
             Op::Cursor(at) => {
-                let cursor = at.map(|(x, y)| self.to_screen(x, y));
-                change_screen(|screen| screen.cursor = cursor);
+                let cursor = at.map_or(FAR_AWAY, |(x, y)| self.to_screen(x, y));
+                change_screen(|screen| screen.cursor = Some(cursor));
                 0
             }
             Op::Drag(step) => {
@@ -764,6 +777,10 @@ impl Bench {
         let mut count = 0;
         unsafe {
             while count < 200 && PeekMessageW(&mut msg, ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+                if (WM_DWMCOMPOSITIONCHANGED..=WM_DWMWINDOWMAXIMIZEDCHANGE).contains(&msg.message) {
+                    // Comes when the window manager has time
+                    continue;
+                }
                 self.session.say(format!("posted {} {:#x} {} {}", self.session.window_name(msg.hwnd), msg.message, msg.wParam, msg.lParam));
                 DispatchMessageW(&msg);
                 count += 1;
@@ -801,7 +818,12 @@ impl Bench {
 fn run(side: Side, ops: &[Op]) -> Vec<String> {
     let bench = Bench::new(side);
     bench.log_state();
+    // To find what ends the process
+    let trace = std::env::var_os("NOTEX_WIN_ORACLE_TRACE").is_some();
     for (i, op) in ops.iter().enumerate() {
+        if trace {
+            eprintln!("{side:?} {i} {op:?}");
+        }
         bench.session.say(format!("== {i} {op:?}"));
         let result = bench.run(op);
         bench.session.say(format!("= {result}"));

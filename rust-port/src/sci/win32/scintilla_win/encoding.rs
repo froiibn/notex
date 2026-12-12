@@ -154,9 +154,10 @@ impl ScintillaWin {
         let target = self.base.target_range.get();
         if self.is_unicode_mode() {
             if !text.is_null() && target.length() > 0 {
-                let bytes = self.base.range_text(target.start.position(), target.end.position());
+                // A target outside the document, whose end was deleted, writes nothing.
                 // SAFETY: the caller's promise.
-                unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), text, bytes.len()) };
+                let room = unsafe { std::slice::from_raw_parts_mut(text, target.length() as usize) };
+                self.base.doc().get_char_range(room, target.start.position());
             }
             return target.length();
         }
@@ -234,7 +235,14 @@ impl ScintillaWin {
         if w_param == 0 {
             return Ok(0);
         }
-        let mut text = self.text_in_utf16(w_param - 1)?;
+        let text = self.text_in_utf16(w_param - 1);
+        if text.is_err() {
+            // The length asked for ends within a surrogate pair. The original has then
+            // written the text up to there without a NUL.
+            // SAFETY: the caller's promise.
+            unsafe { (l_param as *mut u16).write_unaligned(0) };
+        }
+        let mut text = text?;
         let length = text.len();
         text.push(0);
         // SAFETY: the caller's promise; there are no more units than asked for.

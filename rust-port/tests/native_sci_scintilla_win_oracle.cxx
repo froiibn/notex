@@ -96,6 +96,16 @@ struct OracleFont : public FontWin {
 double SizeOf(const Font *font) noexcept { return font ? static_cast<const OracleFont *>(font)->size : 0; }
 double ColourOf(ColourRGBA colour) noexcept { return N(static_cast<uint32_t>(colour.AsInteger())); }
 
+/// Every byte is as wide, from left to right, whatever the direction of the text.
+class OracleLayout final : public IScreenLineLayout {
+	size_t length;
+public:
+	explicit OracleLayout(size_t length_) noexcept : length(length_) {}
+	size_t PositionFromX(XYPOSITION xDistance, bool) override { return std::min(static_cast<size_t>(std::max(xDistance, 0.0) / 8.0), length); }
+	XYPOSITION XFromPosition(size_t caretPosition) override { return static_cast<XYPOSITION>(caretPosition) * 8.0; }
+	std::vector<Interval> FindRangeIntervals(size_t start, size_t end) override { return { { XFromPosition(start), XFromPosition(end) } }; }
+};
+
 class OracleSurface : public Surface, public ISetRenderingParams {
 	const Technology technology;
 	bool unicode = false;
@@ -155,7 +165,7 @@ public:
 	void Ellipse(PRectangle rc, FillStroke fs) override { Shape("Ellipse", rc, { ColourOf(fs.fill.colour), ColourOf(fs.stroke.colour) }); }
 	void Stadium(PRectangle rc, FillStroke fs, Ends ends) override { Shape("Stadium", rc, { ColourOf(fs.fill.colour), ColourOf(fs.stroke.colour), N(ends) }); }
 	void Copy(PRectangle rc, Point from, Surface &) override { Shape("Copy", rc, { from.x, from.y }); }
-	std::unique_ptr<IScreenLineLayout> Layout(const IScreenLine *) override { return {}; }
+	std::unique_ptr<IScreenLineLayout> Layout(const IScreenLine *) override;
 
 	void DrawTextNoClip(PRectangle rc, const Font *font, XYPOSITION ybase, std::string_view text, ColourRGBA fore, ColourRGBA back) override {
 		Text("DrawTextNoClip", rc, font, ybase, text, fore, ColourOf(back));
@@ -191,6 +201,11 @@ public:
 	void FlushCachedState() override { Log("FlushCachedState"); }
 	void FlushDrawing() override { Log("FlushDrawing"); }
 };
+
+std::unique_ptr<IScreenLineLayout> OracleSurface::Layout(const IScreenLine *screenLine) {
+	Log("Layout", { screenLine->Width(), static_cast<double>(screenLine->RepresentationCount()) }, screenLine->Text());
+	return std::make_unique<OracleLayout>(screenLine->Length());
+}
 
 // COM objects
 
