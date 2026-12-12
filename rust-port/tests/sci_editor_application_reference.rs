@@ -624,6 +624,8 @@ pub(super) struct Application {
     padding: Cell<bool>,
     /// Whether a fold block may be highlighted.
     highlights: Cell<bool>,
+    /// What a script sends when it is called with this next.
+    next_answer: Cell<Option<(Call, Message, usize, isize)>>,
     /// Whether a call is being answered that is not between operations.
     disturbs: Cell<bool>,
     /// How many notifications that ask for styles are being answered.
@@ -681,6 +683,7 @@ impl Application {
             budget: Cell::new(0),
             padding: Cell::new(false),
             highlights: Cell::new(false),
+            next_answer: Cell::new(None),
             disturbs: Cell::new(false),
             styling: Cell::new(0),
             clicked_length: Cell::new(0),
@@ -1588,6 +1591,10 @@ impl Application {
             self.style_to(editor, scn.position as i64);
             self.styling.set(self.styling.get() - 1);
         }
+        if let Some((_, message, w, l)) = self.next_answer.get().filter(|next| next.0 == call) {
+            self.next_answer.set(None);
+            self.send(editor, message, w, l);
+        }
         if !call.is_query() {
             self.send_back(editor, call, code);
         }
@@ -1871,6 +1878,61 @@ fn editor_work_matches_original() {
 #[test]
 fn editor_answered_with_messages_matches_original() {
     compare_many(Plan::Work, true, 800, 150).report("answered");
+}
+
+/// Steps written by hand for what the random ones do not get to.
+#[test]
+fn editor_scripts_match_original() {
+    let none = [0.0; 4];
+    let everything = [0.0, 0.0, 300.0, 200.0];
+    let mut totals = Totals::default();
+    for seed in 1..=60 {
+        let config = Config { second_view: false, ..Config::new(seed, Plan::Messages, false) };
+        compare_steps(&config, 12, false, &mut totals, &|application, step| {
+            let send = |message, w, l| {
+                application.send(0, message, w, l);
+            };
+            match step {
+                // An application that takes away the focus that is being given
+                1 => {
+                    application.next_answer.set(Some((Call::Redraw, Message::SetFocus, 0, 0)));
+                    send(Message::SetFocus, 1, 0);
+                    application.next_answer.set(None);
+                }
+                2 => send(Message::SetFocus, 1, 0),
+                // The widest line is a pixel wider than what can be scrolled to, or not
+                3 => {
+                    send(Message::SetScrollWidthTracking, 1, 0);
+                    send(Message::SetScrollWidth, 1, 0);
+                    application.operate(0, Op::Paint, [1, 0, 0, 0], everything, &[]);
+                }
+                4 | 5 => {
+                    let width = application.ask(0, Message::GetScrollWidth);
+                    send(Message::SetScrollWidth, width as usize - (5 - step), 0);
+                    application.operate(0, Op::Paint, [1, 0, 0, 0], everything, &[]);
+                }
+                // A click in the text and another where there is a margin by then
+                6 => {
+                    (0..5).for_each(|margin| send(Message::SetMarginWidthN, margin, 0));
+                    send(Message::SetMarginOptions, seed as usize % 2, 0);
+                    send(Message::SetWrapMode, 1, 0);
+                    application.operate(0, Op::Paint, [1, 0, 0, 0], everything, &[]);
+                }
+                7 | 9 => {
+                    let (time, width) = if step == 7 { (9000, 0) } else { (9080, 60) };
+                    send(Message::SetMarginWidthN, 1, width);
+                    application.operate(0, Op::ButtonDown, [time, 0, 0, 0], [30.0, 20.0, 0.0, 0.0], &[]);
+                }
+                8 | 10 => {
+                    application.operate(0, Op::ButtonUp, [9000 + 20 * step as i64, 0, 0, 0], [30.0, 20.0, 0.0, 0.0], &[]);
+                }
+                _ => {
+                    application.operate(0, Op::Idle, [0; 4], none, &[]);
+                }
+            }
+        });
+    }
+    totals.report("scripts");
 }
 
 /// Every number a message can have, without parameters, so also those that are none.
