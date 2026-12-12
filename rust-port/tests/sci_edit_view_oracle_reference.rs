@@ -474,6 +474,8 @@ impl Run {
                 model.caret.active = s.b();
                 model.caret.on = s.b();
                 model.has_focus = s.b();
+                model.primary_selection = s.b();
+                model.track_line_width = s.b();
             }
             61 => {
                 let position = s.i() as Position;
@@ -542,6 +544,7 @@ impl Run {
                     0 => model.reprs.set_representation(bytes, s.t()),
                     1 => model.reprs.set_representation_appearance(bytes, RepresentationAppearance(s.int())),
                     2 => model.reprs.set_representation_colour(bytes, s.colour()),
+                    3 => model.reprs.clear_representation(bytes),
                     _ => {
                         let code_page = model.pdoc().dbcs_code_page;
                         model.reprs.set_default_representations(code_page);
@@ -985,7 +988,7 @@ impl Generator {
             }
             4 => {
                 let index = if self.rng.chance(40) { self.rng.range(36, 43) } else { self.rng.range(0, 7) };
-                let style = self.rng.range(0, 22);
+                let style = if self.rng.chance(20) { 17 } else { self.rng.range(0, 22) };
                 let hover = if self.rng.chance(50) { style } else { self.rng.range(0, 22) };
                 let (fore, hover_fore) = (self.colour(), self.colour());
                 let values = [index, style, fore, hover, hover_fore, self.b(40), self.rng.range(0, 255), self.rng.range(0, 255), self.b(20)];
@@ -1011,7 +1014,7 @@ impl Generator {
                 }
             }
             8 => {
-                let style = [0, 1, 1, 2, 2][self.rng.below(5)] | [0, 0x10][self.rng.below(2)] | if self.rng.chance(25) { 0x100 } else { 0 };
+                let style = [0, 1, 1, 2, 2][self.rng.below(5)] | [0, 0x10, 0, 0x20][self.rng.below(4)] | if self.rng.chance(25) { 0x100 } else { 0 };
                 let values = [style, self.rng.range(0, 4), self.rng.range(0, 2), self.b(60), self.b(50), if self.rng.chance(50) { 0 } else { self.rng.range(1, 4) }];
                 for value in values {
                     self.script.i(value);
@@ -1141,9 +1144,10 @@ impl Generator {
                     let length = self.rng.below(24);
                     text.extend(self.text(length, false));
                 }
-                // The original reads the first of no styles, after the end of its data,
-                // when empty text has individual styles; the port takes style 0.
-                let kind = if text.is_empty() { 1 } else { self.rng.range(0, 2) };
+                // The original reads a style after the end of its data when the text is
+                // empty or its last line is, and it has individual styles; the port
+                // takes style 0.
+                let kind = if text.is_empty() || text.ends_with(b"\n") { 1 } else { self.rng.range(0, 2) };
                 let style = if self.rng.chance(95) { self.style_number() } else { 255 };
                 let styles: Vec<u8> = (0..text.len()).map(|i| ((i / 3) % 8) as u8).collect();
                 self.script.i(op).i(line).t(&text).i(kind).i(style).t(&styles);
@@ -1184,7 +1188,7 @@ impl Generator {
         match self.rng.below(14) {
             0 => {
                 let x_offset = if self.rng.chance(60) { 0 } else { self.rng.range(1, 60) };
-                let values = [60, self.b(30), x_offset, self.b(85), self.b(85), self.b(70)];
+                let values = [60, self.b(30), x_offset, self.b(85), self.b(85), self.b(70), self.b(75), self.b(40)];
                 for value in values {
                     self.script.i(value);
                 }
@@ -1216,9 +1220,15 @@ impl Generator {
                 let single = self.b(50);
                 self.script.i(67).i(start).i(end).i(single).i(hover).i(option);
             }
+            // Line ends without a representation. For a line over 2000 bytes the original
+            // needs one for each control character.
+            11 if profile.long_lines < 20 && self.rng.chance(25) => {
+                let bytes: &[u8] = [&b"\n"[..], b"\r\n", b"\r"][self.rng.below(3)];
+                self.script.i(69).i(3).t(bytes);
+            }
             11 => {
                 let bytes: &[u8] = [&b"\t"[..], b"\x01", b"a", b"\r\n", "é".as_bytes(), b"\x85", b"\n", b"{"][self.rng.below(8)];
-                let kind = self.rng.range(0, 3);
+                let kind = [0, 1, 2, 4][self.rng.below(4)];
                 self.script.i(69).i(kind).t(bytes);
                 match kind {
                     0 => {

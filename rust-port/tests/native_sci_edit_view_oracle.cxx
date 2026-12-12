@@ -431,6 +431,8 @@ class EditViewRun {
 			model.caret.active = s.B();
 			model.caret.on = s.B();
 			model.hasFocus = s.B();
+			model.primarySelection = s.B();
+			model.trackLineWidth = s.B();
 			break;
 		case 61: { const Sci::Position position = s.I(); model.posDrag = SelectionPosition(position, s.I()); break; }
 		case 62:
@@ -496,6 +498,8 @@ class EditViewRun {
 				model.reprs->SetRepresentationAppearance(bytes, static_cast<RepresentationAppearance>(s.Int()));
 			else if (kind == 2)
 				model.reprs->SetRepresentationColour(bytes, s.Colour());
+			else if (kind == 3)
+				model.reprs->ClearRepresentation(bytes);
 			else
 				model.reprs->SetDefaultRepresentations(model.pdoc->dbcsCodePage);
 			InvalidateStyleData();
