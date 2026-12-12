@@ -37,6 +37,8 @@
 //!   for more than 32 and gives the system 32 without a terminating NUL.
 //! - A gradient without stops is transparent, and images with fewer pixels than their
 //!   size says or with a size below 0 are not drawn. The original reads other memory.
+//! - Nothing is blended into a rectangle whose bottom is above its top. The original asks
+//!   the system to, which does nothing but is recorded in an enhanced metafile.
 
 mod drawing;
 pub mod font;
