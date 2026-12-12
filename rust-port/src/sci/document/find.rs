@@ -5,12 +5,13 @@
 // which this software may be distributed.
 //
 // Regular expressions: `RegexSearchBase` is the seam the original has for
-// `SCI_OWNREGEX`. The default is `BuiltinRegex` on the Rust port of RESearch. The
-// product searches with the Rust engine in `boost_regex_engine`, which
-// `native_regex_controller.rs` drives through a C++ bridge to the native document; it is
-// not connected to this Document yet and plugs in with `Document::set_regex_search`. The C++11 `std::regex` path that the original takes
-// for `FindOption::Cxx11RegEx` depends on the C++ standard library's regex and is not
-// ported: `BuiltinRegex` reports it as `DocumentError::Regex`.
+// `SCI_OWNREGEX`, and `Document::set_regex_search` installs an engine in it. The default
+// is `BuiltinRegex` on the Rust port of RESearch. The product searches with the Rust
+// engine in `boost_regex_engine`, which `native_regex_controller` drives: today through
+// the C++ bridge to the native document, and for this Document through `RustRegexSearch`
+// in `regex.rs`. The C++11 `std::regex` path that the original takes for
+// `FindOption::Cxx11RegEx` depends on the C++ standard library's regex and is not ported:
+// `BuiltinRegex` reports it as `DocumentError::Regex`.
 
 use super::{find_option, Document, DocumentError, Range};
 use crate::sci::case_folder::{CaseFolder, CaseFolderTable, CaseFolderUnicode};
@@ -37,8 +38,9 @@ pub trait RegexSearchBase {
         length: &mut Position,
     ) -> Result<Position, DocumentError>;
 
-    /// The text with the substitutions; valid until the next call.
-    fn substitute_by_position(&mut self, doc: &Document, text: &[u8], length: &mut Position) -> &[u8];
+    /// The text with the substitutions; valid until the next call. `length` is the length
+    /// of `text` and becomes that of the result.
+    fn substitute_by_position(&mut self, doc: &Document, text: &[u8], length: &mut Position) -> Result<&[u8], DocumentError>;
 }
 
 /// A byte of a C string the original reads: NUL past the end of the slice.
@@ -309,11 +311,14 @@ impl Document {
         -1
     }
 
-    pub fn substitute_by_position(&mut self, text: &[u8], length: &mut Position) -> Option<Vec<u8>> {
-        let mut regex = self.regex.take()?;
-        let substituted = regex.substitute_by_position(self, text, length).to_vec();
+    /// `None` when there was no regular expression search yet.
+    pub fn substitute_by_position(&mut self, text: &[u8], length: &mut Position) -> Result<Option<Vec<u8>>, DocumentError> {
+        let Some(mut regex) = self.regex.take() else {
+            return Ok(None);
+        };
+        let substituted = regex.substitute_by_position(self, text, length).map(<[u8]>::to_vec);
         self.regex = Some(regex);
-        Some(substituted)
+        substituted.map(Some)
     }
 
     /// Installs the regular expression engine used for `find_option::REG_EXP`, as
@@ -510,7 +515,7 @@ impl RegexSearchBase for BuiltinRegex {
         Ok(pos)
     }
 
-    fn substitute_by_position(&mut self, doc: &Document, text: &[u8], length: &mut Position) -> &[u8] {
+    fn substitute_by_position(&mut self, doc: &Document, text: &[u8], length: &mut Position) -> Result<&[u8], DocumentError> {
         self.substituted.clear();
         let mut j: Position = 0;
         while j < *length {
@@ -549,6 +554,6 @@ impl RegexSearchBase for BuiltinRegex {
             j += 1;
         }
         *length = self.substituted.len() as Position;
-        &self.substituted
+        Ok(&self.substituted)
     }
 }

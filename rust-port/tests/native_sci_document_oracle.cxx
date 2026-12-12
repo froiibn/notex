@@ -65,7 +65,14 @@ private:
 	std::string substituted;
 };
 
+namespace Scintilla::Internal {
+// Set by native_sci_regex_oracle.cxx while it searches with another engine.
+RegexSearchBase *(*regexSearchFactory)(CharClassify *) = nullptr;
+}
+
 RegexSearchBase *Scintilla::Internal::CreateRegexSearch(CharClassify *charClassTable) {
+	if (regexSearchFactory)
+		return regexSearchFactory(charClassTable);
 	return new BuiltinRegex(charClassTable);
 }
 

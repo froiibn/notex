@@ -1,5 +1,6 @@
 //! Rust-owned regex compilation, match state and replacement behind RegexSearchBase.
-//! No Boost parser/matcher is used here. Native callbacks only access documents.
+//! No Boost parser/matcher is used here. Documents are only read, through the callbacks
+//! of the C++ bridge (the `extern "C"` functions) or through `RegexDocument`.
 use crate::{
     boost_regex_engine::{self, Regex},
     native_regex_format as format, native_regex_policy as policy,
@@ -130,6 +131,59 @@ impl Document {
     fn length(&self) -> isize {
         unsafe { (self.query)(self.context, 2, 0) }
     }
+    /// The callbacks for a Rust document. Only valid while `document` is borrowed.
+    fn of<D: RegexDocument>(document: &D) -> Self {
+        unsafe extern "C" fn byte<D: RegexDocument>(context: *mut c_void, position: isize) -> u8 {
+            unsafe { &*context.cast_const().cast::<D>() }.byte_at(position)
+        }
+        unsafe extern "C" fn query<D: RegexDocument>(
+            context: *mut c_void,
+            operation: u32,
+            position: isize,
+        ) -> isize {
+            let document = unsafe { &*context.cast_const().cast::<D>() };
+            match operation {
+                0 => document.next_position(position),
+                1 => document.position_outside_char(position),
+                2 => document.length(),
+                3 => document.code_page() as isize,
+                _ => 0,
+            }
+        }
+        unsafe extern "C" fn copy<D: RegexDocument>(
+            context: *mut c_void,
+            position: isize,
+            output: *mut u8,
+            length: usize,
+        ) {
+            let document = unsafe { &*context.cast_const().cast::<D>() };
+            document.copy_range(position, unsafe {
+                std::slice::from_raw_parts_mut(output, length)
+            });
+        }
+        Self {
+            context: ptr::from_ref(document).cast_mut().cast(),
+            byte: byte::<D>,
+            query: query::<D>,
+            copy: copy::<D>,
+        }
+    }
+}
+/// What the controller reads from a document written in Rust. Positions are bytes.
+pub trait RegexDocument {
+    /// 0 outside the document.
+    fn byte_at(&self, position: isize) -> u8;
+    /// The start of the character after the one at `position`.
+    fn next_position(&self, position: isize) -> isize;
+    /// `position`, moved forward when it is inside a character.
+    fn position_outside_char(&self, position: isize) -> isize;
+    fn length(&self) -> isize;
+    fn code_page(&self) -> i32;
+    fn copy_range(&self, position: isize, output: &mut [u8]);
+}
+/// The identity by which the controller remembers a document: its address.
+pub fn document_id<D: RegexDocument>(document: &D) -> usize {
+    ptr::from_ref(document).addr()
 }
 fn utf16(bytes: &[u8]) -> Vec<u16> {
     unsafe {
@@ -361,6 +415,170 @@ impl Controller {
             -1
         }
     }
+    /// `find` in a Rust document: the position of the match, whose length goes to
+    /// `length`, -1 when there is none, or -2 (bad expression) or -3 (too complex) with
+    /// the reason in `error`.
+    #[expect(clippy::too_many_arguments, reason = "The arguments of RegexSearchBase::FindText that a search uses")]
+    pub fn find_in<D: RegexDocument>(
+        &mut self,
+        document: &D,
+        start: isize,
+        end: isize,
+        pattern: &[u8],
+        case: bool,
+        flags: u32,
+        length: &mut isize,
+    ) -> isize {
+        let id = document_id(document);
+        self.find(Document::of(document), id, start, end, pattern, case, flags, length)
+    }
+    /// Why the last search or substitution failed; empty after one that did not.
+    pub fn error(&self) -> &CStr {
+        &self.error
+    }
+    /// The document that the last match (0), the 8-bit captures (1) or the UTF-8
+    /// captures (2) refer to, 0 for none. Its owner reports the document's deletion and,
+    /// for the last match, its modifications.
+    pub fn document(&self, mode: u32) -> usize {
+        if mode == 0 {
+            self.document
+        } else {
+            self.caches
+                .get((mode - 1) as usize)
+                .and_then(|cache| cache.captures.as_ref())
+                .map_or(0, |caps| caps.document)
+        }
+    }
+    pub fn document_modified(&mut self, id: usize, flags: u32, position: isize, length: isize) {
+        unsafe {
+            policy::notex_regex_modified(
+                &mut self.continuation,
+                self.document == id,
+                flags,
+                position,
+                length,
+            )
+        }
+    }
+    pub fn document_deleted(&mut self, id: usize) {
+        if self.document == id {
+            self.document = 0;
+            self.continuation = policy::Continuation {
+                position: -1,
+                end: -1,
+                continuation_end: -1,
+                modified: false,
+            };
+        }
+        for cache in &mut self.caches {
+            if cache
+                .captures
+                .as_ref()
+                .is_some_and(|captures| captures.document == id)
+            {
+                cache.captures = None;
+            }
+        }
+    }
+    /// Replaces the references of `text` by the captures of the last search with this
+    /// code page, reading `source`, and leaves the NUL-terminated result in `output`.
+    /// Returns its length.
+    fn substitute(
+        &mut self,
+        source: Option<(usize, Document)>,
+        wide: bool,
+        text: &[u8],
+    ) -> Result<usize, &'static str> {
+        let result = self.format(source, wide, text);
+        if let Err(message) = result {
+            self.error = CString::new(message).unwrap();
+        }
+        result
+    }
+    fn format(
+        &mut self,
+        source: Option<(usize, Document)>,
+        wide: bool,
+        text: &[u8],
+    ) -> Result<usize, &'static str> {
+        let cache = &self.caches[usize::from(wide)];
+        let Some((_, document)) = source.filter(|(id, _)| {
+            cache
+                .captures
+                .as_ref()
+                .is_some_and(|captures| captures.ready && captures.document == *id)
+        }) else {
+            return Err("No valid regex capture state");
+        };
+        let input = units(text, wide);
+        let mut context = FormatContext {
+            cache,
+            document,
+            wide,
+            scratch: Vec::new(),
+        };
+        let mut output = format::Capture {
+            data: ptr::null(),
+            length: 0,
+            matched: false,
+            number: 0,
+        };
+        let formatted = unsafe {
+            format::notex_regex_format(
+                input.as_ptr(),
+                input.len(),
+                wide,
+                (&mut context as *mut FormatContext<'_>).cast(),
+                format_query,
+                &mut output,
+            )
+        };
+        if formatted.is_null() {
+            return Err("Regex replacement formatting failed");
+        }
+        let output_units = if output.length == 0 {
+            &[]
+        } else {
+            unsafe { std::slice::from_raw_parts(output.data, output.length) }
+        };
+        let mut bytes = if wide {
+            utf8(output_units)
+        } else {
+            output_units
+                .iter()
+                .take_while(|c| **c != 0)
+                .map(|c| *c as u8)
+                .chain(std::iter::once(0))
+                .collect()
+        };
+        unsafe { format::notex_regex_format_drop(formatted) };
+        if bytes.last() != Some(&0) {
+            bytes.push(0)
+        }
+        let count = bytes
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(bytes.len());
+        bytes.truncate(count + 1);
+        self.output = bytes;
+        Ok(count)
+    }
+    /// `substitute` for a Rust document: `source` is the one that the captures of the
+    /// code page (`document`) refer to. The text without its terminating NUL, or why it
+    /// failed.
+    pub fn substitute_in<D: RegexDocument>(
+        &mut self,
+        source: Option<&D>,
+        wide: bool,
+        text: &[u8],
+    ) -> Result<&[u8], &'static str> {
+        let count = self.substitute(
+            source.map(|source| (document_id(source), Document::of(source))),
+            wide,
+            text,
+        )?;
+        Ok(&self.output[..count])
+    }
 }
 
 struct FormatContext<'a> {
@@ -543,23 +761,14 @@ pub unsafe extern "C" fn notex_regex_find(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_error(owner: *const c_void) -> *const c_char {
     unsafe { owner.cast::<Controller>().as_ref() }
-        .map_or(c"".as_ptr(), |state| state.error.as_ptr())
+        .map_or(c"".as_ptr(), |state| state.error().as_ptr())
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_document(owner: *const c_void, mode: u32) -> *mut c_void {
     let Some(owner) = (unsafe { owner.cast::<Controller>().as_ref() }) else {
         return ptr::null_mut();
     };
-    let id = if mode == 0 {
-        owner.document
-    } else {
-        owner
-            .caches
-            .get((mode - 1) as usize)
-            .and_then(|cache| cache.captures.as_ref())
-            .map_or(0, |caps| caps.document)
-    };
-    id as *mut c_void
+    owner.document(mode) as *mut c_void
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_modified_document(
@@ -570,39 +779,13 @@ pub unsafe extern "C" fn notex_regex_modified_document(
     length: isize,
 ) {
     if let Some(owner) = unsafe { owner.cast::<Controller>().as_mut() } {
-        unsafe {
-            policy::notex_regex_modified(
-                &mut owner.continuation,
-                owner.document == document as usize,
-                flags,
-                position,
-                length,
-            )
-        }
+        owner.document_modified(document as usize, flags, position, length);
     }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_deleted_document(owner: *mut c_void, document: *const c_void) {
     if let Some(owner) = unsafe { owner.cast::<Controller>().as_mut() } {
-        let id = document as usize;
-        if owner.document == id {
-            owner.document = 0;
-            owner.continuation = policy::Continuation {
-                position: -1,
-                end: -1,
-                continuation_end: -1,
-                modified: false,
-            };
-        }
-        for cache in &mut owner.caches {
-            if cache
-                .captures
-                .as_ref()
-                .is_some_and(|captures| captures.document == id)
-            {
-                cache.captures = None;
-            }
-        }
+        owner.document_deleted(document as usize);
     }
 }
 #[unsafe(no_mangle)]
@@ -619,77 +802,20 @@ pub unsafe extern "C" fn notex_regex_substitute(
     let Some(owner) = (unsafe { owner.cast::<Controller>().as_mut() }) else {
         return ptr::null();
     };
-    let cache = &owner.caches[usize::from(wide)];
-    if !cache
-        .captures
-        .as_ref()
-        .is_some_and(|captures| captures.ready && captures.document == source as usize)
-    {
-        owner.error = CString::new("No valid regex capture state").unwrap();
-        return ptr::null();
-    }
-    let bytes = if text.is_null() {
+    let text = if text.is_null() {
         &[]
     } else {
         unsafe { CStr::from_ptr(text) }.to_bytes()
     };
-    let input = units(bytes, wide);
-    let mut context = FormatContext {
-        cache,
-        document: Document {
-            context: source,
-            byte,
-            query,
-            copy,
-        },
-        wide,
-        scratch: Vec::new(),
+    let document = Document {
+        context: source,
+        byte,
+        query,
+        copy,
     };
-    let mut output = format::Capture {
-        data: ptr::null(),
-        length: 0,
-        matched: false,
-        number: 0,
-    };
-    let formatted = unsafe {
-        format::notex_regex_format(
-            input.as_ptr(),
-            input.len(),
-            wide,
-            (&mut context as *mut FormatContext<'_>).cast(),
-            format_query,
-            &mut output,
-        )
-    };
-    if formatted.is_null() {
-        owner.error = CString::new("Regex replacement formatting failed").unwrap();
+    let Ok(count) = owner.substitute(Some((source as usize, document)), wide, text) else {
         return ptr::null();
-    }
-    let output_units = if output.length == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(output.data, output.length) }
     };
-    let mut bytes = if wide {
-        utf8(output_units)
-    } else {
-        output_units
-            .iter()
-            .take_while(|c| **c != 0)
-            .map(|c| *c as u8)
-            .chain(std::iter::once(0))
-            .collect()
-    };
-    unsafe { format::notex_regex_format_drop(formatted) };
-    if bytes.last() != Some(&0) {
-        bytes.push(0)
-    }
-    let count = bytes
-        .iter()
-        .position(|byte| *byte == 0)
-        .unwrap_or(bytes.len());
-    bytes.truncate(count + 1);
-    owner.output = bytes;
     if let Some(length) = unsafe { length.as_mut() } {
         *length = (count as i32) as isize;
     }

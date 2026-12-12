@@ -553,7 +553,7 @@ impl Port {
             }
             80 => {
                 let mut length = t.len() as Position;
-                let substituted = d.substitute_by_position(t, &mut length);
+                let substituted = d.substitute_by_position(t, &mut length)?;
                 v.push(b(substituted.is_some()));
                 if let Some(substituted) = substituted {
                     v.push(length as i64);
