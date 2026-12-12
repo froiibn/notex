@@ -19,10 +19,11 @@
 //! `scintilla_win/mod.rs`): a change of the technology or the end of the window while it
 //! calls the application, a composition with fewer attributes than characters, text
 //! without its terminating NUL on the clipboard or in a drop, the buffer of a WM_GETTEXT
-//! that fails, a structure for reconversion
-//! that is too small, `WM_PAINT` inside `WM_PAINT`, and registering the classes a second
-//! time. Scripts also avoid what never ends in the original: pasting a rectangle where lines
-//! are wrapped, and what `forget_first_click` and `Op::Within` tell. Not covered at all: how real Direct2D, OLE and input methods behave.
+//! that fails, a structure for reconversion that is
+//! too small, `WM_PAINT` inside `WM_PAINT`, registering the classes a second time, and what
+//! `settle_selection` tells. Scripts also avoid what never ends in the original: pasting a
+//! rectangle where lines are wrapped, and what `forget_first_click` and `Op::Within` tell.
+//! Not covered at all: how real Direct2D, OLE and input methods behave.
 //!
 //! Scintilla is Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>; its
 //! License.txt describes the conditions under which it may be distributed.
@@ -471,6 +472,12 @@ impl Bench {
         unsafe { RegisterClassW(&class) };
         let parent = create(PARENT_CLASS, WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, 50, 60, 700, 500, ptr::null_mut(), 0);
         session.name_window(parent, "parent");
+        unsafe {
+            // A new caret is where the last one of the thread was.
+            CreateCaret(parent, ptr::null_mut(), 1, 1);
+            SetCaretPos(0, 0);
+            DestroyCaret();
+        }
         let hwnd = create(class_name, WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | WS_CLIPCHILDREN, 10, 20, 320, 200, parent, 77);
         session.name_window(hwnd, "main");
         if side == Side::Original {
@@ -540,6 +547,17 @@ impl Bench {
             Message::GetMouseDownCaptures,
         ] {
             write!(line, " {}", self.ask(message)).unwrap();
+        }
+        for selection in 0..self.ask(Message::GetSelections).min(40) as usize {
+            line.push_str(" sel");
+            for message in [
+                Message::GetSelectionNAnchor,
+                Message::GetSelectionNAnchorVirtualSpace,
+                Message::GetSelectionNCaret,
+                Message::GetSelectionNCaretVirtualSpace,
+            ] {
+                write!(line, " {}", session.quietly(|| self.send(m(message), selection, 0))).unwrap();
+            }
         }
         let length = self.ask(Message::GetLength) as usize;
         let mut text = vec![0u8; length + 1];
@@ -630,6 +648,17 @@ impl Bench {
         }
     }
 
+    /// A rectangular selection with ranges that were added by themselves loses them when the
+    /// styles are refreshed. When a notification of typing does that, the original goes on
+    /// with pointers to the removed ranges, so let it happen now.
+    fn settle_selection(&self) {
+        const RECTANGLE: isize = 1;
+        const THIN: isize = 3;
+        if self.ask(Message::GetSelections) > 1 && matches!(self.ask(Message::GetSelectionMode), RECTANGLE | THIN) {
+            self.ask(Message::TextHeight);
+        }
+    }
+
     /// A double click extends the selection from where a click was, maybe not the last one.
     /// When that is outside a DBCS document by now, the original looks for the start of a
     /// word for ever, so let this be a first click.
@@ -652,7 +681,15 @@ impl Bench {
     fn run(&self, op: &Op) -> isize {
         let session = &self.session;
         match op {
-            Op::Send(message, w_param, l_param) => self.send(*message, *w_param, *l_param),
+            Op::Send(message, w_param, l_param) => {
+                if matches!(*message, WM_IME_COMPOSITION | WM_IME_KEYDOWN) {
+                    // Where the original places the window of candidates, one argument of a
+                    // call refreshes the styles and another is the height of a line. Which
+                    // is first is up to the compiler.
+                    self.ask(Message::TextHeight);
+                }
+                self.send(*message, *w_param, *l_param)
+            }
             Op::Within(message, first, second) => {
                 let length = self.ask(Message::GetLength);
                 self.send(m(*message), (*first).min(length) as usize, (*second).min(length))
@@ -852,6 +889,7 @@ fn run(side: Side, ops: &[Op]) -> Vec<String> {
         if trace {
             eprintln!("{side:?} {i} {op:?}");
         }
+        bench.settle_selection();
         bench.session.say(format!("== {i} {op:?}"));
         let result = bench.run(op);
         bench.session.say(format!("= {result}"));
@@ -870,7 +908,7 @@ fn compare(name: &str, ops: &[Op]) -> Vec<String> {
     let at = original.iter().zip(&port).position(|(a, b)| a != b).unwrap_or(original.len().min(port.len()));
     let operation = original[..at].iter().rev().find(|line| line.starts_with("== ")).map_or("the creation", |line| line);
     let mut report = format!("{name}: the logs differ at line {at}, in {operation}\n");
-    let from = at.saturating_sub(12);
+    let from = at.saturating_sub(40);
     for line in &original[from..at] {
         writeln!(report, "    {line}").unwrap();
     }
