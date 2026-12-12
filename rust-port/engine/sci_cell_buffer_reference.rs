@@ -2,13 +2,17 @@ use std::path::Path;
 
 /// Compile the original Scintilla document layer and editor model, unchanged, as the
 /// oracle for the Rust port in `src/sci` (`tests/sci_cell_buffer_reference.rs`,
-/// `tests/sci_document_oracle_reference.rs` and `tests/sci_edit_model_oracle_reference.rs`).
+/// `tests/sci_document_oracle_reference.rs`, `tests/sci_regex_oracle_reference.rs` and
+/// `tests/sci_edit_model_oracle_reference.rs`). The regex harness includes the original
+/// Boost engine and the product's bridge from the files that
+/// `rust_regex_reference_sources` prepares in the output folder.
 /// Defining `Scintilla` renames its namespace so it cannot meet the product's adapted
 /// copies or the other reference archives.
 pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
     let harnesses = [
         "tests/native_sci_cell_buffer_reference.cxx",
         "tests/native_sci_document_oracle.cxx",
+        "tests/native_sci_regex_oracle.cxx",
         "tests/native_sci_edit_model_oracle.cxx",
     ]
     .map(|file| manifest.join(file));

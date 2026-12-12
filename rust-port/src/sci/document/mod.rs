@@ -8,8 +8,9 @@
 // modification gateways (insert, delete, undo, redo), per-line data, styling and
 // notifications; `navigation` holds character and word movement, `indent` the
 // indentation, column and line end helpers, `fold` the fold structure queries,
-// `find` searching and the built-in regular expressions, and `interface` the
-// `IDocument`, `ILoader` and `IDocumentEditable` tables and `LexInterface`.
+// `find` searching and the built-in regular expressions, `regex` the product's regular
+// expression engine, and `interface` the `IDocument`, `ILoader` and `IDocumentEditable`
+// tables and `LexInterface`.
 //
 // Differences that follow from Rust rather than from behaviour:
 // - Exceptions the original throws are returned as `DocumentError` with the same
@@ -20,18 +21,22 @@
 // - The original walks the watcher vector with iterators that a watcher adding or
 //   removing watchers invalidates. Here the walk is by index over the watchers present
 //   when it started, stopping early if the vector shrinks.
+// - The watchers are in a `WatcherList` that the document owns and that a watcher's owner
+//   may hold weakly, so a registration can be withdrawn without access to the document.
 
 mod find;
 mod fold;
 mod indent;
 pub mod interface;
 mod navigation;
+pub mod regex;
 #[cfg(test)]
 mod tests;
 
 use std::any::Any;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use super::case_folder::CaseFolder;
 use super::cell_buffer::{CellBuffer, LineCharacterIndexType, LineEndType, PerLine};
@@ -51,6 +56,8 @@ pub use indent::transform_line_ends;
 pub use interface::LexInterface;
 #[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
 pub use navigation::discard_last_combined_character;
+#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+pub use regex::RustRegexSearch;
 
 /// `Scintilla::ModificationFlags`.
 pub mod modification {
@@ -395,8 +402,47 @@ pub struct WatcherWithUserData {
 }
 
 impl WatcherWithUserData {
-    fn same(&self, watcher: &Rc<dyn DocWatcher>, user_data: usize) -> bool {
-        std::ptr::addr_eq(Rc::as_ptr(&self.watcher), Rc::as_ptr(watcher)) && self.user_data == user_data
+    fn same(&self, watcher: &dyn DocWatcher, user_data: usize) -> bool {
+        std::ptr::addr_eq(Rc::as_ptr(&self.watcher), std::ptr::from_ref(watcher)) && self.user_data == user_data
+    }
+}
+
+/// The watchers of a document in the order they were added. Only its document holds it
+/// strongly. No borrow of the list is kept while a watcher runs or is dropped, so both may
+/// change the list.
+#[derive(Default)]
+pub struct WatcherList(RefCell<Vec<WatcherWithUserData>>);
+
+impl WatcherList {
+    /// False when the watcher is already registered with this user data.
+    pub fn add(&self, watcher: Rc<dyn DocWatcher>, user_data: usize) -> bool {
+        let mut watchers = self.0.borrow_mut();
+        if watchers.iter().any(|existing| existing.same(&*watcher, user_data)) {
+            return false;
+        }
+        watchers.push(WatcherWithUserData { watcher, user_data });
+        true
+    }
+
+    pub fn remove(&self, watcher: &dyn DocWatcher, user_data: usize) -> bool {
+        let removed = {
+            let mut watchers = self.0.borrow_mut();
+            let index = watchers.iter().position(|existing| existing.same(watcher, user_data));
+            index.map(|index| watchers.remove(index))
+        };
+        removed.is_some()
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.borrow().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.borrow().is_empty()
+    }
+
+    fn get(&self, index: usize) -> Option<WatcherWithUserData> {
+        self.0.borrow().get(index).cloned()
     }
 }
 
@@ -484,7 +530,7 @@ pub struct Document {
     entered_read_only_count: i32,
     insertion_set: bool,
     insertion: Vec<u8>,
-    watchers: Vec<WatcherWithUserData>,
+    watchers: Rc<WatcherList>,
     regex: Option<Box<dyn RegexSearchBase>>,
     pli: Option<Box<LexInterface>>,
     view_data: BTreeMap<usize, Rc<dyn ViewState>>,
@@ -508,13 +554,7 @@ pub const STANDARD_TAB_SIZE: i32 = 8;
 
 impl Drop for Document {
     fn drop(&mut self) {
-        let count = self.watchers.len();
-        let mut index = 0;
-        while index < count.min(self.watchers.len()) {
-            let watcher = self.watchers[index].clone();
-            watcher.watcher.notify_deleted(self, watcher.user_data);
-            index += 1;
-        }
+        self.for_each_watcher(|doc, watcher| watcher.watcher.notify_deleted(doc, watcher.user_data));
     }
 }
 
@@ -540,7 +580,7 @@ impl Document {
             entered_read_only_count: 0,
             insertion_set: false,
             insertion: Vec::new(),
-            watchers: Vec::new(),
+            watchers: Rc::default(),
             regex: None,
             pli: None,
             view_data: BTreeMap::new(),
@@ -1536,8 +1576,9 @@ impl Document {
             } else {
                 // Ask the watchers to style, and stop as soon as one responds.
                 let mut index = 0;
-                while pos > self.get_end_styled() && index < self.watchers.len() {
-                    let watcher = self.watchers[index].clone();
+                while pos > self.get_end_styled()
+                    && let Some(watcher) = self.watchers.get(index)
+                {
                     watcher.watcher.notify_style_needed(self, watcher.user_data, pos);
                     index += 1;
                 }
@@ -1759,29 +1800,26 @@ impl Document {
     // Watchers
 
     pub fn add_watcher(&mut self, watcher: Rc<dyn DocWatcher>, user_data: usize) -> bool {
-        if self.watchers.iter().any(|existing| existing.same(&watcher, user_data)) {
-            return false;
-        }
-        self.watchers.push(WatcherWithUserData { watcher, user_data });
-        true
+        self.watchers.add(watcher, user_data)
     }
 
     pub fn remove_watcher(&mut self, watcher: &Rc<dyn DocWatcher>, user_data: usize) -> bool {
-        if let Some(index) = self.watchers.iter().position(|existing| existing.same(watcher, user_data)) {
-            self.watchers.remove(index);
-            return true;
-        }
-        false
+        self.watchers.remove(&**watcher, user_data)
+    }
+
+    /// The list for a watcher's owner that has to withdraw the watcher when it cannot
+    /// reach the document. It is gone once the document is.
+    pub fn watcher_list(&self) -> Weak<WatcherList> {
+        Rc::downgrade(&self.watchers)
     }
 
     /// Calls `f` for each watcher present when the walk starts.
     fn for_each_watcher(&mut self, mut f: impl FnMut(&mut Self, &WatcherWithUserData)) {
-        let count = self.watchers.len();
-        let mut index = 0;
-        while index < count.min(self.watchers.len()) {
-            let watcher = self.watchers[index].clone();
+        for index in 0..self.watchers.len() {
+            let Some(watcher) = self.watchers.get(index) else {
+                break;
+            };
             f(self, &watcher);
-            index += 1;
         }
     }
 
