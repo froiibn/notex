@@ -4,7 +4,7 @@ use std::path::Path;
 /// images, view style and layout caches) with the document layer it needs, unchanged,
 /// as the oracle for the Rust port in `src/sci` (`tests/sci_view_oracle_reference.rs`), and
 /// on top of them the original EditView and MarginView with the editor model
-/// (`tests/sci_edit_view_oracle_reference.rs`) and the original Editor
+/// (`tests/sci_edit_view_oracle_reference.rs`) and the original Editor and ScintillaBase
 /// (`tests/sci_editor_oracle_reference.rs`).
 /// Defining `Scintilla` renames its namespace so it cannot meet the product's adapted
 /// copies or the other reference archives; the document layer is compiled again here
@@ -45,10 +45,13 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
         "EditModel.cxx",
         "MarginView.cxx",
         "KeyMap.cxx",
+        "AutoComplete.cxx",
+        "CallTip.cxx",
+        "ScintillaBase.cxx",
     ]
     .map(|file| repository.join("scintilla/src").join(file));
     println!("cargo:rerun-if-changed={}", harness.display());
-    for included in ["native_sci_view_oracle.cxx", "native_sci_edit_view_oracle.cxx", "native_sci_run_threads.h"] {
+    for included in ["native_sci_view_oracle.cxx", "native_sci_edit_view_oracle.cxx", "native_sci_editor_platform.h", "native_sci_run_threads.h"] {
         println!("cargo:rerun-if-changed={}", manifest.join("tests").join(included).display());
     }
     println!("cargo:rerun-if-changed={}", edit_view.display());

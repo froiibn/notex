@@ -1,5 +1,5 @@
-// Rust port of the window and list box contracts in Scintilla's Platform.h that the
-// completion list and the call tip use.
+// Rust port of the window, list box and menu contracts in Scintilla's Platform.h that the
+// completion list, the call tip and the context menu use.
 // Copyright 1998-2009 by Neil Hodgson <neilh@scintilla.org>
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
@@ -22,6 +22,7 @@ use std::rc::Weak;
 use super::geometry::{ColourRGBA, PRectangle, Point};
 use super::scintilla_types::{AutoCompleteOption, CursorShape, Technology};
 use super::surface::{Font, WindowId};
+use super::xpm::Xpm;
 
 /// `Window::Cursor`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,7 +132,8 @@ pub trait ListBox: Window {
     fn get_selection(&self) -> i32;
     /// The text of an item without its type; empty when there is no such item.
     fn get_value(&self, n: i32) -> Vec<u8>;
-    fn register_image(&self, image_type: i32, xpm_data: &[u8]);
+    /// The owner reads the image, as an application may pass it in either of two forms.
+    fn register_image(&self, image_type: i32, image: &Xpm);
     /// `pixels_image` holds `width * height` RGBA pixels.
     fn register_rgba_image(&self, image_type: i32, width: i32, height: i32, pixels_image: &[u8]);
     fn clear_registered_images(&self);
@@ -141,4 +143,15 @@ pub trait ListBox: Window {
     /// image number after `typesep` if it has one.
     fn set_list(&self, list: &[u8], separator: u8, typesep: u8);
     fn set_options(&self, options: ListOptions);
+}
+
+/// The context menu (`Menu`). `ScintillaBase` has it filled through its host, which made
+/// the menu and knows what it is.
+pub trait PopUpMenu {
+    /// `CreatePopUp`: a new, empty menu in place of the one there may be.
+    fn create_pop_up(&self);
+    fn destroy(&self);
+    /// Show the menu at a point of the screen until the user is done with it, then
+    /// destroy it. The choice arrives at the window `w` later, as a command.
+    fn show(&self, pt: Point, w: &dyn Window);
 }

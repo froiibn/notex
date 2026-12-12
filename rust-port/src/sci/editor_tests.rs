@@ -24,7 +24,7 @@ use super::view_layer_tests::CallLog;
 use super::{Line, Position};
 
 /// A window of 300 by 200 pixels that ignores what it is told.
-struct FakeWindow(WindowId);
+pub(super) struct FakeWindow(pub(super) WindowId);
 
 impl Window for FakeWindow {
     fn get_id(&self) -> WindowId {

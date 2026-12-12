@@ -12,9 +12,11 @@
 
 use std::ffi::{c_char, c_void};
 use std::mem::offset_of;
+use std::ptr;
 
-use super::Document;
+use super::{Document, DocumentRef};
 use crate::lexlib::document::{IDocument, IDocumentVtbl};
+use crate::lexlib::lexer::ILexer5Vtbl;
 use crate::sci::cell_buffer::LineEndType;
 use crate::sci::Position;
 
@@ -47,27 +49,16 @@ pub struct IDocumentEditable {
     pub vtbl: *const IDocumentEditableVtbl,
 }
 
-/// The leading entries of the `ILexer5` table that the document calls.
-#[repr(C)]
-struct ILexer5Head {
-    version: unsafe extern "system-unwind" fn(*mut c_void) -> i32,
-    release: unsafe extern "system-unwind" fn(*mut c_void),
-    property_names: unsafe extern "system-unwind" fn(*mut c_void) -> *const c_char,
-    property_type: unsafe extern "system-unwind" fn(*mut c_void, *const c_char) -> i32,
-    describe_property: unsafe extern "system-unwind" fn(*mut c_void, *const c_char) -> *const c_char,
-    property_set: unsafe extern "system-unwind" fn(*mut c_void, *const c_char, *const c_char) -> Position,
-    describe_word_list_sets: unsafe extern "system-unwind" fn(*mut c_void) -> *const c_char,
-    word_list_set: unsafe extern "system-unwind" fn(*mut c_void, i32, *const c_char) -> Position,
-    lex: unsafe extern "system-unwind" fn(*mut c_void, usize, Position, i32, *mut IDocument),
-    fold: unsafe extern "system-unwind" fn(*mut c_void, usize, Position, i32, *mut IDocument),
-    private_call: unsafe extern "system-unwind" fn(*mut c_void, i32, *mut c_void) -> *mut c_void,
-    line_end_types_supported: unsafe extern "system-unwind" fn(*mut c_void) -> i32,
+/// # Safety
+/// `instance` is a live `ILexer5`.
+pub(in crate::sci) unsafe fn lexer_table(instance: *mut c_void) -> &'static ILexer5Vtbl {
+    unsafe { &**instance.cast::<*const ILexer5Vtbl>() }
 }
 
 /// # Safety
-/// `instance` is a live `ILexer5`.
-unsafe fn lexer_table(instance: *mut c_void) -> &'static ILexer5Head {
-    unsafe { &**instance.cast::<*const ILexer5Head>() }
+/// `instance` is a live `ILexer5` that nothing uses any more.
+unsafe fn release(instance: *mut c_void) {
+    unsafe { (lexer_table(instance).release)(instance.cast()) };
 }
 
 /// The connection from a document to its lexer: an owned `ILexer5` instance.
@@ -76,6 +67,9 @@ pub struct LexInterface {
     instance: *mut c_void,
     /// Prevent reentrance
     performing_style: bool,
+    /// Lexers that were replaced while one of them was styling. The original releases
+    /// them at once, and goes on styling with a lexer that is not there.
+    replaced: Vec<*mut c_void>,
 }
 
 impl Default for LexInterface {
@@ -86,21 +80,27 @@ impl Default for LexInterface {
 
 impl Drop for LexInterface {
     fn drop(&mut self) {
-        self.set_instance(std::ptr::null_mut());
+        self.set_instance(ptr::null_mut());
     }
 }
 
 impl LexInterface {
     pub fn new() -> Self {
-        Self { instance: std::ptr::null_mut(), performing_style: false }
+        Self { instance: ptr::null_mut(), performing_style: false, replaced: Vec::new() }
     }
 
-    /// Takes ownership of an `ILexer5` (or null), releasing the previous one.
+    /// Takes ownership of an `ILexer5` (or null), releasing the previous one. Nothing
+    /// changes when that is the same one, which the original releases and keeps using.
     pub fn set_instance(&mut self, instance: *mut c_void) {
         let previous = std::mem::replace(&mut self.instance, instance);
-        if !previous.is_null() {
+        if previous.is_null() || previous == instance {
+            return;
+        }
+        if self.performing_style {
+            self.replaced.push(previous);
+        } else {
             // SAFETY: the instance was handed over as a live ILexer5 and is released once.
-            unsafe { (lexer_table(previous).release)(previous) };
+            unsafe { release(previous) };
         }
     }
 
@@ -108,13 +108,13 @@ impl LexInterface {
         self.instance
     }
 
+    /// What the lexer says, so any number.
     pub fn line_end_types_supported(&self) -> LineEndType {
-        if !self.instance.is_null() {
-            // SAFETY: a live ILexer5.
-            let supported = unsafe { (lexer_table(self.instance).line_end_types_supported)(self.instance) };
-            return if supported == LineEndType::Unicode.0 { LineEndType::Unicode } else { LineEndType::Default };
+        if self.instance.is_null() {
+            return LineEndType::Default;
         }
-        LineEndType::Default
+        // SAFETY: a live ILexer5.
+        LineEndType(unsafe { (lexer_table(self.instance).line_end_types_supported)(self.instance.cast()) })
     }
 
     pub fn use_container_lexing(&self) -> bool {
@@ -122,12 +122,14 @@ impl LexInterface {
     }
 }
 
-/// `LexInterface::Colourise` for the lexer of `this`.
+/// `LexInterface::Colourise` for the lexer of `this`. Only text that is there is styled,
+/// where the original passes any range on to the lexer, which then reads and styles
+/// outside the document.
 ///
 /// # Safety
 /// `this` points to a live document that is reached only through this pointer (and the
 /// `IDocument` pointer derived from it) until the call returns.
-pub(super) unsafe fn colourise(this: *mut Document, start: Position, mut end: Position) {
+pub(super) unsafe fn colourise(this: *mut Document, start: Position, end: Position) {
     unsafe {
         let Some(pli) = (*this).pli.as_deref_mut() else {
             return;
@@ -142,9 +144,8 @@ pub(super) unsafe fn colourise(this: *mut Document, start: Position, mut end: Po
         let instance = pli.instance;
 
         let length_doc = (*this).length();
-        if end == -1 {
-            end = length_doc;
-        }
+        let start = start.clamp(0, length_doc);
+        let end = if end == -1 { length_doc } else { end.min(length_doc) };
         let len = end - start;
 
         let mut style_start = 0;
@@ -153,32 +154,45 @@ pub(super) unsafe fn colourise(this: *mut Document, start: Position, mut end: Po
         }
 
         if len > 0 {
-            let idocument = std::ptr::addr_of_mut!((*this).idocument);
+            let idocument = ptr::addr_of_mut!((*this).idocument);
             let table = lexer_table(instance);
-            (table.lex)(instance, start as usize, len, style_start, idocument);
-            (table.fold)(instance, start as usize, len, style_start, idocument);
+            (table.lex)(instance.cast(), start as usize, len, style_start, idocument);
+            (table.fold)(instance.cast(), start as usize, len, style_start, idocument);
         }
 
         if let Some(pli) = (*this).pli.as_deref_mut() {
             pli.performing_style = false;
+            let replaced = std::mem::take(&mut pli.replaced);
+            for lexer in replaced {
+                release(lexer);
+            }
         }
+    }
+}
+
+impl DocumentRef {
+    /// Has the document's lexer, if there is one, style and fold a range of the text, to
+    /// the end for -1 (`LexInterface::Colourise`).
+    pub fn colourise(&self, start: Position, end: Position) {
+        // SAFETY: this reference keeps the document until the lexer is done.
+        unsafe { colourise(self.as_ptr(), start, end) };
     }
 }
 
 impl Document {
     /// The document as an `IDocument *` for a lexer.
     pub fn as_idocument(&mut self) -> *mut IDocument {
-        std::ptr::addr_of_mut!(self.idocument)
+        ptr::addr_of_mut!(self.idocument)
     }
 
     /// The document as an `ILoader *`.
     pub fn as_iloader(&mut self) -> *mut ILoader {
-        std::ptr::addr_of_mut!(self.iloader)
+        ptr::addr_of_mut!(self.iloader)
     }
 
     /// `AsDocumentEditable` / `ConvertToDocument`.
     pub fn as_document_editable(&mut self) -> *mut IDocumentEditable {
-        std::ptr::addr_of_mut!(self.ieditable)
+        ptr::addr_of_mut!(self.ieditable)
     }
 }
 

@@ -23,6 +23,7 @@ use crate::sci::auto_complete::AutoComplete;
 use crate::sci::call_tip::CallTip;
 use crate::sci::platform_window::{Cursor, IListBoxDelegate, ListBox, ListOptions, Window};
 use crate::sci::scintilla_types::{AutoCompleteOption, CaseInsensitiveBehaviour, Ordering};
+use crate::sci::xpm::Xpm;
 
 unsafe extern "C" {
     fn notex_popup_oracle_run(kind: i32, ints: *const i64, n_ints: usize, reals: *const f64, n_reals: usize, text: *const u8, n_text: usize, length: *mut usize) -> *const f64;
@@ -174,7 +175,7 @@ impl ListBox for RecordingList {
         li(i64::from(n));
         usize::try_from(n).ok().and_then(|n| self.items.borrow().get(n).cloned()).unwrap_or_default()
     }
-    fn register_image(&self, _image_type: i32, _xpm_data: &[u8]) {
+    fn register_image(&self, _image_type: i32, _image: &Xpm) {
         l(212.0);
     }
     fn register_rgba_image(&self, _image_type: i32, _width: i32, _height: i32, _pixels_image: &[u8]) {
@@ -278,23 +279,23 @@ fn log_auto_complete(ac: &AutoComplete, list: &RecordingList) {
     lb(ac.active());
     li(i64::from(ac.get_separator()));
     li(i64::from(ac.get_typesep()));
-    li(ac.sort_matrix.len() as i64);
-    for &index in &ac.sort_matrix {
+    li(ac.sort_matrix.borrow().len() as i64);
+    for &index in &*ac.sort_matrix.borrow() {
         li(i64::from(index));
     }
-    lb(ac.ignore_case);
-    lb(ac.choose_single);
-    li(i64::from(ac.options.0));
-    l(f64::from(ac.image_scale));
-    li(ac.pos_start as i64);
-    li(ac.start_len as i64);
-    lb(ac.cancel_at_start_pos);
-    lb(ac.auto_hide);
-    lb(ac.drop_rest_of_word);
-    li(i64::from(ac.ignore_case_behaviour.0));
-    li(i64::from(ac.width_lb_default));
-    li(i64::from(ac.height_lb_default));
-    li(i64::from(ac.auto_sort.0));
+    lb(ac.ignore_case.get());
+    lb(ac.choose_single.get());
+    li(i64::from(ac.options.get().0));
+    l(f64::from(ac.image_scale.get()));
+    li(ac.pos_start.get() as i64);
+    li(ac.start_len.get() as i64);
+    lb(ac.cancel_at_start_pos.get());
+    lb(ac.auto_hide.get());
+    lb(ac.drop_rest_of_word.get());
+    li(i64::from(ac.ignore_case_behaviour.get().0));
+    li(i64::from(ac.width_lb_default.get()));
+    li(i64::from(ac.height_lb_default.get()));
+    li(i64::from(ac.auto_sort.get().0));
     lwindow(list);
     li(list.items.borrow().len() as i64);
     li(i64::from(list.selection.get()));
@@ -302,7 +303,7 @@ fn log_auto_complete(ac: &AutoComplete, list: &RecordingList) {
 
 fn run_auto_complete(s: &mut Reader<'_>) {
     let list = RecordingList::new();
-    let mut ac = AutoComplete::new(list.clone());
+    let ac = AutoComplete::new(list.clone());
     log_auto_complete(&ac, &list);
     let ops = s.int();
     for _ in 0..ops {
@@ -319,7 +320,7 @@ fn run_auto_complete(s: &mut Reader<'_>) {
                 let technology = Technology(s.int());
                 let mut colour = || if s.b() { Some(s.colour()) } else { None };
                 let options =
-                    ListOptions { fore: colour(), back: colour(), fore_selected: colour(), back_selected: colour(), options: ac.options, image_scale: ac.image_scale };
+                    ListOptions { fore: colour(), back: colour(), fore_selected: colour(), back_selected: colour(), options: ac.options.get(), image_scale: ac.image_scale.get() };
                 ac.start(&*parent, ctrl_id, position, location, start_len, line_height, unicode_mode, technology, options);
             }
             1 => ac.set_list(s.t()),
@@ -331,20 +332,20 @@ fn run_auto_complete(s: &mut Reader<'_>) {
             7 => ac.set_fill_up_chars(s.t()),
             8 => ac.set_separator(s.i() as u8),
             9 => ac.set_typesep(s.i() as u8),
-            10 => ac.auto_sort = Ordering(s.int()),
+            10 => ac.auto_sort.set(Ordering(s.int())),
             11 => {
-                ac.ignore_case = s.b();
-                ac.ignore_case_behaviour = CaseInsensitiveBehaviour(s.int());
+                ac.ignore_case.set(s.b());
+                ac.ignore_case_behaviour.set(CaseInsensitiveBehaviour(s.int()));
             }
             12 => {
-                ac.choose_single = s.b();
-                ac.options = AutoCompleteOption(s.int());
-                ac.image_scale = s.int() as f32 / 100.0;
-                ac.cancel_at_start_pos = s.b();
-                ac.auto_hide = s.b();
-                ac.drop_rest_of_word = s.b();
-                ac.width_lb_default = s.int();
-                ac.height_lb_default = s.int();
+                ac.choose_single.set(s.b());
+                ac.options.set(AutoCompleteOption(s.int()));
+                ac.image_scale.set(s.int() as f32 / 100.0);
+                ac.cancel_at_start_pos.set(s.b());
+                ac.auto_hide.set(s.b());
+                ac.drop_rest_of_word.set(s.b());
+                ac.width_lb_default.set(s.int());
+                ac.height_lb_default.set(s.int());
             }
             13 => {
                 li(i64::from(ac.get_selection()));
@@ -581,7 +582,11 @@ fn run_call_tip(s: &mut Reader<'_>) {
                 }
                 ct.mouse_click(pt);
             }
-            3 => ct.call_tip_cancel(),
+            3 => {
+                if let Some(window) = ct.call_tip_cancel() {
+                    window.destroy();
+                }
+            }
             4 => {
                 let start = s.i() as usize;
                 ct.set_highlight(start, s.i() as usize);
@@ -716,9 +721,9 @@ fn call_tip_matches_original() {
 // ---------------------------------------------------------------- 3: sorting equal words
 
 fn run_sort(s: &mut Reader<'_>) {
-    let mut ac = AutoComplete::new(RecordingList::new());
-    ac.auto_sort = Ordering::PerformSort;
-    ac.ignore_case = s.b();
+    let ac = AutoComplete::new(RecordingList::new());
+    ac.auto_sort.set(Ordering::PerformSort);
+    ac.ignore_case.set(s.b());
     ac.set_separator(s.i() as u8);
     ac.set_typesep(s.i() as u8);
     ac.set_list(s.t());

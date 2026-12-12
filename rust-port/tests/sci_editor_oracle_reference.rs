@@ -1,5 +1,6 @@
-//! Differential tests of the Rust port of Scintilla's Editor (`src/sci/editor`) against
-//! the original compiled unchanged (`tests/native_sci_editor_oracle.cxx`).
+//! Differential tests of the Rust ports of Scintilla's Editor (`src/sci/editor`) and
+//! ScintillaBase (`src/sci/scintilla_base`) against the originals compiled unchanged
+//! (`tests/native_sci_editor_oracle.cxx`).
 //!
 //! Both sides are driven step by step by the same code: an `Application` per side sends
 //! messages, presses keys, moves the mouse, lets timers tick and paints, and answers what
@@ -11,24 +12,28 @@
 //! must agree bit for bit after every step.
 //!
 //! This file has the two sides: the original through the harness, and the port with the
-//! same platform layer. `sci_editor_application_reference.rs` has the application.
+//! same platform layer, whose list box and menu are in `sci_editor_popups_reference.rs`.
+//! `sci_editor_application_reference.rs` has the application, and
+//! `sci_base_application_reference.rs` what it does with a `ScintillaBase`.
 //!
 //! Scintilla is Copyright 1998-2024 by Neil Hodgson <neilh@scintilla.org>; its
 //! License.txt describes the conditions under which it may be distributed.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
+use std::ops::Deref;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::{ptr, slice};
 
 use super::sci_edit_view_oracle_reference::FakeScreenLineLayout;
-use super::sci_view_oracle_reference::{l, lb, li, ltext, set_default_font, RecordingSurface, SurfacePlatform, TestPlatform, LOG, PIXEL_DIVISIONS, PLATFORM};
-use crate::sci::document::{DocumentError, Status, UndoGroup};
+use super::sci_view_oracle_reference::{l, lb, li, lrect, ltext, set_default_font, RecordingSurface, SurfacePlatform, TestPlatform, LOG, PIXEL_DIVISIONS, PLATFORM};
+use crate::sci::document::UndoGroup;
 use crate::sci::editor::{DragDrop, Editor, EditorHost, EditorResult, Message, NotificationData, PaintState, PasteShape, SelectionText, TextUnit, TickReason, WorkItems};
 use crate::sci::elapsed_period::set_clock;
 use crate::sci::geometry::{PRectangle, Point};
 use crate::sci::platform_window::{Cursor, Window};
+use crate::sci::scintilla_base::{ScintillaBase, ScintillaBaseHost, Windows};
 use crate::sci::scintilla_types::{CharacterSource, MultiPaste, Technology};
 use crate::sci::selection::{SelectionPosition, SelectionRange};
 use crate::sci::surface::{set_platform, Surface, WindowId};
@@ -36,13 +41,16 @@ use crate::sci::{Line, Position, INVALID_POSITION};
 
 #[path = "sci_editor_application_reference.rs"]
 mod application;
+#[path = "sci_editor_popups_reference.rs"]
+mod popups;
 
 use application::{Application, Config};
+use popups::{log_popups, PortListBox, PortMenu};
 
 type CallBack = extern "C" fn(editor: i32, call: i32, ints: *const i64, n_ints: usize, text: *const u8, n_text: usize, notification: *const c_void) -> i64;
 
 unsafe extern "C" {
-    fn notex_editor_oracle_start(call_back: Option<CallBack>, now: f64, step: f64, features: u32, quiet_measuring: i32, quiet_fonts: i32, divisions: i32);
+    fn notex_editor_oracle_start(call_back: Option<CallBack>, now: f64, step: f64, features: u32, quiet_measuring: i32, quiet_fonts: i32, divisions: i32, popups: i32);
     fn notex_editor_oracle_send(editor: i32, message: u32, w_param: usize, l_param: isize) -> isize;
     fn notex_editor_oracle_operate(editor: i32, op: i32, ints: *const i64, reals: *const f64, text: *const u8, length: usize) -> i64;
     fn notex_editor_oracle_state(editor: i32);
@@ -91,11 +99,18 @@ enum Call {
     WindowInvalidateAll,
     WindowInvalidateRectangle,
     WindowSetCursor,
+    WindowDestroy,
+    WindowShow,
+    WindowPosition,
+    CreateCallTipWindow,
+    MenuShow,
+    /// Made by the application's own lexer, on both sides.
+    Lexer,
 }
 
 impl Call {
     fn from_number(number: i32) -> Self {
-        assert!((0..=Self::WindowSetCursor as i32).contains(&number));
+        assert!((0..=Self::Lexer as i32).contains(&number));
         // SAFETY: the variants are numbered from 0 without gaps.
         unsafe { std::mem::transmute(number) }
     }
@@ -111,6 +126,7 @@ impl Call {
                 | Self::WindowInvalidateRectangle
                 | Self::WindowSetCursor
                 | Self::DefWndProc
+                | Self::Lexer
         )
     }
 }
@@ -121,6 +137,8 @@ thread_local! {
     static CLOCK_NOW: Cell<f64> = const { Cell::new(0.0) };
     static CLOCK_STEP: Cell<f64> = const { Cell::new(0.0) };
     static CLIENT: Cell<PRectangle> = const { Cell::new(PRectangle { left: 0.0, top: 0.0, right: 300.0, bottom: 200.0 }) };
+    static MONITOR: Cell<PRectangle> = const { Cell::new(PRectangle { left: 0.0, top: 0.0, right: 300.0, bottom: 200.0 }) };
+    static VISIBLE_ORIGIN: Cell<Point> = const { Cell::new(Point { x: 0.0, y: 0.0 }) };
 }
 
 fn clock() -> f64 {
@@ -179,6 +197,18 @@ enum Op {
     CopySelection = 24,
     Hit = 25,
     Finalise = 26,
+    // The others are only for a ScintillaBase
+    MenuCommand = 27,
+    ContextMenu = 28,
+    MoveImeCarets = 29,
+    ImeIndicator = 30,
+    ListSelect = 31,
+    ListDoubleClick = 32,
+    CallTipClick = 33,
+    PaintCallTip = 34,
+    KeyCommand = 35,
+    /// Where the monitor is, whether the margin has a window, and the visible origin.
+    Surroundings = 36,
 }
 
 trait Side {
@@ -205,6 +235,7 @@ impl Original {
                 i32::from(config.threads),
                 i32::from(config.several_fonts),
                 config.divisions,
+                i32::from(config.popups),
             );
         }
         Self
@@ -214,7 +245,7 @@ impl Original {
 impl Drop for Original {
     fn drop(&mut self) {
         // SAFETY: removes the editors.
-        unsafe { notex_editor_oracle_start(None, 0.0, 0.0, 0, 0, 0, 1) };
+        unsafe { notex_editor_oracle_start(None, 0.0, 0.0, 0, 0, 0, 1, 0) };
     }
 }
 
@@ -245,47 +276,93 @@ impl Side for Original {
     }
 }
 
-struct PortWindow {
-    number: usize,
-    wid: Cell<WindowId>,
+/// The windows of an editor, all with numbers of their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowKind {
+    Main,
+    Margin,
+    List,
+    CallTip,
 }
 
+impl WindowKind {
+    fn window_of(self, editor: usize) -> WindowId {
+        (self as usize * 1000 + editor + 1) as WindowId
+    }
+}
+
+struct PortWindow(Cell<WindowId>);
+
 impl PortWindow {
-    fn create(number: usize, wid: usize) -> Rc<Self> {
-        Rc::new(Self { number, wid: Cell::new(wid as WindowId) })
+    /// A window that is there, or is created later.
+    fn create(wid: Option<WindowId>) -> Rc<Self> {
+        Rc::new(Self(Cell::new(wid.unwrap_or(ptr::null_mut()))))
+    }
+    fn editor(&self) -> usize {
+        self.0.get() as usize % 1000 - 1
+    }
+    fn kind(&self) -> i64 {
+        self.0.get() as i64 / 1000
+    }
+    /// A window that the application has made the editor destroy meanwhile. Windows ignores
+    /// what is done with it.
+    fn gone(&self) -> bool {
+        if !self.created() {
+            li(-320);
+        }
+        !self.created()
     }
 }
 
 impl Window for PortWindow {
     fn get_id(&self) -> WindowId {
-        self.wid.get()
+        self.0.get()
     }
     fn assign(&self, wid: WindowId) {
-        self.wid.set(wid);
+        self.0.set(wid);
     }
     fn destroy(&self) {
-        self.wid.set(ptr::null_mut());
+        if self.created() {
+            to_host(self.editor(), Call::WindowDestroy, &[self.kind()], &[], None);
+        }
+        self.0.set(ptr::null_mut());
     }
     fn get_client_position(&self) -> PRectangle {
         CLIENT.get()
     }
-    fn set_position_relative(&self, _rc: PRectangle, _relative_to: &dyn Window) {}
-    fn show(&self, _show: bool) {}
+    fn set_position_relative(&self, rc: PRectangle, relative_to: &dyn Window) {
+        lrect(rc);
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowPosition, &[self.kind(), relative_to.get_id() as i64 / 1000], &[], None);
+        }
+    }
+    fn show(&self, show: bool) {
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowShow, &[self.kind(), show.into()], &[], None);
+        }
+    }
     fn invalidate_all(&self) {
-        to_host(self.number, Call::WindowInvalidateAll, &[], &[], None);
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowInvalidateAll, &[self.kind()], &[], None);
+        }
     }
     fn get_position(&self) -> PRectangle {
         CLIENT.get()
     }
     fn set_position(&self, _rc: PRectangle) {}
     fn invalidate_rectangle(&self, rc: PRectangle) {
-        to_host(self.number, Call::WindowInvalidateRectangle, &rectangle_ints(rc), &[], None);
+        let [left, top, right, bottom] = rectangle_ints(rc);
+        if !self.gone() {
+            to_host(self.editor(), Call::WindowInvalidateRectangle, &[left, top, right, bottom, self.kind()], &[], None);
+        }
     }
     fn set_cursor(&self, curs: Cursor) {
-        to_host(self.number, Call::WindowSetCursor, &[curs as i64], &[], None);
+        to_host(self.editor(), Call::WindowSetCursor, &[curs as i64], &[], None);
     }
-    fn get_monitor_rect(&self, _pt: Point) -> PRectangle {
-        CLIENT.get()
+    fn get_monitor_rect(&self, pt: Point) -> PRectangle {
+        l(310.0);
+        lpoint(pt);
+        MONITOR.get()
     }
 }
 
@@ -293,10 +370,13 @@ fn rectangle_ints(rc: PRectangle) -> [i64; 4] {
     [rc.left, rc.top, rc.right, rc.bottom].map(|value| value as i64)
 }
 
-/// The platform layer above the port, the same as `OracleEditor` in the harness.
+/// The platform layer above the port, the same as `OracleEditor` and `OracleBase` in the
+/// harness.
 struct PortHost {
     number: usize,
     clipboard: RefCell<SelectionText>,
+    list_box: Rc<PortListBox>,
+    menu: Rc<PortMenu>,
 }
 
 impl PortHost {
@@ -305,189 +385,230 @@ impl PortHost {
     }
 }
 
-impl EditorHost for PortHost {
-    fn set_horizontal_scroll_pos(&self, editor: &Editor) {
-        let x_offset = editor.model().x_offset;
-        self.ask(Call::SetHorizontalScrollPos, &[x_offset.into()]);
-    }
-    fn modify_scroll_bars(&self, _editor: &Editor, n_max: Line, n_page: Line) -> bool {
-        self.ask(Call::ModifyScrollBars, &[n_max as i64, n_page as i64]) != 0
-    }
-    fn copy(&self, editor: &Editor) {
-        self.ask(Call::Copy, &[]);
-        let empty = editor.model().sel.empty();
-        if !empty {
-            editor.copy_to_clipboard(&editor.copy_selection_range(false).unwrap_or_default());
-        }
-    }
-    fn paste(&self, editor: &Editor) -> EditorResult {
-        self.ask(Call::Paste, &[]);
-        let clipboard = self.clipboard.borrow().clone();
-        let shape = if clipboard.rectangular {
-            PasteShape::Rectangular
-        } else if editor.selection_empty() && clipboard.line_copy {
-            PasteShape::Line
-        } else {
-            PasteShape::Stream
-        };
-        {
-            let _group = UndoGroup::new(editor.doc(), true);
-            editor.clear_selections(editor.multi_paste_mode.get() == MultiPaste::Each);
-            editor.insert_paste_shape(clipboard.as_bytes(), shape)?;
-        }
-        editor.redraw();
-        Ok(())
-    }
-    fn claim_selection(&self, _editor: &Editor) {
-        self.ask(Call::ClaimSelection, &[]);
-    }
-    fn notify_change(&self, _editor: &Editor) {
-        self.ask(Call::NotifyChange, &[]);
-    }
-    fn notify_parent(&self, _editor: &Editor, scn: NotificationData) {
-        to_host(self.number, Call::NotifyParent, &[], &[], Some(&scn));
-    }
-    fn copy_to_clipboard(&self, _editor: &Editor, selected_text: &SelectionText) {
-        self.clipboard.replace(selected_text.clone());
-        let ints = [selected_text.rectangular.into(), selected_text.line_copy.into(), selected_text.code_page.into(), selected_text.character_set.0.into()];
-        to_host(self.number, Call::CopyToClipboard, &ints, selected_text.as_bytes(), None);
-    }
-    fn set_mouse_capture(&self, _editor: &Editor, on: bool) {
-        self.ask(Call::SetMouseCapture, &[on.into()]);
-    }
-    fn have_mouse_capture(&self, _editor: &Editor) -> bool {
-        self.ask(Call::HaveMouseCapture, &[]) != 0
-    }
-    fn utf8_from_encoded(&self, editor: &Editor, encoded: &[u8]) -> Vec<u8> {
-        if editor.doc().dbcs_code_page == 65001 { encoded.to_vec() } else { encoded.iter().flat_map(|&ch| char::from(ch).to_string().into_bytes()).collect() }
-    }
-    fn encoded_from_utf8(&self, editor: &Editor, utf8: &[u8]) -> Vec<u8> {
-        if editor.doc().dbcs_code_page == 65001 {
-            return utf8.to_vec();
-        }
-        let mut result = Vec::new();
-        let mut rest = utf8;
-        while let [ch, after @ ..] = rest {
-            rest = after;
-            if ch & 0xFE == 0xC2
-                && let [trail, after @ ..] = rest
-            {
-                result.push((ch << 6) | (trail & 0x3F));
-                rest = after;
-            } else {
-                result.push(*ch);
+/// What it does is the same for both: `base_` functions are those of the layer below.
+macro_rules! port_host {
+    ($host:ident for $layer:ident { $($popups:item)* }) => {
+        impl $host for PortHost {
+            fn set_horizontal_scroll_pos(&self, editor: &$layer) {
+                let x_offset = editor.model().x_offset;
+                self.ask(Call::SetHorizontalScrollPos, &[x_offset.into()]);
             }
-        }
-        result
-    }
-    fn allocate_surface(&self, _editor: &Editor, technology: Technology) -> Option<Box<dyn Surface>> {
-        l(110.0);
-        li(technology.0.into());
-        Some(Box::new(RecordingSurface))
-    }
-    fn def_wnd_proc(&self, _editor: &Editor, message: Message, w_param: usize, _l_param: isize) -> isize {
-        self.ask(Call::DefWndProc, &[message.0.into(), w_param as i64]) as isize
-    }
+            fn modify_scroll_bars(&self, _editor: &$layer, n_max: Line, n_page: Line) -> bool {
+                self.ask(Call::ModifyScrollBars, &[n_max as i64, n_page as i64]) != 0
+            }
+            fn copy(&self, editor: &$layer) {
+                self.ask(Call::Copy, &[]);
+                let empty = editor.model().sel.empty();
+                if !empty {
+                    Editor::copy_to_clipboard(editor, &editor.copy_selection_range(false).unwrap_or_default());
+                }
+            }
+            fn paste(&self, editor: &$layer) -> EditorResult {
+                self.ask(Call::Paste, &[]);
+                let clipboard = self.clipboard.borrow().clone();
+                let shape = if clipboard.rectangular {
+                    PasteShape::Rectangular
+                } else if editor.selection_empty() && clipboard.line_copy {
+                    PasteShape::Line
+                } else {
+                    PasteShape::Stream
+                };
+                {
+                    let _group = UndoGroup::new(editor.doc(), true);
+                    editor.clear_selections(editor.multi_paste_mode.get() == MultiPaste::Each);
+                    editor.insert_paste_shape(clipboard.as_bytes(), shape)?;
+                }
+                // `ScintillaBase` is a host itself, with functions of the same names
+                Editor::redraw(editor);
+                Ok(())
+            }
+            fn claim_selection(&self, _editor: &$layer) {
+                self.ask(Call::ClaimSelection, &[]);
+            }
+            fn notify_change(&self, _editor: &$layer) {
+                self.ask(Call::NotifyChange, &[]);
+            }
+            fn notify_parent(&self, _editor: &$layer, scn: NotificationData) {
+                to_host(self.number, Call::NotifyParent, &[], &[], Some(&scn));
+            }
+            fn copy_to_clipboard(&self, _editor: &$layer, selected_text: &SelectionText) {
+                self.clipboard.replace(selected_text.clone());
+                let ints = [selected_text.rectangular.into(), selected_text.line_copy.into(), selected_text.code_page.into(), selected_text.character_set.0.into()];
+                to_host(self.number, Call::CopyToClipboard, &ints, selected_text.as_bytes(), None);
+            }
+            fn set_mouse_capture(&self, _editor: &$layer, on: bool) {
+                self.ask(Call::SetMouseCapture, &[on.into()]);
+            }
+            fn have_mouse_capture(&self, _editor: &$layer) -> bool {
+                self.ask(Call::HaveMouseCapture, &[]) != 0
+            }
+            fn utf8_from_encoded(&self, editor: &$layer, encoded: &[u8]) -> Vec<u8> {
+                if editor.doc().dbcs_code_page == 65001 { encoded.to_vec() } else { encoded.iter().flat_map(|&ch| char::from(ch).to_string().into_bytes()).collect() }
+            }
+            fn encoded_from_utf8(&self, editor: &$layer, utf8: &[u8]) -> Vec<u8> {
+                if editor.doc().dbcs_code_page == 65001 {
+                    return utf8.to_vec();
+                }
+                let mut result = Vec::new();
+                let mut rest = utf8;
+                while let [ch, after @ ..] = rest {
+                    rest = after;
+                    if ch & 0xFE == 0xC2
+                        && let [trail, after @ ..] = rest
+                    {
+                        result.push((ch << 6) | (trail & 0x3F));
+                        rest = after;
+                    } else {
+                        result.push(*ch);
+                    }
+                }
+                result
+            }
+            fn allocate_surface(&self, _editor: &$layer, technology: Technology) -> Option<Box<dyn Surface>> {
+                l(110.0);
+                li(technology.0.into());
+                Some(Box::new(RecordingSurface))
+            }
+            fn def_wnd_proc(&self, _editor: &$layer, message: Message, w_param: usize, _l_param: isize) -> isize {
+                self.ask(Call::DefWndProc, &[message.0.into(), w_param as i64]) as isize
+            }
 
-    fn redraw_rect(&self, editor: &Editor, rc: PRectangle) {
-        self.ask(Call::RedrawRect, &rectangle_ints(rc));
-        editor.base_redraw_rect(rc);
-    }
-    fn redraw(&self, editor: &Editor) {
-        self.ask(Call::Redraw, &[]);
-        editor.base_redraw();
-    }
-    fn scroll_text(&self, editor: &Editor, lines_to_move: Line) {
-        self.ask(Call::ScrollText, &[lines_to_move as i64]);
-        editor.base_scroll_text(lines_to_move);
-    }
-    fn notify_caret_move(&self, editor: &Editor) {
-        self.ask(Call::NotifyCaretMove, &[]);
-        editor.base_notify_caret_move();
-    }
-    fn update_system_caret(&self, editor: &Editor) {
-        self.ask(Call::UpdateSystemCaret, &[]);
-        editor.base_update_system_caret();
-    }
-    fn set_vertical_scroll_pos(&self, editor: &Editor) {
-        self.ask(Call::SetVerticalScrollPos, &[editor.top_line.get() as i64]);
-        editor.base_set_vertical_scroll_pos();
-    }
-    fn reconfigure_scroll_bars(&self, editor: &Editor) {
-        self.ask(Call::ReconfigureScrollBars, &[]);
-        editor.base_reconfigure_scroll_bars();
-    }
-    fn set_scroll_bars(&self, editor: &Editor) {
-        self.ask(Call::SetScrollBars, &[]);
-        editor.base_set_scroll_bars();
-    }
-    fn notify_focus(&self, editor: &Editor, focus: bool) {
-        self.ask(Call::NotifyFocus, &[focus.into()]);
-        editor.base_notify_focus(focus);
-    }
-    fn set_ctrl_id(&self, editor: &Editor, identifier: i32) {
-        self.ask(Call::SetCtrlID, &[identifier.into()]);
-        editor.base_set_ctrl_id(identifier);
-    }
-    fn notify_double_click(&self, editor: &Editor, pt: Point, modifiers: i32) {
-        self.ask(Call::NotifyDoubleClick, &[pt.x as i64, pt.y as i64, modifiers.into()]);
-        editor.base_notify_double_click(pt, modifiers);
-    }
-    fn key_default(&self, editor: &Editor, key: i32, modifiers: i32) -> i32 {
-        self.ask(Call::KeyDefault, &[key.into(), modifiers.into()]);
-        editor.base_key_default(key, modifiers)
-    }
-    fn display_cursor(&self, editor: &Editor, cursor: Cursor) {
-        self.ask(Call::DisplayCursor, &[cursor as i64]);
-        editor.base_display_cursor(cursor);
-    }
-    fn start_drag(&self, editor: &Editor) {
-        editor.in_drag_drop.set(DragDrop::Dragging);
-        editor.drop_went_outside.set(true);
-        let drag = editor.drag();
-        let effect = self.ask(Call::StartDrag, &[drag.length() as i64, drag.rectangular.into()]);
-        if effect == 2 {
-            return; // The mouse button going up ends it, as on GTK
+            fn redraw_rect(&self, editor: &$layer, rc: PRectangle) {
+                self.ask(Call::RedrawRect, &rectangle_ints(rc));
+                editor.base_redraw_rect(rc);
+            }
+            fn redraw(&self, editor: &$layer) {
+                self.ask(Call::Redraw, &[]);
+                editor.base_redraw();
+            }
+            fn scroll_text(&self, editor: &$layer, lines_to_move: Line) {
+                self.ask(Call::ScrollText, &[lines_to_move as i64]);
+                editor.base_scroll_text(lines_to_move);
+            }
+            fn notify_caret_move(&self, editor: &$layer) {
+                self.ask(Call::NotifyCaretMove, &[]);
+                editor.base_notify_caret_move();
+            }
+            fn update_system_caret(&self, editor: &$layer) {
+                self.ask(Call::UpdateSystemCaret, &[]);
+                editor.base_update_system_caret();
+            }
+            fn set_vertical_scroll_pos(&self, editor: &$layer) {
+                self.ask(Call::SetVerticalScrollPos, &[editor.top_line.get() as i64]);
+                editor.base_set_vertical_scroll_pos();
+            }
+            fn reconfigure_scroll_bars(&self, editor: &$layer) {
+                self.ask(Call::ReconfigureScrollBars, &[]);
+                editor.base_reconfigure_scroll_bars();
+            }
+            fn set_scroll_bars(&self, editor: &$layer) {
+                self.ask(Call::SetScrollBars, &[]);
+                editor.base_set_scroll_bars();
+            }
+            fn notify_focus(&self, editor: &$layer, focus: bool) {
+                self.ask(Call::NotifyFocus, &[focus.into()]);
+                editor.base_notify_focus(focus);
+            }
+            fn set_ctrl_id(&self, editor: &$layer, identifier: i32) {
+                self.ask(Call::SetCtrlID, &[identifier.into()]);
+                editor.base_set_ctrl_id(identifier);
+            }
+            fn notify_double_click(&self, editor: &$layer, pt: Point, modifiers: i32) {
+                self.ask(Call::NotifyDoubleClick, &[pt.x as i64, pt.y as i64, modifiers.into()]);
+                editor.base_notify_double_click(pt, modifiers);
+            }
+            fn key_default(&self, editor: &$layer, key: i32, modifiers: i32) -> i32 {
+                self.ask(Call::KeyDefault, &[key.into(), modifiers.into()]);
+                editor.base_key_default(key, modifiers)
+            }
+            fn display_cursor(&self, editor: &$layer, cursor: Cursor) {
+                self.ask(Call::DisplayCursor, &[cursor as i64]);
+                editor.base_display_cursor(cursor);
+            }
+            fn start_drag(&self, editor: &$layer) {
+                editor.in_drag_drop.set(DragDrop::Dragging);
+                editor.drop_went_outside.set(true);
+                let drag = editor.drag();
+                let effect = self.ask(Call::StartDrag, &[drag.length() as i64, drag.rectangular.into()]);
+                if effect == 2 {
+                    return; // The mouse button going up ends it, as on GTK
+                }
+                if effect == 1 && editor.drop_went_outside.get() {
+                    editor.clear_selection();
+                }
+                editor.in_drag_drop.set(DragDrop::None);
+                editor.set_drag_position(SelectionPosition::at(INVALID_POSITION));
+            }
+            fn fine_ticker_running(&self, _editor: &$layer, reason: TickReason) -> bool {
+                self.ask(Call::TickerRunning, &[reason as i64]) != 0
+            }
+            fn fine_ticker_start(&self, _editor: &$layer, reason: TickReason, millis: i32, tolerance: i32) {
+                self.ask(Call::TickerStart, &[reason as i64, millis.into(), tolerance.into()]);
+            }
+            fn fine_ticker_cancel(&self, _editor: &$layer, reason: TickReason) {
+                self.ask(Call::TickerCancel, &[reason as i64]);
+            }
+            fn set_idle(&self, _editor: &$layer, on: bool) -> bool {
+                self.ask(Call::SetIdle, &[on.into()]) != 0
+            }
+            fn queue_idle_work(&self, editor: &$layer, items: WorkItems, up_to: Position) {
+                self.ask(Call::QueueIdleWork, &[items.0.into(), up_to as i64]);
+                editor.base_queue_idle_work(items, up_to);
+            }
+            fn update_base_elements(&self, editor: &$layer) {
+                self.ask(Call::UpdateBaseElements, &[]);
+                editor.base_update_base_elements();
+            }
+            fn abandon_paint(&self, editor: &$layer) -> bool {
+                self.ask(Call::AbandonPaint, &[]);
+                editor.base_abandon_paint()
+            }
+            fn valid_code_page(&self, _editor: &$layer, code_page: i32) -> bool {
+                self.ask(Call::ValidCodePage, &[code_page.into()]) != 0
+            }
+
+            $($popups)*
         }
-        if effect == 1 && editor.drop_went_outside.get() {
-            editor.clear_selection();
+    };
+}
+
+port_host!(EditorHost for Editor {});
+port_host!(ScintillaBaseHost for ScintillaBase {
+    fn get_visible_origin_in_main(&self, base: &ScintillaBase) -> Point {
+        if base.w_margin.created() { VISIBLE_ORIGIN.get() } else { Point::default() }
+    }
+    fn create_call_tip_window(&self, base: &ScintillaBase, rc: PRectangle) {
+        self.ask(Call::CreateCallTipWindow, &rectangle_ints(rc));
+        let window = Rc::clone(&base.ct().w_call_tip);
+        if !window.created() {
+            window.assign(WindowKind::CallTip.window_of(self.number));
         }
-        editor.in_drag_drop.set(DragDrop::None);
-        editor.set_drag_position(SelectionPosition::at(INVALID_POSITION));
     }
-    fn fine_ticker_running(&self, _editor: &Editor, reason: TickReason) -> bool {
-        self.ask(Call::TickerRunning, &[reason as i64]) != 0
+    fn add_to_pop_up(&self, _base: &ScintillaBase, label: &str, cmd: i32, enabled: bool) {
+        self.menu.add(label, cmd, enabled);
     }
-    fn fine_ticker_start(&self, _editor: &Editor, reason: TickReason, millis: i32, tolerance: i32) {
-        self.ask(Call::TickerStart, &[reason as i64, millis.into(), tolerance.into()]);
-    }
-    fn fine_ticker_cancel(&self, _editor: &Editor, reason: TickReason) {
-        self.ask(Call::TickerCancel, &[reason as i64]);
-    }
-    fn set_idle(&self, _editor: &Editor, on: bool) -> bool {
-        self.ask(Call::SetIdle, &[on.into()]) != 0
-    }
-    fn queue_idle_work(&self, editor: &Editor, items: WorkItems, up_to: Position) {
-        self.ask(Call::QueueIdleWork, &[items.0.into(), up_to as i64]);
-        editor.base_queue_idle_work(items, up_to);
-    }
-    fn update_base_elements(&self, editor: &Editor) {
-        self.ask(Call::UpdateBaseElements, &[]);
-        editor.base_update_base_elements();
-    }
-    fn abandon_paint(&self, editor: &Editor) -> bool {
-        self.ask(Call::AbandonPaint, &[]);
-        editor.base_abandon_paint()
-    }
-    fn valid_code_page(&self, _editor: &Editor, code_page: i32) -> bool {
-        self.ask(Call::ValidCodePage, &[code_page.into()]) != 0
+});
+
+/// The port of either class.
+enum PortLayer {
+    Editor(Rc<Editor>),
+    Base(Rc<ScintillaBase>),
+}
+
+impl Deref for PortLayer {
+    type Target = Editor;
+    fn deref(&self) -> &Editor {
+        match self {
+            Self::Editor(editor) => editor,
+            Self::Base(base) => base,
+        }
     }
 }
 
 struct Port {
-    editors: [Rc<Editor>; 2],
-    /// Own what the editors refer to weakly.
-    _hosts: [Rc<PortHost>; 2],
+    editors: [PortLayer; 2],
+    /// What the editors refer to weakly.
+    hosts: [Rc<PortHost>; 2],
 }
 
 impl Port {
@@ -506,21 +627,26 @@ impl Port {
         CLOCK_STEP.set(config.clock_step);
         set_clock(Some(clock));
         CLIENT.set(PRectangle::new(0.0, 0.0, 300.0, 200.0));
-        let hosts = [0, 1].map(|number| Rc::new(PortHost { number, clipboard: RefCell::default() }));
+        MONITOR.set(CLIENT.get());
+        VISIBLE_ORIGIN.set(Point::default());
+        let hosts = [0, 1].map(|number| Rc::new(PortHost { number, clipboard: RefCell::default(), list_box: PortListBox::create(number), menu: PortMenu::create(number) }));
         let editors = [0, 1].map(|number| {
             let host: Weak<PortHost> = Rc::downgrade(&hosts[number]);
-            Editor::new(PortWindow::create(number, number + 1), PortWindow::create(number, 0), host)
+            let (main, margin) = (PortWindow::create(Some(WindowKind::Main.window_of(number))), PortWindow::create(None));
+            if config.popups {
+                let PortHost { list_box, menu, .. } = &*hosts[number];
+                let windows = Windows { main, margin, list_box: list_box.clone(), call_tip: PortWindow::create(None), popup: menu.clone() };
+                PortLayer::Base(ScintillaBase::new(windows, host))
+            } else {
+                PortLayer::Editor(Editor::new(main, margin, host))
+            }
         });
-        Self { editors, _hosts: hosts }
+        Self { editors, hosts }
     }
 
     fn guarded<T: Default>(&self, editor: usize, result: EditorResult<T>) -> T {
         result.unwrap_or_else(|error| {
-            let status = match error {
-                DocumentError::Failure(status) => status,
-                _ => Status::FAILURE,
-            };
-            self.editors[editor].error_status.set(status);
+            self.editors[editor].error_status.set(error.status());
             li(-99);
             T::default()
         })
@@ -543,6 +669,9 @@ impl Port {
     }
 
     fn operation(&self, editor: usize, op: Op, i: [i64; 4], r: [f64; 4], text: &[u8]) -> EditorResult<i64> {
+        if op as i32 > Op::Finalise as i32 {
+            return self.popup_operation(editor, op, i, r);
+        }
         let editor = &*self.editors[editor];
         let pt = Point::new(r[0], r[1]);
         let rc = PRectangle::new(r[0], r[1], r[2], r[3]);
@@ -603,7 +732,42 @@ impl Port {
                 li(editor.get_margin_cursor(pt) as i64);
                 li(editor.line_from_location(pt) as i64);
             }
-            Op::Finalise => editor.finalise(),
+            _ => editor.finalise(),
+        }
+        Ok(0)
+    }
+
+    fn popup_operation(&self, number: usize, op: Op, i: [i64; 4], r: [f64; 4]) -> EditorResult<i64> {
+        let PortLayer::Base(base) = &self.editors[number] else {
+            return Ok(0);
+        };
+        let pt = Point::new(r[0], r[1]);
+        match op {
+            Op::MenuCommand => base.command(i[0] as i32)?,
+            Op::ContextMenu => {
+                lb(base.should_display_popup(pt));
+                base.context_menu(pt)?;
+            }
+            Op::MoveImeCarets => base.move_ime_carets(i[0] as Position),
+            Op::ImeIndicator => base.draw_ime_indicator(i[0] as i32, i[1] as Position),
+            Op::ListSelect => {
+                if base.ac.active() {
+                    base.ac.lb.select(i[0] as i32);
+                }
+            }
+            Op::ListDoubleClick => self.hosts[number].list_box.double_click(),
+            Op::CallTipClick => {
+                base.ct_mut().mouse_click(pt);
+                base.call_tip_click();
+            }
+            Op::PaintCallTip => base.ct_mut().paint_ct(&mut RecordingSurface),
+            Op::KeyCommand => return Ok(Editor::key_command(base, Message(i[0] as i32))?.into()),
+            Op::Surroundings => {
+                MONITOR.set(PRectangle::new(r[0], r[1], r[2], r[3]));
+                base.w_margin.assign(if i[0] != 0 { WindowKind::Margin.window_of(number) } else { ptr::null_mut() });
+                VISIBLE_ORIGIN.set(Point::new(i[1] as f64, i[2] as f64));
+            }
+            _ => {}
         }
         Ok(0)
     }
@@ -651,8 +815,8 @@ impl Side for Port {
         LOG.with(|log| log.take())
     }
     /// As `OracleEditor::LogState`.
-    fn log_state(&self, editor: usize) {
-        let editor = &*self.editors[editor];
+    fn log_state(&self, number: usize) {
+        let editor = &*self.editors[number];
         let mut doc = editor.doc();
         let model = editor.model();
         lb(model.in_overstrike);
@@ -798,6 +962,9 @@ impl Side for Port {
                 }
                 pos = end;
             }
+        }
+        if let PortLayer::Base(base) = &self.editors[number] {
+            log_popups(base, &self.hosts[number].list_box, &self.hosts[number].menu);
         }
     }
 }

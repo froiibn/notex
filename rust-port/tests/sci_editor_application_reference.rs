@@ -70,6 +70,18 @@ enum Kind {
     Locale,
     Serialized,
     Pixmap,
+    // Those of `ScintillaBase`, see `base`
+    Entered,
+    Separator,
+    TypeSeparator,
+    StyleEnd,
+    WordList,
+    Word,
+    /// Characters that stop or fill up a list, or keywords.
+    Characters,
+    Tip,
+    PropertyKey,
+    PropertyValue,
 }
 
 use Kind::*;
@@ -86,6 +98,11 @@ macro_rules! rows {
         &[$(Row { message: Message::$message, name: stringify!($message), w: $w, l: $l }),*]
     };
 }
+
+#[path = "sci_base_application_reference.rs"]
+mod base;
+
+use base::BASE_ROWS;
 
 /// The messages that `Editor::WndProc` handles and what their parameters mean. Those that
 /// need more than two values that fit together are in `SPECIAL`.
@@ -142,7 +159,9 @@ const ROWS: &[Row] = rows![
     (IndicGetStyle, Indicator, Zero), (IndicSetFore, Indicator, Colour), (IndicGetFore, Indicator, Zero),
     (IndicSetUnder, Indicator, Bool), (IndicGetUnder, Indicator, Zero), (IndicSetHoverStyle, Indicator, Int(0, 23)),
     (IndicGetHoverStyle, Indicator, Zero), (IndicSetHoverFore, Indicator, Colour), (IndicGetHoverFore, Indicator, Zero),
-    (IndicSetFlags, Indicator, Int(0, 1)), (IndicGetFlags, Indicator, Zero), (IndicSetStrokeWidth, Indicator, Pixels),
+    (IndicSetFlags, Indicator, Int(0, 1)), (IndicGetFlags, Indicator, Zero),
+    // The original draws dots that are narrower for ever
+    (IndicSetStrokeWidth, Indicator, Int(50, 300)),
     (IndicGetStrokeWidth, Indicator, Zero), (SetWhitespaceFore, Bool, Colour), (SetWhitespaceBack, Bool, Colour),
     (SetWhitespaceSize, Pixels, Zero), (GetWhitespaceSize, Zero, Zero), (SetLineState, Line, Int(0, 999)),
     (GetLineState, Line, Zero), (GetMaxLineState, Zero, Zero), (GetCaretLineVisible, Zero, Zero), (SetCaretLineVisible, Bool, Zero),
@@ -586,6 +605,8 @@ pub(super) struct Config {
     second_view: bool,
     /// Whether styling sets fold levels too.
     folding: bool,
+    /// The editors are `ScintillaBase`s.
+    pub(super) popups: bool,
 }
 
 impl Config {
@@ -604,6 +625,7 @@ impl Config {
             idle: rng.chance(60),
             second_view: rng.chance(30),
             folding: rng.chance(50),
+            popups: false,
         }
     }
 }
@@ -789,7 +811,7 @@ impl Application {
                     65001 if self.chance(8) => self.pick(INVALID),
                     65001 => self.pick(UTF8).as_bytes(),
                     932 => self.pick(JAPANESE),
-                    949 => self.pick(KOREAN),
+                    949 | 936 | 950 | 1361 => self.pick(KOREAN),
                     _ => self.pick(LATIN),
                 }
             };
@@ -876,7 +898,7 @@ impl Application {
                 }
             },
             Threads => if self.config.threads { self.range(0, 4) } else { 1 },
-            _ => 0,
+            _ => self.base_value(editor, kind),
         }
     }
 
@@ -889,7 +911,7 @@ impl Application {
     }
 
     /// Text for a kind that is text.
-    fn text_of(&self, kind: Kind) -> Option<Vec<u8>> {
+    fn text_of(&self, editor: usize, kind: Kind) -> Option<Vec<u8>> {
         Some(match kind {
             Text => {
                 let pieces = self.pick(&[1, 1, 2, 4, 9]);
@@ -933,7 +955,7 @@ impl Application {
                 b"/* XPM */\nstatic char * image[] = {\n\"4 3 2 1\",\n\"  c None\",\n\". c #FF8000\",\n\"....\",\n\". .\",\n\"....\"};\n" as &[u8],
                 b"/* XPM */\nstatic char * image[] = {\n\"9 20 1 1\",\n\"x c #102030\"",
             ]).to_vec(),
-            _ => return None,
+            _ => return self.base_text(editor, kind),
         })
     }
 
@@ -980,7 +1002,7 @@ impl Application {
                     }
             }
             Message::Paste | Message::ReplaceRectangular => self.allows_padding(editor, self.ask(editor, Message::GetSelectionStart)),
-            _ => true,
+            _ => self.base_allowed(editor, message),
         }
     }
 
@@ -1051,8 +1073,8 @@ impl Application {
             self.padding.set(matches!(row.message, Message::Paste | Message::ReplaceRectangular | Message::ConvertEOLs));
         }
         let mut keep = Keep::default();
-        let mut l_text = self.text_of(row.l);
-        let w_text = self.text_of(row.w);
+        let mut l_text = self.text_of(editor, row.l);
+        let w_text = self.text_of(editor, row.w);
         if row.message == Message::MarginSetText && l_text.as_ref().is_some_and(Vec::is_empty) {
             l_text = Some(b"7".to_vec());
         }
@@ -1371,6 +1393,9 @@ impl Application {
                 }
             }
         }
+        if self.config.popups {
+            self.base_start();
+        }
         let favourites = (0..self.below(40) + 5).map(|_| &ROWS[self.below(ROWS.len())]).collect();
         self.favourites.replace(favourites);
     }
@@ -1527,7 +1552,7 @@ impl Application {
                 let text: &[u8] = match self.config.code_page {
                     65001 => "한".as_bytes(),
                     932 => b"\x82\xa0",
-                    949 => b"\xb0\xa1",
+                    949 | 936 | 950 | 1361 => b"\xb0\xa1",
                     _ => b"\xe9",
                 };
                 self.operate(editor, op, [0; 4], none, text);
@@ -1556,7 +1581,7 @@ impl Application {
         self.log(5000 + call as i64);
         self.log(editor as i64);
         ints.iter().for_each(|&value| self.log(value));
-        if call == Call::CopyToClipboard {
+        if matches!(call, Call::CopyToClipboard | Call::Lexer) {
             self.log_bytes(text);
         }
         let code = notification.map_or(0, |scn| scn.nmhdr.code.0);
@@ -1619,8 +1644,16 @@ impl Application {
         self.log(scn.list_completion_method.0.into());
         self.log(scn.character_source.0.into());
         self.log(scn.message.0.into());
+        let about_list = base::LIST_NOTIFICATIONS.contains(&scn.nmhdr.code);
+        if about_list {
+            self.log(scn.w_param as i64);
+            self.log(scn.l_param as i64);
+        }
         if scn.text.is_null() {
             self.log(-1);
+        } else if about_list {
+            // SAFETY: an item of a list has a NUL.
+            self.log_bytes(unsafe { CStr::from_ptr(scn.text) }.to_bytes());
         } else {
             // SAFETY: the text of a modification has its length.
             self.log_bytes(unsafe { std::slice::from_raw_parts(scn.text.cast(), scn.length as usize) });
@@ -1690,9 +1723,17 @@ impl Application {
                 Notification::MarginRightClick,
                 Notification::DoubleClick,
                 Notification::Key,
+                Notification::AutoCSelection,
+                Notification::AutoCSelectionChange,
+                Notification::AutoCCancelled,
+                Notification::AutoCCharDeleted,
+                Notification::AutoCCompleted,
+                Notification::UserListSelection,
+                Notification::CallTipClick,
             ]
             .iter()
-            .any(|shallow| shallow.0 == code);
+            .any(|shallow| shallow.0 == code)
+            || !self.disturbs.get() && call == Call::MenuShow;
         *self.sent_back.borrow_mut().entry((call, code)).or_default() += 1;
         self.depth.set(self.depth.get() + 1);
         let disturbs = self.disturbs.replace(!between);
@@ -1703,10 +1744,15 @@ impl Application {
         for _ in 0..self.below(2) + 1 {
             self.budget.set(self.budget.get().saturating_sub(1));
             let target = if self.config.second_view && self.chance(20) { 1 - editor } else { editor };
-            let row = &ROWS[self.below(ROWS.len())];
+            if self.config.popups && between && self.chance(5) {
+                self.set_lexer(target);
+                continue;
+            }
+            let rows = if self.config.popups && self.chance(50) { BASE_ROWS } else { ROWS };
+            let row = &rows[self.below(rows.len())];
             let endless = matches!(row.message, Message::ConvertEOLs | Message::ReplaceRectangular | Message::SetViewEOL | Message::HideLines | Message::SetSearchFlags);
             let disturbing = COMMANDS.contains(&row.message) || SELECTING.contains(&row.message) || EDITING.contains(&row.message);
-            let disturbing = disturbing || !row.name.starts_with("Get") && self.is_rectangle(target);
+            let disturbing = disturbing || Self::base_disturbs(row.message) || !row.name.starts_with("Get") && self.is_rectangle(target);
             let stops_padding = self.padding.get() && (matches!(row.message, Message::SetWrapMode | Message::SetReadOnly) || row.name.starts_with("Style"));
             // In an announced deletion this leaves indicators shorter than the text, which the
             // original draws for ever
@@ -1842,7 +1888,7 @@ fn compare_steps(config: &Config, steps: usize, loud: bool, totals: &mut Totals,
 }
 
 fn compare(config: &Config, steps: usize, loud: bool, totals: &mut Totals) {
-    compare_steps(config, steps, loud, totals, &|application, _| application.step());
+    compare_steps(config, steps, loud, totals, &|application, _| if application.config.popups { application.base_step() } else { application.step() });
 }
 
 fn environment(name: &str) -> Option<u64> {
@@ -1850,14 +1896,18 @@ fn environment(name: &str) -> Option<u64> {
 }
 
 fn compare_many(plan: Plan, reentrant: bool, scenarios: u64, steps: usize) -> Totals {
+    compare_configs(&|seed| Config::new(seed, plan, reentrant), scenarios, steps)
+}
+
+fn compare_configs(config: &dyn Fn(u64) -> Config, scenarios: u64, steps: usize) -> Totals {
     let mut totals = Totals::default();
     if let Some(seed) = environment("NOTEX_EDITOR_SEED") {
-        compare(&Config::new(seed, plan, reentrant), steps, true, &mut totals);
+        compare(&config(seed), steps, true, &mut totals);
         return totals;
     }
     let first = environment("NOTEX_EDITOR_FIRST").unwrap_or(1);
     for seed in first..first + environment("NOTEX_EDITOR_SCENARIOS").unwrap_or(scenarios) {
-        compare(&Config::new(seed, plan, reentrant), steps, false, &mut totals);
+        compare(&config(seed), steps, false, &mut totals);
     }
     totals
 }
@@ -1945,6 +1995,10 @@ fn editor_scripts_match_original() {
 /// Every number a message can have, without parameters, so also those that are none.
 #[test]
 fn every_message_number_without_parameters_matches_original() {
+    compare_numbers(&|seed| Config::new(seed, Plan::Work, false), &[]);
+}
+
+fn compare_numbers(config: &dyn Fn(u64) -> Config, need_parameters: &[Message]) {
     const ADDRESSES: &[Message] = &[Message::GetCharacterPointer, Message::GetRangePointer, Message::GetDocPointer, Message::CreateDocument, Message::CreateLoader];
     /// The original reads what they point to without a check, and `GetUndoActionText`
     /// an action that is not there.
@@ -1970,11 +2024,11 @@ fn every_message_number_without_parameters_matches_original() {
     ];
     let mut totals = Totals::default();
     for seed in [1, 2, 3, 4] {
-        let config = Config::new(seed, Plan::Work, false);
+        let config = config(seed);
         let loud = environment("NOTEX_EDITOR_SEED").is_some();
         compare_steps(&config, 3100, loud, &mut totals, &|application, step| {
             let message = Message(1950 + step as i32);
-            if !application.allowed(0, message) || NEED_PARAMETERS.contains(&message) {
+            if !application.allowed(0, message) || NEED_PARAMETERS.contains(&message) || need_parameters.contains(&message) {
                 return;
             }
             application.note(format!("message {}", message.0));

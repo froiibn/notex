@@ -56,7 +56,7 @@ mod movement;
 mod notification;
 mod notify;
 mod painting;
-mod params;
+pub(in crate::sci) mod params;
 mod search;
 mod selecting;
 mod styling;
@@ -67,6 +67,7 @@ mod wrapping;
 use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::{Rc, Weak};
 
+pub(in crate::sci) use host::with_editor_functions;
 pub use host::{DetachedHost, EditorHost};
 pub use messages::Message;
 pub use notification::NotificationData;
@@ -350,7 +351,7 @@ pub struct Editor {
     pub styles_valid: Cell<bool>,
     vs: RefCell<ViewStyle>,
     pub technology: Cell<Technology>,
-    size_rgba_image: Cell<Point>,
+    pub size_rgba_image: Cell<Point>,
     scale_rgba_image: Cell<f32>,
 
     margin_view: RefCell<MarginView>,

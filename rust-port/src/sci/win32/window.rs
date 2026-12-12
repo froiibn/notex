@@ -11,7 +11,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::super::geometry::{trunc_i32, PRectangle, Point};
-use super::super::platform_window::{Cursor, Window};
+use super::super::platform_window::{Cursor, PopUpMenu, Window};
 use super::super::surface::WindowId;
 use super::cursor::choose_cursor;
 use super::screen::{monitor_from_point, monitor_from_rect, monitor_work_area};
@@ -203,6 +203,18 @@ impl Menu {
             TrackPopupMenu(self.mid.get(), TPM_RIGHTBUTTON, trunc_i32(pt.x - 4.0), trunc_i32(pt.y), 0, hwnd_from_window_id(w.get_id()), ptr::null());
         }
         self.destroy();
+    }
+}
+
+impl PopUpMenu for Menu {
+    fn create_pop_up(&self) {
+        self.create_pop_up();
+    }
+    fn destroy(&self) {
+        self.destroy();
+    }
+    fn show(&self, pt: Point, w: &dyn Window) {
+        self.show(pt, w);
     }
 }
 

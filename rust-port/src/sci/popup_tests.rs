@@ -18,19 +18,20 @@ use super::platform_window::{Cursor, IListBoxDelegate, ListBox, ListBoxEvent, Li
 use super::scintilla_types::{AutoCompleteOption, CaseInsensitiveBehaviour, Ordering, Technology};
 use super::surface::{Font, WindowId};
 use super::view_layer_tests::CallLog;
+use super::xpm::Xpm;
 
 /// A window and list box kept in memory, parsing lists like the Win32 one.
-struct FakeList {
+pub(super) struct FakeList {
     wid: Cell<WindowId>,
     client: Cell<PRectangle>,
     items: RefCell<Vec<Vec<u8>>>,
-    selection: Cell<i32>,
+    pub(super) selection: Cell<i32>,
     calls: RefCell<Vec<&'static str>>,
     delegate: RefCell<Option<Weak<dyn IListBoxDelegate>>>,
 }
 
 impl FakeList {
-    fn new() -> Rc<Self> {
+    pub(super) fn new() -> Rc<Self> {
         Rc::new(Self {
             wid: Cell::new(ptr::null_mut()),
             client: Cell::new(PRectangle::default()),
@@ -43,14 +44,20 @@ impl FakeList {
     fn log(&self, call: &'static str) {
         self.calls.borrow_mut().push(call);
     }
-    fn take_calls(&self) -> Vec<&'static str> {
+    pub(super) fn take_calls(&self) -> Vec<&'static str> {
         self.calls.take()
     }
-    fn texts(&self) -> Vec<String> {
+    pub(super) fn texts(&self) -> Vec<String> {
         self.items.borrow().iter().map(|item| String::from_utf8(item.clone()).unwrap()).collect()
     }
-    fn selected(&self) -> String {
+    pub(super) fn selected(&self) -> String {
         String::from_utf8(self.get_value(self.selection.get())).unwrap()
+    }
+    pub(super) fn notify(&self, event: ListBoxEventType) {
+        let delegate = self.delegate.borrow().as_ref().and_then(Weak::upgrade);
+        if let Some(delegate) = delegate {
+            delegate.list_notify(ListBoxEvent { event });
+        }
     }
 }
 
@@ -124,10 +131,7 @@ impl ListBox for FakeList {
     fn select(&self, n: i32) {
         self.log("select");
         self.selection.set(n);
-        let delegate = self.delegate.borrow().as_ref().and_then(Weak::upgrade);
-        if let Some(delegate) = delegate {
-            delegate.list_notify(ListBoxEvent { event: ListBoxEventType::SelectionChange });
-        }
+        self.notify(ListBoxEventType::SelectionChange);
     }
     fn get_selection(&self) -> i32 {
         self.selection.get()
@@ -135,7 +139,7 @@ impl ListBox for FakeList {
     fn get_value(&self, n: i32) -> Vec<u8> {
         usize::try_from(n).ok().and_then(|n| self.items.borrow().get(n).cloned()).unwrap_or_default()
     }
-    fn register_image(&self, _image_type: i32, _xpm_data: &[u8]) {}
+    fn register_image(&self, _image_type: i32, _image: &Xpm) {}
     fn register_rgba_image(&self, _image_type: i32, _width: i32, _height: i32, _pixels_image: &[u8]) {}
     fn clear_registered_images(&self) {}
     fn set_delegate(&self, delegate: Option<Weak<dyn IListBoxDelegate>>) {
@@ -156,7 +160,7 @@ impl ListBox for FakeList {
 
 fn started() -> (AutoComplete, Rc<FakeList>) {
     let list = FakeList::new();
-    let mut ac = AutoComplete::new(list.clone());
+    let ac = AutoComplete::new(list.clone());
     ac.start(&*FakeList::new(), 1, 20, Point::new(5.0, 6.0), 3, 15, true, Technology::Default, ListOptions::default());
     (ac, list)
 }
@@ -167,19 +171,19 @@ fn completion_starts_with_the_documented_settings() {
     let ac = AutoComplete::new(list.clone());
     assert!(!ac.active());
     assert_eq!((ac.get_separator(), ac.get_typesep()), (b' ', b'?'));
-    assert_eq!((ac.ignore_case, ac.choose_single, ac.cancel_at_start_pos, ac.auto_hide, ac.drop_rest_of_word), (false, false, true, true, false));
-    assert_eq!((ac.options, ac.image_scale), (AutoCompleteOption::Normal, 1.0));
-    assert_eq!((ac.ignore_case_behaviour, ac.auto_sort), (CaseInsensitiveBehaviour::RespectCase, Ordering::PreSorted));
-    assert_eq!((ac.width_lb_default, ac.height_lb_default), (100, 100));
+    assert_eq!((ac.ignore_case.get(), ac.choose_single.get(), ac.cancel_at_start_pos.get(), ac.auto_hide.get(), ac.drop_rest_of_word.get()), (false, false, true, true, false));
+    assert_eq!((ac.options.get(), ac.image_scale.get()), (AutoCompleteOption::Normal, 1.0));
+    assert_eq!((ac.ignore_case_behaviour.get(), ac.auto_sort.get()), (CaseInsensitiveBehaviour::RespectCase, Ordering::PreSorted));
+    assert_eq!((ac.width_lb_default.get(), ac.height_lb_default.get()), (100, 100));
     drop(ac);
     assert_eq!(list.take_calls(), ["destroy"]);
 }
 
 #[test]
 fn completion_start_restarts_and_cancel_closes() {
-    let (mut ac, list) = started();
+    let (ac, list) = started();
     assert_eq!(list.take_calls(), ["set_options", "create", "clear"]);
-    assert_eq!((ac.active(), ac.pos_start, ac.start_len), (true, 20, 3));
+    assert_eq!((ac.active(), ac.pos_start.get(), ac.start_len.get()), (true, 20, 3));
     ac.start(&*FakeList::new(), 1, 30, Point::default(), 0, 15, true, Technology::Default, ListOptions::default());
     assert_eq!(list.take_calls(), ["clear", "destroy", "set_options", "create", "clear"]);
     ac.show(true);
@@ -194,42 +198,42 @@ fn completion_start_restarts_and_cancel_closes() {
 
 #[test]
 fn completion_sorts_or_indexes_the_list() {
-    let (mut ac, list) = started();
-    ac.auto_sort = Ordering::PerformSort;
+    let (ac, list) = started();
+    ac.auto_sort.set(Ordering::PerformSort);
     ac.set_list(b"pear?2 fig apple?1 ");
     // The trailing separator makes an empty item, which sorts first.
     assert_eq!(list.texts(), ["", "apple", "fig", "pear"]);
-    assert_eq!(ac.sort_matrix, [0, 1, 2, 3]);
-    ac.auto_sort = Ordering::Custom;
+    assert_eq!(*ac.sort_matrix.borrow(), [0, 1, 2, 3]);
+    ac.auto_sort.set(Ordering::Custom);
     ac.set_list(b"pear?2 fig apple?1");
     assert_eq!(list.texts(), ["pear", "fig", "apple"]);
-    assert_eq!(ac.sort_matrix, [2, 1, 0]);
+    assert_eq!(*ac.sort_matrix.borrow(), [2, 1, 0]);
     ac.set_separator(b'\n');
     ac.set_typesep(b'#');
-    ac.auto_sort = Ordering::PreSorted;
+    ac.auto_sort.set(Ordering::PreSorted);
     ac.set_list(b"b c?1\na#3");
     assert_eq!(list.texts(), ["b c?1", "a"]);
-    ac.auto_sort = Ordering::PerformSort;
+    ac.auto_sort.set(Ordering::PerformSort);
     ac.set_list(b"");
     assert_eq!(list.texts(), [""]);
 }
 
 #[test]
 fn completion_selects_by_prefix_and_case() {
-    let (mut ac, list) = started();
-    ac.auto_sort = Ordering::PerformSort;
-    ac.ignore_case = true;
+    let (ac, list) = started();
+    ac.auto_sort.set(Ordering::PerformSort);
+    ac.ignore_case.set(true);
     ac.set_list(b"foobar Foo fooBaz food FOO");
     ac.select(b"food");
     assert_eq!(list.selected(), "food");
     ac.select(b"FOO");
     assert_eq!(list.selected(), "FOO");
-    ac.ignore_case_behaviour = CaseInsensitiveBehaviour::IgnoreCase;
+    ac.ignore_case_behaviour.set(CaseInsensitiveBehaviour::IgnoreCase);
     ac.select(b"foo");
     assert_eq!(list.selected(), "Foo");
     // In the list's own order the earliest item with the same case wins.
-    ac.auto_sort = Ordering::Custom;
-    ac.ignore_case = false;
+    ac.auto_sort.set(Ordering::Custom);
+    ac.ignore_case.set(false);
     ac.set_list(b"zed foobar foo");
     ac.select(b"fo");
     assert_eq!(list.selected(), "foobar");
@@ -237,13 +241,13 @@ fn completion_selects_by_prefix_and_case() {
 
 #[test]
 fn completion_without_a_match_hides_or_deselects() {
-    let (mut ac, list) = started();
+    let (ac, list) = started();
     ac.set_list(b"alpha beta");
-    ac.auto_hide = false;
+    ac.auto_hide.set(false);
     ac.select(b"gamma");
     assert_eq!(ac.get_selection(), -1);
     assert!(ac.active());
-    ac.auto_hide = true;
+    ac.auto_hide.set(true);
     ac.select(b"gamma");
     assert!(!ac.active());
     assert!(!list.created());
@@ -251,7 +255,7 @@ fn completion_without_a_match_hides_or_deselects() {
 
 #[test]
 fn completion_moves_within_the_list() {
-    let (mut ac, _list) = started();
+    let (ac, _list) = started();
     ac.set_list(b"a b c d");
     for (delta, expected) in [(1, 0), (2, 2), (9, 3), (-1, 2), (-9, 0), (i32::MIN, 0)] {
         ac.move_by(delta);
@@ -263,7 +267,7 @@ fn completion_moves_within_the_list() {
 
 #[test]
 fn completion_characters_exclude_nul() {
-    let mut ac = AutoComplete::new(FakeList::new());
+    let ac = AutoComplete::new(FakeList::new());
     ac.set_stop_chars(b"(\x81");
     ac.set_fill_up_chars(b".\xff");
     assert!(ac.is_stop_char(b'(') && ac.is_stop_char(0x81) && !ac.is_stop_char(b'.') && !ac.is_stop_char(0));
@@ -273,9 +277,9 @@ fn completion_characters_exclude_nul() {
 #[test]
 fn completion_keeps_equal_words_in_order() {
     // Where std::sort leaves the order to the library.
-    let (mut ac, list) = started();
-    ac.auto_sort = Ordering::PerformSort;
-    ac.ignore_case = true;
+    let (ac, list) = started();
+    ac.auto_sort.set(Ordering::PerformSort);
+    ac.ignore_case.set(true);
     let words: Vec<String> = (0..60).map(|i| ["same", "Same", "SAME"][i % 3].to_owned()).collect();
     ac.set_list(words.join(" ").as_bytes());
     assert_eq!(list.texts(), words);
@@ -284,13 +288,13 @@ fn completion_keeps_equal_words_in_order() {
 #[test]
 fn completion_accepts_what_the_original_reads_out_of_bounds() {
     // A NUL separator, and a list box that holds more than the last list.
-    let (mut ac, list) = started();
+    let (ac, list) = started();
     ac.set_separator(0);
-    ac.auto_sort = Ordering::PerformSort;
+    ac.auto_sort.set(Ordering::PerformSort);
     ac.set_list(b"b a");
     assert_eq!(list.texts(), ["b a"]);
     list.items.borrow_mut().push(b"c".to_vec());
-    ac.auto_hide = false;
+    ac.auto_hide.set(false);
     ac.select(b"c");
     assert_eq!(ac.get_selection(), -1);
 }
@@ -303,7 +307,7 @@ fn list_box_notifies_a_living_delegate() {
             self.0.borrow_mut().push(event);
         }
     }
-    let (mut ac, _list) = started();
+    let (ac, _list) = started();
     ac.set_list(b"a b");
     let delegate = Rc::new(Delegate(RefCell::default()));
     let weak: Weak<dyn IListBoxDelegate> = Rc::downgrade(&delegate) as Weak<dyn IListBoxDelegate>;
@@ -393,11 +397,11 @@ fn call_tip_redraws_only_for_a_new_highlight() {
     assert_eq!(window.take_calls(), ["invalidate_all", "invalidate_all"]);
     assert_eq!((tip.highlight.start, tip.highlight.end), (5, 5));
     tip.in_call_tip_mode = true;
-    tip.call_tip_cancel();
+    let closed = tip.call_tip_cancel().expect("the window to destroy");
     assert!(!tip.in_call_tip_mode);
-    assert_eq!(window.take_calls(), ["destroy"]);
-    tip.call_tip_cancel();
     assert!(window.take_calls().is_empty());
+    closed.destroy();
+    assert!(tip.call_tip_cancel().is_none());
 }
 
 #[test]

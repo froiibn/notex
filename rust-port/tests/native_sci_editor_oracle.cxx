@@ -1,22 +1,30 @@
-// Oracle for the Rust port of Scintilla's Editor (src/sci/editor). Editor.cxx and
-// KeyMap.cxx are compiled unchanged into the view oracle archive, over the originals that
+// Oracle for the Rust port of Scintilla's Editor (src/sci/editor) and ScintillaBase
+// (src/sci/scintilla_base). Editor.cxx, KeyMap.cxx, ScintillaBase.cxx, AutoComplete.cxx and
+// CallTip.cxx are compiled unchanged into the view oracle archive, over the originals that
 // the edit view oracle already drives there. Two things around them differ: how MinGW
 // builds start layout threads (native_sci_run_threads.h) and the clock
 // (native_sci_fake_clock.h).
 //
-// This file is the platform layer: OracleEditor implements the pure virtual functions and
-// windows and surfaces that log. Every function that reaches the platform or the
-// application is passed to one function of tests/sci_editor_oracle_reference.rs, which
-// plays the application for both sides: it logs the call, answers it and may send
-// messages back. The Rust port has the same platform layer there. Keep the two in step.
+// This file is the platform layer: OracleEditor and OracleBase
+// (native_sci_editor_platform.h) implement the pure virtual functions over Editor and over
+// ScintillaBase, and there are windows, a list box, a menu and surfaces that log. Every
+// function that reaches the platform or the application is passed to one function of
+// tests/sci_editor_oracle_reference.rs, which plays the application for both sides: it
+// logs the call, answers it and may send messages back. The Rust port has the same
+// platform layer there. Keep the two in step.
 //
 // Scintilla is Copyright 1998-2024 by Neil Hodgson <neilh@scintilla.org>; its
 // License.txt describes the conditions under which it may be distributed.
+
+#include <cassert>
 
 #include "native_sci_edit_view_oracle.cxx"
 
 #include "ScintillaStructures.h"
 #include "scintilla/src/Editor.h"
+#include "scintilla/src/AutoComplete.h"
+#include "scintilla/src/CallTip.h"
+#include "scintilla/src/ScintillaBase.h"
 
 namespace {
 
@@ -27,6 +35,7 @@ enum class Call {
 	SetVerticalScrollPos, ReconfigureScrollBars, SetScrollBars, NotifyFocus, SetCtrlID, NotifyDoubleClick, KeyDefault,
 	DisplayCursor, StartDrag, TickerRunning, TickerStart, TickerCancel, SetIdle, QueueIdleWork, UpdateBaseElements, AbandonPaint,
 	ValidCodePage, WindowInvalidateAll, WindowInvalidateRectangle, WindowSetCursor,
+	WindowDestroy, WindowShow, WindowPosition, CreateCallTipWindow, MenuShow, Lexer,
 };
 
 using CallBack = int64_t (*)(int editor, int call, const int64_t *ints, size_t nInts, const char *text, size_t nText, const void *notification);
@@ -88,7 +97,114 @@ void LHash(std::string_view bytes) {
 	LI(Fnv(reinterpret_cast<const unsigned char *>(bytes.data()), bytes.size()));
 }
 
-int WindowNumber(WindowID wid) { return static_cast<int>(reinterpret_cast<intptr_t>(wid)); }
+// The windows of an editor, all with numbers of their own.
+enum class WindowKind { Main, Margin, List, CallTip };
+
+WindowID WindowOf(WindowKind kind, int editor) { return reinterpret_cast<WindowID>(static_cast<intptr_t>(static_cast<int>(kind) * 1000 + editor + 1)); }
+int EditorOf(WindowID wid) { return static_cast<int>(reinterpret_cast<intptr_t>(wid) % 1000) - 1; }
+int64_t KindOf(WindowID wid) { return reinterpret_cast<intptr_t>(wid) / 1000; }
+
+PRectangle monitorRectangle;
+Point visibleOrigin;
+
+// The editor whose list box is made next.
+int makingEditor;
+
+// A list box in memory, which reads its list as the Win32 one does (ListBoxX::SetList),
+// and tells of a selection before Select returns as that does. What can not reach an
+// application is only logged.
+class OracleListBox : public ListBox {
+	int number = makingEditor;
+	int lineHeight = 10;
+	int visibleRows = 9;
+	IListBoxDelegate *delegate = nullptr;
+	void Notify(ListBoxEvent::EventType type) {
+		if (delegate) {
+			ListBoxEvent event(type);
+			delegate->ListNotify(&event);
+		}
+	}
+public:
+	std::vector<std::string> items;
+	int selection = -1;
+
+	void SetFont(const Font *font) override { L(200); L(FontId(font)); }
+	void Create(Window &parent, int ctrlID, Point location, int lineHeight_, bool unicodeMode, Technology technology) override {
+		L(201); LI(reinterpret_cast<intptr_t>(parent.GetID())); LI(ctrlID); LPoint(location); LI(lineHeight_); LB(unicodeMode); LI(N(technology));
+		lineHeight = lineHeight_;
+		wid = WindowOf(WindowKind::List, number);
+	}
+	void SetAverageCharWidth(int width) override { L(202); LI(width); }
+	void SetVisibleRows(int rows) override { L(203); LI(rows); visibleRows = rows; }
+	int GetVisibleRows() const override { L(204); return visibleRows; }
+	PRectangle GetDesiredRect() override {
+		L(205);
+		size_t longest = 0;
+		for (const std::string &item : items)
+			longest = std::max(longest, item.size());
+		return PRectangle(0, 0, 10.5 + 7.0 * static_cast<double>(longest), 4.0 + static_cast<double>(std::min(N(items.size()), N(visibleRows)) * lineHeight));
+	}
+	int CaretFromEdge() override { L(206); return 7; }
+	void Clear() noexcept override { L(207); items.clear(); selection = -1; }
+	void Append(char *, int) override { L(-1); }
+	int Length() override { L(208); return static_cast<int>(items.size()); }
+	void Select(int n) override {
+		L(209); LI(n);
+		selection = n >= 0 && n < N(items.size()) ? n : -1;
+		Notify(ListBoxEvent::EventType::selectionChange);
+	}
+	int GetSelection() override { L(210); return selection; }
+	int Find(const char *) override { L(-1); return -1; }
+	std::string GetValue(int n) override {
+		L(211); LI(n);
+		return static_cast<size_t>(n) < items.size() ? items[n] : std::string();
+	}
+	void RegisterImage(int type, const char *xpm_data) override { L(212); LI(type); const XPM xpm(xpm_data); LI(xpm.GetWidth()); LI(xpm.GetHeight()); }
+	void RegisterRGBAImage(int type, int width, int height, const unsigned char *pixels) override {
+		L(213); LI(type); LI(width); LI(height);
+		const RGBAImage image(width, height, 1.0F, pixels);
+		LHash(std::string_view(reinterpret_cast<const char *>(image.Pixels()), image.CountBytes()));
+	}
+	void ClearRegisteredImages() override { L(214); }
+	void SetDelegate(IListBoxDelegate *lbDelegate) override { L(215); LB(lbDelegate != nullptr); delegate = lbDelegate; }
+	void SetList(const char *list, char separator, char typesep) override {
+		L(216); LText(list); LI(separator); LI(typesep);
+		items.clear();
+		selection = -1;
+		const std::string_view words(list);
+		size_t start = 0;
+		size_t type = SIZE_MAX;
+		for (size_t i = 0; i <= words.size(); i++) {
+			if (i == words.size() || words[i] == separator) {
+				items.emplace_back(words.substr(start, std::min(i, type) - start));
+				start = i + 1;
+				type = SIZE_MAX;
+			} else if (words[i] == typesep) {
+				type = i;
+			}
+		}
+	}
+	void SetOptions(ListOptions options) override {
+		L(217);
+		for (const ColourOptional &colour : { options.fore, options.back, options.foreSelected, options.backSelected }) {
+			LB(colour.has_value());
+			if (colour)
+				LColour(*colour);
+		}
+		LI(N(options.options)); L(options.imageScale);
+	}
+	void DoubleClick() { Notify(ListBoxEvent::EventType::doubleClick); }
+};
+
+// What the tests do with an editor of either kind.
+class OracleView {
+public:
+	virtual ~OracleView() = default;
+	virtual sptr_t Send(Message iMessage, uptr_t wParam, sptr_t lParam) = 0;
+	virtual int64_t Operate(int op, const int64_t *i, const double *r, std::string_view text) = 0;
+	virtual void LogState() = 0;
+	virtual void SetStatus(Status status) = 0;
+};
 
 // The encoding of the platform: every byte that is not ASCII is one character.
 std::string ToUTF8(std::string_view encoded) {
@@ -118,252 +234,30 @@ std::string FromUTF8(std::string_view utf8) {
 	return result;
 }
 
-class OracleEditor : public Editor {
-	int number;
-public:
-	std::string clipboard;
-	bool clipboardRectangular = false;
-	bool clipboardLine = false;
+#define ORACLE_CLASS OracleEditor
+#define ORACLE_BASE Editor
+#include "native_sci_editor_platform.h"
+#undef ORACLE_CLASS
+#undef ORACLE_BASE
 
-	explicit OracleEditor(int number_) : number(number_) {
-		wMain = reinterpret_cast<WindowID>(static_cast<intptr_t>(number + 1));
-	}
-	~OracleEditor() override {
-		wMain = nullptr;
-	}
+#define ORACLE_CLASS OracleBase
+#define ORACLE_BASE ScintillaBase
+#define ORACLE_POPUPS
+#include "native_sci_editor_platform.h"
 
-	int64_t Ask(Call call, std::initializer_list<int64_t> ints = {}, std::string_view text = {}) const {
-		return ToHost(number, call, ints, text);
-	}
-
-	void Initialise() override {}
-
-	void SetHorizontalScrollPos() override { Ask(Call::SetHorizontalScrollPos, { xOffset }); }
-	bool ModifyScrollBars(Sci::Line nMax, Sci::Line nPage) override { return Ask(Call::ModifyScrollBars, { nMax, nPage }) != 0; }
-	void Copy() override {
-		Ask(Call::Copy);
-		if (!sel.Empty()) {
-			SelectionText selectedText;
-			CopySelectionRange(&selectedText);
-			CopyToClipboard(selectedText);
-		}
-	}
-	void Paste() override {
-		Ask(Call::Paste);
-		const bool isLine = SelectionEmpty() && clipboardLine;
-		const std::string text = clipboard;
-		{
-			UndoGroup ug(pdoc);
-			const PasteShape shape = clipboardRectangular ? PasteShape::rectangular : (isLine ? PasteShape::line : PasteShape::stream);
-			ClearSelection(multiPasteMode == MultiPaste::Each);
-			InsertPasteShape(text, shape);
-		}
-		Redraw();
-	}
-	void ClaimSelection() override { Ask(Call::ClaimSelection); }
-	void NotifyChange() override { Ask(Call::NotifyChange); }
-	void NotifyParent(NotificationData scn) override { ToHost(number, Call::NotifyParent, {}, {}, &scn); }
-	void CopyToClipboard(const SelectionText &selectedText) override {
-		clipboard.assign(selectedText.Data(), selectedText.Length());
-		clipboardRectangular = selectedText.rectangular;
-		clipboardLine = selectedText.lineCopy;
-		Ask(Call::CopyToClipboard, { selectedText.rectangular, selectedText.lineCopy, selectedText.codePage, N(selectedText.characterSet) }, clipboard);
-	}
-	void SetMouseCapture(bool on) override { Ask(Call::SetMouseCapture, { on }); }
-	bool HaveMouseCapture() override { return Ask(Call::HaveMouseCapture) != 0; }
-	std::string UTF8FromEncoded(std::string_view encoded) const override { return IsUnicodeMode() ? std::string(encoded) : ToUTF8(encoded); }
-	std::string EncodedFromUTF8(std::string_view utf8) const override { return IsUnicodeMode() ? std::string(utf8) : FromUTF8(utf8); }
-	sptr_t DefWndProc(Message iMessage, uptr_t wParam, sptr_t) override { return Ask(Call::DefWndProc, { N(iMessage), N(wParam) }); }
-
-	void RedrawRect(PRectangle rc) override {
-		Ask(Call::RedrawRect, { N(rc.left), N(rc.top), N(rc.right), N(rc.bottom) });
-		Editor::RedrawRect(rc);
-	}
-	void Redraw() override { Ask(Call::Redraw); Editor::Redraw(); }
-	void ScrollText(Sci::Line linesToMove) override { Ask(Call::ScrollText, { linesToMove }); Editor::ScrollText(linesToMove); }
-	void NotifyCaretMove() override { Ask(Call::NotifyCaretMove); Editor::NotifyCaretMove(); }
-	void UpdateSystemCaret() override { Ask(Call::UpdateSystemCaret); Editor::UpdateSystemCaret(); }
-	void SetVerticalScrollPos() override { Ask(Call::SetVerticalScrollPos, { topLine }); Editor::SetVerticalScrollPos(); }
-	void ReconfigureScrollBars() override { Ask(Call::ReconfigureScrollBars); Editor::ReconfigureScrollBars(); }
-	void SetScrollBars() override { Ask(Call::SetScrollBars); Editor::SetScrollBars(); }
-	void NotifyFocus(bool focus) override { Ask(Call::NotifyFocus, { focus }); Editor::NotifyFocus(focus); }
-	void SetCtrlID(int identifier) override { Ask(Call::SetCtrlID, { identifier }); Editor::SetCtrlID(identifier); }
-	void NotifyDoubleClick(Point pt, KeyMod modifiers) override {
-		Ask(Call::NotifyDoubleClick, { N(pt.x), N(pt.y), N(modifiers) });
-		Editor::NotifyDoubleClick(pt, modifiers);
-	}
-	int KeyDefault(Keys key, KeyMod modifiers) override {
-		Ask(Call::KeyDefault, { N(key), N(modifiers) });
-		return Editor::KeyDefault(key, modifiers);
-	}
-	void DisplayCursor(Window::Cursor c) override { const int number = static_cast<int>(c); Ask(Call::DisplayCursor, { (number < 0 || number > 8) ? 0 : number }); Editor::DisplayCursor(c); }
-	void StartDrag() override {
-		inDragDrop = DragDrop::dragging;
-		dropWentOutside = true;
-		const int64_t effect = Ask(Call::StartDrag, { N(drag.Length()), drag.rectangular });
-		if (effect == 2)
-			return;	// The mouse button going up ends it, as on GTK
-		if (effect == 1 && dropWentOutside)
-			ClearSelection();
-		inDragDrop = DragDrop::none;
-		SetDragPosition(SelectionPosition(Sci::invalidPosition));
-	}
-	bool FineTickerRunning(TickReason reason) override { return Ask(Call::TickerRunning, { N(reason) }) != 0; }
-	void FineTickerStart(TickReason reason, int millis, int tolerance) override { Ask(Call::TickerStart, { N(reason), millis, tolerance }); }
-	void FineTickerCancel(TickReason reason) override { Ask(Call::TickerCancel, { N(reason) }); }
-	bool SetIdle(bool on) override { return Ask(Call::SetIdle, { on }) != 0; }
-	void QueueIdleWork(WorkItems items, Sci::Position upTo) override {
-		Ask(Call::QueueIdleWork, { N(items), upTo });
-		Editor::QueueIdleWork(items, upTo);
-	}
-	void UpdateBaseElements() override { Ask(Call::UpdateBaseElements); Editor::UpdateBaseElements(); }
-	bool AbandonPaint() override { Ask(Call::AbandonPaint); return Editor::AbandonPaint(); }
-	bool ValidCodePage(int codePage) const override { return Ask(Call::ValidCodePage, { codePage }) != 0; }
-
-	void WindowPaint(PRectangle rc, bool everything) {
-		OracleSurface surface;
-		paintState = PaintState::painting;
-		rcPaint = rc;
-		paintingAllText = everything;
-		Paint(&surface, rc);
-		if (paintState == PaintState::abandoned) {
-			// Painting area was insufficient to cover new styling or brace highlight positions
-			LI(-77);
-			paintState = PaintState::painting;
-			rcPaint = GetClientRectangle();
-			paintingAllText = true;
-			Paint(&surface, rcPaint);
-		}
-		paintState = PaintState::notPainting;
-	}
-
-	// What applications and platforms do to an editor other than with messages.
-	int64_t Operate(int op, const int64_t *i, const double *r, std::string_view text) {
-		const Point pt(r[0], r[1]);
-		const PRectangle rc(r[0], r[1], r[2], r[3]);
-		switch (op) {
-		case 1: WindowPaint(rc, i[0] != 0); break;
-		case 2: {
-			bool consumed = false;
-			const int result = KeyDownWithModifiers(static_cast<Keys>(i[0]), static_cast<KeyMod>(i[1]), &consumed);
-			return result * 2 + consumed;
-		}
-		case 3: ButtonDownWithModifiers(pt, static_cast<unsigned int>(i[0]), static_cast<KeyMod>(i[1])); break;
-		case 4: RightButtonDownWithModifiers(pt, static_cast<unsigned int>(i[0]), static_cast<KeyMod>(i[1])); break;
-		case 5: ButtonMoveWithModifiers(pt, static_cast<unsigned int>(i[0]), static_cast<KeyMod>(i[1])); break;
-		case 6: ButtonUpWithModifiers(pt, static_cast<unsigned int>(i[0]), static_cast<KeyMod>(i[1])); break;
-		case 7: MouseLeave(); break;
-		case 8: TickFor(static_cast<TickReason>(i[0])); break;
-		case 9: return Idle();
-		case 10: SetFocusState(i[0] != 0); break;
-		case 11: DropAt(SelectionPosition(i[0], i[1]), text, i[2] != 0, i[3] != 0); break;
-		case 12: SetDragPosition(SelectionPosition(i[0], i[1])); break;
-		case 13: clientRectangle = rc; ChangeSize(); break;
-		case 14: InsertCharacter(text, static_cast<CharacterSource>(i[0])); break;
-		case 15: DwellEnd(i[0] != 0); break;
-		case 16: InsertPasteShape(text, static_cast<PasteShape>(i[0])); break;
-		case 17: IdleWork(); break;
-		case 18: CancelModes(); break;
-		// As an input method composes text
-		case 19: ClearBeforeTentativeStart(); pdoc->TentativeStart(); InsertCharacter(text, CharacterSource::TentativeInput); break;
-		case 20: if (pdoc->TentativeActive()) pdoc->TentativeUndo(); break;
-		case 21: pdoc->TentativeCommit(); break;
-		case 22: HorizontalScrollTo(static_cast<int>(i[0])); break;
-		case 23: ScrollTo(i[0], i[1] != 0); break;
-		case 24: {
-			SelectionText selectedText;
-			const bool allowLine = i[0] != 0;
-			CopySelectionRange(&selectedText, allowLine);
-			LB(selectedText.Length() > 0);
-			if (selectedText.Length() > 0) {
-				LText(std::string_view(selectedText.Data(), selectedText.Length()));
-				LB(selectedText.rectangular); LB(selectedText.lineCopy); LI(selectedText.codePage); LI(N(selectedText.characterSet));
-			}
-			break;
-		}
-		case 25: LB(PointInSelection(pt)); LB(PointInSelMargin(pt)); { const int cursor = static_cast<int>(GetMarginCursor(pt)); LI((cursor < 0 || cursor > 8) ? 0 : cursor); } LI(LineFromLocation(pt)); break;
-		case 26: Finalise(); break;
-		default: break;
-		}
-		return 0;
-	}
-
-	void LogState() {
-		LB(inOverstrike); LI(xOffset); LB(trackLineWidth);
-		LB(caret.active); LB(caret.on); LI(caret.period);
-		LSP(posDrag); LI(braces[0]); LI(braces[1]); LI(bracesMatchStyle); LI(highlightGuideColumn); LB(hasFocus);
-		LI(static_cast<int64_t>(sel.Count())); LI(static_cast<int64_t>(sel.Main())); LI(N(sel.selType)); LB(sel.MoveExtends());
-		for (size_t range = 0; range < sel.Count(); range++)
-			LRange(sel.Range(range));
-		LRange(sel.Rectangular());
-		{ const Range spot = static_cast<Range>(hotspot); LI(spot.start); LI(spot.end); } LI(hoverIndicatorPos); LI(wrapWidth);
-		LI(N(changeHistoryOption)); LI(N(undoSelectionHistoryOption)); LB(needRedoRemembered);
-		LI(-1);
-		LB(stylesValid); LI(N(technology)); LI(N(cursorMode));
-		LB(horizontalScrollBarVisible); LI(scrollWidth); LB(verticalScrollBarVisible); LB(endAtLastLine);
-		LPoint(lastClick); LI(lastClickTime); LI(dwellDelay); LI(ticksToDwell); LB(dwelling); LI(N(selectionUnit)); LPoint(ptMouseLast);
-		LI(N(inDragDrop)); LB(dropWentOutside); LSP(posDrop); LI(lastXChosen);
-		LSP(targetRange.start); LSP(targetRange.end); LI(N(searchFlags)); LI(topLine);
-		LI(N(paintState)); LB(redrawPendingText); LB(redrawPendingMargin);
-		LI(N(errorStatus)); LI(ctrlID); LI(view.lineWidthMaxSeen);
-		LText(std::string_view(drag.Data(), drag.Length()));
-		LI(-2);
-		// The private state, as Editor::private_state
-		LPoint(sizeRGBAImage); L(scaleRGBAImage);
-		LI(hotSpotClickPos); LI(lineAnchorPos); LI(originalAnchorPos);
-		LI(wordSelectAnchorStartPos); LI(wordSelectAnchorEndPos); LI(wordSelectInitialCaretPos); LI(posTopLine);
-		LI(N(needUpdateUI)); LI(updateTextStart); LB(paintAbandonedByStyling); LB(willRedrawAll);
-		LI(N(workNeeded.items)); LI(workNeeded.upTo); LB(needIdleStyling); LI(searchAnchor);
-		LI(wrapPending.start); LI(wrapPending.end); L(durationWrapOneByte.Duration()); LB(insideWrapScroll); LB(scrollToAfterWrap.has_value());
-		LI(-3);
-		LI(vs.lineHeight); LI(vs.maxAscent); LI(vs.maxDescent); LI(vs.fixedColumnWidth); LI(vs.textStart); LI(N(vs.ms.size())); LI(N(vs.styles.size()));
-		LI(vs.maskInLine); LI(vs.maskDrawInText); LI(vs.zoomLevel); L(vs.spaceWidth); L(vs.tabWidth);
-		LI(-4);
-		const Sci::Position length = pdoc->Length();
-		const Sci::Line lines = pdoc->LinesTotal();
-		std::string bytes(length, '\0');
-		pdoc->GetCharRange(bytes.data(), 0, length);
-		LHash(bytes);
-		std::string styles(length, '\0');
-		pdoc->GetStyleRange(reinterpret_cast<unsigned char *>(styles.data()), 0, length);
-		LHash(styles);
-		LI(pdoc->GetEndStyled()); LI(pdoc->dbcsCodePage); LI(N(pdoc->eolMode)); LB(pdoc->IsReadOnly()); LB(pdoc->CanUndo()); LB(pdoc->CanRedo());
-		LB(pdoc->IsSavePoint()); LI(pdoc->UndoCurrent()); LI(pdoc->UndoActions()); LB(pdoc->TentativeActive()); LI(pdoc->UndoSequenceDepth());
-		L(pdoc->durationStyleOneByte.Duration());
-		LI(-5);
-		LI(lines); LI(pcs->LinesInDoc()); LI(pcs->LinesDisplayed()); LB(pcs->HiddenLines());
-		for (Sci::Line line = 0; line < lines; line++) {
-			LI(pdoc->LineStart(line)); LI(N(pdoc->GetLevel(line))); LI(pdoc->GetMark(line, false)); LI(pdoc->GetLineState(line));
-			LB(pcs->GetVisible(line)); LB(pcs->GetExpanded(line)); LI(pcs->GetHeight(line));
-			LI(pdoc->AnnotationLines(line)); LI(pdoc->MarginStyledText(line).length); LI(pdoc->EOLAnnotationStyledText(line).length);
-		}
-		LI(-6);
-		for (const auto &deco : pdoc->decorations->View()) {
-			LI(deco->Indicator());
-			for (Sci::Position pos = 0; pos < length;) {
-				const Sci::Position end = deco->EndRun(pos);
-				LI(end); LI(deco->ValueAt(pos));
-				if (end <= pos)
-					break;
-				pos = end;
-			}
-		}
-	}
-};
-
-std::array<std::unique_ptr<OracleEditor>, 2> editors;
+std::array<std::unique_ptr<OracleView>, 2> editors;
 
 // As ScintillaWin::WndProc: no exception leaves it.
 template <typename Func>
-int64_t Guarded(OracleEditor &editor, Func func) {
+int64_t Guarded(OracleView &editor, Func func) {
 	try {
 		return func();
 	} catch (std::bad_alloc &) {
-		editor.errorStatus = Status::BadAlloc;
+		editor.SetStatus(Status::BadAlloc);
 	} catch (const Failure &failure) {
-		editor.errorStatus = failure.status;
+		editor.SetStatus(failure.status);
 	} catch (...) {
-		editor.errorStatus = Status::Failure;
+		editor.SetStatus(Status::Failure);
 	}
 	LI(-99);
 	return 0;
@@ -385,25 +279,59 @@ std::unique_ptr<Surface> Surface::Allocate(Technology technology) {
 }
 
 Window::~Window() noexcept = default;
-void Window::Destroy() noexcept { wid = nullptr; }
+
+// A window that the application has made the editor destroy meanwhile. Windows ignores what
+// is done with it.
+static bool Gone(WindowID wid) {
+	if (!wid)
+		LI(-320);
+	return !wid;
+}
+
+void Window::Destroy() noexcept {
+	if (wid)
+		ToHost(EditorOf(wid), Call::WindowDestroy, { KindOf(wid) });
+	wid = nullptr;
+}
 PRectangle Window::GetPosition() const { return clientRectangle; }
 void Window::SetPosition(PRectangle) {}
-void Window::SetPositionRelative(PRectangle, const Window *) {}
-PRectangle Window::GetClientPosition() const { return clientRectangle; }
-void Window::Show(bool) {}
-void Window::InvalidateAll() { ToHost(WindowNumber(wid) - 1, Call::WindowInvalidateAll); }
-void Window::InvalidateRectangle(PRectangle rc) {
-	ToHost(WindowNumber(wid) - 1, Call::WindowInvalidateRectangle, { N(rc.left), N(rc.top), N(rc.right), N(rc.bottom) });
+void Window::SetPositionRelative(PRectangle rc, const Window *relativeTo) {
+	LRect(rc);
+	if (Gone(wid))
+		return;
+	ToHost(EditorOf(wid), Call::WindowPosition, { KindOf(wid), KindOf(relativeTo->GetID()) });
 }
-void Window::SetCursor(Cursor curs) { ToHost(WindowNumber(wid) - 1, Call::WindowSetCursor, { (static_cast<int>(curs) < 0 || static_cast<int>(curs) > 8) ? 0 : N(curs) }); }
-PRectangle Window::GetMonitorRect(Point) { return clientRectangle; }
+PRectangle Window::GetClientPosition() const { return clientRectangle; }
+void Window::Show(bool show) { if (!Gone(wid)) ToHost(EditorOf(wid), Call::WindowShow, { KindOf(wid), show }); }
+void Window::InvalidateAll() { if (!Gone(wid)) ToHost(EditorOf(wid), Call::WindowInvalidateAll, { KindOf(wid) }); }
+void Window::InvalidateRectangle(PRectangle rc) {
+	if (Gone(wid))
+		return;
+	ToHost(EditorOf(wid), Call::WindowInvalidateRectangle, { N(rc.left), N(rc.top), N(rc.right), N(rc.bottom), KindOf(wid) });
+}
+void Window::SetCursor(Cursor curs) { ToHost(EditorOf(wid), Call::WindowSetCursor, { (static_cast<int>(curs) < 0 || static_cast<int>(curs) > 8) ? 0 : N(curs) }); }
+PRectangle Window::GetMonitorRect(Point pt) { L(310); LPoint(pt); return monitorRectangle; }
+
+ListBox::ListBox() noexcept = default;
+ListBox::~ListBox() noexcept = default;
+std::unique_ptr<ListBox> ListBox::Allocate() { return std::make_unique<OracleListBox>(); }
+
+Menu::Menu() noexcept : mid{} {}
+void Menu::CreatePopUp() { L(401); mid = reinterpret_cast<MenuID>(static_cast<intptr_t>(1)); }
+void Menu::Destroy() noexcept { L(402); mid = nullptr; }
+void Menu::Show(Point pt, const Window &w) {
+	LPoint(pt);
+	ToHost(EditorOf(w.GetID()), Call::MenuShow);
+	Destroy();
+}
 
 }
 
 extern "C" {
 
-// Makes both editors anew, or with a null function only removes them.
-void notex_editor_oracle_start(CallBack callBack_, double now, double step, unsigned int features, int quietMeasuring_, int quietFonts_, int divisions) {
+// Makes both editors anew, with popups or without, or with a null function only removes
+// them.
+void notex_editor_oracle_start(CallBack callBack_, double now, double step, unsigned int features, int quietMeasuring_, int quietFonts_, int divisions, int popups) {
 	if (callBack_) {
 		callBack = callBack_;
 		defaultFontName = "Verdana";
@@ -415,22 +343,29 @@ void notex_editor_oracle_start(CallBack callBack_, double now, double step, unsi
 		clockNow = now;
 		clockStep = step;
 		clientRectangle = PRectangle(0, 0, 300, 200);
+		monitorRectangle = clientRectangle;
+		visibleOrigin = Point();
 		logValues.clear();
-		for (size_t i = 0; i < editors.size(); i++)
-			editors[i] = std::make_unique<OracleEditor>(static_cast<int>(i));
+		for (size_t i = 0; i < editors.size(); i++) {
+			makingEditor = static_cast<int>(i);
+			if (popups)
+				editors[i] = std::make_unique<OracleBase>(makingEditor);
+			else
+				editors[i] = std::make_unique<OracleEditor>(makingEditor);
+		}
 	} else {
-		for (std::unique_ptr<OracleEditor> &editor : editors)
+		for (std::unique_ptr<OracleView> &editor : editors)
 			editor.reset();
 	}
 }
 
 intptr_t notex_editor_oracle_send(int editor, unsigned int message, uintptr_t wParam, intptr_t lParam) {
-	OracleEditor &ed = *editors[editor];
-	return Guarded(ed, [&]() { return ed.WndProc(static_cast<Message>(message), wParam, lParam); });
+	OracleView &ed = *editors[editor];
+	return Guarded(ed, [&]() { return ed.Send(static_cast<Message>(message), wParam, lParam); });
 }
 
 int64_t notex_editor_oracle_operate(int editor, int op, const int64_t *ints, const double *reals, const char *text, size_t length) {
-	OracleEditor &ed = *editors[editor];
+	OracleView &ed = *editors[editor];
 	return Guarded(ed, [&]() { return ed.Operate(op, ints, reals, std::string_view(text, length)); });
 }
 
