@@ -29,12 +29,13 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
 사용자가 제품의 C++ 제거를 지시했다. 계획·결정·진행은
 [CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) 0절이 기준이다. **아직 완료가 아니다.**
 
-- 제품이 컴파일하는 C++ 번역 단위: 188 → 55(x64). 남은 것은 Scintilla 편집기 코어, Win32 플랫폼, 정규식 검색이다. `engine/mod.rs`의
+- 제품이 컴파일하는 C++ 번역 단위: 188 → 55(x64). 남은 것은 Scintilla 편집기 코어, Win32 플랫폼, Rust 정규식을 문서에 잇는 82줄 브리지다. `engine/mod.rs`의
   `NATIVE_UNIT_LIMIT`가 늘어나는 변경을 막는다(ARM64는 플러그인 예외 가드 1개 추가).
 - 렉서(단계 2 완료): Lexilla 142개 모듈 모두 `src/lexlib`(Lexilla lexlib의 Rust 판, `ILexer5` vtable 포함)에서
   돈다. Lexilla C++는 제품에 없다. 원본 C++ 렉서 비교 389개 통과(x64 GNU, 출력 폴더를 비운 빌드).
 - 문서 계층(단계 3, 제품 미연결): 저장소·Undo·변경 기록·줄별 데이터·장식·접기 상태와 `Document` 전체를
-  `src/sci/`에 Rust로 옮기고 원본 C++와 무작위 차등 비교(알림 포함)로 검증했다. 제품 정규식(Boost)은 아직 C++다.
+  `src/sci/`에 Rust로 옮기고 원본 C++와 무작위 차등 비교(알림 포함)로 검증했다. 제품 정규식은 이미 Rust이며 Rust `Document`에는 아직 잇지 않았다.
+- 편집기 모델(단계 4b, 제품 미연결): 선택 영역·키 맵·대소문자 변환·편집 모델을 `src/sci/`에 옮기고 원본과 비교했다.
 - 플러그인 C++ 예외: x64는 Rust 가드로 교체. 실제 예외 10사례 통과(MinGW 빌드 DLL).
   MSVC 빌드 플러그인·ARM64는 **미확인**.
 - 이 PC에는 MSVC 컴파일러가 없어 모든 검증은 x64 GNU다. MSVC 구성은 미확인.

@@ -6,9 +6,9 @@
 //
 // Regular expressions: `RegexSearchBase` is the seam the original has for
 // `SCI_OWNREGEX`. The default is `BuiltinRegex` on the Rust port of RESearch. The
-// product builds Scintilla with its own Boost based engine, which is still C++
-// (`boostregex`, driven by `native_regex_controller.rs`); a Rust engine plugs in with
-// `Document::set_regex_search`. The C++11 `std::regex` path that the original takes
+// product searches with the Rust engine in `boost_regex_engine`, which
+// `native_regex_controller.rs` drives through a C++ bridge to the native document; it is
+// not connected to this Document yet and plugs in with `Document::set_regex_search`. The C++11 `std::regex` path that the original takes
 // for `FindOption::Cxx11RegEx` depends on the C++ standard library's regex and is not
 // ported: `BuiltinRegex` reports it as `DocumentError::Regex`.
 
