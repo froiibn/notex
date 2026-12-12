@@ -175,7 +175,8 @@ impl Editor {
                 limits.start
             };
         }
-        let policies = self.caret_policies.get();
+        // Read when they are used, for a notification may change them
+        let policies = || self.caret_policies.get();
         let moved = |from, last_x| self.move_position_so_visible(self.position_up_or_down(from, direction, last_x), direction);
         if selt == SelTypes::Rectangle {
             let range_base = if rectangular { self.model().sel.rectangular_copy() } else { self.range_main() };
@@ -190,7 +191,7 @@ impl Editor {
                 *sel.rectangular() = SelectionRange::new(pos_new, range_base.anchor);
             }
             self.set_rectangular_range();
-            self.moved_caret(pos_new, caret_to_use, true, policies);
+            self.moved_caret(pos_new, caret_to_use, true, policies());
         } else if self.model().sel.sel_type == SelTypes::Lines && self.model().sel.move_extends() {
             // Calculate new caret position and set the selection, which will ensure whole lines are selected.
             let pos_new = moved(caret_to_use, -1);
@@ -210,7 +211,7 @@ impl Editor {
                 r += 1;
             }
             self.model_mut().sel.remove_duplicates();
-            self.moved_caret(self.range_main().caret, caret_to_use, true, policies);
+            self.moved_caret(self.range_main().caret, caret_to_use, true, policies());
         }
     }
 

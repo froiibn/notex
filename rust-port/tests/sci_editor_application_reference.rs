@@ -967,9 +967,11 @@ impl Application {
     fn allows_padding(&self, editor: usize, position: i64) -> bool {
         let margins: i64 = (0..self.ask(editor, Message::GetMargins)).map(|margin| self.side.send(editor, Message::GetMarginWidthN, margin as usize, 0) as i64).sum();
         let x = self.side.send(editor, Message::PointXFromPosition, 0, position as isize) as i64;
+        let first = self.side.send(editor, Message::LineFromPosition, position as usize, 0);
         // Spaces in an invisible style have no width
         (0..40).all(|style| self.side.send(editor, Message::StyleGetVisible, style, 0) != 0)
-            && (self.ask(editor, Message::GetWrapMode) == 0 || (x - margins + 60) * 3 < self.width.get() - margins)
+            && (self.ask(editor, Message::GetWrapMode) == 0
+                || (0..10).all(|line| self.side.send(editor, Message::WrapCount, first as usize + line, 0) == 1) && (x - margins + 60) * 3 < self.width.get() - margins)
     }
 
     /// Brings styles up to date before something edits a rectangular selection. Otherwise
