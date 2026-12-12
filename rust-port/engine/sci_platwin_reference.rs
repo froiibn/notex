@@ -9,7 +9,7 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path, native: &cc::Bui
     let harness = manifest.join("tests/native_sci_platwin_oracle.cxx");
     let win32 = repository.join("scintilla/win32");
     let window = win32.join("ScintillaWin.cxx");
-    let originals = ["Geometry.cxx", "XPM.cxx"].map(|file| repository.join("scintilla/src").join(file));
+    let originals = ["Geometry.cxx", "UniConversion.cxx", "XPM.cxx"].map(|file| repository.join("scintilla/src").join(file));
     let included = ["PlatWin.cxx", "PlatWin.h", "WinTypes.h", "ListBox.cxx", "ListBox.h"].map(|file| win32.join(file));
     println!("cargo:rerun-if-changed={}", harness.display());
     println!("cargo:rerun-if-changed={}", window.display());

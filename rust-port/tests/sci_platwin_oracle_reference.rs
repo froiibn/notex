@@ -506,7 +506,10 @@ impl ListRun {
             }
             change_screen(|screen| screen.cursor = Some(pt));
             li(send(outer, WM_MOUSEMOVE, 1, 0));
-            lrect(self.lb.get_position());
+            // The original reads a rectangle that nothing has set when there is no window.
+            if self.lb.created() {
+                lrect(self.lb.get_position());
+            }
         }
         if s.b() {
             li(send(outer, end, 0, 0));
@@ -526,7 +529,9 @@ impl ListRun {
 
     fn step(&self, s: &mut Reader<'_>) {
         let list = &self.lb;
-        match s.int() {
+        let kind = s.int();
+        STEP_KINDS.with_borrow_mut(|kinds| kinds.push(kind));
+        match kind {
             0 => {
                 list.destroy();
                 let ctrl_id = s.int();
@@ -543,7 +548,11 @@ impl ListRun {
             }
             2 => list.set_average_char_width(s.int()),
             3 => list.set_visible_rows(s.int()),
-            4 => lrect(list.get_desired_rect()),
+            4 => {
+                if list.created() {
+                    lrect(list.get_desired_rect());
+                }
+            }
             5 => li(i64::from(list.caret_from_edge())),
             6 => list.clear(),
             7 => list.select(s.int()),
@@ -577,7 +586,12 @@ impl ListRun {
             16 => list.show(s.b()),
             17 => list.invalidate_all(),
             18 => list.invalidate_rectangle(s.rect()),
-            19 => lrect(list.get_monitor_rect(s.pt())),
+            19 => {
+                let pt = s.pt();
+                if list.created() {
+                    lrect(list.get_monitor_rect(pt));
+                }
+            }
             20 => list.destroy(),
             21 => {
                 let on = s.b();
@@ -621,14 +635,22 @@ impl ListRun {
                 let rc = s.win_rect();
                 unsafe { SetWindowPos(self.hwnd_parent, ptr::null_mut(), rc.left, rc.top, rc.right, rc.bottom, SWP_NOZORDER | SWP_NOACTIVATE) };
             }
-            33 => list.set_position(list.get_desired_rect()),
+            33 => {
+                if list.created() {
+                    list.set_position(list.get_desired_rect());
+                }
+            }
             34 => {
+                let pt = s.pt();
+                let width = s.int();
+                if !list.created() {
+                    return;
+                }
                 let mut rc_list = list.get_desired_rect();
                 let height_alloced = f64::from(rc_list.height() as i32);
-                let pt = s.pt();
                 rc_list.left = pt.x - f64::from(list.caret_from_edge());
                 rc_list.top = pt.y;
-                rc_list.right = rc_list.left + f64::from(s.int());
+                rc_list.right = rc_list.left + f64::from(width);
                 rc_list.bottom = rc_list.top + height_alloced;
                 list.set_position_relative(rc_list, &self.parent);
             }
@@ -784,7 +806,7 @@ fn log_gdi_bit_map(bm: &GdiBitMap) {
     lb(!bm.pixels().is_null());
     if bm.is_valid() {
         let mut section = DIBSECTION::default();
-        let selected = unsafe { GetCurrentObject(bm.dc(), OBJ_BITMAP) };
+        let selected = unsafe { GetCurrentObject(bm.dc(), OBJ_BITMAP as u32) };
         li(i64::from(unsafe { GetObjectW(selected, size_of::<DIBSECTION>() as i32, (&raw mut section).cast()) }));
         li(i64::from(section.dsBm.bmWidth));
         li(i64::from(section.dsBm.bmHeight));
@@ -816,7 +838,7 @@ fn run_bit_map(s: &mut Reader<'_>) {
         if s.b() {
             let hbm = bm.extract();
             lb(!hbm.is_null());
-            lb(unsafe { GetCurrentObject(bm.dc(), OBJ_BITMAP) } == hbm);
+            lb(unsafe { GetCurrentObject(bm.dc(), OBJ_BITMAP as u32) } == hbm);
             lb(bm.extract() == hbm);
         }
         if s.b() {
@@ -903,6 +925,8 @@ fn run_menu(s: &mut Reader<'_>) {
 // is logged apart, since the sides have a log each.
 
 thread_local! {
+    /// The kinds of the steps that the port has run, to tell where a difference is.
+    static STEP_KINDS: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
     static OWNER_LOG: RefCell<Vec<i64>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -1033,6 +1057,7 @@ fn run_port(kind: i32, script: &Script) -> (Vec<f64>, Vec<i64>) {
     empty_queue();
     OWNER_LOG.take();
     LOG.take();
+    STEP_KINDS.take();
     change_screen(|screen| *screen = FakeScreen::default());
     D2D.set(D2DAnswers { load: false, create: true, bind: true, end: true });
     let mut s = Reader::new(script);
@@ -1059,8 +1084,9 @@ fn assert_same(name: &str, original: (Vec<f64>, Vec<i64>), port: (Vec<f64>, Vec<
         let around = i.saturating_sub(30);
         let part = |log: &[f64]| log.get(around..(i + 12).min(log.len())).map(<[f64]>::to_vec);
         let step = original.0.iter().take(i).filter(|&&value| value == 800.0 || value == 801.0).count();
+        let kinds = STEP_KINDS.take();
         panic!(
-            "{name}: the logs differ at {i} (step {step}, lengths {} and {})\noriginal {:?}\nport     {:?}",
+            "{name}: the logs differ at {i} (step {step} of {kinds:?}, lengths {} and {})\noriginal {:?}\nport     {:?}",
             original.0.len(),
             port.0.len(),
             part(&original.0),
@@ -1102,7 +1128,8 @@ fn list_text(rng: &mut Rng) -> Vec<u8> {
         if word > 0 {
             list.push(b' ');
         }
-        for _ in 0..rng.below(if rng.chance(10) { 40 } else { 12 }) {
+        let longest = if rng.chance(10) { 40 } else { 12 };
+        for _ in 0..rng.below(longest) {
             // Anything but a NUL: words need not be ASCII or valid in their code page.
             let ch = if rng.chance(90) { rng.range(33, 126) } else { rng.range(1, 255) };
             list.push(ch as u8);
@@ -1188,8 +1215,11 @@ fn push_message(s: &mut Script, rng: &mut Rng) {
         }
         // The wheel, on the list box and on the window around it
         4 | 5 => {
-            let delta = [120, -120, 30, -30, 50, 360, -600, 240, -75][rng.below(9)];
-            s.i(22).i(i64::from(rng.chance(20))).i(i64::from(WM_MOUSEWHEEL)).i(i64::from((delta as u16 as u32) << 16)).i(0)
+            // Only whole steps for the list box: the system adds up the rest for all windows
+            // together, so it would go from one side to the other.
+            let inner = rng.chance(20);
+            let delta = if inner { [120, -120, 360, -600, 240][rng.below(5)] } else { [120, -120, 30, -30, 50, 360, -600, 240, -75][rng.below(9)] };
+            s.i(22).i(i64::from(inner)).i(i64::from(WM_MOUSEWHEEL)).i(i64::from((delta as u16 as u32) << 16)).i(0)
         }
         // Keys
         6 => {
@@ -1756,21 +1786,24 @@ fn gui_resources() -> (u32, u32) {
     unsafe { (GetGuiResources(process, GR_GDIOBJECTS), GetGuiResources(process, GR_USEROBJECTS)) }
 }
 
-/// Bytes in use in the process heap.
+/// Bytes in use in all heaps of the process.
 fn heap_in_use() -> usize {
-    use windows_sys::Win32::System::Memory::{GetProcessHeap, HeapLock, HeapUnlock, HeapWalk, PROCESS_HEAP_ENTRY};
+    use windows_sys::Win32::System::Memory::{GetProcessHeaps, HeapLock, HeapUnlock, HeapWalk, PROCESS_HEAP_ENTRY};
     const PROCESS_HEAP_ENTRY_BUSY: u16 = 4;
-    let mut entry = PROCESS_HEAP_ENTRY::default();
+    let mut heaps = [ptr::null_mut(); 64];
+    let count = unsafe { GetProcessHeaps(heaps.len() as u32, heaps.as_mut_ptr()) } as usize;
     let mut bytes = 0;
-    unsafe {
-        let heap = GetProcessHeap();
-        HeapLock(heap);
-        while HeapWalk(heap, &mut entry) != 0 {
-            if entry.wFlags & PROCESS_HEAP_ENTRY_BUSY != 0 {
-                bytes += entry.cbData as usize;
+    for &heap in &heaps[..count.min(heaps.len())] {
+        let mut entry = PROCESS_HEAP_ENTRY::default();
+        unsafe {
+            HeapLock(heap);
+            while HeapWalk(heap, &mut entry) != 0 {
+                if entry.wFlags & PROCESS_HEAP_ENTRY_BUSY != 0 {
+                    bytes += entry.cbData as usize;
+                }
             }
+            HeapUnlock(heap);
         }
-        HeapUnlock(heap);
     }
     bytes
 }
@@ -1814,16 +1847,24 @@ fn list_boxes_leave_nothing_behind() {
             assert_eq!(before, after, "GDI and USER objects");
             leaked.push((heap_after as f64 - heap_before as f64) / ROUNDS as f64);
         }
+        // The count sees what is really left.
+        let before = heap_in_use();
+        let kept = std::hint::black_box(vec![1u8; 100_000]);
+        assert!(heap_in_use() >= before + kept.len());
+        drop(kept);
+        println!("{before} bytes are in use");
         println!("bytes left in the heap by each list box: original {:.1}, port {:.1}", leaked[0], leaked[1]);
         assert!(leaked[1].abs() < 8.0, "the port leaks {} bytes", leaked[1]);
         // The cursors and menus.
-        let before = gui_resources();
-        for _ in 0..ROUNDS {
+        let round = || {
             unsafe { DestroyCursor(load_reverse_arrow_cursor(144, None)) };
             let menu = Menu::default();
             menu.create_pop_up();
             menu.create_pop_up();
-        }
+        };
+        (0..20).for_each(|_| round());
+        let before = gui_resources();
+        (0..ROUNDS).for_each(|_| round());
         assert_eq!(before, gui_resources(), "GDI and USER objects of cursors and menus");
     });
 }

@@ -256,7 +256,6 @@ struct D2DAnswers {
 	bool end = true;
 };
 D2DAnswers d2d;
-float targetDpi = 0.0f;
 
 struct FakeTarget {
 	void *const *methods;
@@ -551,6 +550,9 @@ public:
 		L(701);
 	}
 
+	// The original reads a rectangle that nothing has set when there is no window.
+	void LogPosition() { if (lb->Created()) LRect(lb->GetPosition()); }
+
 	void LogState() {
 		const bool window = lb->Created() && ::IsWindow(Outer());
 		LI(lb->Created()); LI(window); LI(lb->Length()); LI(lb->GetSelection()); LI(lb->GetVisibleRows());
@@ -619,7 +621,7 @@ public:
 			}
 			screen.cursor = pt;
 			LI(::SendMessageW(Outer(), WM_MOUSEMOVE, MK_LBUTTON, 0));
-			LRect(lb->GetPosition());
+			LogPosition();
 		}
 		if (s.B()) {
 			LI(::SendMessageW(Outer(), end, 0, 0));
@@ -664,7 +666,7 @@ public:
 		}
 		case 2: lb->SetAverageCharWidth(s.Int()); break;
 		case 3: lb->SetVisibleRows(s.Int()); break;
-		case 4: LRect(lb->GetDesiredRect()); break;
+		case 4: if (lb->Created()) LRect(lb->GetDesiredRect()); break;
 		case 5: LI(lb->CaretFromEdge()); break;
 		case 6: lb->Clear(); break;
 		case 7: lb->Select(s.Int()); break;
@@ -704,7 +706,12 @@ public:
 		case 16: lb->Show(s.B()); break;
 		case 17: lb->InvalidateAll(); break;
 		case 18: lb->InvalidateRectangle(s.Rect()); break;
-		case 19: LRect(lb->GetMonitorRect(s.Pt())); break;
+		case 19: {
+			const Point pt = s.Pt();
+			if (lb->Created())
+				LRect(lb->GetMonitorRect(pt));
+			break;
+		}
 		case 20: lb->Destroy(); break;
 		case 21: {
 			const bool on = s.B();
@@ -751,15 +758,18 @@ public:
 			::SetWindowPos(hwndParent, {}, rc.left, rc.top, rc.right, rc.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
 			break;
 		}
-		case 33: lb->SetPosition(lb->GetDesiredRect()); break;
+		case 33: if (lb->Created()) lb->SetPosition(lb->GetDesiredRect()); break;
 		case 34: {
 			// The way ScintillaBase places the list.
+			const Point pt = s.Pt();
+			const int width = s.Int();
+			if (!lb->Created())
+				break;
 			PRectangle rcList = lb->GetDesiredRect();
 			const int heightAlloced = static_cast<int>(rcList.Height());
-			const Point pt = s.Pt();
 			rcList.left = pt.x - lb->CaretFromEdge();
 			rcList.top = pt.y;
-			rcList.right = rcList.left + s.Int();
+			rcList.right = rcList.left + width;
 			rcList.bottom = rcList.top + heightAlloced;
 			lb->SetPositionRelative(rcList, &parent);
 			break;

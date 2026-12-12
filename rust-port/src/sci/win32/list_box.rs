@@ -25,8 +25,6 @@
 //!   uses the freed object. Nothing in Scintilla drops one without destroying it first.
 //! - Turning redrawing on again for a list box that was destroyed meanwhile does nothing.
 //!   The original calls `RedrawWindow` without a window, which redraws the whole desktop.
-//! - The system list box receives its own destruction messages and frees its memory. The
-//!   original answers them with `DefWindowProc` and leaks that memory.
 //! - A line height of 0 shows no item instead of dividing by zero.
 //! - `Append` and `Find`, which do nothing, are left out (see `platform_window`).
 
@@ -45,8 +43,8 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, MEASUREITEMSTRUCT, ODA_DRAWENTIRE, ODA_SELECT, ODS_SELECTED, WC_LISTBOXW};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallWindowProcW, CreateWindowExW, DefWindowProcW, GetClassLongPtrW, GetParent, GetWindowLongPtrW, GetWindowRect, LoadCursorW, RegisterClassExW,
-    SendMessageW, SetWindowLongPtrW, SetWindowPos, UnregisterClassW, CREATESTRUCTW, CS_GLOBALCLASS, CS_HREDRAW, CS_VREDRAW, GCLP_WNDPROC, GWLP_HINSTANCE,
+    CallWindowProcW, CreateWindowExW, DefWindowProcW, GetParent, GetWindowLongPtrW, GetWindowRect, LoadCursorW, RegisterClassExW,
+    SendMessageW, SetWindowLongPtrW, SetWindowPos, UnregisterClassW, CREATESTRUCTW, CS_GLOBALCLASS, CS_HREDRAW, CS_VREDRAW, GWLP_HINSTANCE,
     GWLP_WNDPROC, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTERROR, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, IDC_ARROW, LBS_NODATA,
     LBS_NOINTEGRALHEIGHT, LBS_OWNERDRAWFIXED, LB_ADDSTRING, LB_GETCURSEL, LB_GETTOPINDEX, LB_INITSTORAGE, LB_ITEMFROMPOINT, LB_RESETCONTENT, LB_SETCURSEL,
     LB_SETTOPINDEX, MA_NOACTIVATE, MINMAXINFO, SM_CXVSCROLL, SM_CYMINTRACK, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, WM_CANCELMODE, WM_COMMAND, WM_CREATE,
@@ -739,8 +737,8 @@ impl State {
     }
 }
 
-/// A window procedure from the address that `SetWindowLongPtrW` or `GetClassLongPtrW`
-/// gives for an existing window; `None` for 0.
+/// A window procedure from the address that `SetWindowLongPtrW` gives for an existing
+/// window; `None` for 0.
 fn wnd_proc_from(address: usize) -> WNDPROC {
     // A null function pointer is `None`.
     unsafe { std::mem::transmute::<*const c_void, WNDPROC>(ptr::with_exposed_provenance(address)) }
@@ -780,10 +778,9 @@ unsafe extern "system" fn control_wnd_proc(hwnd: HWND, message: u32, wparam: WPA
     if let Some(state) = state_from_window(unsafe { GetParent(hwnd) }) {
         return state.list_proc(hwnd, message, wparam, lparam);
     }
-    // The popup window loses its list box first when it is destroyed. What follows must
-    // still reach the system's code, which frees the memory of its list box.
-    let class_proc = wnd_proc_from(unsafe { GetClassLongPtrW(hwnd, GCLP_WNDPROC) });
-    call_window_proc(class_proc, hwnd, message, wparam, lparam)
+    // The popup window loses its list box first when it is destroyed, so the last messages
+    // of the one inside come here.
+    unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
 
 /// `StaticWndProc`: the procedure of the popup window.
