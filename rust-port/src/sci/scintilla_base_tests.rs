@@ -425,13 +425,15 @@ fn text_that_is_null_is_empty() {
 
 // ---------------------------------------------------------------- lexers
 
+type Action = Box<dyn Fn()>;
+
 #[derive(Default, Clone)]
 struct Counts {
     released: Rc<Cell<i32>>,
     ranges: Rc<RefCell<Vec<(usize, Position)>>>,
     folded: Rc<Cell<i32>>,
     /// While it is styling.
-    inside: Rc<RefCell<Option<Box<dyn Fn()>>>>,
+    inside: Rc<RefCell<Option<Action>>>,
 }
 
 struct CountingLexer(Counts);

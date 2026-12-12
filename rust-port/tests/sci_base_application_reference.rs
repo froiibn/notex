@@ -147,10 +147,10 @@ impl Application {
                 if self.ask(editor, Message::AutoCGetOrder) == 0 && self.chance(6) {
                     0
                 } else {
-                    self.pick(&[b' ', b' ', b'\n', b'|', b',', b'\xe9']).into()
+                    self.pick(b"  \n|,\xe9").into()
                 }
             }
-            TypeSeparator => self.pick(&[b'?', b'?', b'#', b'\0', b'\xff']).into(),
+            TypeSeparator => self.pick(b"??#\0\xff").into(),
             StyleEnd => if self.chance(50) { -1 } else { self.position(editor, false) },
             _ => 0,
         }
