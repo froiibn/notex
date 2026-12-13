@@ -973,7 +973,7 @@ fn input_method_matches_original() {
         "ImmSetCompositionString",
         "ImmNotifyIME 21 4",
         "ImmEscape 0x1008",
-        "GetHangulOfHanja",
+        "HanjaToHangul",
         "reconvert",
         "DefWindowProc main 0x281",
     ]);

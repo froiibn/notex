@@ -23,7 +23,8 @@
 //! too small, `WM_PAINT` inside `WM_PAINT`, registering the classes a second time, and what
 //! `settle_selection` tells. Scripts also avoid what never ends in the original: pasting a
 //! rectangle where lines are wrapped, and what `forget_first_click` and `Op::Within` tell.
-//! Not covered at all: how real Direct2D, OLE and input methods behave.
+//! Not covered at all: how real Direct2D, OLE and input methods behave. What OLE gets and
+//! the Hanja dictionary are compared further in `ole` and `hanja`.
 //!
 //! Scintilla is Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>; its
 //! License.txt describes the conditions under which it may be distributed.
@@ -35,11 +36,10 @@ use std::ptr;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use windows_sys::core::{w, BOOL, HRESULT, PCWSTR, PSTR};
-use windows_sys::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, POINTL, RECT, WPARAM};
+use windows_sys::core::{w, BOOL, GUID, HRESULT, PCWSTR, PSTR};
+use windows_sys::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Globalization::WideCharToMultiByte;
 use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CreateCompatibleDC, DeleteDC, GetDC, GetUpdateRect, InvalidateRect, ReleaseDC, UpdateWindow};
-use windows_sys::Win32::System::Com::{FORMATETC, STGMEDIUM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Controls::EM_GETSEL;
@@ -53,9 +53,8 @@ use crate::sci::scintilla_types::Notification;
 use crate::sci::surface::set_platform;
 use crate::sci::win32::platform::Win32Platform;
 use crate::sci::win32::scintilla_win::test_support::{
-    self, allocate_font, end_session, reconvert_fields, session, start_session, DragCalls, DragStep, OtherProgram, Session, TestServices,
+    self, allocate_font, end_session, reconvert_fields, session, start_session, DragStep, Session, TestServices,
 };
-use crate::sci::win32::scintilla_win::seam::DroppedData;
 use crate::sci::win32::scintilla_win::{register_classes, release_resources, system, SCINTILLA_CLASS_NAME};
 use crate::sci::win32::test_support::{change_screen, on_private_desktop, override_dpi, DpiOverride, FakeScreen};
 
@@ -64,11 +63,6 @@ unsafe extern "C" {
     fn notex_win_oracle_release_resources() -> i32;
     fn notex_win_oracle_prepare_again();
     fn notex_win_oracle_override_dpi(window_dpi: u32, scale_percent: i32);
-    fn notex_win_oracle_drag_call(hwnd: HWND, call: i32, data: i32, keys: u32, x: i32, y: i32, effect: *mut u32) -> HRESULT;
-    fn notex_win_oracle_query_dragged(format: *const FORMATETC) -> HRESULT;
-    fn notex_win_oracle_get_dragged(format: *const FORMATETC, medium: *mut STGMEDIUM) -> HRESULT;
-    fn notex_win_oracle_canonical_format(format: *mut FORMATETC) -> HRESULT;
-    fn notex_win_oracle_formats(direction: u32, counts: *const i32, length: usize) -> HRESULT;
     fn notex_win_oracle_live_targets() -> i32;
     fn notex_win_oracle_set_exception_message(text: *const u8, length: usize);
     fn notex_win_oracle_fold(hwnd: HWND, text: *const u8, length: usize, folded: *mut u8);
@@ -120,6 +114,13 @@ export_system! {
     notex_win_system_parameters_info = system_parameters_info(action: u32, parameter: u32, value: *mut c_void, win_ini: u32) -> BOOL;
     notex_win_get_caret_blink_time = get_caret_blink_time() -> u32;
     notex_win_notify_win_event = notify_win_event(event: u32, hwnd: HWND, object: i32, child: i32);
+    notex_win_ole_initialize = ole_initialize(reserved: *const c_void) -> HRESULT;
+    notex_win_ole_uninitialize = ole_uninitialize();
+    notex_win_register_drag_drop = register_drag_drop(hwnd: HWND, target: *mut c_void) -> HRESULT;
+    notex_win_revoke_drag_drop = revoke_drag_drop(hwnd: HWND) -> HRESULT;
+    notex_win_do_drag_drop = do_drag_drop(data: *mut c_void, source: *mut c_void, allowed: u32, effect: *mut u32) -> HRESULT;
+    notex_win_clsid_from_prog_id = clsid_from_prog_id(name: PCWSTR, class: *mut GUID) -> HRESULT;
+    notex_win_co_create_instance = co_create_instance(class: *const GUID, outer: *mut c_void, context: u32, interface: *const GUID, object: *mut *mut c_void) -> HRESULT;
     notex_win_def_window_proc = def_window_proc(hwnd: HWND, message: u32, w_param: WPARAM, l_param: LPARAM) -> LRESULT;
 }
 
@@ -167,84 +168,10 @@ unsafe extern "C" fn notex_win_measure(utf8: i32, size: f64, text: *const u8, le
     test_support::measure(utf8 != 0, size, text, positions)
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_win_replace_hanja(text: *mut u16, length: usize) -> i32 {
-    test_support::replace_hanja(unsafe { std::slice::from_raw_parts_mut(text, length) }).into()
-}
-
 /// Whether the original GDI surface draws.
 #[unsafe(no_mangle)]
 extern "C" fn notex_win_real_surfaces() -> i32 {
     test_support::session().real_surfaces.get().into()
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_win_dropped_query(format: *const FORMATETC) -> HRESULT {
-    OtherProgram.query_get_data(unsafe { &*format })
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_win_dropped_get(format: *const FORMATETC, medium: *mut STGMEDIUM) -> HRESULT {
-    match OtherProgram.get_data(unsafe { &*format }) {
-        Ok(result) => {
-            unsafe { medium.write(result) };
-            0
-        }
-        Err(error) => error,
-    }
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_win_drag_loop(allowed: u32, effect: *mut u32) -> HRESULT {
-    let (result, what) = session().drag(allowed);
-    unsafe { effect.write(what) };
-    result
-}
-
-/// The interfaces of the original window.
-struct OriginalDragCalls(HWND);
-
-impl OriginalDragCalls {
-    fn call(&self, call: i32, data: i32, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT {
-        unsafe { notex_win_oracle_drag_call(self.0, call, data, keys, pt.x, pt.y, effect) }
-    }
-}
-
-impl DragCalls for OriginalDragCalls {
-    fn query_continue(&self, escape: bool, keys: u32) -> HRESULT {
-        self.call(0, 0, keys, POINTL { x: escape.into(), y: 0 }, &mut 0)
-    }
-    fn feedback(&self, effect: u32) -> HRESULT {
-        self.call(1, 0, effect, POINTL::default(), &mut 0)
-    }
-    fn enter(&self, data: i32, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT {
-        self.call(2, data, keys, pt, effect)
-    }
-    fn over(&self, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT {
-        self.call(3, 0, keys, pt, effect)
-    }
-    fn leave(&self) -> HRESULT {
-        self.call(4, 0, 0, POINTL::default(), &mut 0)
-    }
-    fn drop_data(&self, data: i32, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT {
-        self.call(5, data, keys, pt, effect)
-    }
-    fn query_dragged(&self, format: &FORMATETC) -> HRESULT {
-        unsafe { notex_win_oracle_query_dragged(format) }
-    }
-    fn get_dragged(&self, format: &FORMATETC) -> Result<STGMEDIUM, HRESULT> {
-        let mut medium = STGMEDIUM::default();
-        let result = unsafe { notex_win_oracle_get_dragged(format, &mut medium) };
-        if result < 0 { Err(result) } else { Ok(medium) }
-    }
-    fn canonical_format(&self) -> FORMATETC {
-        let mut format = FORMATETC::default();
-        assert_eq!(unsafe { notex_win_oracle_canonical_format(&mut format) }, 0);
-        format
-    }
-    fn formats(&self, direction: u32, counts: &[i32]) -> HRESULT {
-        unsafe { notex_win_oracle_formats(direction, counts.as_ptr(), counts.len()) }
-    }
 }
 
 /// Messages of rich edit controls.
@@ -494,9 +421,6 @@ impl Bench {
         }
         let hwnd = create(class_name, WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | WS_CLIPCHILDREN, 10, 20, 320, 200, parent, 77);
         session.name_window(hwnd, "main");
-        if side == Side::Original {
-            session.drag_calls.replace(Some(Rc::new(OriginalDragCalls(hwnd))));
-        }
         let get = |message| unsafe { SendMessageW(hwnd, m(message), 0, 0) };
         let direct = (
             ptr::with_exposed_provenance(get(Message::GetDirectFunction) as usize),
@@ -808,8 +732,7 @@ impl Bench {
                 0
             }
             Op::Drag(step) => {
-                let calls = session.drag_calls.borrow().clone().unwrap();
-                test_support::run_drag_step(session, &*calls, self.step_on_screen(*step));
+                test_support::run_drag_step(session, self.step_on_screen(*step));
                 0
             }
             Op::DragScript(steps, result, effect) => {
@@ -891,6 +814,7 @@ impl Bench {
             Side::Port => self.session.live_targets.get(),
         };
         assert_eq!(targets, 0, "{:?}: render targets left", self.side);
+        assert_eq!(self.session.live_dictionaries.get(), 0, "{:?}: dictionaries left", self.side);
         change_screen(|screen| *screen = FakeScreen::default());
         let log = self.session.take_log();
         end_session();
@@ -948,6 +872,12 @@ fn on_bench(test: impl FnOnce() + Send + 'static) {
 
 #[path = "sci_scintilla_win_scripts.rs"]
 mod scripts;
+
+#[path = "sci_ole_oracle_reference.rs"]
+mod ole;
+
+#[path = "sci_hanja_oracle_reference.rs"]
+mod hanja;
 
 #[path = "sci_surface_gdi_window_reference.rs"]
 mod surface_gdi_window;

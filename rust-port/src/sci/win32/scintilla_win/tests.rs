@@ -54,10 +54,10 @@ fn instance() -> *mut c_void {
 }
 
 /// An editor with its application, in a session of its own.
-struct Bench {
+pub struct Bench {
     parent: HWND,
-    hwnd: HWND,
-    session: Rc<Session>,
+    pub hwnd: HWND,
+    pub session: Rc<Session>,
 }
 
 impl Bench {
@@ -81,20 +81,20 @@ impl Bench {
         bench
     }
 
-    fn message(&self, message: u32, w_param: usize, l_param: isize) -> isize {
+    pub fn message(&self, message: u32, w_param: usize, l_param: isize) -> isize {
         unsafe { SendMessageW(self.hwnd, message, w_param, l_param) }
     }
 
-    fn send(&self, message: Message, w_param: usize, l_param: isize) -> isize {
+    pub fn send(&self, message: Message, w_param: usize, l_param: isize) -> isize {
         self.message(message.0 as u32, w_param, l_param)
     }
 
-    fn set_text(&self, text: &str) {
+    pub fn set_text(&self, text: &str) {
         let text = format!("{text}\0");
         self.send(Message::SetText, 0, text.as_ptr().expose_provenance() as isize);
     }
 
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         let mut buffer = vec![0u8; self.send(Message::GetLength, 0, 0) as usize + 1];
         self.send(Message::GetText, buffer.len(), buffer.as_mut_ptr().expose_provenance() as isize);
         buffer.pop();
@@ -104,6 +104,11 @@ impl Bench {
     /// The editor, which `direct` messages go to.
     fn pointer(&self) -> *const c_void {
         ptr::with_exposed_provenance(self.send(Message::GetDirectPointer, 0, 0) as usize)
+    }
+
+    pub fn window(&self) -> Rc<ScintillaWin> {
+        // SAFETY: the window has a reference while it exists.
+        unsafe { &*self.pointer().cast::<ScintillaWin>() }.me.upgrade().unwrap()
     }
 
     fn at_notification(&self, code: Notification, react: impl Fn(HWND) + 'static) {
@@ -126,6 +131,7 @@ impl Bench {
         unsafe { DestroyWindow(self.parent) };
         assert!(release_resources(false), "a class is in use");
         assert_eq!(self.session.live_targets.get(), 0, "render targets");
+        assert_eq!(self.session.live_dictionaries.get(), 0, "dictionaries");
         assert!(self.session.timers.borrow().is_empty(), "timers");
         let log = self.session.take_log();
         end_session();
@@ -142,7 +148,7 @@ fn out_of_sight(test: impl FnOnce() + Send + 'static) {
     });
 }
 
-fn on_bench(test: impl FnOnce(&Bench) + Send + 'static) {
+pub fn on_bench(test: impl FnOnce(&Bench) + Send + 'static) {
     out_of_sight(|| {
         let bench = Bench::new();
         test(&bench);
@@ -391,20 +397,20 @@ fn window_text_never_ends_without_nul() {
 #[test]
 fn drops_text_where_the_mouse_is() {
     on_bench(|bench| {
-        let calls = bench.session.drag_calls.borrow().clone().unwrap();
         bench.session.dropped_text.replace(Some("drop".encode_utf16().collect()));
         for step in [
             DragStep::Enter { own: false, keys: 8, x: 12, y: 22 },
             DragStep::Over { keys: 8, x: 12, y: 22 },
             DragStep::Drop { own: false, keys: 8, x: 12, y: 22 },
         ] {
-            super::test_support::run_drag_step(&bench.session, &*calls, step);
+            super::test_support::run_drag_step(&bench.session, step);
         }
         assert_eq!(bench.text(), "drop");
+        let window = bench.window();
         let mut effect = 7;
-        assert!(calls.drop_data(0, 0, POINTL::default(), &mut effect) < 0, "no data");
+        assert!(window.drop_data(None, 0, POINTL::default(), &mut effect) < 0, "no data");
         bench.send(Message::SetDragDropEnabled, 0, 0);
-        assert_eq!(calls.enter(0, 0, POINTL::default(), &mut effect), S_OK);
+        assert_eq!(window.drag_enter(None, 0, &mut effect), S_OK);
         assert_eq!(effect, 0);
         assert_ne!(DROPEFFECT_COPY, 0);
     });
@@ -416,9 +422,7 @@ fn global_memory_of_a_drag_belongs_to_its_receiver() {
         bench.set_text("text");
         bench.send(Message::SelectAll, 0, 0);
         bench.session.drag_steps.replace(vec![DragStep::Get(CF_UNICODETEXT, 1, -1, 1)]);
-        // SAFETY: the window's reference stays.
-        let window = unsafe { &*bench.pointer().cast::<ScintillaWin>() };
-        window.drag_selection();
+        bench.window().drag_selection();
         let memory = global_memory(b"x");
         assert!(!memory.is_null());
         unsafe { GlobalFree(memory) };

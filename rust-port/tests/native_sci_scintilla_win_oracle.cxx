@@ -1,20 +1,22 @@
 // Oracle for the Rust port of Scintilla's editor window (src/sci/win32/scintilla_win). The
-// original ScintillaWin.cxx is included here unchanged and the rest of Scintilla is compiled
-// beside it; the build renames their namespace. It runs as a real window, and the user's
-// session is replaced by functions of tests/sci_scintilla_win_oracle_reference.rs
+// original ScintillaWin.cxx and HanjaDic.cxx are included here unchanged and the rest of
+// Scintilla is compiled beside them; the build renames their namespace. It runs as a real
+// window, and the user's session is replaced by functions of tests/sci_scintilla_win_oracle_reference.rs
 // (native_sci_scintilla_win_system.h), which the port calls as well. Everything that
 // happens goes through notex_win_log into one log, whose lines must be the same for both.
 //
 // This file adds what the original takes from other files that are not part of the
 // comparison: surfaces and fonts, which record their calls, unless a test wants those of
-// the original SurfaceGDI.cxx for GDI, the objects of Direct2D and DXGI, OLE drag and drop, and the Hanja dictionary. A COM object is a table of methods
-// made here, of which only those that the original uses do something; its place in the
-// table is found by calling it on an object whose methods are numbered.
+// the original SurfaceGDI.cxx for GDI, and the objects of Direct2D and DXGI. A COM object
+// is a table of methods made here, of which only those that the original uses do something;
+// the place of a method in the table is found by calling it on an object whose methods are
+// numbered.
 //
 // Scintilla is Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>; its
 // License.txt describes the conditions under which it may be distributed.
 
 #include "scintilla/win32/ScintillaWin.cxx"
+#include "scintilla/win32/HanjaDic.cxx"
 
 #include "scintilla/src/RESearch.h"
 #include "scintilla/win32/SurfaceGDI.h"
@@ -28,11 +30,7 @@ extern "C" {
 double notex_win_clock() noexcept;
 double notex_win_font_metric(int metric, double size) noexcept;
 double notex_win_measure(int utf8, double size, const char *text, size_t length, double *positions) noexcept;
-int notex_win_replace_hanja(wchar_t *text, size_t length) noexcept;
 int notex_win_real_surfaces() noexcept;
-HRESULT notex_win_dropped_query(const FORMATETC *format) noexcept;
-HRESULT notex_win_dropped_get(const FORMATETC *format, STGMEDIUM *medium) noexcept;
-HRESULT notex_win_drag_loop(DWORD allowed, DWORD *effect) noexcept;
 
 }
 
@@ -430,27 +428,6 @@ void OracleSurface::SetRenderingParams(std::shared_ptr<RenderingParams> params) 
 	Log("SetRenderingParams", { N(params && params->defaultRenderingParams), custom ? custom->gamma : 0 });
 }
 
-// Text from another program.
-class DroppedData final : public IDataObject {
-public:
-	STDMETHODIMP QueryInterface(REFIID, PVOID *) override { return E_NOINTERFACE; }
-	STDMETHODIMP_(ULONG) AddRef() override { return 1; }
-	STDMETHODIMP_(ULONG) Release() override { return 1; }
-	STDMETHODIMP GetData(FORMATETC *format, STGMEDIUM *medium) override { return notex_win_dropped_get(format, medium); }
-	STDMETHODIMP GetDataHere(FORMATETC *, STGMEDIUM *) override { return E_NOTIMPL; }
-	STDMETHODIMP QueryGetData(FORMATETC *format) override { return notex_win_dropped_query(format); }
-	STDMETHODIMP GetCanonicalFormatEtc(FORMATETC *, FORMATETC *) override { return E_NOTIMPL; }
-	STDMETHODIMP SetData(FORMATETC *, STGMEDIUM *, BOOL) override { return E_NOTIMPL; }
-	STDMETHODIMP EnumFormatEtc(DWORD, IEnumFORMATETC **) override { return E_NOTIMPL; }
-	STDMETHODIMP DAdvise(FORMATETC *, DWORD, IAdviseSink *, PDWORD) override { return E_NOTIMPL; }
-	STDMETHODIMP DUnadvise(DWORD) override { return E_NOTIMPL; }
-	STDMETHODIMP EnumDAdvise(IEnumSTATDATA **) override { return E_NOTIMPL; }
-};
-
-std::map<HWND, IDropTarget *> dropTargets;
-IDataObject *draggedData = nullptr;
-IDropSource *dragSource = nullptr;
-
 // The case folder of a window is private to it. Naming a member to instantiate a template
 // is allowed all the same.
 struct CaseFolderTag {
@@ -508,10 +485,6 @@ BrushSolid BrushSolidCreate(ID2D1RenderTarget *, COLORREF) noexcept { abort(); }
 Geometry GeometryCreate() noexcept { abort(); }
 GeometrySink GeometrySinkCreate(ID2D1PathGeometry *) noexcept { abort(); }
 
-bool HanjaDict::GetHangulOfHanja(std::wstring &inout) noexcept {
-	return notex_win_replace_hanja(inout.data(), inout.size()) != 0;
-}
-
 }
 
 extern "C" {
@@ -523,82 +496,59 @@ FARPROC WINAPI notex_win_get_proc_address(HMODULE module, LPCSTR name) {
 	return ::GetProcAddress(module, name);
 }
 
-HRESULT WINAPI notex_win_ole_initialize(LPVOID) { return AskResult("OleInitialize"); }
-void WINAPI notex_win_ole_uninitialize() { Log("OleUninitialize"); }
-
-HRESULT WINAPI notex_win_register_drag_drop(HWND hwnd, LPDROPTARGET target) {
-	Log("RegisterDragDrop");
-	dropTargets[hwnd] = target;
-	return S_OK;
-}
-
-HRESULT WINAPI notex_win_revoke_drag_drop(HWND hwnd) {
-	Log("RevokeDragDrop");
-	dropTargets.erase(hwnd);
-	return S_OK;
-}
-
-HRESULT WINAPI notex_win_do_drag_drop(LPDATAOBJECT data, LPDROPSOURCE source, DWORD allowed, LPDWORD effect) {
-	draggedData = data;
-	dragSource = source;
-	const HRESULT hr = notex_win_drag_loop(allowed, effect);
-	draggedData = nullptr;
-	dragSource = nullptr;
-	return hr;
-}
-
-// What OLE does with the drop target of a window, and with the source and the data while
-// something is dragged. `data`: 0 none, 1 from another program, 2 what is dragged.
-HRESULT notex_win_oracle_drag_call(HWND hwnd, int call, int data, DWORD keys, LONG x, LONG y, DWORD *effect) {
-	static DroppedData dropped;
-	IDataObject *object = data == 1 ? &dropped : data == 2 ? draggedData : nullptr;
-	const POINTL pt { x, y };
-	IDropTarget *target = dropTargets.at(hwnd);
-	switch (call) {
-	case 0: return dragSource->QueryContinueDrag(x, keys);
-	case 1: return dragSource->GiveFeedback(keys);
-	case 2: return target->DragEnter(object, keys, pt, effect);
-	case 3: return target->DragOver(keys, pt, effect);
-	case 4: return target->DragLeave();
-	case 5: return target->Drop(object, keys, pt, effect);
-	default: return E_INVALIDARG;
-	}
-}
-
-HRESULT notex_win_oracle_query_dragged(FORMATETC *format) { return draggedData->QueryGetData(format); }
-HRESULT notex_win_oracle_get_dragged(FORMATETC *format, STGMEDIUM *medium) { return draggedData->GetData(format, medium); }
-HRESULT notex_win_oracle_canonical_format(FORMATETC *format) { return draggedData->GetCanonicalFormatEtc(nullptr, format); }
-
-// The formats of the dragged data: as many as each of `counts` says, 0 starts again and a
-// negative number skips. A copy goes on after each.
-HRESULT notex_win_oracle_formats(DWORD direction, const int *counts, size_t length) {
-	IEnumFORMATETC *formats = nullptr;
-	const HRESULT hr = draggedData->EnumFormatEtc(direction, &formats);
-	if (FAILED(hr))
-		return hr;
-	for (size_t i = 0; i < length; i++) {
-		if (counts[i] < 0) {
-			formats->Skip(-counts[i]);
-		} else if (counts[i] == 0) {
-			formats->Reset();
-		} else {
-			std::vector<FORMATETC> results(counts[i]);
-			ULONG fetched = 99;
-			const HRESULT hrNext = formats->Next(counts[i], results.data(), &fetched);
-			Log("Next", { N(hrNext), N(fetched) });
-			for (size_t n = 0; n < fetched; n++)
-				Log("Format", { N(results[n].cfFormat), N(results[n].dwAspect), N(results[n].lindex), N(results[n].tymed) });
-		}
-		IEnumFORMATETC *copy = nullptr;
-		formats->Clone(&copy);
-		formats->Release();
-		formats = copy;
-	}
-	formats->Release();
-	return hr;
-}
-
 int notex_win_oracle_live_targets() { return liveTargets; }
+
+// Text of any length is converted in place.
+int notex_win_oracle_get_hangul_of_hanja(wchar_t *text, size_t length) {
+	std::wstring converted(text, length);
+	const bool changed = HanjaDict::GetHangulOfHanja(converted);
+	converted.copy(text, length);
+	return changed;
+}
+
+// The places of the methods of the dictionary in its table, in the order in which the
+// original declares them, and its identifier.
+size_t notex_win_oracle_hanja_methods(size_t *places, GUID *iid) {
+	using HanjaDict::IHanjaDic;
+	*iid = HanjaDict::IID_IHanjaDic;
+	size_t count = 0;
+	const auto add = [&](auto call) {
+		static std::array<void *, methodCount> numbered = NumberedMethods(std::make_index_sequence<methodCount>());
+		void *const *table = numbered.data();
+		void *volatile object = &table;
+		call(static_cast<IHanjaDic *>(object));
+		places[count++] = numberCalled;
+	};
+	add([](auto *p) { p->OpenMainDic(); });
+	add([](auto *p) { p->CloseMainDic(); });
+	add([](auto *p) { p->GetHanjaWords(nullptr, nullptr, nullptr); });
+	add([](auto *p) { p->GetHanjaChars(0, nullptr, nullptr); });
+	add([](auto *p) { p->HanjaToHangul(nullptr, nullptr); });
+	add([](auto *p) { p->GetHanjaType(0, nullptr); });
+	add([](auto *p) { p->GetHanjaSense(0, nullptr); });
+	add([](auto *p) { p->GetRadicalID(0, nullptr, nullptr); });
+	add([](auto *p) { p->GetRadical(0, nullptr); });
+	add([](auto *p) { p->RadicalIDToHanja(0, nullptr); });
+	add([](auto *p) { p->GetHanja(0, nullptr); });
+	add([](auto *p) { p->GetStrokes(0, nullptr); });
+	add([](auto *p) { p->OpenDefaultCustomDic(); });
+	add([](auto *p) { p->OpenCustomDic(nullptr, nullptr); });
+	add([](auto *p) { p->CloseDefaultCustomDic(); });
+	add([](auto *p) { p->CloseCustomDic(0); });
+	add([](auto *p) { p->CloseAllCustomDics(); });
+	add([](auto *p) { p->GetDefaultCustomHanjaWords(nullptr, nullptr, nullptr); });
+	add([](auto *p) { p->GetCustomHanjaWords(0, nullptr, nullptr, nullptr); });
+	add([](auto *p) { p->PutDefaultCustomHanjaWord(nullptr, nullptr); });
+	add([](auto *p) { p->PutCustomHanjaWord(0, nullptr, nullptr); });
+	add([](auto *p) { p->MaxNumOfRadicals(nullptr); });
+	add([](auto *p) { p->MaxNumOfStrokes(nullptr); });
+	// Two pairs of one name each
+	add([](auto *p) { p->DefaultCustomDic(static_cast<long *>(nullptr)); });
+	add([](auto *p) { p->DefaultCustomDic(0L); });
+	add([](auto *p) { p->MaxHanjaType(static_cast<HanjaDict::HANJA_TYPE *>(nullptr)); });
+	add([](auto *p) { p->MaxHanjaType(HanjaDict::HANJA_UNKNOWN); });
+	return count;
+}
 
 void notex_win_oracle_prepare_again() { notexWinPrepared = false; }
 
