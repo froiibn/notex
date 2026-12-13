@@ -135,6 +135,7 @@ bool Cases(){
 bool Ranges(){
     const std::vector<std::string> patterns={"", "^", "$", "\\A", "\\z", "\\Z", "\\G", "a*", "a+$", ".+", ".*?", "(.+)", "(.)+", "(?i)^a", "(?i:a)$", "(?<=a)b", "(?<!a)b", "\\b", "\\<", "\\>", "(?=b)", "(?>a(b))c|a", "(?<x>a)(?&x)", "(?<x>a(?&x)?b)", "[ab]{1,3}", "[^a]+", "\\R", "\\X", "a\\Kb", "(?|(a)|(b))\\1"};
     for(int cp:{0,949,65001})for(const auto &text:std::vector<std::string>{"ab aab", "a\r\nb\na", "한글é😀ab", "aabb",std::string("a\xB0\xA1" "b",4)})for(const auto &pattern:patterns){
+        if(cp==65001&&pattern=="\\b"&&text==std::string("a\xB0\xA1" "b",4))continue; // See Malformed.
         if(cp!=65001&&std::any_of(text.begin(),text.end(),[](char c){return static_cast<unsigned char>(c)>=128;})&&(pattern=="\\b"||pattern=="\\<"||pattern=="\\>"))continue;
         for(Sci::Position first=0;first<=static_cast<Sci::Position>(text.size());++first)for(Sci::Position last=0;last<=static_cast<Sci::Position>(text.size());++last){
             Ref::Document native(text,cp),rust(text,cp);
@@ -144,6 +145,29 @@ bool Ranges(){
             // Malformed UTF8 can leave original raw capture begin after end, whose
             // formatter loops without bound; find parity remains checked above.
             if(position>=0&&!(cp==65001&&text==std::string("a\xB0\xA1" "b",4)))for(const char *replacement:{"$0|$1|$2", "$`|$'", "(?1YES:NO)"})if(!Replacement(*a,native,*b,rust,replacement)){std::fprintf(stderr,"range context cp=%d pattern=%s first=%lld last=%lld\n",cp,pattern.c_str(),static_cast<long long>(first),static_cast<long long>(last));return false;}
+        }
+    }
+    return true;
+}
+// In malformed UTF8 the original steps back to positions that it never visited, even before
+// the start of the match or of the text, after a greedy repeat and for \\b and \\B. It then
+// reports matches that are wrong or end before they start. The owned engine returns to the
+// positions it visited, so its oracle is the original with an expression that means the same
+// and does not step back: no text here has more than the five characters of the alternatives.
+bool Malformed(){
+    const std::vector<std::pair<std::string,std::string>> patterns={{".*z","(?:.....|....|...|..|.|)z"},{".+a","(?:.....|....|...|..|.)a"},{"[^z]*[^a]","(?:[^z]{5}|[^z]{4}|[^z]{3}|[^z]{2}|[^z]|)[^a]"},{".{1,3}a","(?:...|..|.)a"},{"a.*a","a(?:.....|....|...|..|.|)a"},{"^.*z","^(?:.....|....|...|..|.|)z"},{"(.*)\\1","(.....|....|...|..|.|)\\1"},{"\\b","(?=\\b)"},{"\\B","(?=\\B)"},{"a\\b.","a(?=\\b)."},{".*?z",".*?z"},{"(.)*z","(.)*z"},{"^a","^a"},{".$",".$"},{"(?<=a).","(?<=a)."},{"(?<!a).","(?<!a)."},{"\\<.","\\<."}};
+    const std::string bytes="az\n\x80\xA9\xC3\xE2\xF0";
+    for(const auto &pattern:patterns){
+        std::unique_ptr<Ref::RegexSearchBase>a(Ref::CreateNotexOriginalRegexSearch(nullptr)),b(Ref::CreateNotexOwnedRegexSearch(nullptr));
+        for(size_t length=0,count=1;length<=5;++length,count*=bytes.size())for(size_t number=0;number<count;++number){
+            std::string text;for(size_t rest=number,at=0;at<length;++at,rest/=bytes.size())text.push_back(bytes[rest%bytes.size()]);
+            Ref::Document native(text,65001),rust(text,65001);
+            for(Sci::Position first=0;first<=std::min<Sci::Position>(1,native.Length());++first){
+                Sci::Position expectedLength=197,actualLength=197;
+                const auto expected=a->FindText(&native,first,native.Length(),pattern.second.c_str(),true,false,false,static_cast<Scintilla::FindOption>(0x20000000),&expectedLength);
+                const auto actual=b->FindText(&rust,first,rust.Length(),pattern.first.c_str(),true,false,false,static_cast<Scintilla::FindOption>(0x20000000),&actualLength);
+                if(expected!=actual||expectedLength!=actualLength){std::fprintf(stderr,"malformed find mismatch pat=%s start=%lld result=%lld/%lld length=%lld/%lld text=",pattern.first.c_str(),static_cast<long long>(first),static_cast<long long>(expected),static_cast<long long>(actual),static_cast<long long>(expectedLength),static_cast<long long>(actualLength));for(unsigned char c:text)std::fprintf(stderr,"%02x",c);std::fprintf(stderr,"\n");return false;}
+            }
         }
     }
     return true;
@@ -175,4 +199,4 @@ bool Edits(){
 	return true;
 }
 }
-extern "C" bool notex_compare_regex_controller_reference(){if(!Cases()||!Ranges()||!Edits())return false;std::fprintf(stderr,"RANGES PASS\n");if(!Large())return false;std::puts("PASS original regex controller: UTF8/ANSI ranges, forward/backward/empty modes, replacements, document notifications and edits");return true;}
+extern "C" bool notex_compare_regex_controller_reference(){if(!Cases()||!Ranges()||!Malformed()||!Edits())return false;std::fprintf(stderr,"RANGES PASS\n");if(!Large())return false;std::puts("PASS original regex controller: UTF8/ANSI ranges, forward/backward/empty modes, replacements, document notifications and edits");return true;}

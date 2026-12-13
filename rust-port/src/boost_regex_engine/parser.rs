@@ -327,7 +327,9 @@ impl<'a> Parser<'a> {
             return Ok(self.node(Node::Call(r)));
         }
         if matches!(self.ch(), Some(48..=57)) {
-            let number = self.decimal().unwrap();
+            let number = self
+                .decimal()
+                .ok_or(Error::Syntax("recursion number is too large"))?;
             self.expect(b')')?;
             return Ok(self.node(Node::Call(Reference::Number(number))));
         }
