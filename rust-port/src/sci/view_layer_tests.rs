@@ -182,8 +182,9 @@ fn cpp_helpers_follow_the_original_conversions() {
     assert_eq!(cpp_clamp(5, 1, 3), 3);
     assert_eq!(cpp_clamp(0, 1, 3), 1);
     // Reversed bounds, as ViewStyle::GetFrameWidth meets them with a line height below 3.
-    let reversed = cpp_clamp(1, 1, 0);
-    assert_eq!(reversed, if cfg!(target_env = "msvc") { 1 } else { 0 });
+    assert_eq!(cpp_clamp(1, 1, 0), 0);
+    // Only a value below both bounds differs between the libraries.
+    assert_eq!(cpp_clamp(0, 1, 0), if cfg!(target_env = "msvc") { 1 } else { 0 });
     assert_eq!(trunc_i32(2.9), 2);
     assert_eq!(trunc_i32(-2.9), -2);
     assert_eq!(trunc_i32(f64::NAN), i32::MIN);

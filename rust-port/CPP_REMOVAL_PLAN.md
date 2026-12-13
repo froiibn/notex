@@ -87,7 +87,10 @@
   경로(범위·선택 인쇄)는 두 엔진 모두 자동 조작이 되지 않아 확인하지 못했다.
 - 속도(C++ 엔진 대비, 중앙값): 100MiB 열기 −15%, 글자 검색 −28%, 정규식 −2~−13%, 저장·메모리 같음. 10MiB 안팎 문서의
   편집 작업 29가지(접기, 줄바꿈, 여러 캐럿, 들여쓰기, 실행 취소 등)는 같거나 빠르다. 느린 쪽은 대문자 변환과 그 실행 취소(0.1ms 이하 차이)뿐이다.
-- 미확인: MSVC 빌드와 MSVC 외부 렉서, ARM64, 공식 플러그인(mimeTools·NppConverter·NppExport), 실제 IME,
+- CI(2026-12-13, 커밋 bf7b12b6f): MSVC x64·MSVC ARM64·GNU가 debug·release Clippy를 경고 없이 통과했다. 디버그 단위 테스트는
+  `main`에서도 실패하는 4개와, MSVC에서만 기대값이 틀렸던 `cpp_helpers_follow_the_original_conversions`(시험만 고침) 때문에
+  실패해, 그 뒤의 원본 비교·릴리스 테스트·패키지·설치 검사는 실행되지 않았다. 이 단위 테스트는 C++ 엔진을 켠 빌드다.
+- 미확인: 새 엔진으로 만든 MSVC 릴리스와 MSVC 외부 렉서, ARM64 실행, 공식 플러그인(mimeTools·NppConverter·NppExport), 실제 IME,
   마우스로 하는 끌어놓기, 실물 프린터, 그래픽 장치 손실, 서명·설치, 고친 CI와 `scripts/deploy.ps1`의 실행.
 
 ## 1. 결론
