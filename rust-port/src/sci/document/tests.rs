@@ -233,6 +233,7 @@ fn find_plain_case_insensitive_and_regex() {
     let mut doc = Document::new(document_option::DEFAULT);
     doc.set_case_folder(Some(Box::new(CaseFolderTable::new())));
     doc.insert_string(0, b"Hello world, hello World\nwords").unwrap();
+    doc.set_regex_search(Some(Box::new(BuiltinRegex::new())));
     let length = doc.length();
     let find = |doc: &mut Document, min: Position, max: Position, s: &[u8], flags: i32| {
         let mut len = s.len() as Position;

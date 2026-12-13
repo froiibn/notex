@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     env,
+    ffi::OsStr,
     fmt::Write,
     fs,
     path::{Path, PathBuf},
@@ -324,6 +325,58 @@ pub fn build() {
     let upstream = upstream_dir();
     let repository = upstream.as_path();
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
+    generate_rust_data(repository, Path::new(&manifest), &output);
+
+    // The C++ of the product: none on x64, which stops the C++ exceptions of plugins in
+    // Rust (src/plugin_ffi.rs). ARM64 keeps the native guard until the Rust one is
+    // validated there.
+    let plugin_callbacks = Path::new(&manifest).join("engine/plugin_callbacks.cxx");
+    println!("cargo:rerun-if-changed={}", plugin_callbacks.display());
+    println!("cargo:rerun-if-changed={}", repository.join("PowerEditor/src/MISC/PluginsManager/PluginInterface.h").display());
+    let mut native = cc::Build::new();
+    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") {
+        native
+            .cpp(true)
+            .opt_level(3)
+            .std("c++17")
+            .include(repository)
+            .include(Path::new(&manifest).join("engine"))
+            .include(repository.join("PowerEditor/src/MISC/PluginsManager"))
+            .include(repository.join("scintilla/include"))
+            .define("NDEBUG", None)
+            .warnings(false);
+        if native.get_compiler().is_like_msvc() {
+            native.flag("/utf-8").flag("/EHsc");
+        }
+        native.file(plugin_callbacks).compile("notex_plugin_callbacks");
+    }
+    let sources = native.get_files().map(|path| path.to_string_lossy().into_owned()).collect::<Vec<_>>();
+    fs::write(output.join("notex_product_sources.txt"), sources.join("\n")).expect("write active native source inventory");
+
+    if env::var_os("CARGO_FEATURE_CPP_ENGINE").is_some() {
+        build_cpp_engine(repository, &manifest, output);
+    }
+}
+
+/// What the Rust sources of the product include from `OUT_DIR`, and the checks that their
+/// data still is that of the original.
+fn generate_rust_data(repository: &Path, manifest: &Path, output: &Path) {
+    generate_profiles(&repository.join("PowerEditor/src"));
+    generate_themes(&repository.join("PowerEditor/installer/themes"));
+    localization::generate(&repository.join("PowerEditor/installer/nativeLang"));
+    scintilla_keymap::generate(repository);
+    let categories = repository.join("scintilla/src/CharacterCategoryMap.cxx");
+    unicode_search_table::generate(&repository.join("scintilla/src/CaseConvert.cxx"));
+    word_boundary_table::generate(&categories);
+    ported_lexers::generate(repository, manifest, output);
+    // The Rust lexers use Scintilla's category table for Lexilla's categories.
+    word_boundary_table::verify_lexilla_equivalence(&categories, &repository.join("lexilla/lexlib/CharacterCategory.cxx"));
+    lexer_catalogue::generate(repository, manifest, output);
+    encoding_model_sources::verify(repository, manifest);
+}
+
+/// The C++ engine that `src/sci` replaced, for the feature `cpp-engine`.
+fn build_cpp_engine(repository: &Path, manifest: &OsStr, output: PathBuf) {
     scintilla_geometry_header_sources::generate(repository, &output);
     scintilla_undo_remaining_sources::header(repository,&output);
     scintilla_split_vector_sources::generate(repository, &output);
@@ -446,14 +499,7 @@ pub fn build() {
     let view_style = scintilla_view_caret_sources::prepare(repository, &output);
     scintilla_view_constructor_sources::postprocess(&view_style,Path::new(&manifest),&output);
     let margin_view = scintilla_wrap_marker_sources::prepare(repository, &output);
-    generate_profiles(&repository.join("PowerEditor/src"));
-    generate_themes(&repository.join("PowerEditor/installer/themes"));
-    localization::generate(&repository.join("PowerEditor/installer/nativeLang"));
-    scintilla_keymap::generate(repository);
-    unicode_search_table::generate(&repository.join("scintilla/src/CaseConvert.cxx"));
-    word_boundary_table::generate(&repository.join("scintilla/src/CharacterCategoryMap.cxx"));
     let scintilla = repository.join("scintilla");
-    let lexilla = repository.join("lexilla");
     let boost = repository.join("boostregex");
     let include = scintilla.join("include");
     let core = scintilla.join("src");
@@ -462,7 +508,6 @@ pub fn build() {
     scintilla_document_last_child_control_sources::postprocess(&document,Path::new(&manifest),&output);
     scintilla_cell_position_residual_sources::postprocess(&cell_buffer,&position_layout,repository,Path::new(&manifest),&output);
     scintilla_dead_helpers_sources::postprocess(&editor,&document,&position_layout,&output);
-    ported_lexers::generate(repository, Path::new(&manifest), &output);
     let count_stream_adapter=scintilla_document_count_stream_sources::generate(Path::new(&manifest),&output);
     let core_adapters = [
         "scintilla_dbcs.cxx",
@@ -576,14 +621,6 @@ pub fn build() {
     }).collect::<Vec<_>>();
     assert!(unported_core.is_empty(),"Unported production core sources: {unported_core:?}");
     native.files(core_adapters);
-    let plugin_callbacks = Path::new(&manifest).join("engine/plugin_callbacks.cxx");
-    println!("cargo:rerun-if-changed={}", plugin_callbacks.display());
-    println!("cargo:rerun-if-changed={}", repository.join("PowerEditor/src/MISC/PluginsManager/PluginInterface.h").display());
-    // x64 stops plugin C++ exceptions in Rust (src/plugin_ffi.rs); ARM64 keeps
-    // the native guard until the Rust one is validated there.
-    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") {
-        native.file(plugin_callbacks);
-    }
     native.file(images_adapter);
     native.files(unicode_trim_adapters);
     native.files(storage_adapters);
@@ -669,23 +706,6 @@ pub fn build() {
     println!("cargo:rerun-if-changed={}", regex_adapter.display());
     println!("cargo:rerun-if-changed={}", Path::new(&manifest).join("engine/rust_regex_ffi.h").display());
     native.file(regex_adapter);
-    // The Rust lexers use Scintilla's category table for Lexilla's categories.
-    word_boundary_table::verify_lexilla_equivalence(
-        &core.join("CharacterCategoryMap.cxx"), &lexilla.join("lexlib/CharacterCategory.cxx"));
-    lexer_catalogue::generate(repository, Path::new(&manifest), &output);
-    encoding_model_sources::verify(repository, Path::new(&manifest));
-    let product_sources=native.get_files().map(|path|path.to_string_lossy().into_owned()).collect::<Vec<_>>();
-    fs::write(output.join("notex_product_sources.txt"),product_sources.join("\n")).expect("write active native source inventory");
-    // The product's native translation units may only decrease while the
-    // C++ engine is removed (CPP_REMOVAL_PLAN.md). Lower the limit in every
-    // change that removes units; ARM64 still compiles the plugin guard.
-    const NATIVE_UNIT_LIMIT: usize = 55;
-    let limit = NATIVE_UNIT_LIMIT + usize::from(env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64"));
-    assert!(
-        product_sources.len() <= limit,
-        "the product compiles {} native units, more than the limit {limit}",
-        product_sources.len()
-    );
     lexer_reference_tests::build(repository, Path::new(&manifest), &output);
     native.compile("notex_editor_engines");
 

@@ -28,7 +28,8 @@ This is an independent project, not an official Notepad++ release. The original
 build inputs are downloaded separately at a pinned revision; the full upstream
 tree and Git history are excluded from this repository. Required license and
 copyright notices remain. See [external build inputs](UPSTREAM.md).
-Native C++ ABI/SDK bridges remain; the application is not entirely free of C++.
+The editing engine is a Rust port of Scintilla: an x64 build compiles no C++. ARM64
+keeps one small C++ file that stops C++ exceptions of plugins.
 
 Local Windows 11 x64 validation covers builds, tests, signed packaging and private
 install/update/uninstall workflows. Known limitations include slower regex search

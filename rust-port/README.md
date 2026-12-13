@@ -9,45 +9,26 @@ See [UPSTREAM.md](../UPSTREAM.md) for offline preparation and complete source do
 NoteX is a Windows editor written in Rust. The built-in Lexilla catalogue
 registers 142 lexer IDs, all implemented in Rust, including C/C++, HTML,
 XML, PHP, Python, Perl, Ruby, Bash, SQL, Markdown and user-defined languages.
-All modes retain the existing lexer ABI. The original language-specific C++
-scanners and folders are excluded from production builds; a build-time check
-rejects any remaining original lexer source. See the [complete lexer list](LEXERS.md)
-for the 142 IDs and their Rust implementation paths. The native editor also uses Rust
-Unicode conversion, character classification, case mapping, style ranges,
-display line mapping, completion and call-tip logic, position caching,
-indicator drawing and edit history behind the existing Scintilla interface.
-Lexilla's property storage, ASCII string/list comparisons, Unicode categories
-and keyword-list algorithms use Rust through the existing C++ ABI. Unicode
-data is shared only after a build-time equality check against both vendored
-models. Keyword lookup reuses the ABI object's existing index storage.
-The lexer catalogue, style metadata bounds, word-list descriptions and incremental
-fold restart policy also use Rust. Original LexerBase, DefaultLexer, LexerModule,
-LexerSimple and Lexilla.cxx are excluded from production; C++ keeps the existing
-class/vtable ownership and document/factory ABI connections.
-Lexilla's Accessor, LexAccessor and StyleContext algorithms also run in Rust:
-range/cache policy, indentation, buffered style writes, cursor movement,
-relative character caching, matching and end-of-line/EOF handling. Generated
-ABI declarations replace the inline algorithms without modifying vendored
-headers. Native document calls and C++ exceptions stay on the native side;
-compile-time layout checks protect the shared primitive cursor fields.
-OptionSet registration, property metadata/raw values, word-list descriptions
-and typed change decisions now use Rust storage and policy. The native adapter
-preserves the original class layout and virtual interface; it copies opaque
-member pointers and assigns C++ fields after returning from Rust. Native string
-allocation exceptions do not cross a Rust frame.
-CharacterSetArray initialization, insertion and membership checks also use Rust
-over the original inline bit array, without allocating or registering objects.
-Native size/alignment and trivial copy semantics are retained. Generated headers
-also route runtime classification, SparseState and SubStyles policies through
-Rust. C++17 constant evaluation and user-defined value/operator contracts retain
-native compatibility paths.
-The engine uses Rust editor policies, a Boost-compatible Rust regex engine and
-Rust uchardet/EncodingMapper algorithms. Original engine, matcher and detector
-translation units are excluded from the product. C++ retains class/vtable and
-plugin ABI connections, typed object ownership, native exception handling and
-Windows/COM/graphics calls. See [native engine acceptance](NATIVE_ENGINE_MIGRATION.md)
-and the [parity checklist](PARITY.md) for the validation scope and remaining work
-outside the native engine migration.
+See the [complete lexer list](LEXERS.md) for the 142 IDs and their implementation paths.
+
+The editing engine is a Rust port of Scintilla (`src/sci/`): the document, styles, layout,
+editor commands and popups, the Win32 window, and drawing with GDI and Direct2D. Lexers run
+on a Rust port of Lexilla's support library (`src/lexlib/`), and regular expressions on a
+Boost-compatible Rust engine. An x64 build compiles no C++; ARM64 keeps
+`engine/plugin_callbacks.cxx`, which stops C++ exceptions of plugins. Applications and
+plugins see the same window classes, `SCI_*` messages and `ILexer5`/`IDocument` interfaces
+as before.
+
+The C++ engine it replaced can still be built with the Cargo feature `cpp-engine`, to
+compare the two:
+
+```powershell
+cargo build --locked --release --manifest-path rust-port/Cargo.toml --features cpp-engine --target-dir rust-port/target/cpp-engine
+```
+
+See [CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) for how the engine was replaced and what was
+compared, [native engine acceptance](NATIVE_ENGINE_MIGRATION.md) for the migration before
+it, and the [parity checklist](PARITY.md).
 
 See [REMAINING.md](REMAINING.md) for the current implementation/acceptance
 backlog and the local Windows x64 regression commands.
@@ -146,7 +127,7 @@ Plugin-provided and profile artwork retain their existing formats. Plugins can
 retrieve the menu with `NPPM_GETMENUHANDLE`.
 
 On Windows, run from the repository root with the GNU Rust toolchain and a
-MinGW-w64 C++ compiler on `PATH`:
+MinGW-w64 on `PATH`, for its linker and resource compiler:
 
 ```powershell
 cargo run --locked --manifest-path rust-port/Cargo.toml

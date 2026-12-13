@@ -6,7 +6,6 @@
 // The Unicode folder uses the existing Rust port of CaseConvert's string conversion
 // (`crate::scintilla_case::convert_string`), which is already compared with the original.
 
-#![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
 /// Conversion number of `CaseConversion::fold`.
 const CASE_CONVERSION_FOLD: i32 = 0;

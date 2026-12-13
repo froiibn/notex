@@ -4,7 +4,6 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-#![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
 /// Class of a byte; the discriminants match Scintilla's `CharacterClass`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

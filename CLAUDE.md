@@ -44,7 +44,7 @@ cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX d
 # Lint exactly as CI does (warnings are errors; CI runs it for debug and --release)
 cargo clippy --locked --manifest-path rust-port/Cargo.toml --all-targets -- -D warnings
 
-# Rust lexers vs. the original C++ lexers (opt-in feature, slow)
+# Rust engine and lexers vs. the original C++ (opt-in feature, slow)
 cargo test --locked --release --manifest-path rust-port/Cargo.toml --features native-lexer-reference-tests --test native_lexer_reference -- --test-threads=1
 ```
 
@@ -53,6 +53,9 @@ cargo test --locked --release --manifest-path rust-port/Cargo.toml --features na
   builds are MSVC with `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static`.
   After building with `--features native-lexer-reference-tests`, rebuild the product
   without the feature before validating the EXE.
+- `--features cpp-engine` builds the product with the C++ engine that `src/sci` replaced,
+  for comparing the two. Use another `--target-dir` so it does not replace the product.
+  `native-lexer-reference-tests` implies it.
 - `autotests = false`: a new file under `rust-port/tests/` is not compiled until it is
   either registered as `[[test]]` in `Cargo.toml` or pulled into a `src` module with
   `#[cfg(test)] #[path = "../tests/..."]` (the existing `*_tests.rs` files use the latter).
@@ -84,25 +87,30 @@ panes, tabs), plus `run_window` and the main `window_proc`. Feature modules own 
 own window or dialog and are driven from `App`. `rust-port/setup/` is the separate
 installer launcher built by `package-setup.ps1`.
 
-### Build script and the native engine seam
+### Editing engine and build script
+
+The editing surface is a Scintilla window driven by `SCI_*` messages (`src/editor/`). Its
+engine is `src/sci/`, a Rust port of Scintilla: the document, views and editor, with the
+Win32 window, GDI and Direct2D drawing in `sci/win32/`. `src/editing_engine.rs` connects it
+to the product (window classes, documents filled before they are shown). `src/*_lexer.rs`
+are the 142 lexers and `src/lexlib/` their runtime. Plugins keep their C ABI, and external
+lexers the `ILexer5`/`IDocument` one, through vtables made in Rust.
 
 `build.rs` embeds the version resource/manifest/icon, then calls `engine::build()` in
 `engine/mod.rs`. That build module:
 
-- compiles the Scintilla/Lexilla C++ from the prepared external trees with `cc`,
-  replacing original translation units and inline header algorithms with the adapters
-  in `engine/*.cxx`, `*.h`, `*.inc`. The `engine/*_sources.rs` modules declare each
-  replacement and fingerprint the upstream text so a changed input fails the build
-  instead of silently diverging. The external trees themselves are never edited.
+- compiles no C++ for x64. ARM64 still has one file, `engine/plugin_callbacks.cxx`.
+- with the feature `cpp-engine` (off by default), compiles the C++ engine that `src/sci`
+  replaced from the prepared external trees, with the adapters in `engine/*.cxx`, `*.h`,
+  `*.inc`. The `engine/*_sources.rs` modules fingerprint the upstream text so a changed
+  input fails the build. The external trees themselves are never edited.
 - generates Rust into `OUT_DIR` that `src` pulls in with `include!`: language profiles
   and bundled themes (from `PowerEditor/`), menu/dialog localization (from the
-  `nativeLang` XML files), the lexer module list, and Scintilla message constants.
+  `nativeLang` XML files), the lexer module list, and Unicode and key tables.
 
-On the Rust side, `src/scintilla_*.rs`, `src/lexer_*.rs` and `src/native_*.rs` are the
-FFI halves of those adapters, and `src/*_lexer.rs` are the 142 lexers. The editing
-surface is still a Scintilla window driven by `SCI_*` messages (`src/editor/`); C++
-keeps class/vtable layout, plugin ABI, exceptions and COM/graphics calls. Details:
-`rust-port/NATIVE_ENGINE_MIGRATION.md`, `rust-port/LEXERS.md`.
+The modules listed in `src/cpp_engine_modules.rs` are the Rust halves of the C++ engine and
+exist only with that feature. Details: `rust-port/CPP_REMOVAL_PLAN.md`,
+`rust-port/NATIVE_ENGINE_MIGRATION.md` (the history before the port), `rust-port/LEXERS.md`.
 
 ### UI component layer
 

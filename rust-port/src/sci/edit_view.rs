@@ -49,11 +49,11 @@ use super::surface::Surface;
 use super::view_style::{ViewStyle, STYLE_BRACE_LIGHT, STYLE_INDENT_GUIDE};
 use super::Line;
 
-#[allow(unused_imports, reason = "the view layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the view layer's API; the product uses part of it")]
 pub use layout::{LayoutSource, LineLayouter, Measurer, BYTES_PER_LAYOUT_THREAD};
-#[allow(unused_imports, reason = "the view layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the view layer's API; the product uses part of it")]
 pub use print::{CharacterRangeFull, PrintPage, Rectangle};
-#[allow(unused_imports, reason = "the view layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the view layer's API; the product uses part of it")]
 pub use styled_text::{draw_styled_text, draw_text_no_clip_phase, valid_styled_text, widest_line_width};
 
 pub(super) use line_drawing::marks_set;

@@ -6,8 +6,7 @@
 
 //! The Win32 implementations of the `Window`, `ListBox`, `Menu` and `Platform` contracts,
 //! with the DPI, monitor, cursor, bitmap and code page helpers they share with the
-//! window procedure of the editor, and that window itself (`scintilla_win`). Stage 5 of
-//! `rust-port/CPP_REMOVAL_PLAN.md`: built and tested, not yet connected to the product.
+//! window procedure of the editor, and that window itself (`scintilla_win`).
 //!
 //! `surface_gdi` has the surface and the font for GDI, `surface_d2d` those for Direct2D, and
 //! `surfaces` chooses between them. Whoever makes the windows passes them in, so that tests

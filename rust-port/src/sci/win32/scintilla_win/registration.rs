@@ -21,11 +21,11 @@ use super::{system, ScintillaWin};
 use crate::sci::editor::Message;
 use crate::sci::win32::{platform_finalise, platform_initialise, point_from_win_point, pointer_from_window, set_window_pointer};
 
-/// The class of the editor. It is "Scintilla" once the product's C++ class is gone; a
-/// process cannot have both.
-pub const SCINTILLA_CLASS_NAME: PCWSTR = w!("NoteXScintilla");
-/// The class of the call tip, "CallTip" in the same way.
-pub const CALL_TIP_CLASS_NAME: PCWSTR = w!("NoteXCallTip");
+/// The class of the editor. With the C++ engine, which registers "Scintilla" in the same
+/// process, it needs another name.
+pub const SCINTILLA_CLASS_NAME: PCWSTR = if cfg!(feature = "cpp-engine") { w!("NoteXScintilla") } else { w!("Scintilla") };
+/// The class of the call tip, in the same way.
+pub const CALL_TIP_CLASS_NAME: PCWSTR = if cfg!(feature = "cpp-engine") { w!("NoteXCallTip") } else { w!("CallTip") };
 
 /// The classes of the process (the static members of the original).
 struct Registration {

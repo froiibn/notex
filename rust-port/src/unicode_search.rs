@@ -176,7 +176,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::editor::Editor;
     use std::ptr::{null, null_mut};
-    use std::sync::{Mutex, Once};
+    use std::sync::Mutex;
     use windows_sys::{
         Win32::{
             Foundation::HWND,
@@ -194,7 +194,6 @@ pub(crate) mod tests {
     const SCI_SETSEARCHFLAGS: u32 = 2198;
     const SCI_SETTARGETRANGE: u32 = 2686;
 
-    static REGISTER: Once = Once::new();
     static NATIVE_TEST: Mutex<()> = Mutex::new(());
 
     struct TestWindow(HWND);
@@ -271,7 +270,7 @@ pub(crate) mod tests {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let instance = unsafe { GetModuleHandleW(null()) };
-        REGISTER.call_once(|| Editor::register(instance).unwrap());
+        Editor::register_for_tests(instance).unwrap();
         let parent = TestWindow(unsafe {
             CreateWindowExW(
                 0,

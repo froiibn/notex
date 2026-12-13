@@ -7,7 +7,6 @@
 // behaviour that the document never triggers, for example removing line 0), this port
 // leaves the data unchanged instead.
 
-#![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
 use super::cell_buffer::PerLine;
 use super::split_vector::SplitVector;

@@ -94,6 +94,13 @@ jobs:
           CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: |
           cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --features native-lexer-reference-tests -- --test-threads=1
+      # The reference tests build the C++ engine into the product, so test the shipped one too.
+      - name: Run release tests of the shipped engine
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+          CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --bin NoteX -- --test-threads=1
       - name: Build release
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static

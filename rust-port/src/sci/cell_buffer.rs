@@ -681,6 +681,19 @@ impl TextStore {
             }
 
             loop {
+                // Many bytes at once where there is no line end. Without Unicode line ends
+                // the bytes before the current one do not matter.
+                if !unicode_line_ends {
+                    while let Some(chunk) = s[ptr..end].first_chunk::<32>()
+                        && !chunk.iter().fold(false, |found, &byte| found | (byte == b'\n') | (byte == b'\r'))
+                    {
+                        ptr += chunk.len();
+                    }
+                    if ptr == end {
+                        break;
+                    }
+                }
+
                 // skip to line end
                 ch = s[ptr];
                 ptr += 1;
@@ -1605,6 +1618,25 @@ mod tests {
     fn redo(cb: &mut CellBuffer) {
         for _ in 0..cb.start_redo() {
             cb.perform_redo_step();
+        }
+    }
+
+    /// Text without line ends is skipped many bytes at once.
+    #[test]
+    fn finds_line_ends_at_every_distance() {
+        for before in 0..100 {
+            for end in ["\r", "\n", "\r\n", "\r\r", "\n\r"] {
+                for after in [0, 1, 31, 32, 33, 70] {
+                    let s = format!("{}{end}{}", "a".repeat(before), "\u{e9}".repeat(after));
+                    let mut whole = CellBuffer::new(false, false);
+                    insert(&mut whole, 0, s.as_bytes());
+                    let mut pieces = CellBuffer::new(false, false);
+                    for (position, byte) in s.bytes().enumerate() {
+                        insert(&mut pieces, position as Position, &[byte]);
+                    }
+                    assert_eq!(line_starts(&whole), line_starts(&pieces), "{s:?}");
+                }
+            }
         }
     }
 

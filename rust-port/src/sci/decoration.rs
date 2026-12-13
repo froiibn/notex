@@ -6,7 +6,6 @@
 // The original instantiates both classes for 32-bit and 64-bit positions; this port always
 // uses `isize`, which holds every value either form can.
 
-#![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
 use super::run_styles::{FillResult, RunStyles};
 

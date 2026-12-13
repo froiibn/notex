@@ -49,19 +49,19 @@ use super::per_line::{LineAnnotation, LineLevels, LineMarkers, LineState};
 use super::undo_history::ActionType;
 use super::{Line, Position, RuntimeError, INVALID_POSITION};
 
-#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
 pub use find::{BuiltinRegex, RegexSearchBase};
-#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
 pub use fold::HighlightDelimiter;
-#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
 pub use handle::{DocumentEntry, DocumentRef, UndoGroup};
-#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
 pub use indent::transform_line_ends;
 pub(in crate::sci) use interface::lexer_table;
 pub use interface::{IDocumentEditable, LexInterface};
-#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
 pub use navigation::discard_last_combined_character;
-#[allow(unused_imports, reason = "the document layer's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
 pub use regex::RustRegexSearch;
 
 /// `Scintilla::ModificationFlags`.

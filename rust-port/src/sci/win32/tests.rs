@@ -27,6 +27,7 @@ use super::list_box::{LineToItem, ListBoxX, LIST_BOX_CLASS_NAME};
 use super::test_support::{on_private_desktop, ParentWindow};
 use super::text::{code_page_from_char_set, text_wide};
 use super::window::{fit_to_work_area, Menu, Win32Window};
+use super::scintilla_win::release_resources;
 use super::{font_win, platform_finalise, platform_initialise, DcTarget, FontWin, MouseWheelDelta, PlatformFont, SurfaceFactory};
 
 const fn rect(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
@@ -221,6 +222,7 @@ fn on_platform(test: impl FnOnce() + Send + 'static) {
         }
     }
     on_private_desktop(|| {
+        release_resources(false); // What a test with a window of the application registered
         assert!(platform_initialise(unsafe { GetModuleHandleW(ptr::null()) }));
         // Also when the test fails, so that the next one can start.
         let _finalise = Finalise;

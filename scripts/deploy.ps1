@@ -231,6 +231,8 @@ function Invoke-NotexLocalDeploy {
             & (Join-Path $PSScriptRoot 'prepare-source.ps1') -ArchivePath $UpstreamArchivePath -AllowGitLineEndings
             Invoke-NotexDeployCommand cargo @('clippy', '--locked', '--release', '--manifest-path', 'rust-port/Cargo.toml', '--all-targets', '--', '-D', 'warnings')
             Invoke-NotexDeployCommand cargo @('test', '--locked', '--release', '--manifest-path', 'rust-port/Cargo.toml', '--features', 'native-lexer-reference-tests', '--', '--test-threads=1')
+            # The reference tests build the C++ engine into the product, so test the shipped one too.
+            Invoke-NotexDeployCommand cargo @('test', '--locked', '--release', '--manifest-path', 'rust-port/Cargo.toml', '--bin', 'NoteX', '--', '--test-threads=1')
             # Canonical local release command and output path, without --target.
             Invoke-NotexDeployCommand cargo @('build', '--locked', '--release', '--manifest-path', 'rust-port/Cargo.toml')
             Assert-NotexPeMachine $notexExecutable @(0x8664)

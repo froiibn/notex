@@ -1,5 +1,9 @@
 # Native engine migration — item 10
 
+> This is the record of the migration that kept C++ for the engine's classes. Since
+> 2026-12-13 the product uses the Rust engine in `src/sci/` instead, and what is described
+> here is built only with the feature `cpp-engine`. See `CPP_REMOVAL_PLAN.md`.
+
 Status: **complete — functional runtime algorithms/policies and Windows x64 acceptance, 2026-11-26**.
 This is the engine migration milestone; other application backlog categories remain separate.
 C++ remains for class/vtable/plugin ABI, typed object/container ownership, RAII and

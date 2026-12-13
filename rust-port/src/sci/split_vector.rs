@@ -40,15 +40,22 @@ impl<T: Default> SplitVector<T> {
     /// that point will not require much copying and hence be fast.
     fn gap_to(&mut self, position: isize) {
         if position != self.part1_length {
-            if self.gap_length > 0 {
-                let gap = self.gap_length as usize;
-                if position < self.part1_length {
-                    // Moving the gap towards start so moving elements towards end.
-                    self.body[position as usize..(self.part1_length + self.gap_length) as usize].rotate_right(gap);
-                } else {
-                    // Moving the gap towards end so moving elements towards start.
-                    self.body[self.part1_length as usize..(self.gap_length + position) as usize].rotate_left(gap);
-                }
+            let gap = self.gap_length as usize;
+            let from = self.part1_length as usize;
+            let to = position as usize;
+            let moved = from.abs_diff(to);
+            // The elements in the gap have no meaning, so where the moved ones fit in it
+            // they only change places with them. The cost must not depend on the size of
+            // the gap, which is large in a large document.
+            if gap >= moved {
+                // Moving the gap towards start moves elements towards end, and back.
+                let (low, high) = if to < from { (to, from + gap - moved) } else { (from, from + gap) };
+                let (before, after) = self.body.split_at_mut(high);
+                before[low..low + moved].swap_with_slice(&mut after[..moved]);
+            } else if to < from {
+                self.body[to..from + gap].rotate_right(gap);
+            } else {
+                self.body[from..to + gap].rotate_left(gap);
             }
             self.part1_length = position;
         }
@@ -345,6 +352,26 @@ mod tests {
 
     fn contents(sv: &SplitVector<i32>) -> Vec<i32> {
         (0..sv.length()).map(|i| *sv.value_at(i)).collect()
+    }
+
+    /// Moves of the gap that are shorter than it, as long as it, and longer.
+    #[test]
+    fn gap_moves_of_every_length_keep_order() {
+        const LENGTH: isize = 40;
+        for gap in 0..=LENGTH + 2 {
+            for from in 0..=LENGTH {
+                for to in 0..=LENGTH {
+                    let mut sv = SplitVector::<i32>::new();
+                    let expected: Vec<i32> = (1..=LENGTH as i32).collect();
+                    sv.insert_from_slice(0, &expected);
+                    sv.re_allocate((LENGTH + gap) as usize);
+                    sv.gap_to(from);
+                    sv.gap_to(to);
+                    assert_eq!(sv.gap_position(), to);
+                    assert_eq!(contents(&sv), expected, "gap {gap} from {from} to {to}");
+                }
+            }
+        }
     }
 
     #[test]

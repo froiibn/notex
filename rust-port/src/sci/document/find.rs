@@ -5,11 +5,11 @@
 // which this software may be distributed.
 //
 // Regular expressions: `RegexSearchBase` is the seam the original has for
-// `SCI_OWNREGEX`, and `Document::set_regex_search` installs an engine in it. The default
-// is `BuiltinRegex` on the Rust port of RESearch. The product searches with the Rust
-// engine in `boost_regex_engine`, which `native_regex_controller` drives: today through
-// the C++ bridge to the native document, and for this Document through `RustRegexSearch`
-// in `regex.rs`. The C++11 `std::regex` path that the original takes for
+// `SCI_OWNREGEX`, and `Document::set_regex_search` installs an engine in it. The product
+// searches with the Rust engine in `boost_regex_engine`, which `native_regex_controller`
+// drives through `RustRegexSearch` in `regex.rs` (and with the feature `cpp-engine`
+// through the C++ bridge to the native document). `BuiltinRegex` on the Rust port of
+// RESearch is what the original has without `SCI_OWNREGEX`. The C++11 `std::regex` path that the original takes for
 // `FindOption::Cxx11RegEx` depends on the C++ standard library's regex and is not ported:
 // `BuiltinRegex` reports it as `DocumentError::Regex`.
 
@@ -102,7 +102,7 @@ impl Document {
         let word_start = flags & find_option::WORD_START != 0;
         let reg_exp = flags & find_option::REG_EXP != 0;
         if reg_exp {
-            let mut regex = self.regex.take().unwrap_or_else(|| Box::new(BuiltinRegex::new()));
+            let mut regex = self.regex.take().unwrap_or_else(create_regex_search);
             let result = regex.find_text(self, min_pos, max_pos, search, case_sensitive, word, word_start, flags, length);
             self.regex = Some(regex);
             return result;
@@ -326,6 +326,13 @@ impl Document {
     pub fn set_regex_search(&mut self, regex: Option<Box<dyn RegexSearchBase>>) {
         self.regex = regex;
     }
+}
+
+/// `CreateRegexSearch`: the engine of a document that was given none. It is the engine of
+/// the product, except where the tests compare this port with the original built without
+/// `SCI_OWNREGEX`.
+fn create_regex_search() -> Box<dyn RegexSearchBase> {
+    if cfg!(feature = "cpp-engine") { Box::new(BuiltinRegex::new()) } else { Box::new(super::RustRegexSearch::new()) }
 }
 
 /// Keeps track of the search range of a regular expression search.

@@ -11,7 +11,10 @@ name = "NoteX"
 path = "src/main.rs"
 
 [features]
-native-lexer-reference-tests = []
+# The C++ engine that `src/sci` replaced, for comparing the product with it.
+cpp-engine = []
+# Compares the Rust engine and the Rust halves of the C++ one with the original sources.
+native-lexer-reference-tests = ["cpp-engine"]
 filesystem-acceptance-tests = []
 
 [[test]]

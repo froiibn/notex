@@ -1,6 +1,6 @@
 # 남은 C++ 목록과 제거 계획
 
-상태: **2026-12-12 사용자가 모든 단계 진행을 승인했다. 단계 2(렉서 계층) 진행 중.**
+상태: **단계 6의 전환까지 했다. 제품 엔진은 Rust이고 x64 제품이 컴파일하는 C++는 0개다. 확인은 x64 GNU에서만 했고, 단계 6의 수락 조건 중 공식 플러그인·MSVC 외부 렉서·서명 설치가 남아 있다. 그 뒤는 단계 7·8.**
 이 문서는 완료 기록이 아니다. 진행 상태의 기준은 계속 `REMAINING.md`다.
 결정과 진행 기록은 0절에 둔다.
 
@@ -23,8 +23,8 @@
   `plugin_callbacks.cxx`를 계속 컴파일한다.
   **확인 범위: x64 GNU뿐이다. 출하 구성인 MSVC(MSVC 빌드 플러그인의 예외 포함)는 미확인이다.**
 - 진행 방식(9절 질문 3): 사용자가 고르지 않았으므로 권장안대로 Rust 엔진을 옆에 만들고
-  제품에는 연결하지 않는다. 단계 3의 `src/sci/`는 이 범위다. 제품 엔진 전환(단계 6)과
-  질문 6(출하 툴체인)은 사용자에게 물은 뒤에 한다.
+  단계 6에서 한 번에 바꿨다. 단계 6은 사용자가 2026-12-13에 승인했다(이 브랜치에서만,
+  푸시·배포 없이). 질문 6(출하 툴체인)은 사용자에게 물은 뒤에 한다.
 - COM 바인딩(질문 5): 사용자가 2026-12-13에 Microsoft `windows` 크레이트로 정했다.
   `windows-sys` 0.61.2와 같은 세대로 `windows-link`를 함께 쓰는 0.62.2를 쓴다. COM이 필요한
   곳에서만 쓰고 나머지 Win32 호출은 그대로 `windows-sys`다.
@@ -70,6 +70,25 @@
 | 2026-12-13 | 단계 5c(제품 미연결): `src/sci/win32/surface_gdi.rs`와 `surface_gdi/`에 `SurfaceGDI`·`FontGDI` 전부(시험 코드 제외 약 890줄). 원본과 그리기 상태 약 47만 개(비트맵 전체와 DC 상태), 인쇄용 메타파일 기록 약 53만 개, 글꼴 210개의 글자 폭, 편집기 창 그리기 5,000회 비교 일치. 변형 49개 모두 검출. 속도는 원본과 비슷하고 5,000바이트 글자열 폭 재기만 약 12% 느림. 합친 트리: 원본 비교 675개(속도 시험 1개 제외)·단위 436개·Clippy(debug·release) 통과, 제품 C++ 단위 55(x64 GNU). 미확인: 실제 인쇄, 4·8비트 비트맵의 반투명 그리기(원본도 매번 같지 않음), MSVC·ARM64, GUI. 의도적 차이 목록은 `surface_gdi.rs`(원본이 인쇄할 때 줄마다 잃는 펜·브러시를 지우는 것 포함). **전환 때 할 일**: `Technology::Default`에서 `SurfaceFactory::allocate`는 `surface_gdi::allocate`를, `Win32Platform`은 `surface_gdi::font::allocate`를 쓴다 | 0 |
 | 2026-12-13 | 단계 5e(제품 미연결): `src/sci/win32/hanja.rs`에 한자 사전, `src/sci/win32/ole.rs`에 OLE 끌어놓기(`IDropTarget`·`IDropSource`·`IDataObject`·`IEnumFORMATETC`). `windows` 크레이트 0.62.2를 처음 쓴다. 원본과 OLE 무작위 조작 순서 5,000개, 가짜 사전 20,000회, 이 PC에 설치된 실제 사전(`imkrhjd.hanjadic`)으로 UTF-16 단위 65,536개 전부 비교 일치. 변형 41개 모두 검출. 합친 트리: 원본 비교 694개(속도 시험 1개 제외)·단위 448개·Clippy(debug·release) 통과, 제품 C++ 단위 55(x64 GNU). 미확인: 마우스로 하는 실제 끌어놓기(`DoDragDrop`은 가짜로 비교), `mshjdic.hanjadic`, MSVC·ARM64, GUI. 의도적 차이 목록은 각 파일 머리말. **전환 때 할 일**: `PlatformServices`의 `hanja_dictionary`는 `ImeHanjaDictionary`를, `drag_and_drop`은 `OleDragAndDrop`을 돌려준다 | 0 |
 | 2026-12-13 | 단계 5d(제품 미연결): `src/sci/win32/surface_d2d.rs`와 `surface_d2d/`에 `SurfaceD2D`·`FontDirectWrite`·양방향 줄 배치·창별 렌더 대상(HWND·DC·스왑 체인)·역방향 화살표 커서, `surfaces.rs`에 GDI와 Direct2D 선택. 원본과 그리기 스크립트 3,000개, 글자 폭 16,000건, 글꼴 2,010개, 양방향 줄 1,825개, DirectWrite 방식 4가지의 편집기 창 비교 일치. 원본도 글자 가장자리 픽셀 몇 개는 다시 그릴 때 달라져서, 그림이 다르면 새 팩토리로 최대 3번 다시 그려 완전히 같은지 본다. 변형 57개 중 54개 검출(2개는 보이는 차이 없음, 1개는 화면에서만 드러남). 속도: 폭 재기 약 5%·글꼴 만들기 약 8% 느림, 도형 약 9% 빠름. 합친 트리: 원본 비교 720개(속도 시험 2개 제외)·단위 462개·Clippy(debug·release) 통과, 제품 C++ 단위 55(x64 GNU). 미확인: 실제 화면 표시(`Present`·수직 동기·내용 유지), 그래픽 장치 손실 뒤 복구(읽기만 함), MSVC·ARM64, GUI. 의도적 차이 목록은 `surface_d2d.rs`. **전환 때 할 일**: `PlatformServices`는 `surfaces::Win32Surfaces`와 창마다 새 `targets::WindowTargets`를 돌려주고, `Win32Platform`에는 `surfaces::allocate_font`를 준다. 창을 모두 없앤 뒤 `platform_finalise(false)`를 부른다. **이것으로 단계 5가 끝났고 남은 것은 단계 6(사용자 확인 필요)부터다** | 0 |
+| 2026-12-13 | **단계 6 전환(x64 GNU에서만 확인, 수락 조건 일부 남음)**: 제품 엔진을 Rust `src/sci`로 바꿨다. 연결은 `src/editing_engine.rs`, C++ 엔진에만 필요한 Rust 모듈 261개는 `src/cpp_engine_modules.rs`. C++ 엔진은 기본으로 꺼진 기능 `cpp-engine`(원본 비교 기능이 함께 켠다)으로만 빌드한다. **제품 C++ 단위 55 → 0(x64)**, ARM64는 `plugin_callbacks.cxx` 1개. EXE 41.69MB → 37.80MB. 정규식 깨진 바이트 결함 수정(3559c2bca)도 들어 있다. 전환 뒤 잰 속도에서 찾은 결함: 큰 문서의 흩어진 편집이 편집 간격 버퍼의 빈 공간 크기에 비례해 느렸다(100MiB에서 한 번에 1.9ms → 10.1ms). `SplitVector::gap_to`를 고쳐 C++와 같은 수준이 됐고, 줄 끝 찾기도 빠르게 해 문서 읽기가 C++보다 빨라졌다. 원본 비교 727개(속도 시험 2개 제외)·단위 469개·Clippy(debug·release) 통과. 자세한 결과는 아래 "단계 6 확인 결과" | 0 |
+
+### 단계 6 확인 결과 (x64 GNU, 2026-12-13)
+
+같은 트리로 만든 두 EXE(기본, `--features cpp-engine`)를 실제 창으로 비교했다.
+
+- GUI 스모크 통과: 편집기 표시, 찾기, 스트리밍 열기, 인코딩, 플러그인 수명·질의, 끌어다 놓기(셸 메시지),
+  도킹, 비교, 작업 공간, 언어 설정, 스타일 설정, 렉서 66개 ID, 정규식 310건·자동 완성 360건(두 엔진 일치).
+- 두 엔진에서 똑같이 실패하는 스모크 5개(전환과 무관, 고치지 않음): `native_app_smoke`(창 제목 기대값),
+  `native_document_sidebar_smoke`, `native_workbench_smoke`, `native_markdown_preview_smoke`, `native_toolbar_smoke`.
+- 화면: 대화 상자 34개와 편집기 9개 상태 × 그리기 방식 4가지. GDI는 픽셀까지 같고, Direct2D는 C++ 엔진을
+  두 번 찍었을 때와 같은 정도(최대 28픽셀)만 다르다.
+- 실제 플러그인 ComparePlugin 2.0.2(이 PC의 Notepad++에 설치된 공개 빌드): 비교 명령 뒤 두 편집기의 마커 8줄과 주석 수가 같다.
+- 인쇄: "지금 인쇄"를 Microsoft Print to PDF로 보내 6쪽의 픽셀과 글자가 같다. 인쇄 대화 상자를 거치는
+  경로(범위·선택 인쇄)는 두 엔진 모두 자동 조작이 되지 않아 확인하지 못했다.
+- 속도(C++ 엔진 대비, 중앙값): 100MiB 열기 −15%, 글자 검색 −28%, 정규식 −2~−13%, 저장·메모리 같음. 10MiB 안팎 문서의
+  편집 작업 29가지(접기, 줄바꿈, 여러 캐럿, 들여쓰기, 실행 취소 등)는 같거나 빠르다. 느린 쪽은 대문자 변환과 그 실행 취소(0.1ms 이하 차이)뿐이다.
+- 미확인: MSVC 빌드와 MSVC 외부 렉서, ARM64, 공식 플러그인(mimeTools·NppConverter·NppExport), 실제 IME,
+  마우스로 하는 끌어놓기, 실물 프린터, 그래픽 장치 손실, 서명·설치, 고친 CI와 `scripts/deploy.ps1`의 실행.
 
 ## 1. 결론
 

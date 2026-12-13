@@ -8,7 +8,6 @@
 // `isize`. While every document line is one display line ("one to one") nothing is
 // stored per line; the first fold, hide, height or fold text materializes the data.
 
-#![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
 use super::partitioning::Partitioning;
 use super::run_styles::RunStyles;

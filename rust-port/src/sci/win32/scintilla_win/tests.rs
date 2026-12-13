@@ -65,6 +65,7 @@ impl Bench {
         let session = start_session();
         REACTION.take();
         set_platform(Arc::new(Win32Platform::new(Box::new(super::test_support::allocate_font))));
+        release_resources(false); // What a test with a window of the application registered
         assert!(register_classes(instance(), TestServices::shared()));
         let create = |class, style, parent| unsafe {
             let hwnd = CreateWindowExW(0, class, w!(""), style, 10, 20, 320, 200, parent, ptr::null_mut(), instance(), ptr::null());

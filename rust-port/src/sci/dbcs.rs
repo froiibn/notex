@@ -3,7 +3,6 @@
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
 
-#![allow(dead_code, reason = "stage 3 document layer is not wired into the product yet")]
 
 use std::sync::{Arc, Mutex, PoisonError};
 

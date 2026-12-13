@@ -12,8 +12,9 @@
 //! # What is left out
 //!
 //! Whatever needs an interface pointer: Direct2D, DirectWrite and DXGI, the Hanja
-//! dictionary, and the interfaces of OLE drag and drop. `seam` has a trait for each, and
-//! `painting` and `drag_drop` all the decisions around them.
+//! dictionary, and the interfaces of OLE drag and drop. `seam` has a trait for each, which
+//! `surface_d2d`, `hanja` and `ole` beside this module implement, and `painting` and
+//! `drag_drop` all the decisions around them.
 //!
 //! # Lifetime
 //!
@@ -83,9 +84,9 @@ use windows_sys::core::w;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Gdi::{DeleteObject, HBITMAP, HMONITOR, HRGN};
 
-#[allow(unused_imports, reason = "the API of the window, not used by the product yet")]
+#[allow(unused_imports, reason = "the API of the window; the product uses part of it")]
 pub use drag_drop::{canonical_format, give_feedback, query_continue_drag, FormatEnumerator};
-#[allow(unused_imports, reason = "the API of the window, not used by the product yet")]
+#[allow(unused_imports, reason = "the API of the window; the product uses part of it")]
 pub use registration::{
     direct_function, direct_status_function, library_attached, library_detached, register_classes, release_resources, send_direct, CALL_TIP_CLASS_NAME, SCINTILLA_CLASS_NAME,
 };

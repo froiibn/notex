@@ -1,9 +1,12 @@
-// Rust port of the Scintilla document layer.
+// Rust port of Scintilla.
 // Ported from Scintilla source code by Neil Hodgson <neilh@scintilla.org>.
 // The Scintilla License.txt file (scintilla/License.txt in the pinned upstream
 // inputs) describes the conditions under which this software may be distributed.
 
-//! Rust structs that own the state of Scintilla's document layer: the gap buffer
+//! The editing engine of the product, which `editing_engine` connects to its windows. The
+//! stages below are those of `rust-port/CPP_REMOVAL_PLAN.md`.
+//!
+//! The document layer owns the text and its state: the gap buffer
 //! (`SplitVector`), partitions (`Partitioning`), run-length styles (`RunStyles`),
 //! sparse per-position data (`SparseVector`), the text buffer with line starts and
 //! character indexes (`CellBuffer`), undo (`UndoHistory`), change history
@@ -11,8 +14,7 @@
 //! and wrapping visibility (`ContractionState`), character classes, case folding and
 //! double byte encodings, the document itself (`Document`, with its built-in regular
 //! expressions `RESearch`). One file per original unit; behaviour follows the original
-//! line for line. Stage 3 of `rust-port/CPP_REMOVAL_PLAN.md`: built and tested,
-//! not yet connected to the product.
+//! line for line (stage 3).
 //!
 //! Stage 4 adds the editor model without drawing: the selection (`Selection`), key
 //! bindings (`KeyMap`), Unicode case conversion (`CaseConvert`) and the state shared by
@@ -26,7 +28,7 @@
 //! `Surface`, `Font`, `IScreenLine`), `Style`, `Indicator`, `LineMarker`, images
 //! (`XPM`, `RGBAImage`), `ViewStyle` and the layout caches (`PositionCache`:
 //! `LineLayout`, `BreakFinder`, `SpecialRepresentations`, the measurement cache).
-//! No platform implements the surface yet (stage 5).
+//! The surfaces of Windows are in `win32`.
 //!
 //! Stage 4d adds the views that draw the window from all of the above: the text area
 //! (`EditView`: layout, hit testing, drawing, printing) and the margins (`MarginView`).
@@ -43,11 +45,11 @@
 //! popups, the context menu and the messages for lexers. What the Win32 window overrides of
 //! both is the trait `ScintillaBaseHost`.
 //!
-//! Stage 5 starts the Win32 platform (`win32`): windows, the list box, menus, cursors, DPI
-//! and bitmaps, and the editor window itself (`win32::scintilla_win`). The surfaces and
-//! whatever else needs COM are still missing.
+//! Stage 5 adds the Win32 platform (`win32`): windows, the list box, menus, cursors, DPI
+//! and bitmaps, drawing with GDI and Direct2D, drag and drop, the Hanja dictionary and the
+//! editor window itself (`win32::scintilla_win`).
 
-#![allow(dead_code, reason = "stages 3 to 5 of CPP_REMOVAL_PLAN.md: the product does not use the Rust Scintilla layers yet")]
+#![allow(dead_code, reason = "the API of the original, of which the product and the comparison tests use different parts")]
 
 pub mod auto_complete;
 pub mod call_tip;

@@ -128,7 +128,7 @@ pub struct ViewState {
 pub struct DocumentRef(isize);
 
 impl DocumentRef {
-    pub(crate) fn from_loader(document: crate::large_utf8_loader::OwnedDocument) -> Self {
+    pub(crate) fn from_loader(document: crate::editing_engine::OwnedDocument) -> Self {
         Self(document.into_raw())
     }
 }
@@ -145,10 +145,6 @@ struct PendingViewport {
 
 const VIEWPORT_PAINT_ATTEMPTS: u8 = 8;
 
-unsafe extern "C" {
-    fn Scintilla_RegisterClasses(instance: HINSTANCE) -> std::ffi::c_int;
-}
-
 /// A Scintilla child window. The parent window owns the HWND and destroys it.
 pub struct Editor {
     hwnd: HWND,
@@ -160,10 +156,21 @@ pub struct Editor {
 impl Editor {
     /// Register the Scintilla control once, before creating any editor windows.
     pub fn register(instance: HINSTANCE) -> io::Result<()> {
-        if unsafe { Scintilla_RegisterClasses(instance) } == 0 {
+        if !crate::editing_engine::register(instance) {
             return Err(io::Error::last_os_error());
         }
         Ok(())
+    }
+
+    /// `register`, unless an earlier test did it. The tests of the engine release the class.
+    #[cfg(test)]
+    pub(crate) fn register_for_tests(instance: HINSTANCE) -> io::Result<()> {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassInfoExW, WNDCLASSEXW};
+        let mut class = WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, ..Default::default() };
+        if unsafe { GetClassInfoExW(instance, windows_sys::w!("Scintilla"), &mut class) } != 0 {
+            return Ok(());
+        }
+        Self::register(instance)
     }
 
     /// Create an editor on the parent window's GUI thread.

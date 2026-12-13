@@ -1,11 +1,10 @@
-use std::ffi::c_void;
 use std::fs::File;
 use std::io::{self, Read, Seek};
 use std::path::Path;
-use std::ptr::NonNull;
 
 use crate::{
     document::{self, Encoding, utf16_reader},
+    editing_engine::{DocumentLoader, OwnedDocument},
     editor_settings::{LargeFiles, NewDocument},
     session::FileStamp,
 };
@@ -19,69 +18,30 @@ const EOL_CRLF: u8 = 0;
 const EOL_CR: u8 = 1;
 const EOL_LF: u8 = 2;
 
-unsafe extern "C" {
-    fn notex_utf8_loader_create(capacity: isize, unstyled: bool) -> *mut c_void;
-    fn notex_utf8_loader_append(loader: *mut c_void, bytes: *const u8, length: isize) -> i32;
-    fn notex_utf8_loader_finish(loader: *mut c_void, eol: u8) -> *mut c_void;
-    fn notex_utf8_loader_discard(loader: *mut c_void);
-    fn notex_utf8_loaded_document_release(document: *mut c_void);
-}
-
-struct Loader(NonNull<c_void>);
+struct Loader(DocumentLoader);
 
 impl Loader {
     fn new(capacity: isize, unstyled: bool) -> io::Result<Self> {
-        // SAFETY: the factory returns one owned loader reference or null.
-        NonNull::new(unsafe { notex_utf8_loader_create(capacity, unstyled) })
+        DocumentLoader::new(capacity, unstyled)
             .map(Self)
             .ok_or_else(|| io::Error::other("Scintilla could not allocate the large document"))
     }
 
     fn append(&mut self, bytes: &[u8]) -> io::Result<()> {
-        // SAFETY: the loader and supplied bounded slice are live for the call.
-        match unsafe {
-            notex_utf8_loader_append(self.0.as_ptr(), bytes.as_ptr(), bytes.len() as isize)
-        } {
-            0 => Ok(()),
-            2 => Err(io::Error::other(
-                "Scintilla could not allocate the large document",
-            )),
-            _ => Err(io::Error::other(
-                "Scintilla could not append to the large document",
-            )),
-        }
+        const STATUS_BAD_ALLOC: i32 = 2;
+        self.0.append(bytes).map_err(|status| {
+            io::Error::other(if status == STATUS_BAD_ALLOC {
+                "Scintilla could not allocate the large document"
+            } else {
+                "Scintilla could not append to the large document"
+            })
+        })
     }
 
     fn finish(self, eol: u8) -> io::Result<OwnedDocument> {
-        // SAFETY: the factory returned a live loader and all three EOLs are valid.
-        let document = NonNull::new(unsafe { notex_utf8_loader_finish(self.0.as_ptr(), eol) })
-            .ok_or_else(|| io::Error::other("Scintilla could not complete the large document"))?;
-        std::mem::forget(self);
-        Ok(OwnedDocument(document))
-    }
-}
-
-impl Drop for Loader {
-    fn drop(&mut self) {
-        // SAFETY: this is the one owned loader reference unless finish transferred it.
-        unsafe { notex_utf8_loader_discard(self.0.as_ptr()) };
-    }
-}
-
-pub(crate) struct OwnedDocument(NonNull<c_void>);
-
-impl OwnedDocument {
-    pub(crate) fn into_raw(self) -> isize {
-        let document = self.0.as_ptr() as isize;
-        std::mem::forget(self);
-        document
-    }
-}
-
-impl Drop for OwnedDocument {
-    fn drop(&mut self) {
-        // SAFETY: this is the one owned document reference unless into_raw transferred it.
-        unsafe { notex_utf8_loaded_document_release(self.0.as_ptr()) };
+        self.0
+            .finish(eol)
+            .ok_or_else(|| io::Error::other("Scintilla could not complete the large document"))
     }
 }
 

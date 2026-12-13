@@ -71,7 +71,7 @@ pub(in crate::sci) use host::with_editor_functions;
 pub use host::{DetachedHost, EditorHost};
 pub use messages::Message;
 pub use notification::NotificationData;
-#[allow(unused_imports, reason = "the editor's API, not used by the product yet")]
+#[allow(unused_imports, reason = "the editor's API; the product uses part of it")]
 pub use params::{RangeToFormatFull, TextRangeFull, TextToFindFull};
 
 use caret::XYScrollOptions;
