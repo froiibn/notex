@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use windows_sys::core::{BOOL, HRESULT, PCWSTR, PSTR};
 use windows_sys::Win32::Foundation::{
-    GlobalFree, DV_E_FORMATETC, E_FAIL, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, POINTL, RECT, S_FALSE, S_OK, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM,
+    GlobalFree, COLORREF, DV_E_FORMATETC, E_FAIL, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, POINTL, RECT, S_FALSE, S_OK, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{CreateFontIndirectW, HDC, HFONT, HMONITOR, LOGFONTW};
 use windows_sys::Win32::System::Com::{FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
@@ -35,7 +35,10 @@ use super::{give_feedback, query_continue_drag, FormatEnumerator, ScintillaWin};
 use crate::sci::geometry::{ColourRGBA, ColourStop, Fill, FillStroke, Interval, PRectangle, Point, Stroke, XYPosition};
 use crate::sci::scintilla_types::{CharacterSet, Supports, Technology};
 use crate::sci::surface::{Ends, Font, FontParameters, GradientOptions, IScreenLine, IScreenLineLayout, Surface, SurfaceId, SurfaceMode, WindowId};
-use crate::sci::win32::{font_win, surface_gdi, DcTarget, FontWin, SurfaceFactory};
+use crate::sci::win32::cursor::CursorHelper;
+use crate::sci::win32::surface_d2d::targets::WindowTargets;
+use crate::sci::win32::surfaces::{self, Win32Surfaces};
+use crate::sci::win32::{font_win, DcTarget, FontWin, SurfaceFactory};
 
 /// What the input method says about a composition.
 #[derive(Debug, Clone, Default)]
@@ -126,7 +129,7 @@ pub struct Session {
 
     pub live_targets: Cell<i32>,
 
-    /// Whether GDI draws, and not surfaces that write their calls into the log.
+    /// Whether GDI and Direct2D draw, and not surfaces that write their calls into the log.
     pub real_surfaces: Cell<bool>,
 }
 
@@ -665,8 +668,8 @@ impl FontWin for TestFont {
 
 pub fn allocate_font(fp: &FontParameters<'_>) -> Box<dyn FontWin> {
     log("Font", &[fp.size, fp.weight.0.into(), f64::from(u8::from(fp.italic)), fp.character_set.0.into(), f64::from(fp.technology.0)], fp.face_name);
-    if fp.technology == Technology::Default && session().real_surfaces.get() {
-        return surface_gdi::font::allocate(fp);
+    if session().real_surfaces.get() {
+        return surfaces::allocate_font(fp);
     }
     Box::new(TestFont { size: fp.size, character_set: fp.character_set })
 }
@@ -893,8 +896,8 @@ pub struct TestSurfaces;
 impl SurfaceFactory for TestSurfaces {
     fn allocate(&self, technology: Technology) -> Box<dyn Surface> {
         log("Allocate", &[f64::from(technology.0)], &[]);
-        if technology == Technology::Default && session().real_surfaces.get() {
-            return surface_gdi::allocate();
+        if session().real_surfaces.get() {
+            return Win32Surfaces.allocate(technology);
         }
         Box::new(TestSurface { technology, unicode: false })
     }
@@ -914,10 +917,16 @@ impl SurfaceFactory for TestSurfaces {
                 ask("EndDraw", &[]) == 0
             }
         }
+        if session().real_surfaces.get() {
+            return Win32Surfaces.create_dc_target(dpi);
+        }
         if ask("LoadD2D", &[]) != 0 || ask("CreateDCRenderTarget", &[BGRA, 1.0, dpi.into()]) != 0 {
             return None;
         }
         Some(Box::new(ListTarget(TestTarget::new(TargetKind::DeviceContextOfGdi))))
+    }
+    fn paint_arrow(&self, helper: &CursorHelper, fill_colour: COLORREF, stroke_colour: COLORREF) -> bool {
+        session().real_surfaces.get() && Win32Surfaces.paint_arrow(helper, fill_colour, stroke_colour)
     }
 }
 
@@ -1276,7 +1285,7 @@ impl PlatformServices for TestServices {
         Rc::new(TestSurfaces)
     }
     fn render_targets(&self) -> Box<dyn RenderTargets> {
-        Box::new(TestTargets::default())
+        if session().real_surfaces.get() { Box::new(WindowTargets::default()) } else { Box::new(TestTargets::default()) }
     }
     fn hanja_dictionary(&self) -> Rc<dyn HanjaDictionary> {
         Rc::new(TestHanja)

@@ -22,6 +22,8 @@ mod sci_platwin_oracle_reference;
 mod sci_scintilla_win_oracle_reference;
 #[path = "sci_surface_gdi_oracle_reference.rs"]
 mod sci_surface_gdi_oracle_reference;
+#[path = "sci_surface_d2d_oracle_reference.rs"]
+mod sci_surface_d2d_oracle_reference;
 #[path = "sci_editor_oracle_reference.rs"]
 mod sci_editor_oracle_reference;
 

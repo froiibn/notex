@@ -223,7 +223,7 @@ pub(crate) unsafe extern "C" fn notex_scintilla_utf8_length(text: *const u16, le
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf8_position(
+pub(crate) unsafe extern "C" fn notex_scintilla_utf8_position(
     text: *const u8,
     length: usize,
     target: usize,

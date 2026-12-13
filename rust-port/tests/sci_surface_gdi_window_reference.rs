@@ -406,6 +406,39 @@ fn dotted_boxes_match_original() {
     });
 }
 
+/// What a popup paints when it is asked for all of it, with its width.
+fn print_popup(hwnd: HWND, what: &str) -> (i32, Vec<u8>) {
+    const PW_CLIENTONLY: PRINT_WINDOW_FLAGS = 1;
+    assert!(!hwnd.is_null(), "{what}");
+    unsafe {
+        let mut rc = RECT::default();
+        GetClientRect(hwnd, &mut rc);
+        let canvas = Canvas::new(Pixels::Section(32, true), rc.right, rc.bottom);
+        assert_ne!(PrintWindow(hwnd, canvas.hdc, PW_CLIENTONLY), 0);
+        (rc.right, canvas.read())
+    }
+}
+
+fn show_call_tip(bench: &Bench, rng: &mut Rng) -> HWND {
+    bench.send(m(Message::CallTipSetFore), rng.next() as usize & 0xFF_FFFF, 0);
+    let tip = c"\x01one \x02of two\ncall(int \xED\x95\x9C\xEA\xB8\x80, char)";
+    bench.send(m(Message::CallTipShow), 0, tip.as_ptr().expose_provenance() as isize);
+    bench.send(m(Message::CallTipSetHlt), 5, 9);
+    bench.find_popups()[1]
+}
+
+/// A list with images.
+fn show_list(bench: &Bench, rng: &mut Rng) -> HWND {
+    let (width, height) = (rng.range(4, 16) as usize, rng.range(4, 16) as usize);
+    bench.send(m(Message::RGBAImageSetWidth), width, 0);
+    bench.send(m(Message::RGBAImageSetHeight), height, 0);
+    let pixels: Vec<u8> = (0..width * height).flat_map(|_| (rng.next() as u32).to_le_bytes()).collect();
+    bench.send(m(Message::RegisterRGBAImage), 1, pixels.as_ptr().expose_provenance() as isize);
+    let list = c"alpha?1 beta gamma?1 \xED\x95\x9C\xEA\xB8\x80 zeta";
+    bench.send(m(Message::UserListShow), 1, list.as_ptr().expose_provenance() as isize);
+    bench.find_popups()[0]
+}
+
 /// The popups, which paint themselves: the call tip and the completion list with images.
 #[test]
 fn painted_popups_match_original() {
@@ -414,37 +447,16 @@ fn painted_popups_match_original() {
             let [original, port] = both(seed + 10_000, |bench| {
                 let mut rng = Rng::new(seed);
                 bench.run(&Op::Focus(true));
-                let mut images = Vec::new();
-                let mut paint = |hwnd: HWND, what: &str| unsafe {
-                    assert!(!hwnd.is_null(), "{what}");
-                    let mut rc = RECT::default();
-                    GetClientRect(hwnd, &mut rc);
-                    let canvas = Canvas::new(Pixels::Section(32, true), rc.right, rc.bottom);
-                    const PW_CLIENTONLY: PRINT_WINDOW_FLAGS = 1;
-                    assert_ne!(PrintWindow(hwnd, canvas.hdc, PW_CLIENTONLY), 0);
-                    images.push((rc.right, rc.bottom, canvas.read()));
-                };
-                bench.send(m(Message::CallTipSetFore), rng.next() as usize & 0xFF_FFFF, 0);
-                let tip = c"\x01one \x02of two\ncall(int \xED\x95\x9C\xEA\xB8\x80, char)";
-                bench.send(m(Message::CallTipShow), 0, tip.as_ptr().expose_provenance() as isize);
-                bench.send(m(Message::CallTipSetHlt), 5, 9);
-                paint(bench.find_popups()[1], "a call tip");
+                let tip = print_popup(show_call_tip(bench, &mut rng), "a call tip");
                 bench.send(m(Message::CallTipCancel), 0, 0);
-                let (width, height) = (rng.range(4, 16) as usize, rng.range(4, 16) as usize);
-                bench.send(m(Message::RGBAImageSetWidth), width, 0);
-                bench.send(m(Message::RGBAImageSetHeight), height, 0);
-                let pixels: Vec<u8> = (0..width * height).flat_map(|_| (rng.next() as u32).to_le_bytes()).collect();
-                bench.send(m(Message::RegisterRGBAImage), 1, pixels.as_ptr().expose_provenance() as isize);
-                let list = c"alpha?1 beta gamma?1 \xED\x95\x9C\xEA\xB8\x80 zeta";
-                bench.send(m(Message::UserListShow), 1, list.as_ptr().expose_provenance() as isize);
-                paint(bench.find_popups()[0], "a list");
+                let list = print_popup(show_list(bench, &mut rng), "a list");
                 bench.send(m(Message::AutoCCancel), 0, 0);
-                images
+                [tip, list]
             });
             for (popup, (a, b)) in original.iter().zip(&port).enumerate() {
-                assert_eq!((a.0, a.1), (b.0, b.1), "seed {seed}: the size of popup {popup}");
-                assert!(a.2 == b.2, "seed {seed}: popup {popup}: {}", difference(&a.2, &b.2, a.0));
-                assert!(colours(&a.2) > 3, "seed {seed}: popup {popup} is empty");
+                assert_eq!((a.0, a.1.len()), (b.0, b.1.len()), "seed {seed}: the size of popup {popup}");
+                assert!(a.1 == b.1, "seed {seed}: popup {popup}: {}", difference(&a.1, &b.1, a.0));
+                assert!(colours(&a.1) > 3, "seed {seed}: popup {popup} is empty");
             }
         }
     });
@@ -584,3 +596,6 @@ fn painting_windows_loses_no_objects() {
         }
     });
 }
+
+#[path = "sci_surface_d2d_window_reference.rs"]
+mod direct2d;

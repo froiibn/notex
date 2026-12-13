@@ -1,14 +1,18 @@
 // PlatWin.cxx for the editor window's oracle (native_sci_scintilla_win_oracle.cxx),
 // included unchanged so that the answers about DPI can be replaced as
-// `test_support::override_dpi` does for the Rust port. Only the cursor over the margin
-// would use Direct2D in it, and is drawn without here.
+// `test_support::override_dpi` does for the Rust port. Only the cursor over the margin uses
+// Direct2D in it, and is drawn without unless a test wants the original Direct2D.
 
-#define LoadD2D NotexWinNoD2D
+#define LoadD2D NotexWinCursorD2D
 #include "scintilla/win32/PlatWin.cxx"
+#undef LoadD2D
+
+extern "C" int notex_win_real_surfaces() noexcept;
 
 namespace Scintilla::Internal {
 
-bool NotexWinNoD2D() noexcept { return false; }
+bool LoadD2D() noexcept;
+bool NotexWinCursorD2D() noexcept { return notex_win_real_surfaces() && LoadD2D(); }
 
 namespace {
 
@@ -36,5 +40,7 @@ extern "C" void notex_win_oracle_override_dpi(UINT windowDpi, int scalePercent) 
 		fnGetScaleFactorForMonitor = FakeGetScaleFactorForMonitor;
 	}
 }
+
+extern "C" HCURSOR notex_win_oracle_reverse_arrow_cursor(UINT dpi) { return LoadReverseArrowCursor(dpi); }
 
 }
