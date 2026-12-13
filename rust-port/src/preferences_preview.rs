@@ -2,7 +2,9 @@
 //! disabling the preview avoids changing the shared document's read-only state.
 use std::{cell::Cell,ptr::{null,null_mut}};
 use windows_sys::{core::w,Win32::{Foundation::{HWND,POINT},System::LibraryLoader::GetModuleHandleW,UI::{Input::KeyboardAndMouse::EnableWindow,Shell::{SetWindowSubclass,RemoveWindowSubclass,DefSubclassProc},WindowsAndMessaging::*}}};
-thread_local!{static POPUP:Cell<HWND>=const{Cell::new(null_mut())};}
+thread_local!{
+    #[allow(clippy::missing_const_for_thread_local)] // GNU Windows lowers this to dynamic TLS.
+    static POPUP:Cell<HWND>=const{Cell::new(null_mut())};}
 fn send(window:HWND,message:u32,w:usize,l:isize)->isize{unsafe{SendMessageW(window,message,w,l)}}
 pub fn hide(){POPUP.with(|p|{let w=p.replace(null_mut());if !w.is_null()&&unsafe{IsWindow(w)}!=0{unsafe{DestroyWindow(w)};}});}
 pub fn show(owner:HWND,style_source:HWND,document:isize,line:usize,mut anchor:POINT){

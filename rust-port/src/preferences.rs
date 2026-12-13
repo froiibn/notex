@@ -837,7 +837,9 @@ fn page_controls() -> [Vec<DialogControl>; 3] {
 const PAGE_TITLES: [&str; 3] = ["Editing", "Documents", "Session and tabs"];
 
 fn dialog_template(locale: &crate::localization::Locale) -> Vec<u32> {
-    use crate::dialog_layout::{BUTTON, BUTTON_HEIGHT, MARGIN, PUSH, SECTION, TAB_STOP, Template, command_top};
+    use crate::dialog_layout::{
+        BUTTON, BUTTON_HEIGHT, COMBO_BOX, CONTROL_HEIGHT, MARGIN, PUSH, SECTION, TAB_STOP, Template, command_top,
+    };
     const TABS_HEIGHT: u16 = 16;
     const PAGE_TOP: u16 = MARGIN + TABS_HEIGHT + 6;
     const PAGE_HEIGHT: u16 = 197;
@@ -845,7 +847,9 @@ fn dialog_template(locale: &crate::localization::Locale) -> Vec<u32> {
     let mut dialog = Template::modal(locale.preference_label(0, "Preferences"), SIZE, locale.rtl);
     dialog.named(PAGES as u16, "SysTabControl32", TAB_STOP, [MARGIN, MARGIN, SIZE[0] - 2 * MARGIN, TABS_HEIGHT], "");
     for (id, [x, y, width, height], style, class, text) in page_controls().into_iter().flatten() {
-        debug_assert!(y + height <= PAGE_HEIGHT);
+        // The height of a combo box includes its open list, which may leave the page.
+        let closed = if class == COMBO_BOX { CONTROL_HEIGHT } else { height };
+        debug_assert!(y + closed <= PAGE_HEIGHT);
         let legacy_id = match id {
             COMPLETION => 6808,
             ADD_DOCUMENT_ON_STARTUP => 6432,
