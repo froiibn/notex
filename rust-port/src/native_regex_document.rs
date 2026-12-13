@@ -88,6 +88,23 @@ impl<'a> DocumentInput<'a> {
             search_end: self.end,
         }
     }
+    /// The character before the one that starts at `byte`.
+    fn before(&self, byte: usize) -> policy::Utf16Cursor {
+        let mut cursor = policy::Utf16Cursor {
+            position: byte as isize,
+            end: self.end,
+            ..Default::default()
+        };
+        unsafe {
+            policy::notex_regex_utf16_cursor(
+                &mut cursor,
+                2,
+                (self as *const Self).cast_mut().cast(),
+                read,
+            )
+        };
+        cursor
+    }
     pub fn end(&self) -> usize {
         (self.end as usize) << 1
     }
@@ -128,18 +145,20 @@ impl Input for DocumentInput<'_> {
         if !self.wide {
             return position.checked_sub(2);
         }
-        let mut cursor = self.cursor(position);
-        unsafe {
-            policy::notex_regex_utf16_cursor(
-                &mut cursor,
-                2,
-                (self as *const Self).cast_mut().cast(),
-                read,
-            )
-        };
-        usize::try_from(cursor.position)
-            .ok()
-            .map(|byte| (byte << 1) | cursor.index as usize)
+        if position & 1 != 0 {
+            return Some(position - 1);
+        }
+        let cursor = self.before(position >> 1);
+        Some(((cursor.position as usize) << 1) | cursor.index as usize)
+    }
+    fn adjacent(&self, position: usize) -> Option<usize> {
+        if !self.wide || position == 0 || position & 1 != 0 {
+            return self.previous(position);
+        }
+        let cursor = self.before(position >> 1);
+        let after = (cursor.position + cursor.utf8_length as isize).min(self.end);
+        (after as usize == position >> 1)
+            .then_some(((cursor.position as usize) << 1) | cursor.index as usize)
     }
     fn same(&self, first: usize, second: usize) -> bool {
         first >> 1 == second >> 1

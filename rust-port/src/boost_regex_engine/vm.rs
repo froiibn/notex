@@ -376,7 +376,16 @@ struct Job {
     program: usize,
     pc: usize,
     state: State,
-    fast: Option<(Primitive, usize, usize, bool)>,
+    fast: Option<Fast>,
+}
+/// A repeat of one primitive, of which a job saves the position after `count` times.
+struct Fast {
+    atom: Primitive,
+    count: usize,
+    bound: usize,
+    greedy: bool,
+    origin: usize,
+    visited: Vec<usize>,
 }
 struct Machine<'a> {
     regex: &'a Regex,
@@ -660,12 +669,9 @@ impl Machine<'_> {
                     }
                 }
                 Instruction::Boundary(boundary) => {
+                    // Boost steps back and forth for \b and \B, which in malformed text
+                    // moves the position back, even before the start of the match.
                     failed = !self.boundary(boundary, state.position);
-                    if matches!(boundary, Boundary::Word | Boundary::NotWord)
-                        && !self.text.same(state.position, 0)
-                        && let Some(previous) = self.text.previous(state.position) {
-                            state.position = self.text.next(previous)
-                        }
                 }
                 Instruction::Split(first, second) => {
                     jobs.push(Job {
@@ -794,6 +800,7 @@ impl Machine<'_> {
                     max,
                     greedy,
                 } => {
+                    let origin = state.position;
                     let mut count = 0;
                     while count < min && self.primitive(&atom, state.position) {
                         state.position = self.text.next(state.position);
@@ -823,7 +830,14 @@ impl Machine<'_> {
                                 program,
                                 pc: pc + 1,
                                 state: state.clone(),
-                                fast: Some((atom, count, if greedy { min } else { max }, greedy)),
+                                fast: Some(Fast {
+                                    atom,
+                                    count,
+                                    bound: if greedy { min } else { max },
+                                    greedy,
+                                    origin,
+                                    visited: Vec::new(),
+                                }),
                             });
                         }
                     }
@@ -913,23 +927,26 @@ impl Machine<'_> {
             }
             if failed {
                 if let Some(mut job) = jobs.pop() {
-                    if let Some((atom, count, bound, greedy)) = job.fast.take() {
-                        job.state.position = if greedy {
-                            self.text.previous(job.state.position).unwrap()
+                    if let Some(mut fast) = job.fast.take() {
+                        job.state.position = if fast.greedy {
+                            self.text
+                                .retreat(fast.origin, job.state.position, &mut fast.visited)
                         } else {
                             self.text.next(job.state.position)
                         };
-                        let count = if greedy { count - 1 } else { count + 1 };
-                        if if greedy {
-                            count > bound
+                        if if fast.greedy {
+                            fast.count -= 1;
+                            fast.count > fast.bound
                         } else {
-                            count < bound && self.primitive(&atom, job.state.position)
+                            fast.count += 1;
+                            fast.count < fast.bound
+                                && self.primitive(&fast.atom, job.state.position)
                         } {
                             jobs.push(Job {
                                 program: job.program,
                                 pc: job.pc,
                                 state: job.state.clone(),
-                                fast: Some((atom, count, bound, greedy)),
+                                fast: Some(fast),
                             });
                         }
                     }
@@ -970,6 +987,8 @@ pub(super) fn inspect(
         restart: None,
     };
     let mut position = start;
+    // Where the scan came from, which `previous` may miss in malformed text.
+    let mut before = None;
     let mut attempted = None;
     let mut initial = true;
     while position <= end {
@@ -985,8 +1004,8 @@ pub(super) fn inspect(
             Restart::Line => {
                 initial
                     || can_start
-                        && text
-                            .previous(position)
+                        && before
+                            .or_else(|| text.previous(position))
                             .and_then(|p| text.unit(p))
                             .is_some_and(|c| regex.traits.separator(c))
             }
@@ -997,8 +1016,8 @@ pub(super) fn inspect(
                         && text
                             .unit(position)
                             .is_some_and(|c| regex.traits.kind(c, 0x504, false))
-                        && text
-                            .previous(position)
+                        && before
+                            .or_else(|| text.previous(position))
                             .and_then(|p| text.unit(p))
                             .is_none_or(|c| !regex.traits.kind(c, 0x504, false))
             }
@@ -1040,6 +1059,7 @@ pub(super) fn inspect(
             }
             if let Some(skip) = skip {
                 position = skip.max(text.next(position));
+                before = None;
                 continue;
             }
             if let Some(restart) = machine.restart {
@@ -1049,6 +1069,7 @@ pub(super) fn inspect(
         if matches!(regex.plan.restart, Restart::Buffer | Restart::Continue) {
             break;
         }
+        before = Some(position);
         position = text.next(position);
     }
     let (failed_spans, _failed_start, last_closed) = machine
