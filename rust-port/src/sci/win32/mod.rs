@@ -1,5 +1,5 @@
 // Rust port of the window side of Scintilla's Win32 platform layer: PlatWin.h,
-// PlatWin.cxx and ListBox.cxx, and of its drawing to GDI: SurfaceGDI.cxx.
+// PlatWin.cxx and ListBox.cxx, and of its drawing: SurfaceGDI.cxx and SurfaceD2D.cxx.
 // Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
@@ -9,10 +9,10 @@
 //! window procedure of the editor, and that window itself (`scintilla_win`). Stage 5 of
 //! `rust-port/CPP_REMOVAL_PLAN.md`: built and tested, not yet connected to the product.
 //!
-//! `surface_gdi` has the surface and the font for GDI. Those of SurfaceD2D.cxx are not here
-//! yet, so whoever knows both passes them in: the list box takes a `SurfaceFactory`,
-//! `Win32Platform` a `FontFactory`, and `cursor::load_reverse_arrow_cursor` an optional
-//! Direct2D painter.
+//! `surface_gdi` has the surface and the font for GDI, `surface_d2d` those for Direct2D, and
+//! `surfaces` chooses between them. Whoever makes the windows passes them in, so that tests
+//! can do without: the list box takes a `SurfaceFactory`, `Win32Platform` a `FontFactory`,
+//! and `cursor::load_reverse_arrow_cursor` an optional Direct2D painter.
 //! Fonts are handed around as `PlatformFont`, which wraps the platform's `FontWin`.
 //!
 //! Left out of the original files: `Platform::Assert`, `ShowAssertionPopUps`,
@@ -33,7 +33,9 @@ pub mod ole;
 pub mod platform;
 pub mod scintilla_win;
 mod screen;
+pub mod surface_d2d;
 pub mod surface_gdi;
+pub mod surfaces;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
@@ -45,9 +47,11 @@ use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use windows_sys::Win32::Foundation::{HWND, POINT, RECT, SIZE, WPARAM};
+use windows_sys::Win32::Foundation::{COLORREF, HWND, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{BeginPaint, EndPaint, GetSysColor, HDC, HFONT, PAINTSTRUCT, SYS_COLOR_INDEX};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, WHEEL_DELTA, WINDOW_LONG_PTR_INDEX};
+
+use cursor::CursorHelper;
 
 use super::geometry::{trunc_i32, ColourRGBA, PRectangle, Point};
 use super::scintilla_types::{CharacterSet, Technology};
@@ -75,9 +79,10 @@ pub fn platform_initialise(instance: *mut c_void) -> bool {
     list_box::register()
 }
 
-/// `Platform_Finalise`, without releasing Direct2D, which belongs to the surfaces.
+/// `Platform_Finalise`.
 pub fn platform_finalise(from_dll_main: bool) {
     if !from_dll_main {
+        surface_d2d::direct2d::release();
         dpi::unload();
     }
     list_box::unregister();
@@ -203,6 +208,11 @@ pub trait SurfaceFactory {
     /// BGRA bitmaps at the given DPI. Asked for only when the technology is not
     /// `Technology::Default`; `None` when Direct2D is not available.
     fn create_dc_target(&self, dpi: f32) -> Option<Box<dyn DcTarget>>;
+    /// `CursorHelper::DrawD2D`: the `cursor::CursorPainter` for the reverse arrow. Without
+    /// Direct2D it draws nothing and returns false.
+    fn paint_arrow(&self, _helper: &CursorHelper, _fill_colour: COLORREF, _stroke_colour: COLORREF) -> bool {
+        false
+    }
 }
 
 /// `DCRenderTarget`: a Direct2D target that draws on a GDI device context.

@@ -6,7 +6,8 @@
 //! results, every bit of the bitmap and the state of the device context must be the same.
 //! For printing the two draw into metafiles, whose records must be the same byte for byte.
 //!
-//! `tests/sci_surface_gdi_window_reference.rs` compares whole editor windows.
+//! `tests/sci_surface_gdi_window_reference.rs` compares whole editor windows, and
+//! `tests/sci_surface_d2d_oracle_reference.rs` does the same as this for Direct2D.
 //!
 //! Only device contexts in memory, metafiles and the information context of a printer are
 //! used: nothing is shown or printed. With NOTEX_GDI_ORACLE_ROUNDS there are as many times
@@ -47,7 +48,7 @@ use crate::sci::uni_conversion::utf8_bytes_of_lead;
 use crate::sci::win32::test_support::{override_dpi, DpiOverride};
 use crate::sci::win32::{surface_gdi, FontWin, PlatformFont};
 
-type Raw = *mut c_void;
+pub type Raw = *mut c_void;
 
 unsafe extern "C" {
     fn notex_gdi_original_surface() -> Raw;
@@ -79,9 +80,9 @@ unsafe extern "C" {
     ) -> Raw;
     fn notex_gdi_original_foreign_font() -> Raw;
     fn notex_gdi_original_free_font(font: Raw);
-    fn notex_gdi_original_hfont(font: Raw) -> HFONT;
+    pub fn notex_gdi_original_hfont(font: Raw) -> HFONT;
     fn notex_gdi_original_duplicate(font: Raw) -> Raw;
-    fn notex_gdi_original_character_set(font: Raw) -> i32;
+    pub fn notex_gdi_original_character_set(font: Raw) -> i32;
 
     /// In the oracle of the editor window.
     fn notex_win_oracle_override_dpi(window_dpi: u32, scale_percent: i32);
@@ -95,7 +96,7 @@ unsafe extern "system" {
 
 // The original behind the drawing contract.
 
-struct OriginalFont(Raw);
+pub struct OriginalFont(pub Raw);
 
 // SAFETY: the tests use fonts on one thread.
 unsafe impl Send for OriginalFont {}
@@ -121,12 +122,12 @@ impl Drop for OriginalFont {
     }
 }
 
-fn original_font(font: Option<&dyn Font>) -> Raw {
+pub fn original_font(font: Option<&dyn Font>) -> Raw {
     let font: Option<&dyn std::any::Any> = crate::sci::win32::font_win(font).map(|font| font as _);
     font.and_then(|font| font.downcast_ref::<OriginalFont>()).map_or(ptr::null_mut(), |font| font.0)
 }
 
-struct Original(Raw);
+pub struct Original(pub Raw);
 
 impl Drop for Original {
     fn drop(&mut self) {
@@ -145,7 +146,7 @@ const fn bits_of(colour: ColourRGBA) -> u32 {
 const NO_STROKE: FillStroke = FillStroke::both(ColourRGBA::rgb(0, 0, 0), 1.0);
 
 impl Original {
-    fn of(surface: &mut dyn Surface) -> Raw {
+    pub fn of(surface: &mut dyn Surface) -> Raw {
         let surface: &mut dyn std::any::Any = surface;
         surface.downcast_mut::<Self>().expect("an original surface").0
     }
@@ -180,7 +181,10 @@ impl Original {
 
     fn measure(&self, utf8: bool, font: Option<&dyn Font>, text: &[u8], positions: &mut [f64]) {
         assert_eq!(text.len(), positions.len());
-        unsafe { notex_gdi_original_measure(self.0, utf8.into(), original_font(font), text.as_ptr(), text.len(), positions.as_mut_ptr(), ptr::null_mut()) };
+        // Direct2D writes one position too many for text that ends within a character.
+        let mut written = [&*positions, &[0.0]].concat();
+        unsafe { notex_gdi_original_measure(self.0, utf8.into(), original_font(font), text.as_ptr(), text.len(), written.as_mut_ptr(), ptr::null_mut()) };
+        positions.copy_from_slice(&written[..text.len()]);
     }
 
     fn ask(&self, question: i32, value: i32) -> i32 {
@@ -331,12 +335,12 @@ impl Surface for Original {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Side {
+pub enum Side {
     Original,
     Port,
 }
 
-const SIDES: [Side; 2] = [Side::Original, Side::Port];
+pub const SIDES: [Side; 2] = [Side::Original, Side::Port];
 
 impl Side {
     fn surface(self) -> Box<dyn Surface> {
@@ -371,7 +375,7 @@ impl Side {
     }
 
     /// The DPI of every window, and of none.
-    fn set_dpi(self, dpi: u32) {
+    pub fn set_dpi(self, dpi: u32) {
         match self {
             Self::Original => unsafe { notex_win_oracle_override_dpi(dpi, 0) },
             Self::Port => {
@@ -384,18 +388,18 @@ impl Side {
 // Fonts.
 
 #[derive(Debug, Clone)]
-struct FontChoice {
-    face_name: String,
-    size: f64,
-    weight: i32,
-    italic: bool,
-    quality: i32,
-    character_set: i32,
-    stretch: i32,
+pub struct FontChoice {
+    pub face_name: String,
+    pub size: f64,
+    pub weight: i32,
+    pub italic: bool,
+    pub quality: i32,
+    pub character_set: i32,
+    pub stretch: i32,
 }
 
 impl FontChoice {
-    fn plain(face_name: &str, size: f64) -> Self {
+    pub fn plain(face_name: &str, size: f64) -> Self {
         Self { face_name: face_name.to_owned(), size, weight: 400, italic: false, quality: 0, character_set: 1, stretch: 5 }
     }
 
@@ -416,7 +420,7 @@ impl FontChoice {
 
 /// Outline and bitmap fonts, with and without the characters of the texts, and vertical
 /// ones. Those that are not installed are replaced by the system.
-const FACES: [&str; 30] = [
+pub const FACES: [&str; 30] = [
     "Consolas", "Courier New", "Segoe UI", "Malgun Gothic", "맑은 고딕", "Gulim", "굴림체", "Batang", "MS Gothic", "Yu Gothic", "Meiryo", "SimSun",
     "Microsoft YaHei", "Microsoft JhengHei", "Segoe UI Emoji", "Segoe UI Symbol", "Arial", "Times New Roman", "Tahoma", "Verdana", "Leelawadee UI",
     "Symbol", "Wingdings", "System", "Fixedsys", "Terminal", "MS Sans Serif", "No such font", "", "@Malgun Gothic",
@@ -439,8 +443,8 @@ const BROKEN: [&[u8]; 18] = [
 ];
 
 /// Of the modes: UTF-8, a byte for each character and the DBCS code pages.
-const CODE_PAGES: [i32; 7] = [UTF8, 0, 949, 932, 936, 950, 1361];
-const UTF8: i32 = 65001;
+pub const CODE_PAGES: [i32; 7] = [UTF8, 0, 949, 932, 936, 950, 1361];
+pub const UTF8: i32 = 65001;
 
 /// Text in a code page. What it does not have becomes a question mark.
 fn encode(code_page: i32, text: &str) -> Vec<u8> {
@@ -472,7 +476,7 @@ fn whole_characters(text: &[u8]) -> usize {
 }
 
 /// Text as the editor may draw: words, sometimes broken, seldom long.
-fn random_text(rng: &mut Rng, code_page: i32) -> Vec<u8> {
+pub fn random_text(rng: &mut Rng, code_page: i32) -> Vec<u8> {
     if rng.chance(4) {
         return Vec::new();
     }
@@ -695,7 +699,7 @@ fn gui_objects() -> (u32, u32) {
 // Scripts.
 
 #[derive(Debug, Clone)]
-enum Op {
+pub enum Op {
     Line(Point, Point, Stroke),
     PolyLine(Vec<Point>, Stroke),
     Polygon(Vec<Point>, FillStroke),
@@ -740,18 +744,19 @@ impl Op {
 }
 
 /// What a script draws with.
-struct Bench {
+pub struct Bench {
     /// The window's surface and three pixmaps.
-    surfaces: [Option<Box<dyn Surface>>; 4],
-    fonts: Vec<PlatformFont>,
-    hdc: HDC,
-    side: Side,
-    code_page: i32,
-    results: Vec<f64>,
+    pub surfaces: [Option<Box<dyn Surface>>; 4],
+    pub fonts: Vec<PlatformFont>,
+    /// The drawing context of the window's surface.
+    pub hdc: HDC,
+    pub side: Side,
+    pub code_page: i32,
+    pub results: Vec<f64>,
 }
 
 impl Bench {
-    fn surface(&mut self, on: usize) -> &mut dyn Surface {
+    pub fn surface(&mut self, on: usize) -> &mut dyn Surface {
         &mut **self.surfaces[on].as_mut().expect("a surface")
     }
 
@@ -761,7 +766,7 @@ impl Bench {
         self.surfaces[other] = Some(source);
     }
 
-    fn run(&mut self, on: usize, op: &Op) {
+    pub fn run(&mut self, on: usize, op: &Op) {
         match op {
             Op::Line(start, end, stroke) => self.surface(on).line_draw(*start, *end, *stroke),
             Op::PolyLine(pts, stroke) => self.surface(on).poly_line(pts, *stroke),
@@ -1088,7 +1093,7 @@ impl Generator {
     }
 }
 
-fn random_font(rng: &mut Rng) -> FontChoice {
+pub fn random_font(rng: &mut Rng) -> FontChoice {
     let mut pick = |items: &[i32]| items[rng.below(items.len())];
     let weight = pick(&[400, 400, 400, 700, 600, 0, 1, 100, 900, 1000, -5, 5000]);
     let quality = pick(&[0, 0, 1, 2, 3, 3, 4, 0x13]);
@@ -1463,7 +1468,7 @@ fn old_metafiles_match_original() {
 // Text and fonts.
 
 /// What the system made of a font.
-fn font_properties(font: HFONT) -> (Vec<u8>, String) {
+pub fn font_properties(font: HFONT) -> (Vec<u8>, String) {
     unsafe {
         let hdc = CreateCompatibleDC(ptr::null_mut());
         let old = SelectObject(hdc, font);

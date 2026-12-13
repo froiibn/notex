@@ -7,10 +7,10 @@
 //
 // This file adds what the original takes from other files that are not part of the
 // comparison: surfaces and fonts, which record their calls, unless a test wants those of
-// the original SurfaceGDI.cxx for GDI, and the objects of Direct2D and DXGI. A COM object
-// is a table of methods made here, of which only those that the original uses do something;
-// the place of a method in the table is found by calling it on an object whose methods are
-// numbered.
+// the original SurfaceGDI.cxx for GDI or of SurfaceD2D.cxx for Direct2D, and the objects of
+// Direct2D and DXGI. A COM object is a table of methods made here, of which only those that
+// the original uses do something; the place of a method in the table is found by calling it
+// on an object whose methods are numbered.
 //
 // Scintilla is Copyright 1998-2025 by Neil Hodgson <neilh@scintilla.org>; its
 // License.txt describes the conditions under which it may be distributed.
@@ -443,17 +443,30 @@ template struct CaseFolderAccess<&ScintillaWin::CaseFolderForEncoding>;
 
 namespace Scintilla::Internal {
 
+// The original SurfaceD2D.cxx, whose names the build has changed. The first two choose
+// between the original surfaces of GDI and Direct2D (native_sci_surface_d2d_oracle.cxx).
+std::shared_ptr<Font> NotexD2dFont(const FontParameters &fp);
+std::unique_ptr<Surface> NotexD2dSurface(Technology technology);
+extern ID2D1Factory1 *notexD2dFactory;
+extern IDWriteFactory1 *notexD2dWriteFactory;
+bool NotexD2dLoad() noexcept;
+HRESULT NotexD2dCreateDCRenderTarget(const D2D1_RENDER_TARGET_PROPERTIES *properties, DCRenderTarget &dcRT) noexcept;
+HRESULT NotexD2dCreateD3D(D3D11Device &device) noexcept;
+BrushSolid NotexD2dBrushSolidCreate(ID2D1RenderTarget *pTarget, COLORREF colour) noexcept;
+Geometry NotexD2dGeometryCreate() noexcept;
+GeometrySink NotexD2dGeometrySinkCreate(ID2D1PathGeometry *geometry) noexcept;
+
 std::shared_ptr<Font> Font::Allocate(const FontParameters &fp) {
 	Log("Font", { fp.size, N(fp.weight), N(fp.italic), N(fp.characterSet), N(fp.technology) }, fp.faceName);
-	if (fp.technology == Technology::Default && notex_win_real_surfaces())
-		return FontGDI_Allocate(fp);
+	if (notex_win_real_surfaces())
+		return NotexD2dFont(fp);
 	return std::make_shared<OracleFont>(fp.size, fp.characterSet);
 }
 
 std::unique_ptr<Surface> Surface::Allocate(Technology technology) {
 	Log("Allocate", { N(technology) });
-	if (technology == Technology::Default && notex_win_real_surfaces())
-		return SurfaceGDI_Allocate();
+	if (notex_win_real_surfaces())
+		return NotexD2dSurface(technology);
 	return std::make_unique<OracleSurface>(technology);
 }
 
@@ -461,29 +474,40 @@ ID2D1Factory1 *pD2DFactory = nullptr;
 IDWriteFactory1 *pIDWriteFactory = nullptr;
 
 bool LoadD2D() noexcept {
-	if (!pD2DFactory) {
-		pD2DFactory = Make<ID2D1Factory1>();
-		pIDWriteFactory = Make<IDWriteFactory1>();
+	if (notex_win_real_surfaces()) {
+		const bool loaded = NotexD2dLoad();
+		pD2DFactory = notexD2dFactory;
+		pIDWriteFactory = notexD2dWriteFactory;
+		return loaded;
 	}
+	static ID2D1Factory1 *const d2dFactory = Make<ID2D1Factory1>();
+	static IDWriteFactory1 *const dWriteFactory = Make<IDWriteFactory1>();
+	pD2DFactory = d2dFactory;
+	pIDWriteFactory = dWriteFactory;
 	return Ask("LoadD2D") == 0;
 }
 void ReleaseD2D() noexcept {}
 HRESULT CreateDCRenderTarget(const D2D1_RENDER_TARGET_PROPERTIES *properties, DCRenderTarget &dcRT) noexcept {
+	if (notex_win_real_surfaces())
+		return NotexD2dCreateDCRenderTarget(properties, dcRT);
 	const HRESULT hr = AskResult("CreateDCRenderTarget", { N(properties->pixelFormat.format), N(properties->pixelFormat.alphaMode), properties->dpiX });
 	if (SUCCEEDED(hr))
 		dcRT.Attach(Make<ID2D1DCRenderTarget>(Kind::target));
 	return hr;
 }
 HRESULT CreateD3D(D3D11Device &device) noexcept {
+	if (notex_win_real_surfaces())
+		return NotexD2dCreateD3D(device);
 	const HRESULT hr = AskResult("CreateD3D");
 	if (SUCCEEDED(hr))
 		device.Attach(reinterpret_cast<ID3D11Device1 *>(Make<IUnknown>(Kind::device3D)));
 	return hr;
 }
-// Only the cursor needs these, and it is drawn without Direct2D here.
-BrushSolid BrushSolidCreate(ID2D1RenderTarget *, COLORREF) noexcept { abort(); }
-Geometry GeometryCreate() noexcept { abort(); }
-GeometrySink GeometrySinkCreate(ID2D1PathGeometry *) noexcept { abort(); }
+// Only the cursor needs these, which is drawn without Direct2D unless the original one is
+// wanted.
+BrushSolid BrushSolidCreate(ID2D1RenderTarget *pTarget, COLORREF colour) noexcept { return NotexD2dBrushSolidCreate(pTarget, colour); }
+Geometry GeometryCreate() noexcept { return NotexD2dGeometryCreate(); }
+GeometrySink GeometrySinkCreate(ID2D1PathGeometry *geometry) noexcept { return NotexD2dGeometrySinkCreate(geometry); }
 
 }
 

@@ -21,10 +21,10 @@ use crate::sci::geometry::{lround, Point};
 use crate::sci::key_map::key_mod;
 use crate::sci::platform_window::Cursor;
 use crate::sci::scintilla_types::{flag_set, CursorShape, Wrap};
-use crate::sci::win32::cursor::load_reverse_arrow_cursor;
+use crate::sci::win32::cursor::{load_reverse_arrow_cursor, CursorHelper};
 use crate::sci::win32::dpi::system_metrics_for_dpi;
 use crate::sci::win32::screen::try_cursor_pos;
-use crate::sci::win32::{point_from_win_point, win_point_from_point};
+use crate::sci::win32::{point_from_win_point, win_point_from_point, SurfaceFactory};
 use crate::sci::{Line, INVALID_POSITION};
 
 const MK_SHIFT: usize = 4;
@@ -68,7 +68,7 @@ impl ReverseArrowCursor {
         self.valid.set(false);
     }
 
-    fn load(&self, dpi: u32) -> HCURSOR {
+    fn load(&self, dpi: u32, surfaces: &dyn SurfaceFactory) -> HCURSOR {
         let cursor = self.cursor.get();
         if !cursor.is_null() {
             if self.valid.get() {
@@ -77,9 +77,8 @@ impl ReverseArrowCursor {
             unsafe { DestroyCursor(cursor) };
         }
         self.valid.set(true);
-        // `LoadReverseArrowCursor` draws with Direct2D when that is loaded. This port gets
-        // that painter together with the surfaces.
-        self.cursor.set(load_reverse_arrow_cursor(dpi, None));
+        let painter = |helper: &CursorHelper, fill_colour, stroke_colour| surfaces.paint_arrow(helper, fill_colour, stroke_colour);
+        self.cursor.set(load_reverse_arrow_cursor(dpi, Some(&painter)));
         if self.cursor.get().is_null() { unsafe { LoadCursorW(ptr::null_mut(), IDC_ARROW) } } else { self.cursor.get() }
     }
 }
@@ -273,7 +272,7 @@ impl ScintillaWin {
         }
         if cursor == Cursor::ReverseArrow {
             let dpi = (self.dpi.get() as f32 * self.device_scale_factor.get()) as u32;
-            unsafe { system::set_cursor(self.reverse_arrow_cursor.load(dpi)) };
+            unsafe { system::set_cursor(self.reverse_arrow_cursor.load(dpi, &*self.surfaces)) };
         } else {
             self.base.w_main.set_cursor(cursor);
         }

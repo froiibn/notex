@@ -139,12 +139,12 @@ impl CursorHelper {
 
 /// Draws `CursorHelper::ARROW` with Direct2D (`CursorHelper::DrawD2D`): the helper, the
 /// colour inside and the colour of the outline. Returns whether it succeeded.
-pub type CursorPainter = dyn Fn(&CursorHelper, COLORREF, COLORREF) -> bool;
+pub type CursorPainter<'a> = dyn Fn(&CursorHelper, COLORREF, COLORREF) -> bool + 'a;
 
 /// `LoadReverseArrowCursor`: a new cursor that the caller destroys, or null. Without a
 /// Direct2D painter, or when it fails, the arrow is drawn with GDI, whose edges are not
 /// smooth.
-pub fn load_reverse_arrow_cursor(dpi: u32, direct2d: Option<&CursorPainter>) -> HCURSOR {
+pub fn load_reverse_arrow_cursor(dpi: u32, direct2d: Option<&CursorPainter<'_>>) -> HCURSOR {
     // https://learn.microsoft.com/en-us/answers/questions/815036/windows-cursor-size
     const DEFAULT_CURSOR_BASE_SIZE: u32 = 32;
     const MAX_CURSOR_BASE_SIZE: u32 = 16 * (1 + 15); // 16*(1 + CursorSize)
