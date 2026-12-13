@@ -19,13 +19,17 @@
 //! `DebugDisplay` and `DebugPrintf`, which do nothing or are never reached in a release
 //! build, and the COM helpers of WinTypes.h.
 //!
+//! `hanja` and `ole` implement the dictionary and the drag and drop of `scintilla_win::seam`.
+//!
 //! Handles are the raw ones of `windows-sys`. A null handle is passed on to the system
 //! where the original does so; the call then fails and gives the original's result.
 
 pub mod bitmap;
 pub mod cursor;
 pub mod dpi;
+pub mod hanja;
 pub mod list_box;
+pub mod ole;
 pub mod platform;
 pub mod scintilla_win;
 mod screen;

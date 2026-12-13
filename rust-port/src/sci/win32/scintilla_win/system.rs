@@ -1,17 +1,19 @@
 //! The functions of Windows whose answers depend on the user's session, or which change it:
-//! the keyboard, the input method, the clipboard, timers, the mouse and the user's
-//! settings. The rest of this module calls them here, so that tests can put a system of
-//! their own in place (`System`). Both sides of the differential test share one.
+//! the keyboard, the input method, the clipboard, timers, the mouse, the user's settings,
+//! and OLE with the COM classes it finds. This module, `ole` and `hanja` call them here, so
+//! that tests can put a system of their own in place (`System`). Both sides of the differential test share one.
 
 use std::ffi::c_void;
 
-use windows_sys::core::{BOOL, PCWSTR, PSTR};
+use windows_sys::core::{BOOL, GUID, HRESULT, PCWSTR, PSTR};
 use windows_sys::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Globalization::GetLocaleInfoA;
 use windows_sys::Win32::Graphics::Gdi::LOGFONTW;
+use windows_sys::Win32::System::Com::{CLSIDFromProgID, CoCreateInstance};
 use windows_sys::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
+use windows_sys::Win32::System::Ole::{DoDragDrop, OleInitialize, OleUninitialize, RegisterDragDrop, RevokeDragDrop};
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::System::Threading::Sleep;
 use windows_sys::Win32::UI::Accessibility::NotifyWinEvent;
@@ -96,6 +98,14 @@ system_functions! {
     fn system_parameters_info(action: u32, parameter: u32, value: *mut c_void, win_ini: u32) -> BOOL = SystemParametersInfoW;
     fn get_caret_blink_time() -> u32 = GetCaretBlinkTime;
     fn notify_win_event(event: u32, hwnd: HWND, object: i32, child: i32) = NotifyWinEvent;
+
+    fn ole_initialize(reserved: *const c_void) -> HRESULT = OleInitialize;
+    fn ole_uninitialize() = OleUninitialize;
+    fn register_drag_drop(hwnd: HWND, target: *mut c_void) -> HRESULT = RegisterDragDrop;
+    fn revoke_drag_drop(hwnd: HWND) -> HRESULT = RevokeDragDrop;
+    fn do_drag_drop(data: *mut c_void, source: *mut c_void, allowed_effects: u32, effect: *mut u32) -> HRESULT = DoDragDrop;
+    fn clsid_from_prog_id(name: PCWSTR, class: *mut GUID) -> HRESULT = CLSIDFromProgID;
+    fn co_create_instance(class: *const GUID, outer: *mut c_void, context: u32, interface: *const GUID, object: *mut *mut c_void) -> HRESULT = CoCreateInstance;
 
     /// For all messages that go to the system; the input method's change its state.
     fn def_window_proc(hwnd: HWND, message: u32, w_param: WPARAM, l_param: LPARAM) -> LRESULT = DefWindowProcW;

@@ -2,10 +2,10 @@ use std::path::Path;
 
 /// Compile the original editor window (ScintillaWin.cxx) with all of Scintilla that it
 /// needs, unchanged, as the oracle for the Rust port in `src/sci/win32/scintilla_win`
-/// (`tests/sci_scintilla_win_oracle_reference.rs`). Surfaces, fonts, Direct2D and the Hanja
-/// dictionary are the harness's, but a test may have the original GDI surface draw
-/// (`SurfaceGDI.cxx`), which `tests/sci_surface_gdi_oracle_reference.rs` also compares by
-/// itself. Defining `Scintilla` renames its namespace so it cannot
+/// (`tests/sci_scintilla_win_oracle_reference.rs`). Surfaces, fonts and Direct2D are the
+/// harness's, OLE and the Hanja dictionary the test's, but a test may have the original GDI
+/// surface draw (`SurfaceGDI.cxx`), which `tests/sci_surface_gdi_oracle_reference.rs` also
+/// compares by itself. Defining `Scintilla` renames its namespace so it cannot
 /// meet the product's adapted copies or the other reference archives, and the names
 /// outside it are renamed one by one.
 pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
@@ -54,7 +54,7 @@ pub fn build(repository: &Path, manifest: &Path, native: &cc::Build) {
     .map(|file| repository.join("scintilla/src").join(file));
     let list_box = win32.join("ListBox.cxx");
     let surface = win32.join("SurfaceGDI.cxx");
-    let included = ["ScintillaWin.cxx", "ScintillaWin.h", "SurfaceD2D.h", "HanjaDic.h", "PlatWin.cxx", "PlatWin.h", "WinTypes.h", "ListBox.h", "SurfaceGDI.h"].map(|file| win32.join(file));
+    let included = ["ScintillaWin.cxx", "ScintillaWin.h", "SurfaceD2D.h", "HanjaDic.cxx", "HanjaDic.h", "PlatWin.cxx", "PlatWin.h", "WinTypes.h", "ListBox.h", "SurfaceGDI.h"].map(|file| win32.join(file));
     for file in [&harness, &platform, &surface_harness, &editor, &edit_view, &system, &fake_clock, &list_box, &surface].into_iter().chain(&originals).chain(&included) {
         println!("cargo:rerun-if-changed={}", file.display());
     }

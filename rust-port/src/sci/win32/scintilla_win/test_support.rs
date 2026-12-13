@@ -1,6 +1,7 @@
 //! A session for tests of the editor window in place of the user's: a keyboard, an input
-//! method, a clipboard, timers, settings, and stand-ins for what `seam` leaves out. A test
-//! decides what they answer (`Session`) and reads what was done to them from one log.
+//! method, a clipboard, timers, settings, OLE with a Hanja dictionary, and stand-ins for
+//! the Direct2D that `seam` leaves out. A test decides what they answer (`Session`) and
+//! reads what was done to them from one log.
 //!
 //! The original C++ window of the differential test calls the same functions
 //! (`tests/sci_scintilla_win_oracle_reference.rs`), so whatever is logged here is compared.
@@ -9,16 +10,25 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ffi::{c_void, CStr};
 use std::fmt::Write;
+use std::mem::ManuallyDrop;
 use std::ptr;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 use std::sync::Arc;
 
-use windows_sys::core::{BOOL, HRESULT, PCWSTR, PSTR};
+use windows::Win32::Foundation::{HGLOBAL, POINTL};
+use windows::Win32::System::Com::{
+    IAdviseSink, IDataObject, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, FORMATETC, STGMEDIUM, STGMEDIUM_0,
+};
+use windows::Win32::System::Ole::{IDropSource, IDropTarget, DROPEFFECT};
+use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+use windows_core::{implement, Interface, Ref, BSTR, HRESULT};
+use windows_sys::core::{BOOL, PCWSTR, PSTR};
 use windows_sys::Win32::Foundation::{
-    GlobalFree, DV_E_FORMATETC, E_FAIL, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, POINTL, RECT, S_FALSE, S_OK, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM,
+    GlobalFree, SysAllocStringLen, DV_E_FORMATETC, E_FAIL, E_NOTIMPL, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, S_FALSE, S_OK, WAIT_OBJECT_0,
+    WAIT_TIMEOUT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{CreateFontIndirectW, HDC, HFONT, HMONITOR, LOGFONTW};
-use windows_sys::Win32::System::Com::{FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
+use windows_sys::Win32::System::Com::TYMED_HGLOBAL;
 use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::UI::Input::Ime::{
@@ -28,13 +38,14 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{HKL, TRACKMOUSEEVENT};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::seam::{
-    DragAndDrop, DrawResult, DroppedData, HanjaDictionary, PlatformServices, RenderTarget, RenderTargets, TargetRequest, WindowTargetProperties,
+    DragAndDrop, DrawResult, HanjaDictionary, PlatformServices, RenderTarget, RenderTargets, TargetRequest, WindowTargetProperties,
 };
 use super::system::System;
-use super::{give_feedback, query_continue_drag, FormatEnumerator, ScintillaWin};
 use crate::sci::geometry::{ColourRGBA, ColourStop, Fill, FillStroke, Interval, PRectangle, Point, Stroke, XYPosition};
 use crate::sci::scintilla_types::{CharacterSet, Supports, Technology};
 use crate::sci::surface::{Ends, Font, FontParameters, GradientOptions, IScreenLine, IScreenLineLayout, Surface, SurfaceId, SurfaceMode, WindowId};
+use crate::sci::win32::hanja::{IHanjaDic, IHanjaDic_Impl, ImeHanjaDictionary};
+use crate::sci::win32::ole::OleDragAndDrop;
 use crate::sci::win32::{font_win, surface_gdi, DcTarget, FontWin, SurfaceFactory};
 
 /// What the input method says about a composition.
@@ -62,22 +73,6 @@ pub enum DragStep {
     Get(u16, u32, i32, u32),
     /// A direction, and numbers of formats to take.
     Formats(u32, &'static [i32]),
-}
-
-/// The interfaces that OLE calls while something is dragged from a window, and the drop
-/// target of a window. Each side of a comparison has its own.
-pub trait DragCalls {
-    fn query_continue(&self, escape: bool, keys: u32) -> HRESULT;
-    fn feedback(&self, effect: u32) -> HRESULT;
-    /// `data`: 0 none, 1 from another program, 2 what is dragged.
-    fn enter(&self, data: i32, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT;
-    fn over(&self, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT;
-    fn leave(&self) -> HRESULT;
-    fn drop_data(&self, data: i32, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT;
-    fn query_dragged(&self, format: &FORMATETC) -> HRESULT;
-    fn get_dragged(&self, format: &FORMATETC) -> Result<STGMEDIUM, HRESULT>;
-    fn canonical_format(&self) -> FORMATETC;
-    fn formats(&self, direction: u32, counts: &[i32]) -> HRESULT;
 }
 
 /// Everything a window can ask about or do to the user's session.
@@ -120,9 +115,14 @@ pub struct Session {
     pub dropped_text: RefCell<Option<Vec<u16>>>,
     pub dropped_rectangular: Cell<bool>,
     pub drag_steps: RefCell<Vec<DragStep>>,
-    pub drag_result: Cell<(HRESULT, u32)>,
-    /// The drag and drop interfaces of the window under test.
-    pub drag_calls: RefCell<Option<Rc<dyn DragCalls>>>,
+    pub drag_result: Cell<(i32, u32)>,
+    /// Runs once after the steps while something is dragged.
+    pub drag_watch: RefCell<Option<Box<dyn FnOnce()>>>,
+    /// What the window under test registered, and what is dragged from it now.
+    pub drop_target: RefCell<Option<IDropTarget>>,
+    pub dragged: RefCell<Option<(IDataObject, IDropSource)>>,
+
+    pub live_dictionaries: Cell<i32>,
 
     pub live_targets: Cell<i32>,
 
@@ -198,7 +198,7 @@ pub fn memory_bytes(memory: HANDLE) -> Vec<u8> {
     }
 }
 
-pub fn global_memory(bytes: &[u8]) -> HGLOBAL {
+pub fn global_memory(bytes: &[u8]) -> HANDLE {
     unsafe {
         let memory = GlobalAlloc(GMEM_MOVEABLE, bytes.len());
         let data = GlobalLock(memory).cast::<u8>();
@@ -317,22 +317,16 @@ impl Session {
             .find(|&(id, _)| unsafe { LoadCursorW(ptr::null_mut(), id) } == cursor)
             .map_or("own", |(_, name)| name)
     }
-
-    /// Run what is dragged: `DoDragDrop`.
-    pub fn drag(&self, allowed_effects: u32) -> (HRESULT, u32) {
-        self.line("DoDragDrop", &[allowed_effects.into()], &[]);
-        let calls = self.drag_calls.borrow().clone().expect("the drag and drop interfaces");
-        for step in self.drag_steps.take() {
-            run_drag_step(self, &*calls, step);
-        }
-        self.drag_result.get()
-    }
 }
 
-/// One step of dragging, with its results in the log.
-pub fn run_drag_step(session: &Session, calls: &dyn DragCalls, step: DragStep) {
-    let data = |own: bool| if own { 2 } else { 1 };
-    let mut effect = 99;
+/// One step of dragging, as OLE takes it, with its results in the log.
+pub fn run_drag_step(session: &Session, step: DragStep) {
+    let target = || session.drop_target.borrow().clone().expect("a registered window");
+    let data = || session.dragged.borrow().clone().expect("something dragged").0;
+    let source = || session.dragged.borrow().clone().expect("something dragged").1;
+    let data_of = |own: bool| if own { data() } else { OtherProgram.into() };
+    let code = |result: windows_core::Result<()>| result.map_or_else(|error| error.code(), |()| HRESULT(S_OK));
+    let mut effect = DROPEFFECT(99);
     let mut format_parts = Vec::new();
     let mut get = Vec::new();
     let format = |(format, aspect, index, medium): (u16, u32, i32, u32)| FORMATETC {
@@ -343,32 +337,65 @@ pub fn run_drag_step(session: &Session, calls: &dyn DragCalls, step: DragStep) {
         lindex: index,
         tymed: medium,
     };
-    let result = match step {
-        DragStep::QueryContinue { escape, keys } => calls.query_continue(escape, keys),
-        DragStep::Feedback(effect) => calls.feedback(effect),
-        DragStep::Enter { own, keys, x, y } => calls.enter(data(own), keys, POINTL { x, y }, &mut effect),
-        DragStep::Over { keys, x, y } => calls.over(keys, POINTL { x, y }, &mut effect),
-        DragStep::Leave => calls.leave(),
-        DragStep::Drop { own, keys, x, y } => calls.drop_data(data(own), keys, POINTL { x, y }, &mut effect),
-        DragStep::Query(clip_format, aspect, index, medium) => calls.query_dragged(&format((clip_format, aspect, index, medium))),
-        DragStep::Get(clip_format, aspect, index, medium) => match calls.get_dragged(&format((clip_format, aspect, index, medium))) {
-            Ok(medium) => {
-                let memory = unsafe { medium.u.hGlobal };
-                get = memory_bytes(memory);
-                assert!(medium.pUnkForRelease.is_null());
-                unsafe { GlobalFree(memory) };
-                medium.tymed as HRESULT
+    // SAFETY: the interfaces exist, and so does what they are given.
+    let result = unsafe {
+        match step {
+            DragStep::QueryContinue { escape, keys } => source().QueryContinueDrag(escape, MODIFIERKEYS_FLAGS(keys)),
+            DragStep::Feedback(effect) => source().GiveFeedback(DROPEFFECT(effect)),
+            DragStep::Enter { own, keys, x, y } => code(target().DragEnter(&data_of(own), MODIFIERKEYS_FLAGS(keys), POINTL { x, y }, &mut effect)),
+            DragStep::Over { keys, x, y } => code(target().DragOver(MODIFIERKEYS_FLAGS(keys), POINTL { x, y }, &mut effect)),
+            DragStep::Leave => code(target().DragLeave()),
+            DragStep::Drop { own, keys, x, y } => code(target().Drop(&data_of(own), MODIFIERKEYS_FLAGS(keys), POINTL { x, y }, &mut effect)),
+            DragStep::Query(clip_format, aspect, index, medium) => data().QueryGetData(&format((clip_format, aspect, index, medium))),
+            DragStep::Get(clip_format, aspect, index, medium) => match data().GetData(&format((clip_format, aspect, index, medium))) {
+                Ok(medium) => {
+                    let memory = medium.u.hGlobal.0;
+                    get = memory_bytes(memory);
+                    assert!(medium.pUnkForRelease.is_none());
+                    GlobalFree(memory);
+                    HRESULT(medium.tymed as i32)
+                }
+                Err(error) => error.code(),
+            },
+            DragStep::Formats(direction, counts) => {
+                let mut canonical = FORMATETC::default();
+                assert_eq!(data().GetCanonicalFormatEtc(ptr::null(), &mut canonical), HRESULT(S_OK));
+                format_parts = vec![canonical.cfFormat.into(), canonical.dwAspect.into(), canonical.lindex.into(), canonical.tymed.into()];
+                match data().EnumFormatEtc(direction) {
+                    Ok(formats) => {
+                        take_formats(formats, counts);
+                        HRESULT(S_OK)
+                    }
+                    Err(error) => error.code(),
+                }
             }
-            Err(error) => error,
-        },
-        DragStep::Formats(direction, counts) => {
-            let canonical = calls.canonical_format();
-            format_parts = vec![canonical.cfFormat.into(), canonical.dwAspect.into(), canonical.lindex.into(), canonical.tymed.into()];
-            calls.formats(direction, counts)
         }
     };
-    let values: Vec<f64> = [f64::from(result), f64::from(effect)].into_iter().chain(format_parts).collect();
+    let values: Vec<f64> = [f64::from(result.0), f64::from(effect.0)].into_iter().chain(format_parts).collect();
     session.line(&format!("{step:?} ="), &values, &get);
+}
+
+/// As many formats as each of `counts` says; 0 starts again and a negative number skips. A
+/// copy goes on after each.
+unsafe fn take_formats(mut formats: IEnumFORMATETC, counts: &[i32]) {
+    for &count in counts {
+        unsafe {
+            match count {
+                ..0 => formats.Skip(count.unsigned_abs()).unwrap(),
+                0 => formats.Reset().unwrap(),
+                _ => {
+                    let mut results = vec![FORMATETC::default(); count as usize];
+                    let mut fetched = 99;
+                    let result = formats.Next(&mut results, Some(&mut fetched));
+                    log("Next", &[result.0.into(), fetched.into()], &[]);
+                    for format in &results[..fetched as usize] {
+                        log("Format", &[format.cfFormat.into(), format.dwAspect.into(), format.lindex.into(), format.tymed.into()], &[]);
+                    }
+                }
+            }
+            formats = formats.Clone().unwrap();
+        }
+    }
 }
 
 #[allow(clippy::not_unsafe_ptr_arg_deref, reason = "as the functions of Windows that these replace")]
@@ -629,6 +656,67 @@ impl System for Session {
         }
         self.say(format!("DefWindowProc {name} {message:#x}"));
         unsafe { DefWindowProcW(hwnd, message, w_param, l_param) }
+    }
+
+    unsafe fn ole_initialize(&self, _reserved: *const c_void) -> i32 {
+        if ask("OleInitialize", &[]) == 0 { S_OK } else { E_FAIL }
+    }
+
+    unsafe fn ole_uninitialize(&self) {
+        log("OleUninitialize", &[], &[]);
+    }
+
+    unsafe fn register_drag_drop(&self, _hwnd: HWND, target: *mut c_void) -> i32 {
+        log("RegisterDragDrop", &[], &[]);
+        self.drop_target.replace(unsafe { IDropTarget::from_raw_borrowed(&target) }.cloned());
+        S_OK
+    }
+
+    unsafe fn revoke_drag_drop(&self, _hwnd: HWND) -> i32 {
+        log("RevokeDragDrop", &[], &[]);
+        self.drop_target.take();
+        S_OK
+    }
+
+    unsafe fn do_drag_drop(&self, data: *mut c_void, source: *mut c_void, allowed_effects: u32, effect: *mut u32) -> i32 {
+        self.line("DoDragDrop", &[allowed_effects.into()], &[]);
+        // SAFETY: the interfaces of the window, which says so.
+        let dragged = unsafe { IDataObject::from_raw_borrowed(&data).cloned().zip(IDropSource::from_raw_borrowed(&source).cloned()) };
+        assert!(dragged.is_some(), "the interfaces of the window");
+        self.dragged.replace(dragged);
+        for step in self.drag_steps.take() {
+            run_drag_step(self, step);
+        }
+        if let Some(watch) = self.drag_watch.take() {
+            watch();
+        }
+        self.dragged.take();
+        let (result, chosen) = self.drag_result.get();
+        unsafe { effect.write(chosen) };
+        result
+    }
+
+    unsafe fn clsid_from_prog_id(&self, name: PCWSTR, class: *mut windows_sys::core::GUID) -> i32 {
+        let name = unsafe { windows_core::PCWSTR(name).to_string() }.unwrap();
+        unsafe { class.write(windows_sys::core::GUID::from_u128(0x15)) };
+        ask(&format!("CLSIDFromProgID {name}"), &[]) as i32
+    }
+
+    unsafe fn co_create_instance(
+        &self,
+        class: *const windows_sys::core::GUID,
+        outer: *mut c_void,
+        context: u32,
+        interface: *const windows_sys::core::GUID,
+        object: *mut *mut c_void,
+    ) -> i32 {
+        assert!(outer.is_null() && unsafe { (*class).data1 == 0 && (*class).data4[7] == 0x15 }, "the class that was found");
+        match ask("CoCreateInstance", &[context.into()]) as i32 {
+            error @ ..=-1 => error,
+            // A success without an object
+            1 => S_OK,
+            _ => unsafe { TestDictionary::create().query(interface.cast(), object) }.0,
+        }
     }
 }
 
@@ -1106,159 +1194,127 @@ impl RenderTargets for TestTargets {
     }
 }
 
-/// Knows two characters.
-pub fn replace_hanja(text: &mut [u16]) -> bool {
-    log("GetHangulOfHanja", &[text.len() as f64], &[]);
-    let mut changed = false;
-    for unit in text {
-        let hangul = match *unit {
-            0x6F22 => 0xD55C,
-            0x5B57 => 0xC790,
-            _ => continue,
-        };
-        *unit = hangul;
-        changed = true;
-    }
-    changed
+/// A dictionary that knows two characters. What each method answers instead can be given in
+/// `Session::answers`: an error, or how it succeeds.
+#[implement(IHanjaDic)]
+struct TestDictionary {
+    session: Rc<Session>,
 }
 
-struct TestHanja;
+impl TestDictionary {
+    fn create() -> IHanjaDic {
+        let session = session();
+        session.live_dictionaries.set(session.live_dictionaries.get() + 1);
+        Self { session }.into()
+    }
 
-impl HanjaDictionary for TestHanja {
-    fn get_hangul_of_hanja(&self, text: &mut Vec<u16>) -> bool {
-        replace_hanja(text)
+    const fn reading(character: u16) -> Option<u16> {
+        match character {
+            0x6F22 => Some(0xD55C),
+            0x5B57 => Some(0xC790),
+            _ => None,
+        }
+    }
+}
+
+impl Drop for TestDictionary {
+    fn drop(&mut self) {
+        self.session.live_dictionaries.set(self.session.live_dictionaries.get() - 1);
+    }
+}
+
+impl IHanjaDic_Impl for TestDictionary_Impl {
+    unsafe fn OpenMainDic(&self) -> HRESULT {
+        HRESULT(ask("OpenMainDic", &[]) as i32)
+    }
+
+    unsafe fn CloseMainDic(&self) -> HRESULT {
+        HRESULT(ask("CloseMainDic", &[]) as i32)
+    }
+
+    unsafe fn GetHanjaWords(&self, _hangul: *const u16, _hanja: *mut c_void, _found: *mut i16) -> HRESULT {
+        panic!("a method that is not known to be used");
+    }
+
+    unsafe fn GetHanjaChars(&self, _hangul: u16, _hanja: *mut BSTR, _found: *mut i16) -> HRESULT {
+        panic!("a method that is not known to be used");
+    }
+
+    /// 1 succeeds in another way, 2 with empty text and 3 with none.
+    unsafe fn HanjaToHangul(&self, hanja: *const u16, hangul: *mut BSTR) -> HRESULT {
+        // SAFETY: the caller's, which keeps it.
+        let hanja = ManuallyDrop::new(unsafe { BSTR::from_raw(hanja) });
+        let values: Vec<f64> = hanja.iter().map(|&unit| unit.into()).collect();
+        let answer = ask("HanjaToHangul", &values) as i32;
+        // A real one is longer than what is taken from it, and there is one after an error too.
+        let reading = TestDictionary::reading(hanja[0]).unwrap_or(u16::from(b'?'));
+        let text = match answer {
+            2 => unsafe { SysAllocStringLen(ptr::null(), 0) },
+            3 => ptr::null(),
+            _ => BSTR::from_wide(&[reading, 0xAC00]).into_raw(),
+        };
+        unsafe { hangul.write(BSTR::from_raw(text)) };
+        HRESULT(if answer > 1 { S_OK } else { answer })
+    }
+
+    /// Above 0 a kind for any character.
+    unsafe fn GetHanjaType(&self, hanja: u16, kind: *mut i32) -> HRESULT {
+        let answer = ask("GetHanjaType", &[hanja.into()]) as i32;
+        unsafe { kind.write(if answer > 0 { answer } else { TestDictionary::reading(hanja).is_some().into() }) };
+        HRESULT(answer.min(0))
     }
 }
 
 /// Text from another program: what the session has in `dropped_text`.
-pub struct OtherProgram;
+#[implement(IDataObject)]
+struct OtherProgram;
 
-impl DroppedData for OtherProgram {
-    fn query_get_data(&self, format: &FORMATETC) -> HRESULT {
+impl IDataObject_Impl for OtherProgram_Impl {
+    fn QueryGetData(&self, format: *const FORMATETC) -> HRESULT {
+        let format = unsafe { &*format };
         let session = session();
         session.say(format!("QueryGetData {} {} {} {}", session.format_name(format.cfFormat.into()), format.dwAspect, format.lindex, format.tymed));
         let has_text = format.cfFormat == CF_UNICODETEXT && session.dropped_text.borrow().is_some();
         let is_rectangular = u32::from(format.cfFormat) == session.format("MSDEVColumnSelect") && session.dropped_rectangular.get();
-        if has_text || is_rectangular { S_OK } else { S_FALSE }
+        HRESULT(if has_text || is_rectangular { S_OK } else { S_FALSE })
     }
 
-    fn get_data(&self, format: &FORMATETC) -> Result<STGMEDIUM, HRESULT> {
+    fn GetData(&self, format: *const FORMATETC) -> windows_core::Result<STGMEDIUM> {
+        let format = unsafe { &*format };
         let session = session();
         session.say(format!("GetData {} {} {} {}", session.format_name(format.cfFormat.into()), format.dwAspect, format.lindex, format.tymed));
-        match ask("Dropped", &[]) {
-            0 => {}
-            // A success without any memory
-            1 => return Ok(STGMEDIUM { tymed: TYMED_HGLOBAL as u32, u: STGMEDIUM_0 { hGlobal: ptr::null_mut() }, pUnkForRelease: ptr::null_mut() }),
-            _ => return Err(E_FAIL),
-        }
-        let text = session.dropped_text.borrow().clone().ok_or(DV_E_FORMATETC)?;
-        let memory = global_memory(&wide_bytes(&text));
-        Ok(STGMEDIUM { tymed: TYMED_HGLOBAL as u32, u: STGMEDIUM_0 { hGlobal: memory }, pUnkForRelease: ptr::null_mut() })
-    }
-}
-
-/// What is dragged from the window itself.
-struct OwnData<'a>(&'a ScintillaWin);
-
-impl DroppedData for OwnData<'_> {
-    fn query_get_data(&self, format: &FORMATETC) -> HRESULT {
-        self.0.query_get_data(format)
-    }
-    fn get_data(&self, format: &FORMATETC) -> Result<STGMEDIUM, HRESULT> {
-        self.0.get_data(format)
-    }
-}
-
-/// The interfaces of a Rust window.
-struct OwnDragCalls(Weak<ScintillaWin>);
-
-impl OwnDragCalls {
-    fn window(&self) -> Rc<ScintillaWin> {
-        self.0.upgrade().expect("the window exists")
-    }
-}
-
-impl DragCalls for OwnDragCalls {
-    fn query_continue(&self, escape: bool, keys: u32) -> HRESULT {
-        query_continue_drag(escape, keys)
-    }
-    fn feedback(&self, effect: u32) -> HRESULT {
-        give_feedback(effect)
-    }
-    fn enter(&self, data: i32, keys: u32, _pt: POINTL, effect: &mut u32) -> HRESULT {
-        let window = self.window();
-        match data {
-            1 => window.drag_enter(Some(&OtherProgram), keys, effect),
-            2 => window.drag_enter(Some(&OwnData(&window)), keys, effect),
-            _ => window.drag_enter(None, keys, effect),
-        }
-    }
-    fn over(&self, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT {
-        self.window().drag_over(keys, pt, effect)
-    }
-    fn leave(&self) -> HRESULT {
-        self.window().drag_leave()
-    }
-    fn drop_data(&self, data: i32, keys: u32, pt: POINTL, effect: &mut u32) -> HRESULT {
-        let window = self.window();
-        match data {
-            1 => window.drop_data(Some(&OtherProgram), keys, pt, effect),
-            2 => window.drop_data(Some(&OwnData(&window)), keys, pt, effect),
-            _ => window.drop_data(None, keys, pt, effect),
-        }
-    }
-    fn query_dragged(&self, format: &FORMATETC) -> HRESULT {
-        self.window().query_get_data(format)
-    }
-    fn get_dragged(&self, format: &FORMATETC) -> Result<STGMEDIUM, HRESULT> {
-        self.window().get_data(format)
-    }
-    fn canonical_format(&self) -> FORMATETC {
-        super::canonical_format()
-    }
-    fn formats(&self, direction: u32, counts: &[i32]) -> HRESULT {
-        let mut formats = match FormatEnumerator::of_data_object(direction) {
-            Ok(formats) => formats,
-            Err(error) => return error,
-        };
-        for &count in counts {
-            match count {
-                ..0 => formats.skip(count.unsigned_abs()),
-                0 => formats.position = 0,
-                _ => {
-                    let results = formats.next(count as u32);
-                    let result = if results.is_empty() { S_FALSE } else { S_OK };
-                    log("Next", &[result.into(), results.len() as f64], &[]);
-                    for format in results {
-                        log("Format", &[format.cfFormat.into(), format.dwAspect.into(), format.lindex.into(), format.tymed.into()], &[]);
-                    }
-                }
+        let memory = match ask("Dropped", &[]) {
+            0 => {
+                let text = session.dropped_text.borrow().clone().ok_or(HRESULT(DV_E_FORMATETC))?;
+                global_memory(&wide_bytes(&text))
             }
-            formats = formats.clone();
-        }
-        S_OK
+            // A success without any memory
+            1 => ptr::null_mut(),
+            _ => return Err(HRESULT(E_FAIL).into()),
+        };
+        Ok(STGMEDIUM { tymed: TYMED_HGLOBAL as u32, u: STGMEDIUM_0 { hGlobal: HGLOBAL(memory) }, pUnkForRelease: ManuallyDrop::new(None) })
     }
-}
 
-struct TestDragAndDrop;
-
-impl DragAndDrop for TestDragAndDrop {
-    fn initialise(&self) -> bool {
-        ask("OleInitialize", &[]) == 0
+    fn GetDataHere(&self, _format: *const FORMATETC, _medium: *mut STGMEDIUM) -> windows_core::Result<()> {
+        Err(HRESULT(E_NOTIMPL).into())
     }
-    fn uninitialise(&self) {
-        log("OleUninitialize", &[], &[]);
+    fn GetCanonicalFormatEtc(&self, _format: *const FORMATETC, _canonical: *mut FORMATETC) -> HRESULT {
+        HRESULT(E_NOTIMPL)
     }
-    fn register(&self, _hwnd: HWND, window: &Rc<ScintillaWin>) {
-        let session = session();
-        session.line("RegisterDragDrop", &[], &[]);
-        session.drag_calls.replace(Some(Rc::new(OwnDragCalls(Rc::downgrade(window)))));
+    fn SetData(&self, _format: *const FORMATETC, _medium: *const STGMEDIUM, _release: windows_core::BOOL) -> windows_core::Result<()> {
+        Err(HRESULT(E_NOTIMPL).into())
     }
-    fn revoke(&self, _hwnd: HWND) {
-        log("RevokeDragDrop", &[], &[]);
+    fn EnumFormatEtc(&self, _direction: u32) -> windows_core::Result<IEnumFORMATETC> {
+        Err(HRESULT(E_NOTIMPL).into())
     }
-    fn do_drag_drop(&self, _window: &Rc<ScintillaWin>, allowed_effects: u32) -> (HRESULT, u32) {
-        session().drag(allowed_effects)
+    fn DAdvise(&self, _format: *const FORMATETC, _flags: u32, _sink: Ref<IAdviseSink>) -> windows_core::Result<u32> {
+        Err(HRESULT(E_NOTIMPL).into())
+    }
+    fn DUnadvise(&self, _connection: u32) -> windows_core::Result<()> {
+        Err(HRESULT(E_NOTIMPL).into())
+    }
+    fn EnumDAdvise(&self) -> windows_core::Result<IEnumSTATDATA> {
+        Err(HRESULT(E_NOTIMPL).into())
     }
 }
 
@@ -1279,9 +1335,9 @@ impl PlatformServices for TestServices {
         Box::new(TestTargets::default())
     }
     fn hanja_dictionary(&self) -> Rc<dyn HanjaDictionary> {
-        Rc::new(TestHanja)
+        Rc::new(ImeHanjaDictionary)
     }
     fn drag_and_drop(&self) -> Rc<dyn DragAndDrop> {
-        Rc::new(TestDragAndDrop)
+        Rc::new(OleDragAndDrop)
     }
 }

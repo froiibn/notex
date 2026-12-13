@@ -108,13 +108,16 @@ UINT WINAPI notex_win_get_caret_blink_time();
 void WINAPI notex_win_notify_win_event(DWORD event, HWND hwnd, LONG object, LONG child);
 LRESULT WINAPI notex_win_def_window_proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 
-// In native_sci_scintilla_win_oracle.cxx.
-FARPROC WINAPI notex_win_get_proc_address(HMODULE module, LPCSTR name);
 HRESULT WINAPI notex_win_ole_initialize(LPVOID reserved);
 void WINAPI notex_win_ole_uninitialize();
 HRESULT WINAPI notex_win_register_drag_drop(HWND hwnd, LPDROPTARGET target);
 HRESULT WINAPI notex_win_revoke_drag_drop(HWND hwnd);
 HRESULT WINAPI notex_win_do_drag_drop(LPDATAOBJECT data, LPDROPSOURCE source, DWORD allowed, LPDWORD effect);
+HRESULT WINAPI notex_win_clsid_from_prog_id(LPCOLESTR name, LPCLSID classId);
+HRESULT WINAPI notex_win_co_create_instance(REFCLSID classId, LPUNKNOWN outer, DWORD context, REFIID iid, LPVOID *object);
+
+// In native_sci_scintilla_win_oracle.cxx.
+FARPROC WINAPI notex_win_get_proc_address(HMODULE module, LPCSTR name);
 
 }
 
@@ -175,6 +178,8 @@ inline void NotexCallOnce(once_flag &, void (*function)() noexcept) {
 #define RegisterDragDrop notex_win_register_drag_drop
 #define RevokeDragDrop notex_win_revoke_drag_drop
 #define DoDragDrop notex_win_do_drag_drop
+#define CLSIDFromProgID notex_win_clsid_from_prog_id
+#define CoCreateInstance notex_win_co_create_instance
 #endif
 
 #endif
