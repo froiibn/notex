@@ -481,6 +481,23 @@ function Get-NotexRegistryValues($Manifest) {
     }
 }
 
+# WScript.Shell rejects a path that the system code page cannot represent, so an
+# installation folder such as a Korean one on English Windows would fail. The
+# shell folder object stores Unicode; it opens an empty file as a new shortcut.
+function New-NotexShortcut([string] $Path, [string] $Executable) {
+    [IO.File]::WriteAllBytes($Path, [byte[]]::new(0))
+    $shell = New-Object -ComObject Shell.Application
+    $folder = $shell.NameSpace([IO.Path]::GetDirectoryName($Path))
+    $item = if ($null -ne $folder) { $folder.ParseName([IO.Path]::GetFileName($Path)) }
+    $link = if ($null -ne $item) { $item.GetLink }
+    if ($null -eq $link) { throw "The shortcut could not be created at $Path" }
+    $link.Path = $Executable
+    $link.SetIconLocation($Executable, 0)
+    $link.WorkingDirectory = [IO.Path]::GetDirectoryName($Executable)
+    $link.Description = 'NoteX'
+    $link.Save($Path)
+}
+
 function Register-NotexInstall(
     [Microsoft.Win32.RegistryKey] $Parent, $Manifest, [string] $Shortcut,
     [Microsoft.Win32.RegistryOptions] $Options
@@ -507,13 +524,7 @@ function Register-NotexInstall(
             $null = [IO.Directory]::CreateDirectory($parentDirectory)
             $stagedShortcut = Join-Path $parentDirectory ('.notex-' + [Guid]::NewGuid().ToString('N') + '.lnk')
             try {
-                $shell = New-Object -ComObject WScript.Shell
-                $link = $shell.CreateShortcut($stagedShortcut)
-                $link.TargetPath = Join-Path $Manifest.Directory 'NoteX.exe'
-                $link.IconLocation = $link.TargetPath + ',0'
-                $link.WorkingDirectory = $Manifest.Directory
-                $link.Description = 'NoteX'
-                $link.Save()
+                New-NotexShortcut $stagedShortcut (Join-Path $Manifest.Directory 'NoteX.exe')
                 $hash = Get-NotexHash $stagedShortcut
                 [IO.File]::Move($stagedShortcut, $Shortcut)
                 $key.SetValue('NotexShortcutHash', $hash)

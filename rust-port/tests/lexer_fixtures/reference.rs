@@ -2,7 +2,10 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::{CStr, CString, c_char},
     fs,
+    io::Write,
     path::Path,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 
 use serde::Deserialize;
@@ -40,6 +43,33 @@ unsafe extern "C" {
         error: *mut c_char,
         capacity: usize,
     ) -> bool;
+    fn notex_lexer_comparison_stage(text: *mut c_char, capacity: usize);
+}
+
+/// The comparison that runs and since when.
+type Running = Arc<Mutex<(Instant, String)>>;
+
+/// Ends the run when one comparison does not return, and says which. A lexer that stops
+/// making progress would otherwise hold a build until its time limit without a word. All
+/// comparisons together take less than a minute.
+fn watch(running: &Running) {
+    const LIMIT: Duration = Duration::from_secs(180);
+    let running = Arc::downgrade(running);
+    std::thread::spawn(move || {
+        while let Some(running) = running.upgrade() {
+            let (since, name) = running.lock().unwrap().clone();
+            if since.elapsed() > LIMIT {
+                let mut stage = [0 as c_char; 256];
+                unsafe { notex_lexer_comparison_stage(stage.as_mut_ptr(), stage.len()) };
+                let stage = unsafe { CStr::from_ptr(stage.as_ptr()) }.to_string_lossy();
+                // Not with `eprintln!`, whose output a test only shows when it ends
+                let _ = writeln!(std::io::stderr(), "\nno end after {LIMIT:?}: {name}\n{stage}");
+                std::process::exit(101);
+            }
+            drop(running);
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
 }
 
 fn compare(
@@ -144,6 +174,8 @@ fn ported_lexers_match_original() {
     let mut failures = Vec::new();
     let mut comparisons = 0;
     let mut boundary_checks = 0;
+    let running = Running::new(Mutex::new((Instant::now(), String::new())));
+    watch(&running);
     for path in files {
         let suite: Suite = serde_json::from_slice(&fs::read(&path).unwrap())
             .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
@@ -224,6 +256,10 @@ fn ported_lexers_match_original() {
                             if std::env::var_os("NOTEX_LEXER_TRACE").is_some() {
                                 eprintln!("{} {sample} mode {mode} {properties:?}", case.name);
                             }
+                            *running.lock().unwrap() = (
+                                Instant::now(),
+                                format!("{} {sample} mode {mode} {properties:?}", case.name),
+                            );
                             comparisons += 1;
                             if mode == 4 {
                                 boundary_checks += 1;

@@ -582,9 +582,11 @@ mod tests {
         {
             return Err(io::Error::last_os_error());
         }
-        let verbatim = fs::canonicalize(&path)?;
+        // Not canonicalize: it would also expand 8.3 names, which TEMP may contain.
+        let mut verbatim = OsString::from(r"\\?\");
+        verbatim.push(&path);
         let ordinary = RecycleTarget::capture(&path)?;
-        let normalized = RecycleTarget::capture(&verbatim)?;
+        let normalized = RecycleTarget::capture(Path::new(&verbatim))?;
         assert_eq!(ordinary.path, normalized.path);
         assert_eq!(ordinary.resolved, normalized.resolved);
         assert_eq!(normalized.lock()?.metadata()?.len(), 9);
