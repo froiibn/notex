@@ -19,6 +19,8 @@ pub use vm::Match;
 pub enum Error {
     Syntax(&'static str),
     Complexity,
+    /// The engine panicked, which is a defect of it.
+    Internal,
 }
 type Result<T> = std::result::Result<T, Error>;
 type Id = usize;
@@ -147,6 +149,12 @@ impl Regex {
         regex.program = vm::Program::compile(&regex)?;
         regex.plan = search_plan::Plan::compile(&regex);
         Ok(regex)
+    }
+    /// An expression whose search panics, to test what contains the panic.
+    #[cfg(test)]
+    pub fn broken(mut self) -> Self {
+        self.program = vm::Program::default();
+        self
     }
     pub fn inspect_input(
         &self,

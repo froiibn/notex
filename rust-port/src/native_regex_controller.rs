@@ -6,6 +6,7 @@ use crate::{
 };
 use std::{
     ffi::{CStr, CString, c_char, c_void},
+    panic::{AssertUnwindSafe, catch_unwind},
     ptr,
 };
 
@@ -174,6 +175,8 @@ struct Search<'a> {
     captures: &'a mut Option<Captures>,
     error: Option<boost_regex_engine::Error>,
 }
+// A panic that reaches an `extern "C"` function ends the process and loses unsaved work, so
+// the callbacks and entry points that run the engine turn it into a failed search.
 unsafe extern "C" fn search_query(
     context: *mut c_void,
     operation: u32,
@@ -182,6 +185,21 @@ unsafe extern "C" fn search_query(
     out: *mut policy::MatchRange,
 ) -> i32 {
     let state = unsafe { &mut *context.cast::<Search<'_>>() };
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        run_search_query(state, operation, first, last, out)
+    }))
+    .unwrap_or_else(|_| {
+        state.error = Some(boost_regex_engine::Error::Internal);
+        -1
+    })
+}
+unsafe fn run_search_query(
+    state: &mut Search<'_>,
+    operation: u32,
+    first: isize,
+    last: isize,
+    out: *mut policy::MatchRange,
+) -> i32 {
     match operation {
         0 => {
             let start = (first as usize) << 1;
@@ -254,10 +272,10 @@ unsafe extern "C" fn search_query(
 }
 impl Controller {
     fn fail(&mut self, error: boost_regex_engine::Error) -> isize {
-        let status = if matches!(error, boost_regex_engine::Error::Complexity) {
-            -3
-        } else {
+        let status = if matches!(error, boost_regex_engine::Error::Syntax(_)) {
             -2
+        } else {
+            -3
         };
         self.error = CString::new(format!("{error:?}")).unwrap();
         status
@@ -409,6 +427,19 @@ unsafe extern "C" fn format_query(
     out: *mut format::Capture,
 ) -> bool {
     let state = unsafe { &mut *context.cast::<FormatContext<'_>>() };
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        run_format_query(state, operation, index, name, length, out)
+    }))
+    .unwrap_or(false)
+}
+unsafe fn run_format_query(
+    state: &mut FormatContext<'_>,
+    operation: u32,
+    index: i32,
+    name: *const u16,
+    length: usize,
+    out: *mut format::Capture,
+) -> bool {
     let output = unsafe { &mut *out };
     let Some(captures) = state.cache.captures.as_ref() else {
         return false;
@@ -524,21 +555,20 @@ pub unsafe extern "C" fn notex_regex_find(
     } else {
         unsafe { CStr::from_ptr(pattern) }.to_bytes()
     };
-    owner.find(
-        Document {
-            context: document,
-            byte,
-            query,
-            copy,
-        },
-        document as usize,
-        start,
-        end,
-        pattern,
-        case,
-        flags,
-        length,
-    )
+    let document = Document {
+        context: document,
+        byte,
+        query,
+        copy,
+    };
+    let id = document.context as usize;
+    catch_unwind(AssertUnwindSafe(|| {
+        owner.find(document, id, start, end, pattern, case, flags, length)
+    }))
+    .unwrap_or_else(|_| {
+        *owner = Controller::default();
+        owner.fail(boost_regex_engine::Error::Internal)
+    })
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_error(owner: *const c_void) -> *const c_char {
@@ -695,3 +725,7 @@ pub unsafe extern "C" fn notex_regex_substitute(
     }
     owner.output.as_ptr().cast()
 }
+
+#[cfg(test)]
+#[path = "../tests/native_regex_malformed_tests.rs"]
+mod malformed_tests;
