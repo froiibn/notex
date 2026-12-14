@@ -990,7 +990,7 @@ pub(crate) fn relative_parts(root: &Path, path: &Path) -> Option<Vec<OsString>> 
         .collect()
 }
 
-fn same_name(left: &OsStr, right: &OsStr) -> bool {
+pub(crate) fn same_name(left: &OsStr, right: &OsStr) -> bool {
     compare_names(left, right) == Ordering::Equal
 }
 

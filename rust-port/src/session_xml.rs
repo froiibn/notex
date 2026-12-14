@@ -20,6 +20,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_SHARE_READ, GetDriveTypeW, GetFileInformationByHandle, GetFinalPathNameByHandleW,
+    GetShortPathNameW,
 };
 
 use crate::document::{self, Encoding};
@@ -809,6 +810,43 @@ fn original_backup_name(name: &std::ffi::OsStr) -> bool {
         })
 }
 
+/// The 8.3 spelling of an existing path. It equals the path where the volume
+/// keeps no short names.
+fn short_spelling(path: &Path) -> Option<PathBuf> {
+    let units: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut short = vec![0u16; MAX_PATH_UNITS + 1];
+    let length = unsafe {
+        GetShortPathNameW(units.as_ptr(), short.as_mut_ptr(), short.len() as u32)
+    } as usize;
+    (1..short.len())
+        .contains(&length)
+        .then(|| PathBuf::from(OsString::from_wide(&short[..length])))
+}
+
+/// Whether the path is spelled below the root, by the long or the 8.3 name of
+/// each folder. Only the root is looked up, never the path.
+fn spelled_below(root: &Path, path: &Path) -> bool {
+    use crate::workspace::{relative_parts, same_name};
+    if relative_parts(root, path).is_some_and(|parts| !parts.is_empty()) {
+        return true;
+    }
+    if !path.as_os_str().encode_wide().any(|unit| unit == u16::from(b'~')) {
+        return false;
+    }
+    let Some(short) = short_spelling(root) else {
+        return false;
+    };
+    let mut names = path.components().map(Component::as_os_str);
+    root.components()
+        .zip(short.components())
+        .all(|(long, short)| {
+            names.next().is_some_and(|name| {
+                same_name(long.as_os_str(), name) || same_name(short.as_os_str(), name)
+            })
+        })
+        && names.next().is_some()
+}
+
 fn backup_path(
     roots: &[PathBuf],
     cloud: Option<&Path>,
@@ -829,10 +867,7 @@ fn backup_path(
         .iter()
         .map(PathBuf::as_path)
         .chain(cloud.filter(|_| original_backup_name(name)))
-        .filter(|root| {
-            crate::workspace::relative_parts(root, &requested)
-                .is_some_and(|parts| !parts.is_empty())
-        })
+        .filter(|root| spelled_below(root, &requested))
         .find_map(|root| verified(&requested, root));
     exact.or_else(|| {
         // A previous installation's path is never probed outside the roots.
@@ -2181,6 +2216,8 @@ mod tests {
         let fixture = RawFixture::create()?;
         let source = fixture.path("한글 🦀 & source.txt");
         fs::write(&source, b"saved")?;
+        // A restored tab names its file without 8.3 names, which TEMP may contain.
+        let source = existing_local_file(&source).unwrap();
         let mut entry = raw_entry(Some(&source), FileStamp::read(&source)?);
         entry.raw_recovery = None;
         entry.encoding = Encoding::Utf8;
@@ -2489,6 +2526,9 @@ mod tests {
         fs::write(&original, b"referenced copy")?;
         let resolve = |path: &Path| backup_path(&roots, None, &adjacent.0, path.to_str().unwrap());
         assert_eq!(resolve(&original), Some(original.clone()));
+        // The same file by its short name is not the older copy in another root.
+        let short = short_spelling(&roots[1]).unwrap().join(name);
+        assert_eq!(resolve(&short), Some(original.clone()));
         assert_eq!(resolve(&nearby), Some(nearby.clone()));
         assert_eq!(
             resolve(&Path::new("backup").join(name)),
@@ -2528,6 +2568,12 @@ mod tests {
             )
         };
         write_xml(&sidecar)?;
+        assert_eq!(
+            read_startup(&xml)?.tabs[0].recovery.as_deref(),
+            Some("unsaved")
+        );
+        assert!(read(&xml)?.tabs[0].recovery.is_none());
+        write_xml(&short_spelling(&cloud.path("backup")).unwrap().join(name))?;
         assert_eq!(
             read_startup(&xml)?.tabs[0].recovery.as_deref(),
             Some("unsaved")
