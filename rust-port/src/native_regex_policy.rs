@@ -69,7 +69,6 @@ unsafe fn read(cursor: &mut Utf16Cursor, context: *mut c_void, byte: ReadByte) {
     }
 }
 
-#[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_utf16_cursor(
     cursor: *mut Utf16Cursor,
     operation: u32,
@@ -114,7 +113,6 @@ pub unsafe extern "C" fn notex_regex_utf16_cursor(
     }
 }
 
-#[unsafe(no_mangle)]
 pub extern "C" fn notex_regex_direction(start: isize, end: isize, previous: i32) -> i32 {
     if start > end || (start == end && previous < 0) {
         -1
@@ -123,7 +121,6 @@ pub extern "C" fn notex_regex_direction(start: isize, end: isize, previous: i32)
     }
 }
 
-#[unsafe(no_mangle)]
 pub extern "C" fn notex_regex_empty_policy(
     flags: u32,
     continuation: bool,
@@ -144,7 +141,6 @@ pub struct Continuation {
     pub modified: bool,
 }
 
-#[unsafe(no_mangle)]
 pub extern "C" fn notex_regex_is_continuation(
     same_document: bool,
     modified: bool,
@@ -162,7 +158,6 @@ pub extern "C" fn notex_regex_is_continuation(
         }
 }
 
-#[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_modified(
     state: *mut Continuation,
     same_document: bool,
@@ -193,45 +188,6 @@ pub unsafe extern "C" fn notex_regex_modified(
     }
 }
 
-pub type NextPosition = unsafe extern "C" fn(*mut c_void, isize) -> isize;
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_next_character(
-    position: isize,
-    skip_crlf: bool,
-    context: *mut c_void,
-    byte: ReadByte,
-    next: NextPosition,
-) -> isize {
-    if skip_crlf
-        && unsafe { byte(context, position) } == 13
-        && unsafe { byte(context, position + 1) } == 10
-    {
-        position + 2
-    } else {
-        unsafe { next(context, position) }.max(position + 1)
-    }
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_line_boundary(
-    position: isize,
-    length: isize,
-    end: bool,
-    context: *mut c_void,
-    byte: ReadByte,
-) -> bool {
-    if end {
-        position == length
-            || unsafe { byte(context, position) } == 13
-            || (unsafe { byte(context, position) } == 10
-                && (position == 0 || unsafe { byte(context, position - 1) } != 13))
-    } else {
-        position == 0
-            || unsafe { byte(context, position - 1) } == 10
-            || (unsafe { byte(context, position - 1) } == 13
-                && unsafe { byte(context, position) } != 10)
-    }
-}
-
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MatchRange {
@@ -240,8 +196,8 @@ pub struct MatchRange {
 }
 
 // Operations: 0=engine search, 1=byte, 2=next document character, 3=save native
-// best-match snapshot. Callback returns -1 on a contained C++ exception, 0 on
-// search miss and 1 on success. No C++ exception may cross this Rust frame.
+// best-match snapshot. Callback returns -1 on a failure, 0 on
+// search miss and 1 on success.
 pub type Query = unsafe extern "C" fn(*mut c_void, u32, isize, isize, *mut MatchRange) -> i32;
 
 unsafe fn next(
@@ -295,7 +251,6 @@ unsafe fn forward(
     Ok(None)
 }
 
-#[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_select(
     start: isize,
     end: isize,

@@ -1,12 +1,11 @@
 //! Rust-owned regex compilation, match state and replacement behind RegexSearchBase.
-//! No Boost parser/matcher is used here. Documents are only read, through the callbacks
-//! of the C++ bridge (the `extern "C"` functions) or through `RegexDocument`.
+//! No Boost parser/matcher is used here. Documents are only read, through `RegexDocument`.
 use crate::{
     boost_regex_engine::{self, Regex},
     native_regex_format as format, native_regex_policy as policy,
 };
 use std::{
-    ffi::{CStr, CString, c_char, c_void},
+    ffi::{CStr, CString, c_void},
     panic::{AssertUnwindSafe, catch_unwind},
     ptr,
 };
@@ -435,7 +434,8 @@ impl Controller {
     }
     /// `find` in a Rust document: the position of the match, whose length goes to
     /// `length`, -1 when there is none, or -2 (bad expression) or -3 (too complex) with
-    /// the reason in `error`.
+    /// the reason in `error`. A panic of the engine is such a failure too: it would end the
+    /// process at the window procedure and lose unsaved work.
     #[expect(clippy::too_many_arguments, reason = "The arguments of RegexSearchBase::FindText that a search uses")]
     pub fn find_in<D: RegexDocument>(
         &mut self,
@@ -448,7 +448,13 @@ impl Controller {
         length: &mut isize,
     ) -> isize {
         let id = document_id(document);
-        self.find(Document::of(document), id, start, end, pattern, case, flags, length)
+        catch_unwind(AssertUnwindSafe(|| {
+            self.find(Document::of(document), id, start, end, pattern, case, flags, length)
+        }))
+        .unwrap_or_else(|_| {
+            *self = Self::default();
+            self.fail(boost_regex_engine::Error::Internal)
+        })
     }
     /// Why the last search or substitution failed; empty after one that did not.
     pub fn error(&self) -> &CStr {
@@ -739,117 +745,6 @@ unsafe fn run_format_query(
     output.length = state.scratch.len();
     output.matched = matched;
     true
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn notex_regex_new() -> *mut c_void {
-    Box::into_raw(Box::new(Controller::default())).cast()
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_drop(owner: *mut c_void) {
-    if !owner.is_null() {
-        drop(unsafe { Box::from_raw(owner.cast::<Controller>()) });
-    }
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_find(
-    owner: *mut c_void,
-    document: *mut c_void,
-    start: isize,
-    end: isize,
-    pattern: *const c_char,
-    case: bool,
-    flags: u32,
-    length: *mut isize,
-    byte: ReadByte,
-    query: DocumentQuery,
-    copy: CopyRange,
-) -> isize {
-    let Some(owner) = (unsafe { owner.cast::<Controller>().as_mut() }) else {
-        return -3;
-    };
-    let pattern = if pattern.is_null() {
-        &[]
-    } else {
-        unsafe { CStr::from_ptr(pattern) }.to_bytes()
-    };
-    let document = Document {
-        context: document,
-        byte,
-        query,
-        copy,
-    };
-    let id = document.context as usize;
-    catch_unwind(AssertUnwindSafe(|| {
-        owner.find(document, id, start, end, pattern, case, flags, length)
-    }))
-    .unwrap_or_else(|_| {
-        *owner = Controller::default();
-        owner.fail(boost_regex_engine::Error::Internal)
-    })
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_error(owner: *const c_void) -> *const c_char {
-    unsafe { owner.cast::<Controller>().as_ref() }
-        .map_or(c"".as_ptr(), |state| state.error().as_ptr())
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_document(owner: *const c_void, mode: u32) -> *mut c_void {
-    let Some(owner) = (unsafe { owner.cast::<Controller>().as_ref() }) else {
-        return ptr::null_mut();
-    };
-    owner.document(mode) as *mut c_void
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_modified_document(
-    owner: *mut c_void,
-    document: *const c_void,
-    flags: u32,
-    position: isize,
-    length: isize,
-) {
-    if let Some(owner) = unsafe { owner.cast::<Controller>().as_mut() } {
-        owner.document_modified(document as usize, flags, position, length);
-    }
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_deleted_document(owner: *mut c_void, document: *const c_void) {
-    if let Some(owner) = unsafe { owner.cast::<Controller>().as_mut() } {
-        owner.document_deleted(document as usize);
-    }
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_regex_substitute(
-    owner: *mut c_void,
-    source: *mut c_void,
-    wide: bool,
-    text: *const c_char,
-    length: *mut isize,
-    byte: ReadByte,
-    query: DocumentQuery,
-    copy: CopyRange,
-) -> *const c_char {
-    let Some(owner) = (unsafe { owner.cast::<Controller>().as_mut() }) else {
-        return ptr::null();
-    };
-    let text = if text.is_null() {
-        &[]
-    } else {
-        unsafe { CStr::from_ptr(text) }.to_bytes()
-    };
-    let document = Document {
-        context: source,
-        byte,
-        query,
-        copy,
-    };
-    let Ok(count) = owner.substitute(Some((source as usize, document)), wide, text) else {
-        return ptr::null();
-    };
-    if let Some(length) = unsafe { length.as_mut() } {
-        *length = (count as i32) as isize;
-    }
-    owner.output.as_ptr().cast()
 }
 
 #[cfg(test)]

@@ -50,7 +50,7 @@ use super::undo_history::ActionType;
 use super::{Line, Position, RuntimeError, INVALID_POSITION};
 
 #[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
-pub use find::{BuiltinRegex, RegexSearchBase};
+pub use find::RegexSearchBase;
 #[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]
 pub use fold::HighlightDelimiter;
 #[allow(unused_imports, reason = "the document layer's API; the product uses part of it")]

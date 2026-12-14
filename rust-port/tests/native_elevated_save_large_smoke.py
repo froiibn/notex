@@ -22,7 +22,7 @@ from native_app_smoke import (
     SCI_UNDO, WM_CHAR, WM_CLOSE, WM_COMMAND, post, user32, windows,
 )
 from native_elevated_save_smoke import acl
-from native_remaining_lexer_smoke import RemoteMemory, kernel32
+from remote_memory import RemoteMemory, kernel32
 
 SCI_GETMODIFY, SCI_CANUNDO, SCI_REDO = 2159, 2174, 2011
 SCI_GETTEXTRANGEFULL, SCI_GETREADONLY = 2039, 2140

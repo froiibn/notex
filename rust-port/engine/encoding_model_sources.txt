@@ -53,4 +53,4 @@ PowerEditor/src/uchardet/uchardet.cpp 57c10815ef86c9ad
 PowerEditor/src/uchardet/uchardet.h 8fa48303d5e729a3
 PowerEditor/src/EncodingMapper.cpp 9e0ce35634d29894
 PowerEditor/src/EncodingMapper.h c25e201c468126e5
-rust-port/src/encoding_model_data.rs c821aec6b9fe3fa5
+rust-port/src/encoding_model_data.rs 1b7427422ef46f64

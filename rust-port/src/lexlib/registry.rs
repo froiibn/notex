@@ -1,7 +1,6 @@
 //! Catalogue modules implemented in Rust, by the symbol Lexilla's catalogue
 //! (`lexilla/src/Lexilla.cxx`) gives them. Generated from
-//! `engine/rust_lexer_modules.txt`, which also leaves them out of the native
-//! catalogue.
+//! `engine/rust_lexer_modules.txt`.
 use super::module::LexerModule;
 
 include!(concat!(env!("OUT_DIR"), "/notex_rust_lexer_registry.rs"));

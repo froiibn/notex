@@ -1,6 +1,5 @@
-// `RegexSearchBase` on the product's regular expression engine: what the C++ bridge
-// `engine/rust_regex_search.cxx` does between Scintilla's Document and
-// `native_regex_controller`, for the Document of this module.
+// `RegexSearchBase` on the product's regular expression engine: it stands between the
+// Document of this module and `native_regex_controller`.
 //
 // The controller owns compilation, matching, continuation and replacement. It remembers
 // documents by address, so this engine watches each document the controller refers to: the
@@ -31,13 +30,12 @@ thread_local! {
 }
 
 /// Why the last search, or a substitution after it, failed in any document of this thread;
-/// empty when it did not. The bridge's `g_exceptionMessage`, which
-/// `SCI_GETBOOSTREGEXERRMSG` returns.
+/// empty when it did not. `SCI_GETBOOSTREGEXERRMSG` returns it.
 pub fn exception_message() -> Vec<u8> {
     EXCEPTION_MESSAGE.with_borrow(Vec::clone)
 }
 
-/// The bytes up to the first NUL: the bridge receives C strings.
+/// The bytes up to the first NUL, as in the C strings of the messages.
 fn c_string(text: &[u8]) -> &[u8] {
     &text[..text.iter().position(|&ch| ch == 0).unwrap_or(text.len())]
 }

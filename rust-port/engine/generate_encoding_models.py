@@ -34,8 +34,6 @@ def generate():
     names = ["nsMBCSSM.cpp", "nsEscSM.cpp", "nsLatin1Prober.cpp", "JpCntx.cpp"]
     names += sorted(p.name for p in VENDOR.glob("*Freq.tab"))
     names += sorted(p.name for p in VENDOR.glob("Lang*Model.cpp"))
-    tables = []
-    ratios = []
     for name in names:
         source = clean((VENDOR / name).read_text())
         for ctype, ident, content in re.findall(
@@ -47,7 +45,6 @@ def generate():
             tokens = [v.strip() for v in re.split(r"[,{}]", content) if v.strip()]
             values = [symbols[v] if v in symbols else int(v, 0) for v in tokens]
             kind = "i16" if ctype == "PRInt16" else "u8"
-            tables.append((ident, len(values), packed))
             assert all(0 <= v <= (32767 if kind == "i16" else 255) for v in values), ident
             output.append(f"pub(super) static {ident}: [{kind}; {len(values)}] = [")
             output += [",".join(map(str, values[i:i + 32])) + "," for i in range(0, len(values), 32)]
@@ -62,38 +59,17 @@ def generate():
             match = re.fullmatch(r'\s*(\w+)\s*,\s*(\w+)\s*,\s*\(float\)\s*([\d.]+)\s*,\s*PR_\w+\s*,\s*("[^"]*")\s*', body)
             assert match, (ident, body)
             orders, matrix, ratio, label = match.groups()
-            ratios.append((f"{ident}.mTypicalPositiveRatio", f"{ident}.ratio"))
             output.append(f"pub(super) static {ident}: super::SequenceModel = super::SequenceModel {{ orders: &{orders}, matrix: &{matrix}, ratio: {ratio}, name: {label} }};")
         for ident, ratio in re.findall(r"#define\s+(\w+_TYPICAL_DISTRIBUTION_RATIO)\s+(?:\(float\)\s*)?([\d.]+)f?", source):
             output.append(f"pub(super) const {ident}: f32 = {ratio};")
-            ratios.append((ident, ident))
     mapper = clean((ROOT / "PowerEditor/src/EncodingMapper.cpp").read_text())
     entries = re.findall(r'\{\s*(-?\d+)\s*,\s*("[^"]*")\s*\}', mapper)
     assert len(entries) == 49, len(entries)
     output.append(f"pub(super) static ENCODINGS: [(i32, &str); {len(entries)}] = [")
     output += [f"({page}, {aliases})," for page, aliases in entries]
     output.append("];")
-    output.append("#[cfg(feature = \"native-lexer-reference-tests\")]\npub(super) fn reference_table_value(table: i32, index: i32) -> i32 {match table {")
-    for index, (ident, _, _) in enumerate(tables):
-        output.append(f"{index} => {ident}.get(index as usize).map_or(-1, |&value| i32::from(value)),")
-    output.append("_ => -1, }}")
-    output.append("#[cfg(feature = \"native-lexer-reference-tests\")]\npub(super) fn reference_ratio(index: i32) -> u32 {match index {")
-    for index, (_, ident) in enumerate(ratios):
-        output.append(f"{index} => {ident}.to_bits(),")
-    output.append("_ => 0, }}")
     OUT.write_text("\n".join(output) + "\n", encoding="utf-8")
     subprocess.run(["rustfmt", "--edition", "2024", OUT], check=True)
-
-    oracle = ["// Generated independently compiled original-table queries.",
-              'extern "C" __declspec(dllexport) int reference_table_value(int table, int index) { switch(table) {']
-    for index, (ident, size, packed) in enumerate(tables):
-        expression = f"({ident}[index/8] >> ((index%8)*4)) & 15" if packed else (f"{ident}[index/83][index%83]" if ident == "jp2CharContext" else f"{ident}[index]")
-        oracle.append(f"case {index}: return index >= 0 && index < {size} ? static_cast<int>({expression}) : -1;")
-    oracle += ["default: return -1; }}", 'extern "C" __declspec(dllexport) unsigned int reference_ratio(int index) { float ratio; switch(index) {']
-    for index, (ident, _) in enumerate(ratios):
-        oracle.append(f"case {index}: ratio={ident}; break;")
-    oracle += ["default: return 0; } unsigned int bits; std::memcpy(&bits,&ratio,4); return bits; }"]
-    (ROOT / "rust-port/tests/encoding_detector_tables_reference.h").write_text("\n".join(oracle) + "\n", encoding="utf-8")
 
     # Guard algorithms and data as a single compatibility model. Whitespace is
     # normalized only for line endings, matching Rust's verifier.

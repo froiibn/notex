@@ -71,9 +71,8 @@ use super::{
     DPI_DEFAULT, USER_DEFAULT_SCREEN_DPI,
 };
 
-/// The window class, whose name tools that look for Scintilla's completion list know. With
-/// the C++ engine, which registers "ListBoxX" in the same process, it needs another name.
-pub const LIST_BOX_CLASS_NAME: PCWSTR = if cfg!(feature = "cpp-engine") { w!("NoteXListBoxX") } else { w!("ListBoxX") };
+/// The window class, whose name tools that look for Scintilla's completion list know.
+pub const LIST_BOX_CLASS_NAME: PCWSTR = w!("ListBoxX");
 
 // These are reasonable initial guesses that may be refined by measurement or calls.
 const SIZE_LIST: SIZE = SIZE { cx: 150, cy: 80 };

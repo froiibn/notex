@@ -1,7 +1,7 @@
 // Scintilla Unicode general categories and identifier classes.
 // Copyright 2013 by Neil Hodgson. See ../../scintilla/License.txt.
 
-use std::{ffi::c_int, slice};
+use std::ffi::c_int;
 
 include!(concat!(env!("OUT_DIR"), "/character_categories.rs"));
 
@@ -55,26 +55,8 @@ fn omit_xid_continue(character: c_int) -> bool {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn notex_document_unicode_word_class(category: c_int) -> u8 {
-    WORD_CLASSES
-        .get(category as usize)
-        .copied()
-        .unwrap_or(u8::MAX)
-}
-
-#[unsafe(no_mangle)]
 extern "C" fn notex_scintilla_category(character: c_int) -> u8 {
     categorise(character)
-}
-
-#[unsafe(no_mangle)]
-extern "C" fn notex_scintilla_id_start(character: c_int) -> bool {
-    id_start(character)
-}
-
-#[unsafe(no_mangle)]
-extern "C" fn notex_scintilla_id_continue(character: c_int) -> bool {
-    id_continue(character)
 }
 
 #[unsafe(no_mangle)]
@@ -87,18 +69,4 @@ extern "C" fn notex_scintilla_xid_start(character: c_int) -> bool {
 #[unsafe(no_mangle)]
 extern "C" fn notex_scintilla_xid_continue(character: c_int) -> bool {
     !omit_xid_continue(character) && id_continue(character)
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_category_fill(dest: *mut u8, length: usize) {
-    // The native adapter supplies its initialized, exclusively borrowed vector.
-    let dest = unsafe { slice::from_raw_parts_mut(dest, length) };
-    for pair in CATEGORY_RANGES.windows(2) {
-        let start = (pair[0] >> CATEGORY_BITS) as usize;
-        if start >= length {
-            break;
-        }
-        let end = ((pair[1] >> CATEGORY_BITS) as usize).min(length);
-        dest[start..end].fill((pair[0] & CATEGORY_MASK) as u8);
-    }
 }

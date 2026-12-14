@@ -11,12 +11,21 @@ use crate::sci::scintilla_types::CharacterSet;
 use crate::sci::surface::{Font, FontParameters};
 use crate::sci::win32::text::text_wide;
 use crate::sci::win32::{font_win, FontWin};
-use crate::scintilla_windows_gdi_state::notex_windows_gdi_font_quality;
 
 /// `FontGDI_Allocate`: a font for `Technology::Default`. GDI has no use for the locale and
 /// the stretch.
 pub fn allocate(fp: &FontParameters<'_>) -> Box<dyn FontWin> {
     Box::new(FontGdi { hfont: unsafe { CreateFontIndirectW(&log_font(fp)) }, character_set: fp.character_set })
+}
+
+/// `Win32MapFontQuality`: NONANTIALIASED, ANTIALIASED, CLEARTYPE or DEFAULT_QUALITY.
+fn font_quality(extra_font_flag: u32) -> u8 {
+    match extra_font_flag & 0xF {
+        1 => 3,
+        2 => 4,
+        3 => 5,
+        _ => 0,
+    }
 }
 
 /// `SetLogFont`.
@@ -27,7 +36,7 @@ pub(super) fn log_font(fp: &FontParameters<'_>) -> LOGFONTW {
         lfWeight: fp.weight.0,
         lfItalic: u8::from(fp.italic),
         lfCharSet: fp.character_set.0 as u8,
-        lfQuality: notex_windows_gdi_font_quality(fp.extra_font_flag.0 as u32) as u8,
+        lfQuality: font_quality(fp.extra_font_flag.0 as u32),
         ..LOGFONTW::default()
     };
     let name = text_wide(fp.face_name, CP_UTF8);

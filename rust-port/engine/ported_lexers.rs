@@ -1,316 +1,310 @@
-//! Registration and original-reference builds for the remaining Rust lexer ports.
+//! The modules of the lexers that were ported together.
 
 use std::{fmt::Write, fs, path::Path};
 
 struct Port {
     original: &'static str,
     module: &'static str,
-    lexers: &'static [(&'static str, &'static str)],
+    lexers: &'static [&'static str],
 }
 
 const PORTS: &[Port] = &[
     Port {
         original: "LexAU3.cxx",
         module: "au3_lexer",
-        lexers: &[("au3", "lmAU3")],
+        lexers: &["lmAU3"],
     },
     Port {
         original: "LexAbaqus.cxx",
         module: "abaqus_lexer",
-        lexers: &[("abaqus", "lmAbaqus")],
+        lexers: &["lmAbaqus"],
     },
     Port {
         original: "LexAsciidoc.cxx",
         module: "asciidoc_lexer",
-        lexers: &[("asciidoc", "lmAsciidoc")],
+        lexers: &["lmAsciidoc"],
     },
     Port {
         original: "LexAsm.cxx",
         module: "asm_lexer",
-        lexers: &[("asm", "lmAsm"), ("as", "lmAs")],
+        lexers: &["lmAsm", "lmAs"],
     },
     Port {
         original: "LexBaan.cxx",
         module: "baan_lexer",
-        lexers: &[("baan", "lmBaan")],
+        lexers: &["lmBaan"],
     },
     Port {
         original: "LexBash.cxx",
         module: "bash_lexer",
-        lexers: &[("bash", "lmBash")],
+        lexers: &["lmBash"],
     },
     Port {
         original: "LexBasic.cxx",
         module: "basic_lexer",
         lexers: &[
-            ("blitzbasic", "lmBlitzBasic"),
-            ("purebasic", "lmPureBasic"),
-            ("freebasic", "lmFreeBasic"),
+            "lmBlitzBasic",
+            "lmPureBasic",
+            "lmFreeBasic",
         ],
     },
     Port {
         original: "LexCLW.cxx",
         module: "clw_lexer",
-        lexers: &[("clarion", "lmClw"), ("clarionnocase", "lmClwNoCase")],
+        lexers: &["lmClw", "lmClwNoCase"],
     },
     Port {
         original: "LexCOBOL.cxx",
         module: "cobol_lexer",
-        lexers: &[("COBOL", "lmCOBOL")],
+        lexers: &["lmCOBOL"],
     },
     Port {
         original: "LexCSS.cxx",
         module: "css_lexer",
-        lexers: &[("css", "lmCss")],
+        lexers: &["lmCss"],
     },
     Port {
         original: "LexCoffeeScript.cxx",
         module: "coffeescript_lexer",
-        lexers: &[("coffeescript", "lmCoffeeScript")],
+        lexers: &["lmCoffeeScript"],
     },
     Port {
         original: "LexD.cxx",
         module: "d_lexer",
-        lexers: &[("d", "lmD")],
+        lexers: &["lmD"],
     },
     Port {
         original: "LexDart.cxx",
         module: "dart_lexer",
-        lexers: &[("dart", "lmDart")],
+        lexers: &["lmDart"],
     },
     Port {
         original: "LexDataflex.cxx",
         module: "dataflex_lexer",
-        lexers: &[("dataflex", "lmDataflex")],
+        lexers: &["lmDataflex"],
     },
     Port {
         original: "LexECL.cxx",
         module: "ecl_lexer",
-        lexers: &[("ecl", "lmECL")],
+        lexers: &["lmECL"],
     },
     Port {
         original: "LexErlang.cxx",
         module: "erlang_lexer",
-        lexers: &[("erlang", "lmErlang")],
+        lexers: &["lmErlang"],
     },
     Port {
         original: "LexErrorList.cxx",
         module: "errorlist_lexer",
-        lexers: &[("errorlist", "lmErrorList")],
+        lexers: &["lmErrorList"],
     },
     Port {
         original: "LexEscSeq.cxx",
         module: "escseq_lexer",
-        lexers: &[("escseq", "lmEscSeq")],
+        lexers: &["lmEscSeq"],
     },
     Port {
         original: "LexFSharp.cxx",
         module: "fsharp_lexer",
-        lexers: &[("fsharp", "lmFSharp")],
+        lexers: &["lmFSharp"],
     },
     Port {
         original: "LexFortran.cxx",
         module: "fortran_lexer",
-        lexers: &[("fortran", "lmFortran"), ("f77", "lmF77")],
+        lexers: &["lmFortran", "lmF77"],
     },
     Port {
         original: "LexGDScript.cxx",
         module: "gdscript_lexer",
-        lexers: &[("gdscript", "lmGDScript")],
+        lexers: &["lmGDScript"],
     },
     Port {
         original: "LexHaskell.cxx",
         module: "haskell_lexer",
         lexers: &[
-            ("haskell", "lmHaskell"),
-            ("literatehaskell", "lmLiterateHaskell"),
+            "lmHaskell",
+            "lmLiterateHaskell",
         ],
     },
     Port {
         original: "LexHex.cxx",
         module: "hex_lexer",
-        lexers: &[("srec", "lmSrec"), ("ihex", "lmIHex"), ("tehex", "lmTEHex")],
+        lexers: &["lmSrec", "lmIHex", "lmTEHex"],
     },
     Port {
         original: "LexHollywood.cxx",
         module: "hollywood_lexer",
-        lexers: &[("hollywood", "lmHollywood")],
+        lexers: &["lmHollywood"],
     },
     Port {
         original: "LexJulia.cxx",
         module: "julia_lexer",
-        lexers: &[("julia", "lmJulia")],
+        lexers: &["lmJulia"],
     },
     Port {
         original: "LexKVIrc.cxx",
         module: "kvirc_lexer",
-        lexers: &[("kvirc", "lmKVIrc")],
+        lexers: &["lmKVIrc"],
     },
     Port {
         original: "LexLaTeX.cxx",
         module: "latex_lexer",
-        lexers: &[("latex", "lmLatex")],
+        lexers: &["lmLatex"],
     },
     Port {
         original: "LexLua.cxx",
         module: "lua_lexer",
-        lexers: &[("lua", "lmLua")],
+        lexers: &["lmLua"],
     },
     Port {
         original: "LexMagik.cxx",
         module: "magik_lexer",
-        lexers: &[("magiksf", "lmMagikSF")],
+        lexers: &["lmMagikSF"],
     },
     Port {
         original: "LexMarkdown.cxx",
         module: "markdown_lexer",
-        lexers: &[("markdown", "lmMarkdown")],
+        lexers: &["lmMarkdown"],
     },
     Port {
         original: "LexMatlab.cxx",
         module: "matlab_lexer",
-        lexers: &[("matlab", "lmMatlab"), ("octave", "lmOctave")],
+        lexers: &["lmMatlab", "lmOctave"],
     },
     Port {
         original: "LexModula.cxx",
         module: "modula_lexer",
-        lexers: &[("modula", "lmModula")],
+        lexers: &["lmModula"],
     },
     Port {
         original: "LexMySQL.cxx",
         module: "mysql_lexer",
-        lexers: &[("mysql", "lmMySQL")],
+        lexers: &["lmMySQL"],
     },
     Port {
         original: "LexNim.cxx",
         module: "nim_lexer",
-        lexers: &[("nim", "lmNim")],
+        lexers: &["lmNim"],
     },
     Port {
         original: "LexNimrod.cxx",
         module: "nimrod_lexer",
-        lexers: &[("nimrod", "lmNimrod")],
+        lexers: &["lmNimrod"],
     },
     Port {
         original: "LexNix.cxx",
         module: "nix_lexer",
-        lexers: &[("nix", "lmNix")],
+        lexers: &["lmNix"],
     },
     Port {
         original: "LexNsis.cxx",
         module: "nsis_lexer",
-        lexers: &[("nsis", "lmNsis")],
+        lexers: &["lmNsis"],
     },
     Port {
         original: "LexOScript.cxx",
         module: "oscript_lexer",
-        lexers: &[("oscript", "lmOScript")],
+        lexers: &["lmOScript"],
     },
     Port {
         original: "LexObjC.cxx",
         module: "objc_lexer",
-        lexers: &[("objc", "lmObjC")],
+        lexers: &["lmObjC"],
     },
     Port {
         original: "LexPB.cxx",
         module: "pb_lexer",
-        lexers: &[("powerbasic", "lmPB")],
+        lexers: &["lmPB"],
     },
     Port {
         original: "LexPascal.cxx",
         module: "pascal_lexer",
-        lexers: &[("pascal", "lmPascal")],
+        lexers: &["lmPascal"],
     },
     Port {
         original: "LexPerl.cxx",
         module: "perl_lexer",
-        lexers: &[("perl", "lmPerl")],
+        lexers: &["lmPerl"],
     },
     Port {
         original: "LexPowerPro.cxx",
         module: "powerpro_lexer",
-        lexers: &[("powerpro", "lmPowerPro")],
+        lexers: &["lmPowerPro"],
     },
     Port {
         original: "LexProgress.cxx",
         module: "progress_lexer",
-        lexers: &[("abl", "lmProgress")],
+        lexers: &["lmProgress"],
     },
     Port {
         original: "LexRaku.cxx",
         module: "raku_lexer",
-        lexers: &[("raku", "lmRaku")],
+        lexers: &["lmRaku"],
     },
     Port {
         original: "LexRuby.cxx",
         module: "ruby_lexer",
-        lexers: &[("ruby", "lmRuby")],
+        lexers: &["lmRuby"],
     },
     Port {
         original: "LexSQL.cxx",
         module: "sql_lexer",
-        lexers: &[("sql", "lmSQL")],
+        lexers: &["lmSQL"],
     },
     Port {
         original: "LexTADS3.cxx",
         module: "tads3_lexer",
-        lexers: &[("tads3", "lmTADS3")],
+        lexers: &["lmTADS3"],
     },
     Port {
         original: "LexTCMD.cxx",
         module: "tcmd_lexer",
-        lexers: &[("tcmd", "lmTCMD")],
+        lexers: &["lmTCMD"],
     },
     Port {
         original: "LexTeX.cxx",
         module: "tex_lexer",
-        lexers: &[("tex", "lmTeX")],
+        lexers: &["lmTeX"],
     },
     Port {
         original: "LexTroff.cxx",
         module: "troff_lexer",
-        lexers: &[("troff", "lmTroff")],
+        lexers: &["lmTroff"],
     },
     Port {
         original: "LexTxt2tags.cxx",
         module: "txt2tags_lexer",
-        lexers: &[("txt2tags", "lmTxt2tags")],
+        lexers: &["lmTxt2tags"],
     },
     Port {
         original: "LexUser.cxx",
         module: "user_lexer",
-        lexers: &[("user", "lmUserDefine")],
+        lexers: &["lmUserDefine"],
     },
     Port {
         original: "LexVHDL.cxx",
         module: "vhdl_lexer",
-        lexers: &[("vhdl", "lmVHDL")],
+        lexers: &["lmVHDL"],
     },
     Port {
         original: "LexVerilog.cxx",
         module: "verilog_lexer",
-        lexers: &[("verilog", "lmVerilog")],
+        lexers: &["lmVerilog"],
     },
     Port {
         original: "LexVisualProlog.cxx",
         module: "visualprolog_lexer",
-        lexers: &[("visualprolog", "lmVisualProlog")],
+        lexers: &["lmVisualProlog"],
     },
     Port {
         original: "LexZig.cxx",
         module: "zig_lexer",
-        lexers: &[("zig", "lmZig")],
+        lexers: &["lmZig"],
     },
 ];
 
 pub fn generate(repository: &Path, manifest: &Path, output: &Path) {
     let mut modules = String::new();
-    let mut names = String::from("const MIGRATED_LEXER_NAMES: &[&str] = &[");
-    let mut references =
-        String::from("// Generated from the Rust lexer registration table.\n#pragma once\n");
-    let mut lookup = String::from(
-        "inline const Lexilla::LexerModule *NotexPortedReference(std::string_view name) {\n",
-    );
     let rust_list = manifest.join("engine/rust_lexer_modules.txt");
     let rust_modules = fs::read_to_string(&rust_list).expect("read Rust lexer module list");
     let in_rust = |symbol: &str| {
@@ -330,54 +324,11 @@ pub fn generate(repository: &Path, manifest: &Path, output: &Path) {
         )
         .unwrap();
         assert!(
-            port.lexers.iter().all(|(_, symbol)| in_rust(symbol)),
+            port.lexers.iter().all(|symbol| in_rust(symbol)),
             "{} has a catalogue module that is not in Rust",
             port.original
         );
-        for &(name, symbol) in port.lexers {
-            writeln!(
-                references,
-                "extern const Lexilla::LexerModule {symbol}Original;"
-            )
-            .unwrap();
-            writeln!(
-                lookup,
-                "    if (name == {name:?}) return &{symbol}Original;"
-            )
-            .unwrap();
-            write!(names, "{name:?},").unwrap();
-        }
     }
-    lookup.push_str("    return nullptr;\n}\n");
-    references.push_str(&lookup);
-    names.push_str("];\n");
     fs::write(output.join("notex_ported_lexers.rs"), modules)
         .expect("write Rust lexer registrations");
-    fs::write(output.join("notex_ported_lexer_names.rs"), names)
-        .expect("write reference lexer names");
-    fs::write(output.join("notex_ported_lexer_references.h"), references)
-        .expect("write reference lexer declarations");
-}
-
-pub fn build_references(repository: &Path, native: &cc::Build) {
-    for port in PORTS {
-        let mut reference = native.clone();
-        for &(_, symbol) in port.lexers {
-            reference.define(symbol, format!("{symbol}Original").as_str());
-        }
-        let path = repository.join("lexilla/lexers").join(port.original);
-        let text = fs::read_to_string(&path).expect("read original lexer declarations");
-        for declaration in text.split("class ").skip(1) {
-            let class: String = declaration
-                .chars()
-                .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '_')
-                .collect();
-            if class.starts_with("Lexer") {
-                reference.define(&class, format!("{class}Original").as_str());
-            }
-        }
-        reference
-            .file(path)
-            .compile(&format!("notex_original_{}", port.module));
-    }
 }

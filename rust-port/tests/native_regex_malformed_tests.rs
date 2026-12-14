@@ -1,13 +1,7 @@
-//! Searches of a UTF-8 document that holds malformed bytes, through the C entry points.
+//! Searches of a UTF-8 document that holds malformed bytes.
 use super::*;
+use std::cell::RefCell;
 
-unsafe extern "C" fn byte(context: *mut c_void, position: isize) -> u8 {
-    let text = unsafe { &*context.cast::<Vec<u8>>() };
-    usize::try_from(position)
-        .ok()
-        .and_then(|position| text.get(position).copied())
-        .unwrap_or(0)
-}
 /// Like Scintilla, a malformed byte is a character of its own.
 fn next(text: &[u8], position: usize) -> usize {
     (2..=4)
@@ -15,64 +9,59 @@ fn next(text: &[u8], position: usize) -> usize {
         .find(|bytes| std::str::from_utf8(bytes).is_ok_and(|text| text.chars().count() == 1))
         .map_or(position + 1, |bytes| position + bytes.len())
 }
-unsafe extern "C" fn query(context: *mut c_void, operation: u32, position: isize) -> isize {
-    let text = unsafe { &*context.cast::<Vec<u8>>() };
-    match operation {
-        0 => next(text, position as usize) as isize,
-        1 => {
-            let position = position as usize;
-            let around = (position.saturating_sub(3)..position)
-                .map(|start| next(text, start))
-                .find(|end| *end > position);
-            around.unwrap_or(position) as isize
-        }
-        2 => text.len() as isize,
-        3 => 65001,
-        _ => 0,
+struct Text(Vec<u8>);
+impl RegexDocument for Text {
+    fn byte_at(&self, position: isize) -> u8 {
+        usize::try_from(position)
+            .ok()
+            .and_then(|position| self.0.get(position).copied())
+            .unwrap_or(0)
     }
-}
-unsafe extern "C" fn copy(context: *mut c_void, start: isize, out: *mut u8, length: usize) {
-    let text = unsafe { &*context.cast::<Vec<u8>>() };
-    unsafe { ptr::copy_nonoverlapping(text[start as usize..].as_ptr(), out, length) };
+    fn next_position(&self, position: isize) -> isize {
+        next(&self.0, position as usize) as isize
+    }
+    fn position_outside_char(&self, position: isize) -> isize {
+        let position = position as usize;
+        let around = (position.saturating_sub(3)..position)
+            .map(|start| next(&self.0, start))
+            .find(|end| *end > position);
+        around.unwrap_or(position) as isize
+    }
+    fn length(&self) -> isize {
+        self.0.len() as isize
+    }
+    fn code_page(&self) -> i32 {
+        65001
+    }
+    fn copy_range(&self, position: isize, output: &mut [u8]) {
+        output.copy_from_slice(&self.0[position as usize..][..output.len()]);
+    }
 }
 /// The start and length of the match, or the negative status.
 type Found = Result<(isize, isize), isize>;
-struct Searcher(*mut c_void);
+#[derive(Default)]
+struct Searcher(RefCell<Controller>);
 impl Searcher {
     fn new() -> Self {
-        Self(notex_regex_new())
+        Self::default()
     }
     fn find(&self, text: &[u8], start: usize, end: usize, pattern: &str) -> Found {
-        let mut text = text.to_vec();
-        let pattern = CString::new(pattern).unwrap();
         let mut length = -100;
-        let found = unsafe {
-            notex_regex_find(
-                self.0,
-                (&raw mut text).cast(),
-                start as isize,
-                end as isize,
-                pattern.as_ptr(),
-                true,
-                0x2000_0000,
-                &mut length,
-                byte,
-                query,
-                copy,
-            )
-        };
+        let found = self.0.borrow_mut().find_in(
+            &Text(text.to_vec()),
+            start as isize,
+            end as isize,
+            pattern.as_bytes(),
+            true,
+            0x2000_0000,
+            &mut length,
+        );
         if found < 0 { Err(found) } else { Ok((found, length)) }
     }
     fn all(&self, text: &[u8], pattern: &str) -> Found {
         self.find(text, 0, text.len(), pattern)
     }
 }
-impl Drop for Searcher {
-    fn drop(&mut self) {
-        unsafe { notex_regex_drop(self.0) }
-    }
-}
-
 #[test]
 fn greedy_repeat_backtracks_over_malformed_bytes() {
     let cases: &[(&[u8], &str, Found)] = &[
@@ -131,7 +120,7 @@ fn greedy_repeat_returns_only_to_visited_positions() {
 }
 
 /// A match can neither end before it starts nor leave the searched range, and no search
-/// may panic: a panic cannot leave these entry points.
+/// may panic.
 #[test]
 fn malformed_text_gives_ordered_matches_inside_the_range() {
     const BYTES: [u8; 7] = [b'a', b'\n', 0x80, 0xA9, 0xE2, 0xF0, 0xFF];
@@ -170,8 +159,7 @@ fn number_of_a_recursion_that_is_too_large_is_an_error() {
 fn panic_of_the_engine_is_a_failed_search() {
     let searcher = Searcher::new();
     let regex = Regex::new(&[u16::from(b'a')], true, true, false).unwrap();
-    let controller = unsafe { &mut *searcher.0.cast::<Controller>() };
-    controller.caches[1] = Cache {
+    searcher.0.borrow_mut().caches[1] = Cache {
         pattern: b"a".to_vec(),
         case: true,
         dot: false,
@@ -179,6 +167,6 @@ fn panic_of_the_engine_is_a_failed_search() {
         captures: None,
     };
     assert_eq!(searcher.all(b"a", "a"), Err(-3));
-    assert_eq!(unsafe { CStr::from_ptr(notex_regex_error(searcher.0)) }, c"Internal");
+    assert_eq!(searcher.0.borrow().error(), c"Internal");
     assert_eq!(searcher.all(b"a", "(a)"), Ok((0, 1)));
 }

@@ -243,9 +243,8 @@ mod tests {
         assert!(!utf8_is_multibyte_line_end(0xE2, 0x81, 0xA8));
     }
 
-    // The product's existing UTF-8 classifier (used by the C++ UniConversion
-    // adapter) and this port must agree on every 1 to 4 byte sequence prefix.
-    #[cfg(not(feature = "native-lexer-reference-tests"))]
+    // The product's existing UTF-8 classifier and this port must agree on every 1 to 4
+    // byte sequence prefix.
     #[test]
     fn agrees_with_product_classifier() {
         let interesting = [0x00u8, 0x41, 0x7F, 0x80, 0x85, 0x8F, 0x90, 0x9F, 0xA0, 0xA8, 0xBE, 0xBF, 0xC0, 0xC2, 0xDF, 0xE0, 0xE2, 0xED, 0xEF, 0xF0, 0xF4, 0xF5, 0xFF];

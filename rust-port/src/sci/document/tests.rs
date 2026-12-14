@@ -233,7 +233,6 @@ fn find_plain_case_insensitive_and_regex() {
     let mut doc = Document::new(document_option::DEFAULT);
     doc.set_case_folder(Some(Box::new(CaseFolderTable::new())));
     doc.insert_string(0, b"Hello world, hello World\nwords").unwrap();
-    doc.set_regex_search(Some(Box::new(BuiltinRegex::new())));
     let length = doc.length();
     let find = |doc: &mut Document, min: Position, max: Position, s: &[u8], flags: i32| {
         let mut len = s.len() as Position;
@@ -248,16 +247,10 @@ fn find_plain_case_insensitive_and_regex() {
     assert_eq!(find(&mut doc, 0, length, b"wor", find_option::WORD_START | find_option::MATCH_CASE).0, 6);
     assert_eq!(find(&mut doc, 0, length, b"w[a-z]+d", find_option::REG_EXP | find_option::MATCH_CASE), (6, 5));
     assert_eq!(find(&mut doc, 0, length, b"^w", find_option::REG_EXP), (25, 1));
-    assert_eq!(find(&mut doc, 0, length, b"\\(H\\)ello", find_option::REG_EXP | find_option::MATCH_CASE), (0, 5));
+    assert_eq!(find(&mut doc, 0, length, b"(H)ello", find_option::REG_EXP | find_option::MATCH_CASE), (0, 5));
     let mut len = 3;
     assert_eq!(doc.substitute_by_position(b"\\1i", &mut len), Ok(Some(b"Hi".to_vec())));
     assert_eq!(len, 2);
-    assert_eq!(find(&mut doc, 0, length, b"(H)ello", find_option::REG_EXP | find_option::POSIX | find_option::MATCH_CASE), (0, 5));
-    // An invalid expression is not found.
-    assert_eq!(find(&mut doc, 0, length, b"\\(", find_option::REG_EXP).0, -1);
-    // std::regex is not ported.
-    let mut len = 1;
-    assert_eq!(doc.find_text(0, length, b"a", find_option::REG_EXP | find_option::CXX11_REG_EX, &mut len), Err(DocumentError::Regex));
 }
 
 #[test]

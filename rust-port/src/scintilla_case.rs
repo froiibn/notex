@@ -2,7 +2,7 @@
 // Copyright 2013 by Neil Hodgson. See ../../scintilla/License.txt.
 
 use std::{
-    ffi::{CStr, c_char, c_int},
+    ffi::{CStr, c_int},
     ptr,
 };
 
@@ -26,11 +26,6 @@ pub(crate) fn find(entries: &[(u32, &'static CStr)], value: u32) -> Option<&'sta
     Some(entries[index].1)
 }
 
-#[unsafe(no_mangle)]
-extern "C" fn notex_scintilla_case_convert(value: c_int, conversion: c_int) -> *const c_char {
-    find(table(conversion), value as u32).map_or(ptr::null(), CStr::as_ptr)
-}
-
 /// Safe form of `notex_scintilla_case_convert_string` for Rust callers: converts `text`
 /// into `dest` (conversion 0 fold, 1 upper, 2 lower) and returns the converted length,
 /// or 0 when `dest` cannot hold it.
@@ -45,7 +40,6 @@ pub(crate) fn convert_string(dest: &mut [u8], text: &[u8], conversion: c_int) ->
     }
 }
 
-#[unsafe(no_mangle)]
 unsafe extern "C" fn notex_scintilla_case_convert_string(
     dest: *mut u8,
     capacity: usize,

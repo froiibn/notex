@@ -10,7 +10,6 @@ use crate::sci::surface::GradientOptions;
 use crate::sci::win32::bitmap::GdiBitMap;
 use crate::sci::win32::{rect_from_prectangle, size_of_rect};
 use crate::sci::xpm::RgbaImage;
-use crate::scintilla_windows_gdi_draw::notex_windows_gdi_premultiplied;
 
 /// `mergeAlpha`.
 const MERGE_ALPHA: BLENDFUNCTION =
@@ -18,7 +17,10 @@ const MERGE_ALPHA: BLENDFUNCTION =
 
 /// `dwordMultiplied`: a BGRA pixel with its alpha multiplied in.
 fn premultiplied(colour: ColourRGBA) -> u32 {
-    notex_windows_gdi_premultiplied(colour.as_integer() as u32)
+    let colour = colour.as_integer() as u32;
+    let alpha = colour >> 24;
+    let component = |shift: u32| (colour >> shift & 0xFF) * alpha / 255;
+    (alpha << 24) | (component(0) << 16) | (component(8) << 8) | component(16)
 }
 
 /// `DIBSection`: a bitmap of BGRA pixels, the top row first.

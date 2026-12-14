@@ -76,7 +76,6 @@ pub mod partitioning;
 pub mod per_line;
 pub mod platform_window;
 pub mod position_cache;
-pub mod re_search;
 pub mod run_styles;
 pub mod scintilla_base;
 pub mod scintilla_types;

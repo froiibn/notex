@@ -31,8 +31,6 @@ mod bibtex_lexer;
 mod bullant_lexer;
 #[cfg(target_os = "windows")]
 include!(concat!(env!("OUT_DIR"), "/notex_ported_lexers.rs"));
-#[cfg(feature = "cpp-engine")]
-include!("cpp_engine_modules.rs");
 
 #[cfg(target_os = "windows")]
 mod change_history;
@@ -167,10 +165,6 @@ mod native_regex_format;
 #[cfg(target_os = "windows")]
 mod lexer_initial_style;
 #[cfg(target_os = "windows")]
-mod scintilla_windows_gdi_draw;
-#[cfg(target_os = "windows")]
-mod scintilla_windows_gdi_state;
-#[cfg(target_os = "windows")]
 mod scintilla_windows_cursor;
 #[cfg(target_os = "windows")]
 mod scintilla_windows_input_tables;
@@ -279,10 +273,6 @@ mod scintilla_byte_classes;
 mod scintilla_case;
 #[cfg(target_os = "windows")]
 mod scintilla_character;
-#[cfg(target_os = "windows")]
-mod scintilla_geometry;
-#[cfg(target_os = "windows")]
-mod scintilla_images;
 #[cfg(target_os = "windows")]
 mod scintilla_keymap;
 #[cfg(target_os = "windows")]

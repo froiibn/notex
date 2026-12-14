@@ -16,7 +16,7 @@ from native_app_smoke import (
     post, send, user32, wait_for as original_wait_for, windows,
 )
 from native_language_preferences_smoke import launch
-from native_remaining_lexer_smoke import RemoteMemory, kernel32
+from remote_memory import RemoteMemory, kernel32
 from upstream_inputs import upstream_dir
 
 COMMAND = 46001

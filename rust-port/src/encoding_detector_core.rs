@@ -2,18 +2,6 @@
 //! Source and original notices: PowerEditor/src/uchardet (MPL 1.1/GPL 2/LGPL 2.1).
 //! Keep its ordering, f32 arithmetic, filtering and permissive state-machine
 //! behavior, including original decisions that are not modern Unicode rules.
-use std::ffi::c_char;
-
-#[cfg(feature = "native-lexer-reference-tests")]
-#[unsafe(no_mangle)]
-extern "C" fn notex_encoding_table_value(table: i32, index: i32) -> i32 {
-    data::reference_table_value(table, index)
-}
-#[cfg(feature = "native-lexer-reference-tests")]
-#[unsafe(no_mangle)]
-extern "C" fn notex_encoding_ratio(index: i32) -> u32 {
-    data::reference_ratio(index)
-}
 
 struct StateModel {
     classes: &'static [u8],
@@ -675,22 +663,6 @@ pub(crate) fn from_alias(alias: &[u8]) -> i32 {
     }
     -1
 }
-pub(crate) fn from_index(index: i32) -> i32 {
-    usize::try_from(index)
-        .ok()
-        .and_then(|index| data::ENCODINGS.get(index))
-        .map_or(-1, |entry| entry.0)
-}
-pub(crate) fn to_index(page: i32) -> i32 {
-    if page == -1 {
-        -1
-    } else {
-        data::ENCODINGS
-            .iter()
-            .position(|entry| entry.0 == page)
-            .map_or(-1, |index| index as i32)
-    }
-}
 
 unsafe fn input<'a>(bytes: *const u8, length: usize) -> &'a [u8] {
     if length == 0 {
@@ -709,33 +681,4 @@ unsafe extern "C" fn notex_original_detect_code_page(bytes: *const u8, length: u
     } else {
         from_alias(name.as_bytes())
     }
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_encoding_name(
-    bytes: *const u8,
-    length: usize,
-    out: *mut c_char,
-    capacity: usize,
-) -> usize {
-    let name = detect_name(unsafe { input(bytes, length) }).as_bytes();
-    if capacity > 0 && !out.is_null() {
-        let count = name.len().min(capacity - 1);
-        unsafe {
-            std::ptr::copy_nonoverlapping(name.as_ptr(), out.cast(), count);
-            *out.add(count) = 0;
-        }
-    }
-    name.len()
-}
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_encoding_from_alias(bytes: *const u8, length: usize) -> i32 {
-    from_alias(unsafe { input(bytes, length) })
-}
-#[unsafe(no_mangle)]
-extern "C" fn notex_encoding_from_index(index: i32) -> i32 {
-    from_index(index)
-}
-#[unsafe(no_mangle)]
-extern "C" fn notex_encoding_to_index(page: i32) -> i32 {
-    to_index(page)
 }

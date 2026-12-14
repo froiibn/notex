@@ -11,15 +11,7 @@ name = "NoteX"
 path = "src/main.rs"
 
 [features]
-# The C++ engine that `src/sci` replaced, for comparing the product with it.
-cpp-engine = []
-# Compares the Rust engine and the Rust halves of the C++ one with the original sources.
-native-lexer-reference-tests = ["cpp-engine"]
 filesystem-acceptance-tests = []
-
-[[test]]
-name = "native_lexer_reference"
-required-features = ["native-lexer-reference-tests"]
 
 [[test]]
 name = "document_path_compat"
@@ -105,6 +97,5 @@ windows-core = "0.62.2"
 
 [build-dependencies]
 serde_json = "1"
-cc = { version = "1", features = ["parallel"] }
 embed-resource = "3.0.12"
 quick-xml = "0.42"

@@ -1,5 +1,4 @@
-// Rust port of the searching of Scintilla's Document.cxx: plain and case-folded search
-// and the built-in regular expression adapter (`BuiltinRegex`).
+// Rust port of the searching of Scintilla's Document.cxx: plain and case-folded search.
 // Copyright 1998-2011 by Neil Hodgson <neilh@scintilla.org>
 // The License.txt file in the original Scintilla sources describes the conditions under
 // which this software may be distributed.
@@ -7,20 +6,15 @@
 // Regular expressions: `RegexSearchBase` is the seam the original has for
 // `SCI_OWNREGEX`, and `Document::set_regex_search` installs an engine in it. The product
 // searches with the Rust engine in `boost_regex_engine`, which `native_regex_controller`
-// drives through `RustRegexSearch` in `regex.rs` (and with the feature `cpp-engine`
-// through the C++ bridge to the native document). `BuiltinRegex` on the Rust port of
-// RESearch is what the original has without `SCI_OWNREGEX`. The C++11 `std::regex` path that the original takes for
-// `FindOption::Cxx11RegEx` depends on the C++ standard library's regex and is not ported:
-// `BuiltinRegex` reports it as `DocumentError::Regex`.
+// drives through `RustRegexSearch` in `regex.rs`. The engines that the original has
+// without `SCI_OWNREGEX` (RESearch and `std::regex`) are not ported.
 
-use super::{find_option, Document, DocumentError, Range};
+use super::{find_option, Document, DocumentError};
 use crate::sci::case_folder::{CaseFolder, CaseFolderTable, CaseFolderUnicode};
 use crate::sci::cell_buffer::SplitView;
-use crate::sci::char_classify::CharClassify;
 use crate::sci::character_type::make_lower_case;
-use crate::sci::re_search::{CharacterIndexer, MatchPositions, RESearch};
 use crate::sci::uni_conversion::{utf8_bytes_of_lead, utf8_classify, utf8_is_ascii, utf8_is_trail_byte, UTF8_MASK_WIDTH, UTF8_MAX_BYTES};
-use crate::sci::{Line, Position};
+use crate::sci::Position;
 
 /// Interface for regular expression searching.
 pub trait RegexSearchBase {
@@ -332,239 +326,7 @@ impl Document {
     }
 }
 
-/// `CreateRegexSearch`: the engine of a document that was given none. It is the engine of
-/// the product, except where the tests compare this port with the original built without
-/// `SCI_OWNREGEX`.
+/// `CreateRegexSearch`: the engine of a document that was given none.
 fn create_regex_search() -> Box<dyn RegexSearchBase> {
-    if cfg!(feature = "cpp-engine") { Box::new(BuiltinRegex::new()) } else { Box::new(super::RustRegexSearch::new()) }
-}
-
-/// Keeps track of the search range of a regular expression search.
-struct RESearchRange {
-    increment: Line,
-    start_pos: Position,
-    end_pos: Position,
-    line_range_start: Line,
-    line_range_end: Line,
-    line_range_break: Line,
-}
-
-impl RESearchRange {
-    fn new(doc: &Document, min_pos: Position, max_pos: Position) -> Self {
-        let increment = if min_pos <= max_pos { 1 } else { -1 };
-        // Range endpoints should not be inside DBCS characters or between a CR and LF,
-        // but just in case, move them.
-        let start_pos = doc.move_position_outside_char(min_pos, 1, true);
-        let end_pos = doc.move_position_outside_char(max_pos, 1, true);
-        let line_range_start = doc.sci_line_from_position(start_pos);
-        let line_range_end = doc.sci_line_from_position(end_pos);
-        Self { increment, start_pos, end_pos, line_range_start, line_range_end, line_range_break: line_range_end + increment }
-    }
-
-    fn line_range(&self, line: Line, line_start_pos: Position, line_end_pos: Position) -> Range {
-        let mut range = Range::new(line_start_pos, line_end_pos);
-        if self.increment == 1 {
-            if line == self.line_range_start {
-                range.start = self.start_pos;
-            }
-            if line == self.line_range_end {
-                range.end = self.end_pos;
-            }
-        } else {
-            if line == self.line_range_end {
-                range.start = self.end_pos;
-            }
-            if line == self.line_range_start {
-                range.end = self.start_pos;
-            }
-        }
-        range
-    }
-}
-
-/// The way for the regular expression code to access the document.
-struct DocumentIndexer<'a> {
-    pdoc: &'a Document,
-    end: Position,
-}
-
-impl CharacterIndexer for DocumentIndexer<'_> {
-    fn char_at(&self, index: Position) -> u8 {
-        if index < 0 || index >= self.end {
-            return 0;
-        }
-        self.pdoc.char_at(index)
-    }
-
-    fn move_position_outside_char(&self, pos: Position, move_dir: Position) -> Position {
-        self.pdoc.move_position_outside_char(pos, move_dir, false)
-    }
-}
-
-/// `RegexSearchBase` for the built-in regular expression engine.
-#[derive(Default)]
-pub struct BuiltinRegex {
-    search: RESearch,
-    substituted: Vec<u8>,
-}
-
-impl BuiltinRegex {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Start and end of each tagged expression of the last match.
-    pub fn match_positions(&self) -> (MatchPositions, MatchPositions) {
-        (self.search.bopat, self.search.eopat)
-    }
-}
-
-impl RegexSearchBase for BuiltinRegex {
-    fn find_text(
-        &mut self,
-        doc: &Document,
-        min_pos: Position,
-        max_pos: Position,
-        s: &[u8],
-        case_sensitive: bool,
-        _word: bool,
-        _word_start: bool,
-        flags: i32,
-        length: &mut Position,
-    ) -> Result<Position, DocumentError> {
-        if flags & find_option::CXX11_REG_EX != 0 {
-            // std::regex is not ported; see the note at the top of this file.
-            return Err(DocumentError::Regex);
-        }
-
-        let resr = RESearchRange::new(doc, min_pos, max_pos);
-
-        let posix = flags & find_option::POSIX != 0;
-
-        let char_class: &CharClassify = doc.char_classify();
-        if self.search.compile(s, *length, case_sensitive, posix, char_class).is_some() {
-            return Ok(-1);
-        }
-        // Find a variable in a property file: \$(\([A-Za-z0-9_.]+\))
-        // Replace first '.' with '-' in each property file variable reference:
-        //     Search: \$(\([A-Za-z0-9_-]+\)\.\([A-Za-z0-9_.]+\))
-        //     Replace: $(\1-\2)
-        let mut pos = -1;
-        let mut len_ret = 0;
-        let searchfor_line_start = c_at(s, 0) == b'^';
-        let search_end = c_at(s, *length - 1);
-        let search_end_prev = if *length > 1 { c_at(s, *length - 2) } else { 0 };
-        let searchfor_line_end = search_end == b'$' && search_end_prev != b'\\';
-        let mut line = resr.line_range_start;
-        while line != resr.line_range_break {
-            let line_start_pos = doc.line_start(line);
-            let line_end_pos = doc.line_end(line);
-            let mut start_of_line = line_start_pos;
-            let mut end_of_line = line_end_pos;
-            let mut skip = false;
-            if resr.increment == 1 {
-                if line == resr.line_range_start {
-                    if resr.start_pos != start_of_line && searchfor_line_start {
-                        skip = true; // Can't match start of line if start position after start of line
-                    }
-                    start_of_line = resr.start_pos;
-                }
-                if !skip && line == resr.line_range_end {
-                    if resr.end_pos != end_of_line && searchfor_line_end {
-                        skip = true; // Can't match end of line if end position before end of line
-                    }
-                    end_of_line = resr.end_pos;
-                }
-            } else {
-                if line == resr.line_range_end {
-                    if resr.end_pos != start_of_line && searchfor_line_start {
-                        skip = true; // Can't match start of line if end position after start of line
-                    }
-                    start_of_line = resr.end_pos;
-                }
-                if !skip && line == resr.line_range_start {
-                    if resr.start_pos != end_of_line && searchfor_line_end {
-                        skip = true; // Can't match end of line if start position before end of line
-                    }
-                    end_of_line = resr.start_pos;
-                }
-            }
-            if !skip {
-                let di = DocumentIndexer { pdoc: doc, end: end_of_line };
-                self.search.set_line_range(line_start_pos, line_end_pos);
-                let mut success = self.search.execute(&di, start_of_line, end_of_line, char_class);
-                if success != 0 {
-                    let mut end_pos = self.search.eopat[0];
-                    // There can be only one start of a line, so no need to look for last match in line
-                    if resr.increment == -1 && !searchfor_line_start {
-                        // Check for the last match on this line.
-                        while success != 0 && end_pos < end_of_line {
-                            let bopat = self.search.bopat;
-                            let eopat = self.search.eopat;
-                            pos = end_pos;
-                            if pos == bopat[0] {
-                                // empty match
-                                pos = doc.next_position(pos, 1);
-                            }
-                            success = self.search.execute(&di, pos, end_of_line, char_class);
-                            if success != 0 {
-                                end_pos = self.search.eopat[0];
-                            } else {
-                                self.search.bopat = bopat;
-                                self.search.eopat = eopat;
-                            }
-                        }
-                    }
-                    pos = self.search.bopat[0];
-                    len_ret = end_pos - pos;
-                    break;
-                }
-            }
-            line += resr.increment;
-        }
-        *length = len_ret;
-        Ok(pos)
-    }
-
-    fn substitute_by_position(&mut self, doc: &Document, text: &[u8], length: &mut Position) -> Result<&[u8], DocumentError> {
-        self.substituted.clear();
-        let mut j: Position = 0;
-        while j < *length {
-            if c_at(text, j) == b'\\' {
-                j += 1;
-                let ch_next = c_at(text, j);
-                if ch_next.is_ascii_digit() {
-                    let pat_num = usize::from(ch_next - b'0');
-                    let start_pos = self.search.bopat[pat_num];
-                    let len = self.search.eopat[pat_num] - start_pos;
-                    if len > 0 {
-                        // Will be null if try for a match that did not occur
-                        let size = self.substituted.len();
-                        self.substituted.resize(size + len as usize, 0);
-                        doc.get_char_range(&mut self.substituted[size..], start_pos);
-                    }
-                } else {
-                    match ch_next {
-                        b'a' => self.substituted.push(0x07),
-                        b'b' => self.substituted.push(0x08),
-                        b'f' => self.substituted.push(0x0C),
-                        b'n' => self.substituted.push(b'\n'),
-                        b'r' => self.substituted.push(b'\r'),
-                        b't' => self.substituted.push(b'\t'),
-                        b'v' => self.substituted.push(0x0B),
-                        b'\\' => self.substituted.push(b'\\'),
-                        _ => {
-                            self.substituted.push(b'\\');
-                            j -= 1;
-                        }
-                    }
-                }
-            } else {
-                self.substituted.push(c_at(text, j));
-            }
-            j += 1;
-        }
-        *length = self.substituted.len() as Position;
-        Ok(&self.substituted)
-    }
+    Box::new(super::RustRegexSearch::new())
 }
