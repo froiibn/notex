@@ -5,9 +5,8 @@ The full upstream source tree and upstream Git commit history are not included.
 Existing copyright and license notices in derivative code remain intact.
 
 The build still reads original Unicode/encoding tables, the lexer catalogue, localization
-and configuration data, so it is not independent of those inputs. For x64 it compiles no
-C++; the original C++ is compiled only for the opt-in features `cpp-engine` and
-`native-lexer-reference-tests`, which compare NoteX with it. The original trees live **outside this
+and configuration data, so it is not independent of those inputs. It compiles none of the
+original C++. The original trees live **outside this
 checkout**, in a sibling `notex-upstream/<pinned revision>/` directory. For the local
 `E:\NoteX` checkout this is `E:\notex-upstream\d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e`.
 The checkout contains only the port, adapters, tests and project tooling; no source

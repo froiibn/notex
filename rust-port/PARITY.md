@@ -8,7 +8,11 @@ define the starting inventory. A command can be present in the header without
 being a visible feature, and an equivalent Scintilla message does not by itself
 cover the application's menus, shortcuts, state, or notifications.
 
-Current acceptance, 2026-11-26: item 10 native runtime engine migration is
+Since 2026-12-15 the product and the repository hold no C++, and plugins and
+external lexer DLLs are not supported. The entries below about native adapters,
+reference tests and plugins record earlier releases.
+
+Acceptance of 2026-11-26: item 10 native runtime engine migration is
 complete with retained C++ ABI/ownership/SDK/constant-evaluation boundaries.
 Version 0.1.7 passed GNU/MSVC x64 167 application and 411 native reference tests
 each. The signed MSVC release passed seven actual DLL/runtime gates and signed

@@ -17,13 +17,6 @@ on a Rust port of Lexilla's support library (`src/lexlib/`), and regular express
 Boost-compatible Rust engine. The product compiles no C++ on x64 or ARM64. Applications see
 the same window classes and `SCI_*` messages as before.
 
-The C++ engine it replaced can still be built with the Cargo feature `cpp-engine`, to
-compare the two:
-
-```powershell
-cargo build --locked --release --manifest-path rust-port/Cargo.toml --features cpp-engine --target-dir rust-port/target/cpp-engine
-```
-
 See [CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) for how the engine was replaced and what was
 compared, [native engine acceptance](NATIVE_ENGINE_MIGRATION.md) for the migration before
 it, and the [parity checklist](PARITY.md).
@@ -37,10 +30,9 @@ original-host comparisons, and the remaining UNC environment limitation.
 See [item 7 completion](DOCUMENT_MENU_SESSION_FINISH.md) for the explicit
 old-host XML option (Save Session → Original 8.4.x XML compatibility), corrected
 reload confirmation, 60 file-menu combinations and the signed 0.1.11 package.
-See [language/plugin compatibility](LANGUAGE_PLUGIN_COMPAT.md) for item 8:
-14 configured language comparisons, 48 live cases, actual plugin and MSVC
-external lexer DLL checks, exception handling and the signed 0.1.12 package.
-GNU external lexer DLLs remain outside the supported scope.
+See [language/plugin compatibility](LANGUAGE_PLUGIN_COMPAT.md) for item 8, the checks of
+0.1.12: 14 configured language comparisons and 48 live cases. Its plugin part is a record
+of earlier releases; plugins are not supported now.
 See [Windows shell/environment acceptance](WINDOWS_SHELL_ENVIRONMENT.md) for
 item 9's window modes, tray settings import, topmost, appearance and clipboard
 comparisons, the signed 0.1.13 package and explicitly deferred equipment tests.
@@ -137,7 +129,7 @@ rust-port/target/release/NoteX.exe
 ```
 
 For MSVC, use a matching Rust toolchain and Visual Studio Build Tools with the
-Desktop development with C++ workload:
+Desktop development with C++ workload, for its linker and the Windows SDK:
 
 ```powershell
 cargo +stable-x86_64-pc-windows-msvc run --locked --manifest-path rust-port/Cargo.toml
@@ -210,57 +202,21 @@ $portable = & rust-port/package-portable.ps1 -Executable $exe
 & rust-port/package-setup.ps1 -PortableArchive $portable.FullName -Toolchain stable-x86_64-pc-windows-msvc -Target x86_64-pc-windows-msvc
 ```
 
-Run the opt-in Windows tests to compare the ported lexers against the
-vendored implementations:
+Run the tests:
 
 ```powershell
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --features native-lexer-reference-tests
-```
-
-The remaining-lexer fixture suite covers all 66 IDs from the final migration,
-including original samples, LF/CRLF/CR, full and partial requests, edits,
-properties, malformed UTF-8 and embedded NULs. Numeric catalogue lookup is
-checked alongside lexer names. Native Magik and ASM can hang on specific
-partial comment requests; those requests instead verify Rust termination and
-request boundaries, while normal full/line/edit requests still compare the original.
-To compare the actual editor against a pre-migration Windows x64 build:
-
-```powershell
-python rust-port/tests/native_remaining_lexer_smoke.py C:/path/to/baseline.exe rust-port/target/release/NoteX.exe --report rust-port/target/verification/remaining-live.json
+cargo test --locked --release --manifest-path rust-port/Cargo.toml -- --test-threads=1
 ```
 
 From an interactive Windows desktop, run the GUI smoke test with Python 3 and
 the executable you want to verify. It starts a copy under a temporary profile
-and checks UDL import, shared views and undo, plugin buffer IDs and
+and checks UDL import, shared views and undo, buffer IDs and
 visibility messages, and restart.
 
 ```powershell
 python rust-port/tests/native_app_smoke.py rust-port/target/release/NoteX.exe
 python rust-port/tests/native_finder_smoke.py rust-port/target/release/NoteX.exe
 python rust-port/tests/native_language_preferences_smoke.py rust-port/target/release/NoteX.exe
-```
-
-To verify the native byte-conversion ABI, build the test DLL from a Visual
-Studio developer shell for the same architecture as `NoteX.exe`. The test
-uses the original plugin headers and isolated profiles.
-
-```powershell
-$fixture = 'rust-port/target/verification'
-New-Item -ItemType Directory -Force $fixture | Out-Null
-cl /nologo /std:c++20 /EHsc /MT /LD /I PowerEditor/src/MISC/PluginsManager /I scintilla/include /Fo"$fixture/native_encoding_plugin.obj" rust-port/tests/native_encoding_plugin.cxx /link /DEF:rust-port/tests/native_encoding_plugin.def /OUT:"$fixture/native_encoding_plugin.dll" /IMPLIB:"$fixture/native_encoding_plugin.lib" user32.lib
-python rust-port/tests/native_encoding_smoke.py rust-port/target/release/NoteX.exe "$fixture/native_encoding_plugin.dll"
-```
-
-The other native plugin runners accept the editor and the DLL compiled from
-the corresponding fixture source. Use the x64 MSVC developer shell to build
-`native_external_lexer_plugin.cxx` with the original `ILexer5` ABI.
-
-```powershell
-$exe = 'rust-port/target/release/NoteX.exe'
-python rust-port/tests/native_plugin_query_smoke.py $exe "$fixture/NativeQuery.dll"
-python rust-port/tests/native_plugin_lifecycle_smoke.py $exe "$fixture/NativeLifecycle.dll"
-python rust-port/tests/native_external_lexer_smoke.py $exe "$fixture/NativeExternal.dll"
-python rust-port/tests/plugin_admin_windows/run.py $exe
 ```
 
 - Tabs retain their undo history, selection and scroll position. The editor

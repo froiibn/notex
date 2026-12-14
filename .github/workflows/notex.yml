@@ -67,7 +67,7 @@ jobs:
         with:
           msystem: MINGW64
           install: mingw-w64-x86_64-gcc
-      - name: Set up GNU compiler
+      - name: Set up GNU linker
         if: matrix.target == 'x86_64-pc-windows-gnu'
         env:
           NOTEX_MSYS2: ${{ steps.msys2.outputs.msys2-location }}
@@ -89,22 +89,15 @@ jobs:
           CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: |
           cargo +$env:NOTEX_TOOLCHAIN clippy --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --all-targets -- -D warnings
-      - name: Run debug and native reference tests
+      - name: Run debug tests
         run: |
-          cargo +$env:NOTEX_TOOLCHAIN test --locked --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --features native-lexer-reference-tests -- --test-threads=1
-      - name: Run release and native reference tests
+          cargo +$env:NOTEX_TOOLCHAIN test --locked --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET -- --test-threads=1
+      - name: Run release tests
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
           CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: |
-          cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --features native-lexer-reference-tests -- --test-threads=1
-      # The reference tests build the C++ engine into the product, so test the shipped one too.
-      - name: Run release tests of the shipped engine
-        env:
-          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
-          CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
-        run: |
-          cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --bin NoteX -- --test-threads=1
+          cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET -- --test-threads=1
       - name: Build release
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
