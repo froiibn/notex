@@ -1,6 +1,6 @@
 //! PowerPro language scanner and folding ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const BLOCK: i32 = 1;
@@ -56,8 +56,7 @@ fn classify(words: *const c_void, token: &[u8]) -> Option<i32> {
         .find(|&slot| keyword(words, slot, token))
         .map(|slot| slot as i32 + 4)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_powerpro_lex(
+unsafe fn notex_powerpro_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -209,8 +208,7 @@ fn first_style(s: Source, line: isize) -> i32 {
     }
     s.style(p)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_powerpro_fold(
+unsafe fn notex_powerpro_fold(
     raw: *mut c_void,
     mut start: usize,
     length: usize,
@@ -369,3 +367,23 @@ pub unsafe extern "C-unwind" fn notex_powerpro_fold(
         s.set_level(line, 0x1000);
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_powerpro(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_powerpro_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_powerpro(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_powerpro_fold(support::Source::of(styler).0, start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 95, // SCLEX_POWERPRO
+    name: c"powerpro",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_powerpro, folder: Some(lexilla_fold_powerpro), classes: &[] },
+    word_list_descriptions: Some(&[c"Keyword list 1", c"Keyword list 2", c"Keyword list 3", c"Keyword list 4"]),
+};

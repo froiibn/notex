@@ -1,7 +1,7 @@
 //! Free and fixed-format Fortran lexical and folding logic from LexFortran.cxx.
 //! Copyright Chuan-jian Shen and Neil Hodgson. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -68,8 +68,7 @@ fn continuation_position(source: Source, mut pos: isize) -> isize {
     pos
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_fortran_lex(
+unsafe fn notex_fortran_lex(
     accessor: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -468,8 +467,7 @@ fn fold_word(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || matches!(ch, b'.' | b'_')
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_fortran_fold(
+unsafe fn notex_fortran_fold(
     accessor: *mut c_void,
     mut start: usize,
     length: usize,
@@ -656,3 +654,42 @@ pub unsafe extern "C-unwind" fn notex_fortran_fold(
         }
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_fortran(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_fortran_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init, false) }
+    }
+}
+
+fn lexilla_lex_f77(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_fortran_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init, true) }
+    }
+}
+
+fn lexilla_fold_fortran(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_fortran_fold(support::Source::of(styler).0, start, length as usize, init, false) }
+    }
+}
+
+fn lexilla_fold_f77(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_fortran_fold(support::Source::of(styler).0, start, length as usize, init, true) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 36, // SCLEX_FORTRAN
+    name: c"fortran",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_fortran, folder: Some(lexilla_fold_fortran), classes: &[] },
+    word_list_descriptions: Some(&[c"Primary keywords and identifiers", c"Intrinsic functions", c"Extended and user defined functions"]),
+};
+
+pub static MODULE_F77: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 37, // SCLEX_F77
+    name: c"f77",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_f77, folder: Some(lexilla_fold_f77), classes: &[] },
+    word_list_descriptions: Some(&[c"Primary keywords and identifiers", c"Intrinsic functions", c"Extended and user defined functions"]),
+};

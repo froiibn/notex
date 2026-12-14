@@ -4,9 +4,9 @@ This repository contains the NoteX port, adapters, tests, assets and packaging.
 The full upstream source tree and upstream Git commit history are not included.
 Existing copyright and license notices in derivative code remain intact.
 
-The current build still reads original headers, ABI definitions, source templates,
-Unicode/encoding tables, localization and configuration data. It is not independent
-of those inputs and is not a C++-free build. The original trees live **outside this
+The build still reads original Unicode/encoding tables, the lexer catalogue, localization
+and configuration data, so it is not independent of those inputs. It compiles none of the
+original C++. The original trees live **outside this
 checkout**, in a sibling `notex-upstream/<pinned revision>/` directory. For the local
 `E:\NoteX` checkout this is `E:\notex-upstream\d87f8bd8db9baebbfd38b580eb22c7eb05cd2b7e`.
 The checkout contains only the port, adapters, tests and project tooling; no source

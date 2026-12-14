@@ -1,0 +1,8 @@
+00000 Opal sample.opal Whole 3 160695 8f6adbfccfab6c84
+00020 Opal random case 0 Partial 0 16161 482fe53118df1277
+00040 Opal random case 20 Partial 0 15742 c8edca6ab7213ba1
+00060 Opal random case 40 Partial 0 16720 85515293244424a3
+00080 Opal random case 60 Partial 0 14129 65fb55f98607272a
+00100 Opal random case 80 Partial 0 13549 4ae91dbc9aca0175
+00120 Opal random case 100 Partial 0 18354 a265e5171f233f7c
+00140 Opal random case 120 Partial 0 6510 318e4f536fdc2a81

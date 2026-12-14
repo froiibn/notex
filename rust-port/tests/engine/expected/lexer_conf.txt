@@ -1,0 +1,8 @@
+00000 Conf httpd.conf Whole 0 160517 04303dbbae68bd2e
+00020 Conf random case 0 Partial 0 16181 f00baa3c2141a237
+00040 Conf random case 20 Partial 0 15762 56316eb611e85457
+00060 Conf random case 40 Partial 0 16740 56aa0b7386a1fde7
+00080 Conf random case 60 Partial 0 14149 1a4385bfcd8a34e9
+00100 Conf random case 80 Partial 0 13569 f78a533bc16d1936
+00120 Conf random case 100 Partial 0 18374 f82cc8a57465d7e3
+00140 Conf random case 120 Partial 0 6518 72557e8e3aaf6bba

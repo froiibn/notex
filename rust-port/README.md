@@ -9,45 +9,17 @@ See [UPSTREAM.md](../UPSTREAM.md) for offline preparation and complete source do
 NoteX is a Windows editor written in Rust. The built-in Lexilla catalogue
 registers 142 lexer IDs, all implemented in Rust, including C/C++, HTML,
 XML, PHP, Python, Perl, Ruby, Bash, SQL, Markdown and user-defined languages.
-All modes retain the existing lexer ABI. The original language-specific C++
-scanners and folders are excluded from production builds; a build-time check
-rejects any remaining original lexer source. See the [complete lexer list](LEXERS.md)
-for the 142 IDs and their Rust implementation paths. The native editor also uses Rust
-Unicode conversion, character classification, case mapping, style ranges,
-display line mapping, completion and call-tip logic, position caching,
-indicator drawing and edit history behind the existing Scintilla interface.
-Lexilla's property storage, ASCII string/list comparisons, Unicode categories
-and keyword-list algorithms use Rust through the existing C++ ABI. Unicode
-data is shared only after a build-time equality check against both vendored
-models. Keyword lookup reuses the ABI object's existing index storage.
-The lexer catalogue, style metadata bounds, word-list descriptions and incremental
-fold restart policy also use Rust. Original LexerBase, DefaultLexer, LexerModule,
-LexerSimple and Lexilla.cxx are excluded from production; C++ keeps the existing
-class/vtable ownership and document/factory ABI connections.
-Lexilla's Accessor, LexAccessor and StyleContext algorithms also run in Rust:
-range/cache policy, indentation, buffered style writes, cursor movement,
-relative character caching, matching and end-of-line/EOF handling. Generated
-ABI declarations replace the inline algorithms without modifying vendored
-headers. Native document calls and C++ exceptions stay on the native side;
-compile-time layout checks protect the shared primitive cursor fields.
-OptionSet registration, property metadata/raw values, word-list descriptions
-and typed change decisions now use Rust storage and policy. The native adapter
-preserves the original class layout and virtual interface; it copies opaque
-member pointers and assigns C++ fields after returning from Rust. Native string
-allocation exceptions do not cross a Rust frame.
-CharacterSetArray initialization, insertion and membership checks also use Rust
-over the original inline bit array, without allocating or registering objects.
-Native size/alignment and trivial copy semantics are retained. Generated headers
-also route runtime classification, SparseState and SubStyles policies through
-Rust. C++17 constant evaluation and user-defined value/operator contracts retain
-native compatibility paths.
-The engine uses Rust editor policies, a Boost-compatible Rust regex engine and
-Rust uchardet/EncodingMapper algorithms. Original engine, matcher and detector
-translation units are excluded from the product. C++ retains class/vtable and
-plugin ABI connections, typed object ownership, native exception handling and
-Windows/COM/graphics calls. See [native engine acceptance](NATIVE_ENGINE_MIGRATION.md)
-and the [parity checklist](PARITY.md) for the validation scope and remaining work
-outside the native engine migration.
+See the [complete lexer list](LEXERS.md) for the 142 IDs and their implementation paths.
+
+The editing engine is a Rust port of Scintilla (`src/sci/`): the document, styles, layout,
+editor commands and popups, the Win32 window, and drawing with GDI and Direct2D. Lexers run
+on a Rust port of Lexilla's support library (`src/lexlib/`), and regular expressions on a
+Boost-compatible Rust engine. The product compiles no C++ on x64 or ARM64. Applications see
+the same window classes and `SCI_*` messages as before.
+
+See [CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) for how the engine was replaced and what was
+compared, [native engine acceptance](NATIVE_ENGINE_MIGRATION.md) for the migration before
+it, and the [parity checklist](PARITY.md).
 
 See [REMAINING.md](REMAINING.md) for the current implementation/acceptance
 backlog and the local Windows x64 regression commands.
@@ -58,10 +30,9 @@ original-host comparisons, and the remaining UNC environment limitation.
 See [item 7 completion](DOCUMENT_MENU_SESSION_FINISH.md) for the explicit
 old-host XML option (Save Session → Original 8.4.x XML compatibility), corrected
 reload confirmation, 60 file-menu combinations and the signed 0.1.11 package.
-See [language/plugin compatibility](LANGUAGE_PLUGIN_COMPAT.md) for item 8:
-14 configured language comparisons, 48 live cases, actual plugin and MSVC
-external lexer DLL checks, exception handling and the signed 0.1.12 package.
-GNU external lexer DLLs remain outside the supported scope.
+See [language/plugin compatibility](LANGUAGE_PLUGIN_COMPAT.md) for item 8, the checks of
+0.1.12: 14 configured language comparisons and 48 live cases. Its plugin part is a record
+of earlier releases; plugins are not supported now.
 See [Windows shell/environment acceptance](WINDOWS_SHELL_ENVIRONMENT.md) for
 item 9's window modes, tray settings import, topmost, appearance and clipboard
 comparisons, the signed 0.1.13 package and explicitly deferred equipment tests.
@@ -123,8 +94,7 @@ navigate with the arrow keys, **Enter** to return to the active document, or
 The Document List context menu can show or hide extension/folder columns;
 widths, column order and grouping persist and import the legacy settings.
 Project folders and files can be dragged into another group, with Escape to
-cancel. Plugin dock tabs can be reordered, detached or merged into an existing
-floating/docked group. Workspace roots support **Move Root Up/Down** and
+cancel. Workspace roots support **Move Root Up/Down** and
 **Ctrl+Up/Down**, and workspace context menus open a terminal or default app.
 
 The UDL manager previews valid keyword and style edits in both visible panes;
@@ -142,11 +112,10 @@ The app defaults to dark appearance for new profiles. The activity bar, file
 and folder icons and editor actions use the bundled [SVG icons](assets/icons.svg).
 The application brand uses the approved transparent PNG and its seven-size
 Windows ICO; see [application icon generation and packaging](assets/APP-ICON.md).
-Plugin-provided and profile artwork retain their existing formats. Plugins can
-retrieve the menu with `NPPM_GETMENUHANDLE`.
+Profile artwork retains its existing formats.
 
 On Windows, run from the repository root with the GNU Rust toolchain and a
-MinGW-w64 C++ compiler on `PATH`:
+MinGW-w64 on `PATH`, for its linker and resource compiler:
 
 ```powershell
 cargo run --locked --manifest-path rust-port/Cargo.toml
@@ -160,17 +129,13 @@ rust-port/target/release/NoteX.exe
 ```
 
 For MSVC, use a matching Rust toolchain and Visual Studio Build Tools with the
-Desktop development with C++ workload:
+Desktop development with C++ workload, for its linker and the Windows SDK:
 
 ```powershell
 cargo +stable-x86_64-pc-windows-msvc run --locked --manifest-path rust-port/Cargo.toml
 ```
 
-Original MSVC external lexer DLLs require the MSVC build. By the support policy
-confirmed on 2026-11-27, GNU external lexer DLL loading is intentionally unsupported
-and excluded from remaining port work. GNU external lexer registration stays
-disabled; built-in Rust lexers and ordinary C plugin commands retain their
-existing support. For an MSVC release, activate its toolchain/developer environment and
+For an MSVC release, activate its toolchain/developer environment and
 set `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static`
 before the canonical release build to avoid an additional Visual C++ runtime
 installation requirement. The x64 and ARM64 CI releases already use static CRT.
@@ -187,14 +152,6 @@ and plugins. For command-line setup, use `--silent` and optionally
 The setup ZIP also includes the portable archive and PowerShell installer, which
 requests administrator rights itself when started without them. The portable ZIP
 needs no installation or administrator rights.
-
-Ordinary users cannot write to the installation folder, so an installed copy
-keeps each user's plugins in `%LOCALAPPDATA%\notex\plugins` (or under the folder
-given with `--profile`). Plugin Admin works there without administrator rights.
-`NPPM_GETPLUGINHOMEPATH` reports that folder and `NPPM_GETNPPDIRECTORY` the
-installation folder; a plugin that looks for its files under
-`<installation>\plugins` instead of beside its own DLL will not find them.
-A portable or development copy keeps plugins beside the executable.
 
 Releases up to 0.1.16 installed for one user under
 `%LOCALAPPDATA%\Programs\notex` with lowercase file names. Setup moves that
@@ -245,57 +202,21 @@ $portable = & rust-port/package-portable.ps1 -Executable $exe
 & rust-port/package-setup.ps1 -PortableArchive $portable.FullName -Toolchain stable-x86_64-pc-windows-msvc -Target x86_64-pc-windows-msvc
 ```
 
-Run the opt-in Windows tests to compare the ported lexers against the
-vendored implementations:
+Run the tests:
 
 ```powershell
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --features native-lexer-reference-tests
-```
-
-The remaining-lexer fixture suite covers all 66 IDs from the final migration,
-including original samples, LF/CRLF/CR, full and partial requests, edits,
-properties, malformed UTF-8 and embedded NULs. Numeric catalogue lookup is
-checked alongside lexer names. Native Magik and ASM can hang on specific
-partial comment requests; those requests instead verify Rust termination and
-request boundaries, while normal full/line/edit requests still compare the original.
-To compare the actual editor against a pre-migration Windows x64 build:
-
-```powershell
-python rust-port/tests/native_remaining_lexer_smoke.py C:/path/to/baseline.exe rust-port/target/release/NoteX.exe --report rust-port/target/verification/remaining-live.json
+cargo test --locked --release --manifest-path rust-port/Cargo.toml -- --test-threads=1
 ```
 
 From an interactive Windows desktop, run the GUI smoke test with Python 3 and
 the executable you want to verify. It starts a copy under a temporary profile
-and checks UDL import, shared views and undo, plugin buffer IDs and
+and checks UDL import, shared views and undo, buffer IDs and
 visibility messages, and restart.
 
 ```powershell
 python rust-port/tests/native_app_smoke.py rust-port/target/release/NoteX.exe
 python rust-port/tests/native_finder_smoke.py rust-port/target/release/NoteX.exe
 python rust-port/tests/native_language_preferences_smoke.py rust-port/target/release/NoteX.exe
-```
-
-To verify the native byte-conversion ABI, build the test DLL from a Visual
-Studio developer shell for the same architecture as `NoteX.exe`. The test
-uses the original plugin headers and isolated profiles.
-
-```powershell
-$fixture = 'rust-port/target/verification'
-New-Item -ItemType Directory -Force $fixture | Out-Null
-cl /nologo /std:c++20 /EHsc /MT /LD /I PowerEditor/src/MISC/PluginsManager /I scintilla/include /Fo"$fixture/native_encoding_plugin.obj" rust-port/tests/native_encoding_plugin.cxx /link /DEF:rust-port/tests/native_encoding_plugin.def /OUT:"$fixture/native_encoding_plugin.dll" /IMPLIB:"$fixture/native_encoding_plugin.lib" user32.lib
-python rust-port/tests/native_encoding_smoke.py rust-port/target/release/NoteX.exe "$fixture/native_encoding_plugin.dll"
-```
-
-The other native plugin runners accept the editor and the DLL compiled from
-the corresponding fixture source. Use the x64 MSVC developer shell to build
-`native_external_lexer_plugin.cxx` with the original `ILexer5` ABI.
-
-```powershell
-$exe = 'rust-port/target/release/NoteX.exe'
-python rust-port/tests/native_plugin_query_smoke.py $exe "$fixture/NativeQuery.dll"
-python rust-port/tests/native_plugin_lifecycle_smoke.py $exe "$fixture/NativeLifecycle.dll"
-python rust-port/tests/native_external_lexer_smoke.py $exe "$fixture/NativeExternal.dll"
-python rust-port/tests/plugin_admin_windows/run.py $exe
 ```
 
 - Tabs retain their undo history, selection and scroll position. The editor
@@ -567,41 +488,8 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   A migrated profile can keep separate windows for named sessions or for
   every launch. Windows restart registration honors `noRestartAutomatically.xml`
   in the profile or beside the executable.
-- Pass `--plugin 'C:\path\to\plugin.dll'` to load a trusted DLL explicitly.
-  Repeat the option to load multiple plugins. Pass `--load-installed-plugins`
-  to also load trusted DLLs from `plugins/<name>/<name>.dll` beside the executable,
-  or in the profile for an installed copy.
-  DLLs run in the editor process and must match its architecture.
-  Pass `-pluginMessage='KEY=VALUE'` to deliver a Unicode notification to
-  loaded DLLs. A running same-profile window accepts forwarded plugin text
-  when it is running without elevation.
-  MSVC builds also attach original external lexer DLLs and read their
-  `plugins/Config/<module>.xml` definitions for styles, extension matching,
-  keywords, tab settings and comments.
-  Open **Plugins > Plugin Admin** to browse the official catalog or open a
-  local catalog. Review the selected package before staging an installation
-  or update. NoteX verifies the archive's SHA-256 and applies pending changes
-  on restart. Updates replace package files and retain other files in the
-  plugin folder. If an update is interrupted, the next restart can restore the
-  original files or finish a committed update. Use **Restart now** to save and
-  close through the normal session flow. Plugin execution follows the same
-  launch options after restart.
-  The bridge supports these API areas:
-
-  - Plugin menus, default keyboard shortcuts, Scintilla notifications, file
-    lifecycle notifications, and interplugin messages.
-  - Document and view IDs, tab activation, file open, reload, save and copy,
-    XML session listing/save/load, and supported language, encoding and
-    line-ending queries or changes.
-  - Configuration paths, editor colors, modeless dialogs, dynamic command,
-    marker and indicator IDs, and native panels grouped into tabs at each
-    edge. Drag the caption to float or redock a panel group, or double-click
-    it to toggle docking. Profiles with plugin panel restoration enabled
-    reopen panels from already loaded DLLs and restore their active tabs.
-  - Private Scintilla controls, Lexilla lexer creation, current text queries,
-    user-language menu IDs, and before/cancel/after shutdown notifications.
-  - Native toolbar buttons, light and dark plugin icons, menu checks,
-    and the current menu-language XML filename.
-
-The bridge reports the NoteX version. Plugins that depend on additional icon
-sets or other unsupported APIs can still be incompatible.
+- NoteX does not support plugins at present. It loads no plugin or external
+  lexer DLL, and has no Plugins menu or Plugin Admin. The options of earlier
+  versions (`--plugin`, `--load-installed-plugins`, `-pluginMessage=`) are
+  accepted and ignored. Files an earlier version kept under `plugins` stay
+  where they are.

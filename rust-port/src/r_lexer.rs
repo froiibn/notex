@@ -2,6 +2,12 @@
 //! Ported from LexR.cxx, Copyright 1998-2002 by Neil Hodgson.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const CHUNK: usize = 4096;
@@ -53,25 +59,132 @@ impl Cursor {
     }
 }
 
-// IDocument methods can throw through the synchronous native adapter.
-unsafe extern "C-unwind" {
-    fn notex_r_forward(context: *mut c_void, cursor: *mut Cursor, count: i32, style: i32);
-    fn notex_r_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_r_keyword(context: *mut c_void, words: *const *mut c_void) -> i32;
-    fn notex_r_byte(styler: *mut c_void, position: usize) -> u8;
-    fn notex_r_line_state(styler: *mut c_void, line: isize) -> i32;
-    fn notex_r_set_line_state(styler: *mut c_void, line: isize, state: i32);
-    fn notex_r_read(
-        styler: *mut c_void,
-        start: usize,
-        count: usize,
-        text: *mut u8,
-        styles: *mut u8,
-    );
-    fn notex_r_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_r_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_r_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `styler` an `Accessor` and `words` the keyword list array.
+fn cursor_of(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos,
+        line: context.current_line,
+        current: context.ch,
+        next: context.ch_next,
+        style: context.state,
+        flags: if context.at_line_start { LINE_START } else { 0 }
+            | if context.at_line_end { LINE_END } else { 0 }
+            | if context.more() { MORE } else { 0 }
+            | if context.match_line_end() { MATCH_LINE_END } else { 0 },
+    }
 }
+
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
+}
+
+unsafe fn notex_r_forward(context: *mut c_void, cursor: *mut Cursor, count: i32, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    context.forward_by(count as isize);
+    if style >= 0 {
+        context.set_state(style);
+    }
+    unsafe { *cursor = cursor_of(context) };
+}
+
+unsafe fn notex_r_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_r_keyword(context: *mut c_void, words: *const *mut c_void) -> i32 {
+    let mut token = [0u8; 100];
+    unsafe { (*context.cast::<StyleContext>()).get_current_into(token.as_mut_ptr(), token.len()) };
+    for slot in 0..3 {
+        if unsafe { &*(*words.add(slot)).cast::<WordList>() }.in_list_cstr(&token) {
+            return slot as i32;
+        }
+    }
+    -1
+}
+
+unsafe fn notex_r_byte(styler: *mut c_void, position: usize) -> u8 {
+    unsafe { accessor(styler) }.safe_get_char_at(position as isize, b' ')
+}
+
+unsafe fn notex_r_line_state(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.get_line_state(line)
+}
+
+unsafe fn notex_r_set_line_state(styler: *mut c_void, line: isize, state: i32) {
+    unsafe { accessor(styler) }.set_line_state(line, state);
+}
+
+unsafe fn notex_r_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8, styles: *mut u8) {
+    let styler = unsafe { accessor(styler) };
+    let has_next = start.wrapping_add(count) < styler.length() as usize;
+    unsafe {
+        styler.multi_byte_access().get_char_range(
+            text,
+            start as isize,
+            count.wrapping_add(usize::from(has_next)) as isize,
+        )
+    };
+    if !has_next {
+        unsafe { *text.add(count) = 0 };
+    }
+    for index in 0..count {
+        unsafe { *styles.add(index) = styler.style_index_at(start.wrapping_add(index) as isize) as u8 };
+    }
+}
+
+unsafe fn notex_r_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_r_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.level_at(line)
+}
+
+unsafe fn notex_r_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+fn lex_r(start: usize, length: isize, style: i32, words: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let raw: *mut Accessor = styler;
+        let mut context = unsafe { StyleContext::new(start, length as usize, style, raw) };
+        let mut cursor = cursor_of(&context);
+        let escape = unsafe { &*raw }.get_property_int(b"lexer.r.escape.sequence", 0);
+        unsafe {
+            notex_r_lex((&raw mut context).cast(), raw.cast(), &mut cursor, words_pointer(words).cast(), escape)
+        };
+        context.complete();
+    }
+}
+
+fn fold_r(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let compact = styler.get_property_int(b"fold.compact", 1);
+        let at_else = styler.get_property_int(b"fold.at.else", 0);
+        let styler: *mut Accessor = styler;
+        unsafe { notex_r_fold(styler.cast(), start, start + length as usize, compact, at_else) };
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 86, // SCLEX_R
+    name: c"r",
+    create: Create::Functions { lexer: lex_r, folder: Some(fold_r), classes: &[] },
+    word_list_descriptions: Some(&[
+        c"Language Keywords",
+        c"Base / Default package function",
+        c"Other Package Functions",
+        c"Unused",
+        c"Unused",
+    ]),
+};
 
 #[derive(Default)]
 struct Escape {
@@ -268,8 +381,7 @@ fn word_start(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_r_lex(
+unsafe fn notex_r_lex(
     context: *mut c_void,
     styler: *mut c_void,
     cursor: &mut Cursor,
@@ -313,8 +425,7 @@ unsafe extern "C-unwind" fn notex_r_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_r_fold(
+unsafe fn notex_r_fold(
     styler: *mut c_void,
     start: usize,
     end: usize,

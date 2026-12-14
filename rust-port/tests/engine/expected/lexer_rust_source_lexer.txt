@@ -1,0 +1,8 @@
+00000 Rust example.rs Whole 0 174063 a36c95dcf3156dcb
+00020 Rust random case 0 Partial 0 24941 179b5acc98bf24f1
+00040 Rust random case 20 Partial 0 24522 6d8019a5abfd7e10
+00060 Rust random case 40 Partial 0 25500 b60718490a7e515e
+00080 Rust random case 60 Partial 0 22909 01bf8ae71e61f7b8
+00100 Rust random case 80 Partial 0 22329 36c46349c53b6a94
+00120 Rust random case 100 Partial 0 27134 b57eca05203f589f
+00140 Rust random case 120 Partial 0 10022 776bb7998cb64b5c

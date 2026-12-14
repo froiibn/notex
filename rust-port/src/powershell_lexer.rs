@@ -2,6 +2,12 @@
 //! Ported from LexPowerShell.cxx, Copyright 2008 by Tim Gerundt.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const CHUNK: usize = 4096;
@@ -47,34 +53,94 @@ impl Cursor {
     }
 }
 
-// IDocument methods can throw through the synchronous native adapter.
-unsafe extern "C-unwind" {
-    fn notex_powershell_forward(context: *mut c_void, cursor: *mut Cursor, count: i32, style: i32);
-    fn notex_powershell_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_powershell_keyword(
-        context: *mut c_void,
-        words: *const *mut c_void,
-        start: i32,
-        end: i32,
-        skip: i32,
-    ) -> i32;
-    fn notex_powershell_read(
-        styler: *mut c_void,
-        start: usize,
-        count: usize,
-        text: *mut u8,
-        styles: *mut u8,
-    );
-    fn notex_powershell_byte(styler: *mut c_void, position: usize) -> u8;
-    fn notex_powershell_match(
-        styler: *mut c_void,
-        position: usize,
-        word: *const u8,
-        length: usize,
-    ) -> bool;
-    fn notex_powershell_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_powershell_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_powershell_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and the module's `WordList *` array.
+fn cursor_of(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos,
+        previous: context.ch_prev,
+        current: context.ch,
+        next: context.ch_next,
+        style: context.state,
+        flags: i32::from(context.at_line_start)
+            | if context.match_line_end() { 2 } else { 0 }
+            | if context.more() { 4 } else { 0 },
+    }
+}
+
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_powershell_forward(context: *mut c_void, cursor: *mut Cursor, count: i32, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    context.forward_by(count as isize);
+    if style >= 0 {
+        context.set_state(style);
+    }
+    unsafe { *cursor = cursor_of(context) };
+}
+
+unsafe fn notex_powershell_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_powershell_keyword(context: *mut c_void, words: *const *mut c_void, start: i32, end: i32, skip: i32) -> i32 {
+    let context = unsafe { &*context.cast::<StyleContext>() };
+    let mut token = [0u8; 100];
+    unsafe { context.get_current_lowered_into(token.as_mut_ptr(), token.len()) };
+    let word = &token[skip as usize..];
+    for slot in start..end {
+        if unsafe { &**words.cast::<*const WordList>().offset(slot as isize) }.in_list_cstr(word) {
+            return slot;
+        }
+    }
+    -1
+}
+
+unsafe fn notex_powershell_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8, styles: *mut u8) {
+    let styler = unsafe { accessor_of(styler) };
+    let has_next = start.wrapping_add(count) < styler.length() as usize;
+    unsafe {
+        styler.multi_byte_access().get_char_range(
+            text,
+            start as isize,
+            count.wrapping_add(usize::from(has_next)) as isize,
+        )
+    };
+    if !has_next {
+        unsafe { *text.add(count) = 0 };
+    }
+    for index in 0..=count {
+        let style = styler.style_index_at(start.wrapping_add(index) as isize);
+        unsafe { *styles.add(index) = style as u8 };
+    }
+}
+
+unsafe fn notex_powershell_byte(styler: *mut c_void, position: usize) -> u8 {
+    unsafe { accessor_of(styler) }.safe_get_char_at(position as isize, b' ')
+}
+
+unsafe fn notex_powershell_match(styler: *mut c_void, position: usize, word: *const u8, length: usize) -> bool {
+    let word = unsafe { std::slice::from_raw_parts(word, length) };
+    unsafe { accessor_of(styler) }.matches(position as isize, word)
+}
+
+unsafe fn notex_powershell_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor_of(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_powershell_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(styler) }.level_at(line)
+}
+
+unsafe fn notex_powershell_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(styler) }.set_level(line, level);
 }
 
 struct Lexer<'a> {
@@ -216,8 +282,7 @@ fn space_or_tab(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t')
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_powershell_lex(
+unsafe fn notex_powershell_lex(
     context: *mut c_void,
     cursor: &mut Cursor,
     words: *const *mut c_void,
@@ -286,8 +351,7 @@ impl Document {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_powershell_fold(
+unsafe fn notex_powershell_fold(
     styler: *mut c_void,
     start: usize,
     end: usize,
@@ -360,3 +424,45 @@ unsafe extern "C-unwind" fn notex_powershell_fold(
         position += count;
     }
 }
+
+fn lex_powershell(start: usize, length: isize, style: i32, words: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        styler.start_at(start);
+        let styler: *mut Accessor = styler;
+        let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+        let mut cursor = cursor_of(&context);
+        unsafe { notex_powershell_lex((&raw mut context).cast(), &mut cursor, words_pointer(words).cast()) };
+        context.complete();
+    }
+}
+
+fn fold_powershell(start: usize, length: isize, style: i32, _: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let comment = styler.get_property_int(b"fold.comment", 0);
+        let compact = styler.get_property_int(b"fold.compact", 1);
+        let at_else = styler.get_property_int(b"fold.at.else", 0);
+        let styler: *mut Accessor = styler;
+        unsafe {
+            notex_powershell_fold(
+                styler.cast(),
+                start,
+                start.wrapping_add(length as usize),
+                style,
+                comment,
+                compact,
+                at_else,
+            )
+        };
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 88, // SCLEX_POWERSHELL
+    name: c"powershell",
+    create: Create::Functions {
+        lexer: lex_powershell,
+        folder: Some(fold_powershell),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Commands", c"Cmdlets", c"Aliases", c"Functions", c"User1", c"DocComment"]),
+};

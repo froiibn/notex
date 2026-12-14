@@ -1,6 +1,6 @@
 //! Progress ABL scanner and folding ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword_abbreviated, keyword_empty};
 const DEFAULT: i32 = 0;
 const NUMBER: i32 = 1;
@@ -53,8 +53,7 @@ fn task(s: Source, words: *const c_void, sc: &mut Context) {
         }
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_progress_lex(
+unsafe fn notex_progress_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -304,8 +303,7 @@ pub unsafe extern "C-unwind" fn notex_progress_lex(
     }
     sc.complete();
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_progress_fold(
+unsafe fn notex_progress_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -375,3 +373,124 @@ pub unsafe extern "C-unwind" fn notex_progress_fold(
         }
     }
 }
+
+// Lexilla's `LexerABL` (options, keyword lists and metadata), formerly the
+// generated native adapter.
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule, valid_range, words_pointer},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::c_char;
+
+struct OptionsAbl {
+    fold: bool,
+    fold_syntax_based: bool,
+    fold_comment: bool,
+    fold_comment_multiline: bool,
+    fold_compact: bool,
+}
+
+impl Default for OptionsAbl {
+    fn default() -> Self {
+        Self {
+            fold: false,
+            fold_syntax_based: true,
+            fold_comment: true,
+            fold_comment_multiline: true,
+            fold_compact: false,
+        }
+    }
+}
+
+static WORD_LISTS: &[&std::ffi::CStr] = &[c"Primary keywords and identifiers", c"Keywords that opens a block, only when used to begin a syntactic line", c"Keywords that opens a block anywhere in a syntactic line", c"Task Marker"];
+
+fn option_set() -> OptionSet<OptionsAbl> {
+    let mut set = OptionSet::<OptionsAbl>::new();
+    set.define_bool("fold", |options| &mut options.fold, "");
+    set.define_bool("fold.abl.syntax.based", |options| &mut options.fold_syntax_based,
+        "Set this property to 0 to disable syntax based folding.");
+    set.define_bool("fold.comment", |options| &mut options.fold_comment,
+        "This option enables folding multi-line comments and explicit fold points when using the ABL lexer. ");
+    set.define_bool("fold.abl.comment.multiline", |options| &mut options.fold_comment_multiline,
+        "Set this property to 0 to disable folding multi-line comments when fold.comment=1.");
+    set.define_bool("fold.compact", |options| &mut options.fold_compact, "");
+    set.define_word_list_sets(WORD_LISTS);
+    set
+}
+
+struct LexerAbl {
+    keywords: [WordList; 4],
+    options: OptionsAbl,
+    option_set: OptionSet<OptionsAbl>,
+}
+
+impl Lexer for LexerAbl {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    // The original compares with a fresh list before setting; `set` reports the
+    // same change.
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, accessor.length()) {
+            return;
+        }
+        let words: [&WordList; 4] = std::array::from_fn(|n| &self.keywords[n]);
+        unsafe { notex_progress_lex(support::Source::of(&mut accessor).0, words_pointer(&words), start, length as usize, init) }
+    }
+    fn fold(&mut self, start: usize, length: Position, init: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if valid_range(start, length, accessor.length()) {
+            let options = &self.options;
+            let flags = i32::from(options.fold)
+                | i32::from(options.fold_syntax_based) << 1
+                | i32::from(options.fold_comment) << 2
+                | i32::from(options.fold_comment_multiline) << 3
+                | i32::from(options.fold_compact) << 4;
+            unsafe { notex_progress_fold(support::Source::of(&mut accessor).0, start, length as usize, init, flags) }
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"abl".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        83 // SCLEX_PROGRESS
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut std::ffi::c_void {
+    into_raw(Box::new(LexerAbl { keywords: std::array::from_fn(|_| WordList::default()), options: OptionsAbl::default(), option_set: option_set() }))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 83, // SCLEX_PROGRESS
+    name: c"abl",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(&[c"Primary keywords and identifiers", c"Keywords that opens a block, only when used to begin a syntactic line", c"Keywords that opens a block anywhere in a syntactic line", c"Task Marker"]),
+};

@@ -39,18 +39,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # One fixed version, which scripts/check.ps1 reads from here: a newer Clippy has
+        # new warnings, which fail here although the code passed on the developer's PC.
         include:
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
-            toolchain: stable-x86_64-pc-windows-msvc
+            toolchain: 1.99.1-x86_64-pc-windows-msvc
             architecture: x64
           - target: aarch64-pc-windows-msvc
             runner: windows-11-arm
-            toolchain: stable-aarch64-pc-windows-msvc
+            toolchain: 1.99.1-aarch64-pc-windows-msvc
             architecture: arm64
           - target: x86_64-pc-windows-gnu
             runner: windows-latest
-            toolchain: stable-x86_64-pc-windows-gnu
+            toolchain: 1.99.1-x86_64-pc-windows-gnu
             architecture: x64
     env:
       NOTEX_TARGET: ${{ matrix.target }}
@@ -67,7 +69,7 @@ jobs:
         with:
           msystem: MINGW64
           install: mingw-w64-x86_64-gcc
-      - name: Set up GNU compiler
+      - name: Set up GNU linker
         if: matrix.target == 'x86_64-pc-windows-gnu'
         env:
           NOTEX_MSYS2: ${{ steps.msys2.outputs.msys2-location }}
@@ -89,15 +91,15 @@ jobs:
           CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: |
           cargo +$env:NOTEX_TOOLCHAIN clippy --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --all-targets -- -D warnings
-      - name: Run debug and native reference tests
+      - name: Run debug tests
         run: |
-          cargo +$env:NOTEX_TOOLCHAIN test --locked --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --features native-lexer-reference-tests -- --test-threads=1
-      - name: Run release and native reference tests
+          cargo +$env:NOTEX_TOOLCHAIN test --locked --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET -- --test-threads=1
+      - name: Run release tests
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
           CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: |
-          cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET --features native-lexer-reference-tests -- --test-threads=1
+          cargo +$env:NOTEX_TOOLCHAIN test --locked --release --manifest-path rust-port/Cargo.toml --target $env:NOTEX_TARGET -- --test-threads=1
       - name: Build release
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static

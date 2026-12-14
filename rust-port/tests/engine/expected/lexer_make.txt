@@ -1,0 +1,8 @@
+00000 Make x.mak Whole 3 107115 c7384132444d2643
+00020 Make long line and split CRLF Partial 3 79528 b4bde217adbbbc3d
+00040 Make random case 16 Partial 1 18043 1340db254d95606c
+00060 Make random case 36 Partial 1 19388 d30b8ec99f68ed48
+00080 Make random case 56 Partial 1 16057 964e650ef9ea1358
+00100 Make random case 76 Partial 1 15173 1f01625bdddfb35d
+00120 Make random case 96 Partial 1 20038 5c57ec07fe0e9fe5
+00140 Make random case 116 Partial 1 11868 5fc48eb4d30948c9

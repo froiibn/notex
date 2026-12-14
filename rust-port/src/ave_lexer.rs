@@ -2,6 +2,12 @@
 //! Original author Alexey Yutkin. Copyright 1998–2002 Neil Hodgson.
 //! See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -27,17 +33,113 @@ struct Cursor {
     line_start: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_ave_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_ave_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_ave_reset_line(context: *mut c_void, accessor: *mut c_void);
-    fn notex_ave_word(context: *mut c_void, words: *const c_void) -> i32;
-    fn notex_ave_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_ave_style_at(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_ave_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_ave_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_ave_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` an `Accessor` and `words` the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_end: context.at_line_end,
+        more: context.more(),
+        line_start: context.at_line_start,
+    }
 }
+
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_ave_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_ave_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_ave_reset_line(context: *mut c_void, accessor: *mut c_void) {
+    let position = unsafe { &*context.cast::<StyleContext>() }.current_pos;
+    let accessor = unsafe { styler(accessor) };
+    let line = accessor.get_line(position as isize);
+    accessor.set_line_state(line, 0);
+}
+
+unsafe fn notex_ave_word(context: *mut c_void, words: *const c_void) -> i32 {
+    let mut buffer = [0u8; 100];
+    unsafe { (*context.cast::<StyleContext>()).get_current_lowered_into(buffer.as_mut_ptr(), buffer.len()) };
+    // SCE_AVE_WORD, SCE_AVE_WORD2 ... SCE_AVE_WORD6
+    const STYLES: [i32; 6] = [WORD, 12, 13, 14, 15, 16];
+    let words = words.cast::<*const WordList>();
+    for (index, style) in STYLES.into_iter().enumerate() {
+        if unsafe { &**words.add(index) }.in_list_cstr(&buffer) {
+            return style;
+        }
+    }
+    IDENTIFIER
+}
+
+unsafe fn notex_ave_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_ave_style_at(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a char.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_ave_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_ave_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_ave_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+fn lex_ave(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let style = crate::lexer_initial_style::notex_lexer_initial_style(0, style);
+    let styler: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+    let mut cursor = snapshot(&context);
+    unsafe { notex_ave_lex((&raw mut context).cast(), styler.cast(), &mut cursor, words_pointer(words)) };
+    context.complete();
+}
+
+fn fold_ave(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_ave_fold(accessor.cast(), first, first + length, compact) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 19, // SCLEX_AVE
+    name: c"ave",
+    create: Create::Functions { lexer: lex_ave, folder: Some(fold_ave), classes: &[] },
+    word_list_descriptions: None,
+};
 
 fn word_start(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
@@ -123,8 +225,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_ave_lex(
+unsafe fn notex_ave_lex(
     context: *mut c_void,
     accessor: *mut c_void,
     cursor: *mut Cursor,
@@ -139,8 +240,7 @@ unsafe extern "C-unwind" fn notex_ave_lex(
     .lex();
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_ave_fold(
+unsafe fn notex_ave_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,

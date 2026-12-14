@@ -1,7 +1,7 @@
 //! Nimrod lexer and indentation folding, ported from LexNimrod.cxx.
 //! Copyright Andreas Rumpf and Neil Hodgson. See ../../lexilla/License.txt.
 
-use crate::lexer_support as support;
+use crate::lexlib::support;
 
 use std::ffi::c_void;
 use support::{Source, keyword};
@@ -145,8 +145,7 @@ fn number(source: Source, mut pos: isize) -> isize {
     pos
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_nimrod_lex(
+unsafe fn notex_nimrod_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -245,8 +244,7 @@ fn quote(source: Source, line: isize) -> bool {
     )
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_nimrod_fold(raw: *mut c_void, start: usize, length: usize) {
+unsafe fn notex_nimrod_fold(raw: *mut c_void, start: usize, length: usize) {
     let source = Source(raw);
     let max_line = source.line((start + length) as isize - 1);
     let doc_lines = source.line(source.length() as isize - 1);
@@ -338,3 +336,19 @@ unsafe extern "C-unwind" fn notex_nimrod_fold(raw: *mut c_void, start: usize, le
         current = next;
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_nimrod(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    unsafe { notex_nimrod_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+}
+
+fn lexilla_fold_nimrod(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    unsafe { notex_nimrod_fold(support::Source::of(styler).0, start, length as usize) }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 96, // SCLEX_NIMROD
+    name: c"nimrod",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_nimrod, folder: Some(lexilla_fold_nimrod), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};

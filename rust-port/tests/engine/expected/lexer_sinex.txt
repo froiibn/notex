@@ -1,0 +1,8 @@
+00000 Sinex AllStyles_no_comment_fold.snx Whole 0 174625 12ba2a3558d28705
+00020 Sinex long line and split CRLF Partial 4 47450 94c3810cf22eff98
+00040 Sinex random case 19 Partial 4 15492 5f4fb43932d1bf16
+00060 Sinex random case 39 Partial 4 17275 e3b630bcafa89798
+00080 Sinex random case 59 Partial 4 14301 bb3b4a26666bfbc4
+00100 Sinex random case 79 Partial 4 13094 76fae4db15de21a6
+00120 Sinex random case 99 Partial 4 18875 57330079c4689c63
+00140 Sinex random case 119 Partial 4 7727 63b71f795d5ffa6c

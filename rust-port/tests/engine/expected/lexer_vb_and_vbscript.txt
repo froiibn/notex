@@ -1,0 +1,2 @@
+00000 Vb AllStyles.vb Whole 0 82748 66454b124fb3f065
+00020 VbScript AllStyles.vbs Partial 0 18772 97c7c750c5305467

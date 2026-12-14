@@ -1,6 +1,6 @@
 //! F# lexical and folding state machine, ported from LexFSharp.cxx.
 //! Original copyright Robert Di Pardo; see lexilla/License.txt.
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use std::ffi::c_void;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
@@ -150,8 +150,7 @@ impl UnicodeChar {
         self.invalid || self.kind == 0 || self.to_end < 0
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_fsharp_lex(
+unsafe fn notex_fsharp_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -476,8 +475,7 @@ fn fold_group(s: Source, next: &mut i32, line: isize, word: &[u8], style: i32) {
         *next -= 1;
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_fsharp_fold(
+unsafe fn notex_fsharp_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -573,3 +571,144 @@ pub unsafe extern "C-unwind" fn notex_fsharp_fold(
     }
     s.set_level(line, level | (s.level(line) & !0xfff));
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_FSHARP: i32 = 132;
+const WORDLIST_SIZE: usize = 5;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"standard language keywords",
+    c"core functions, including those in the FSharp.Collections namespace",
+    c"built-in types, core namespaces, modules",
+    c"optional",
+    c"optional",
+];
+
+struct Options {
+    fold: bool,
+    fold_compact: bool,
+    fold_comment: bool,
+    fold_comment_stream: bool,
+    fold_comment_multi_line: bool,
+    fold_preprocessor: bool,
+    fold_quotes: bool,
+    fold_imports: bool,
+}
+
+/// Lexilla's `LexerFSharp`.
+struct LexerFSharp {
+    keywords: [WordList; WORDLIST_SIZE],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerFSharp {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "Setting this option to 0 disables comment folding in F# files.");
+        option_set.define_bool("fold.fsharp.comment.stream", |options: &mut Options| &mut options.fold_comment_stream, "Setting this option to 0 disables folding of ML-style comments in F# files when fold.comment=1.");
+        option_set.define_bool("fold.fsharp.comment.multiline", |options: &mut Options| &mut options.fold_comment_multi_line, "Setting this option to 0 disables folding of grouped line comments in F# files when fold.comment=1.");
+        option_set.define_bool("fold.fsharp.preprocessor", |options: &mut Options| &mut options.fold_preprocessor, "Setting this option to 1 enables folding of F# compiler directives.");
+        option_set.define_bool("fold.fsharp.quotes", |options: &mut Options| &mut options.fold_quotes, "Setting this option to 1 enables folding of multi-line strings in F# files.");
+        option_set.define_bool("fold.fsharp.imports", |options: &mut Options| &mut options.fold_imports, "Setting this option to 0 disables folding of F# import declarations.");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options {
+                fold: true,
+                fold_compact: true,
+                fold_comment: true,
+                fold_comment_stream: true,
+                fold_comment_multi_line: true,
+                fold_preprocessor: false,
+                fold_quotes: false,
+                fold_imports: true,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerFSharp {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let lists: [*const WordList; WORDLIST_SIZE] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        unsafe {
+            notex_fsharp_lex(
+                support::Source::of(&mut source).0,
+                lists.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold)
+            | (u32::from(options.fold_compact) << 1)
+            | (u32::from(options.fold_comment) << 2)
+            | (u32::from(options.fold_comment_stream) << 3)
+            | (u32::from(options.fold_comment_multi_line) << 4)
+            | (u32::from(options.fold_preprocessor) << 5)
+            | (u32::from(options.fold_quotes) << 6)
+            | (u32::from(options.fold_imports) << 7);
+        unsafe {
+            notex_fsharp_fold(support::Source::of(&mut source).0, start, length as usize, init_style, flags)
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"fsharp".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_FSHARP
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerFSharp::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_FSHARP,
+    name: c"fsharp",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

@@ -1,0 +1,8 @@
+00000 Stata sample.do Whole 3 162001 337c450e9f920e68
+00020 Stata random case 0 Partial 0 16461 d3ee363cd447106f
+00040 Stata random case 20 Partial 0 16042 686b295f1b1b0f53
+00060 Stata random case 40 Partial 0 17020 2f15f4407727e120
+00080 Stata random case 60 Partial 0 14429 a706adc030e41448
+00100 Stata random case 80 Partial 0 13849 e12a6d714ec64c8d
+00120 Stata random case 100 Partial 0 18654 34be20d0b2c256e2
+00140 Stata random case 120 Partial 0 6630 6fd519056234645b

@@ -1,0 +1,8 @@
+00000 Asy sample.asy Whole 3 164034 eff5185dc4dddf06
+00020 Asy random case 0 Partial 0 16721 f1ecacec5fe348ce
+00040 Asy random case 20 Partial 0 16302 3d57d90389c67d11
+00060 Asy random case 40 Partial 0 17280 8140cf797b3d2cfb
+00080 Asy random case 60 Partial 0 14689 2fe67056ad1760bb
+00100 Asy random case 80 Partial 0 14109 405a5c340a605c61
+00120 Asy random case 100 Partial 0 18914 4cc506df26630100
+00140 Asy random case 120 Partial 0 6734 0a1fb6f37e39e7f9

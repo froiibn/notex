@@ -1,7 +1,13 @@
 //! A68k styling based on the Lexilla lexer by Martial Demolins.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -32,12 +38,82 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_a68k_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_a68k_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_a68k_token(context: *mut c_void, buffer: *mut u8, length: usize, lower: bool);
-    fn notex_a68k_word(words: *const c_void, index: i32, token: *const u8) -> bool;
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext` and `words` the keyword list array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        previous: context.ch_prev,
+        next: context.ch_next,
+        state: context.state,
+        line_start: context.at_line_start,
+        more: context.more(),
+    }
 }
+
+unsafe fn context<'a>(context: *mut c_void) -> &'a mut StyleContext {
+    unsafe { &mut *context.cast::<StyleContext>() }
+}
+
+unsafe fn notex_a68k_advance(native: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { context(native) };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_a68k_state(native: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { context(native) };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_a68k_token(native: *mut c_void, buffer: *mut u8, length: usize, lower: bool) {
+    let context = unsafe { context(native) };
+    if lower {
+        unsafe { context.get_current_lowered_into(buffer, length) };
+    } else {
+        unsafe { context.get_current_into(buffer, length) };
+    }
+}
+
+unsafe fn notex_a68k_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+fn lex_a68k(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Accessor) {
+    let size = accessor.length() as usize;
+    if start > size || length < 0 || length as usize > size - start {
+        return;
+    }
+    let accessor: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, initial, accessor) };
+    let mut cursor = snapshot(&context);
+    unsafe { notex_a68k_lex((&raw mut context).cast(), &mut cursor, words_pointer(words)) };
+    context.complete();
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 100, // SCLEX_A68K
+    name: c"a68k",
+    create: Create::Functions { lexer: lex_a68k, folder: None, classes: &[] },
+    word_list_descriptions: Some(&[
+        c"CPU instructions",
+        c"Registers",
+        c"Directives",
+        c"Extended instructions",
+        c"Comment special words",
+        c"Doxygen keywords",
+    ]),
+};
 
 fn byte(character: i32) -> u8 {
     u8::try_from(character).unwrap_or_default()
@@ -186,8 +262,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_a68k_lex(
+unsafe fn notex_a68k_lex(
     context: *mut c_void,
     cursor: &mut Cursor,
     words: *const c_void,

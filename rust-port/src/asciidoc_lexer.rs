@@ -3,7 +3,7 @@
 
 use std::ffi::c_void;
 
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source};
 
 const DEFAULT: i32 = 0;
@@ -152,8 +152,7 @@ fn start_default(sc: &mut Context) -> bool {
     false
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_asciidoc_lex(
+unsafe fn notex_asciidoc_lex(
     source: *mut c_void,
     start: usize,
     length: usize,
@@ -220,3 +219,17 @@ unsafe extern "C-unwind" fn notex_asciidoc_lex(
     }
     sc.complete();
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_asciidoc(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_asciidoc_lex(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 134, // SCLEX_ASCIIDOC
+    name: c"asciidoc",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_asciidoc, folder: None, classes: &[] },
+    word_list_descriptions: None,
+};

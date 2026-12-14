@@ -1,7 +1,13 @@
 //! FlagShip/Harbour styling based on the vendored Lexilla lexer.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -51,18 +57,82 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_flagship_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_flagship_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_flagship_token(context: *mut c_void, buffer: *mut u8, length: usize);
-    fn notex_flagship_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_flagship_matches(context: *mut c_void, token: *const u8) -> bool;
-    fn notex_flagship_relative(context: *mut c_void, offset: isize) -> u8;
-    fn notex_flagship_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_flagship_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_flagship_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_flagship_indent(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_flagship_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and the module's `WordList *` array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos as isize,
+        current: context.ch,
+        previous: context.ch_prev,
+        next: context.ch_next,
+        state: context.state,
+        line_start: context.at_line_start,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
+}
+
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_flagship_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_flagship_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_flagship_token(context: *mut c_void, buffer: *mut u8, length: usize) {
+    unsafe { (*context.cast::<StyleContext>()).get_current_lowered_into(buffer, length) };
+}
+
+unsafe fn notex_flagship_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &**words.cast::<*const WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+unsafe fn notex_flagship_matches(context: *mut c_void, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &mut *context.cast::<StyleContext>() }.match_ignore_case(token)
+}
+
+unsafe fn notex_flagship_relative(context: *mut c_void, offset: isize) -> u8 {
+    unsafe { &mut *context.cast::<StyleContext>() }.get_relative(offset) as u8
+}
+
+unsafe fn notex_flagship_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_flagship_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_flagship_line_start(accessor: *mut c_void, line: isize) -> isize {
+    unsafe { accessor_of(accessor) }.line_start(line)
+}
+
+unsafe fn notex_flagship_indent(accessor: *mut c_void, line: isize) -> i32 {
+    let mut flags = 0;
+    unsafe { accessor_of(accessor) }.indent_amount(line, Some(&mut flags), None)
+}
+
+unsafe fn notex_flagship_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
 }
 
 fn ascii(value: i32) -> u8 {
@@ -321,8 +391,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_flagship_lex(
+unsafe fn notex_flagship_lex(
     context: *mut c_void,
     cursor: &mut Cursor,
     words: *const c_void,
@@ -353,8 +422,7 @@ unsafe extern "C-unwind" fn notex_flagship_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_flagship_fold(
+unsafe fn notex_flagship_fold(
     accessor: *mut c_void,
     mut start: isize,
     end: isize,
@@ -386,3 +454,49 @@ unsafe extern "C-unwind" fn notex_flagship_fold(
         current = next;
     }
 }
+
+fn lex_flagship(start: usize, length: isize, initial: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let pointer: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, initial, pointer) };
+    let mut cursor = snapshot(&context);
+    let within = unsafe { &*pointer }.get_property_int(b"lexer.flagship.styling.within.preprocessor", 1) != 0;
+    unsafe {
+        notex_flagship_lex(
+            (&raw mut context).cast(),
+            &mut cursor,
+            words_pointer(words),
+            start as isize + length,
+            within,
+        )
+    };
+    context.complete();
+}
+
+fn fold_flagship(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_flagship_fold(accessor.cast(), first, first + length) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 73, // SCLEX_FLAGSHIP
+    name: c"flagship",
+    create: Create::Functions {
+        lexer: lex_flagship,
+        folder: Some(fold_flagship),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[
+        c"Keywords Commands",
+        c"Std Library Functions",
+        c"Procedure, return, exit",
+        c"Class (oop)",
+        c"Doxygen keywords",
+    ]),
+};

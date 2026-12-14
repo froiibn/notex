@@ -1,0 +1,8 @@
+00000 Avs sample.avs Whole 3 164065 884ed21e1bd95967
+00020 Avs random case 0 Partial 0 16855 85997daf3f1a09ae
+00040 Avs random case 20 Partial 0 16436 f817b63e218728bb
+00060 Avs random case 40 Partial 0 17418 c6871a4d42f1de76
+00080 Avs random case 60 Partial 0 14813 bbd233ffd946d56d
+00100 Avs random case 80 Partial 0 14245 06febce0d4e11d72
+00120 Avs random case 100 Partial 0 19054 e959bdff5e26d36b
+00140 Avs random case 120 Partial 0 6786 55677513f3d5d3b4

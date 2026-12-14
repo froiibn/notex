@@ -1,7 +1,13 @@
 //! EDIFACT styling based on the vendored Lexilla lexer by Iain Clarke,
 //! IMCSoft and Inobiz AB. See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor as Styler,
+    document::{Document, IDocument, Position},
+    lexer::Lexer,
+    module::{Create, LexerModule, valid_range},
+};
+use std::ffi::{CString, c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const SEGMENT_START: i32 = 1;
@@ -34,13 +40,37 @@ impl Default for Separators {
     }
 }
 
-unsafe extern "C-unwind" {
-    fn notex_edifact_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_edifact_start(accessor: *mut c_void, position: isize);
-    fn notex_edifact_paint(accessor: *mut c_void, position: isize, style: i32);
-    fn notex_edifact_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_edifact_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_edifact_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointer is a lexer runtime `Accessor` (Lexilla's `LexAccessor`).
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Styler {
+    unsafe { &mut *accessor.cast::<Styler>() }
+}
+
+unsafe fn notex_edifact_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_edifact_start(accessor: *mut c_void, position: isize) {
+    let accessor = unsafe { styler(accessor) };
+    accessor.flush();
+    accessor.start_at(position as usize);
+    accessor.start_segment(position as usize);
+}
+
+unsafe fn notex_edifact_paint(accessor: *mut c_void, position: isize, style: i32) {
+    unsafe { styler(accessor) }.colour_to(position as usize, style);
+}
+
+unsafe fn notex_edifact_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_edifact_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_edifact_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
 }
 
 fn space(byte: u8) -> bool {
@@ -104,8 +134,7 @@ impl Accessor {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_edifact_lex(
+unsafe fn notex_edifact_lex(
     handle: *mut c_void,
     separators: &mut Separators,
     start: isize,
@@ -185,8 +214,7 @@ unsafe extern "C-unwind" fn notex_edifact_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_edifact_fold(
+unsafe fn notex_edifact_fold(
     handle: *mut c_void,
     separators: &Separators,
     start: isize,
@@ -239,3 +267,101 @@ unsafe extern "C-unwind" fn notex_edifact_fold(
         position += 1;
     }
 }
+
+const HIGHLIGHT: &[u8] = b"lexer.edifact.highlight.un.all";
+
+/// The adapter's `LexerEdifact` (a `DefaultLexer`).
+#[derive(Default)]
+struct LexerEdifact {
+    separators: Separators,
+    fold: bool,
+    highlight_all_un: bool,
+    property_value: CString,
+}
+
+impl Lexer for LexerEdifact {
+    fn property_names(&mut self) -> *const c_char {
+        c"fold\nlexer.edifact.highlight.un.all".as_ptr()
+    }
+    fn property_type(&mut self, _: &[u8]) -> i32 {
+        crate::lexlib::option_set::SC_TYPE_BOOLEAN
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        if name == b"fold" {
+            return c"Whether to apply folding to document or not".as_ptr();
+        }
+        if name == HIGHLIGHT {
+            return c"Whether to apply UN* highlighting to all UN segments, or just to UNH".as_ptr();
+        }
+        std::ptr::null()
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        let enabled = value != b"0";
+        if key == b"fold" {
+            self.fold = enabled;
+        } else if key == HIGHLIGHT {
+            self.highlight_all_un = enabled;
+        } else {
+            return -1;
+        }
+        0
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        let value = if key == b"fold" {
+            Some(self.fold)
+        } else if key == HIGHLIGHT {
+            Some(self.highlight_all_un)
+        } else {
+            None
+        };
+        self.property_value = match value {
+            Some(true) => c"1".to_owned(),
+            Some(false) => c"0".to_owned(),
+            None => CString::default(),
+        };
+        self.property_value.as_ptr()
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        std::ptr::null()
+    }
+    fn lex(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        if !valid_range(start, length, Document(document).length()) {
+            return;
+        }
+        let mut accessor = unsafe { Styler::new(document, std::ptr::null()) };
+        let first = start as isize;
+        let size = Document(document).length();
+        let pointer: *mut Styler = &mut accessor;
+        unsafe {
+            notex_edifact_lex(pointer.cast(), &mut self.separators, first, first + length, size, self.highlight_all_un)
+        };
+        accessor.flush();
+    }
+    fn fold(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        if !self.fold || !valid_range(start, length, Document(document).length()) {
+            return;
+        }
+        let mut accessor = unsafe { Styler::new(document, std::ptr::null()) };
+        let first = start as isize;
+        let size = Document(document).length();
+        let pointer: *mut Styler = &mut accessor;
+        unsafe { notex_edifact_fold(pointer.cast(), &self.separators, first, first + length, size) };
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"edifact".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        121 // SCLEX_EDIFACT
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    crate::lexlib::lexer::into_raw(Box::new(LexerEdifact::default()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 121, // SCLEX_EDIFACT
+    name: c"edifact",
+    create: Create::Factory(factory),
+    word_list_descriptions: None,
+};

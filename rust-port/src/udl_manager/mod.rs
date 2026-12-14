@@ -565,9 +565,7 @@ mod tests {
     #[test]
     fn deferred_udl_styling_releases_previous_preview_configurations() -> io::Result<()> {
         let instance = unsafe { GetModuleHandleW(null()) };
-        if let Err(error) = Editor::register(instance)
-            && error.raw_os_error() != Some(1410) // Other native tests already registered Scintilla.
-        { return Err(error) }
+        Editor::register_for_tests(instance)?;
         let owner = Window(unsafe { CreateWindowExW(0, w!("STATIC"), null(), WS_POPUP,
             0, 0, 400, 400, std::ptr::null_mut(), std::ptr::null_mut(), instance, null()) });
         if owner.0.is_null() { return Err(io::Error::last_os_error()) }

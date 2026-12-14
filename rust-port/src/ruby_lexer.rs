@@ -1,6 +1,6 @@
 //! Ruby lexical/fold algorithms migrated from LexRuby.cxx.
 //! Copyright Clemens Wyss and original contributors. See lexilla/License.txt.
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use std::ffi::c_void;
 use support::{Source, classify, keyword};
 const DEFAULT: i32 = 0;
@@ -648,8 +648,7 @@ fn escape_length(s: Source, mut pos: isize, next: &mut u8, next2: u8) -> isize {
     *next = ch;
     width
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_ruby_lex(
+unsafe fn notex_ruby_lex(
     raw: *mut c_void,
     words: *const c_void,
     classifier: *const c_void,
@@ -1284,8 +1283,7 @@ fn comment_line(s: Source, line: isize) -> bool {
     }
     false
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_ruby_fold(
+unsafe fn notex_ruby_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -1435,3 +1433,189 @@ pub unsafe extern "C-unwind" fn notex_ruby_fold(
 fn eol_char(ch: u8) -> bool {
     eol(ch)
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    sub_styles::{SubStyles, WordClassifier},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_RUBY: i32 = 22;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+];
+
+const STYLE_SUBABLE: &[u8] = &[IDENT as u8];
+
+static LEXICAL_CLASSES: [LexicalClass; 45] = [
+    LexicalClass::new(0, c"SCE_RB_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_RB_ERROR", c"error", c"Error"),
+    LexicalClass::new(2, c"SCE_RB_COMMENTLINE", c"comment", c"Comment"),
+    LexicalClass::new(3, c"SCE_RB_POD", c"data", c"POD"),
+    LexicalClass::new(4, c"SCE_RB_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(5, c"SCE_RB_WORD", c"keyword", c"Keyword"),
+    LexicalClass::new(6, c"SCE_RB_STRING", c"literal string", c"Quoted string"),
+    LexicalClass::new(7, c"SCE_RB_CHARACTER", c"literal string character", c"Quoted string"),
+    LexicalClass::new(8, c"SCE_RB_CLASSNAME", c"identifier", c"Class name definition"),
+    LexicalClass::new(9, c"SCE_RB_DEFNAME", c"identifier", c"Function or method name definition"),
+    LexicalClass::new(10, c"SCE_RB_OPERATOR", c"operator", c"Operator"),
+    LexicalClass::new(11, c"SCE_RB_IDENTIFIER", c"identifier", c"Identifiers"),
+    LexicalClass::new(12, c"SCE_RB_REGEX", c"literal regex", c"RegEx"),
+    LexicalClass::new(13, c"SCE_RB_GLOBAL", c"identifier", c"Global"),
+    LexicalClass::new(14, c"SCE_RB_SYMBOL", c"identifier symbol", c""),
+    LexicalClass::new(15, c"SCE_RB_MODULE_NAME", c"identifier", c"Module name"),
+    LexicalClass::new(16, c"SCE_RB_INSTANCE_VAR", c"identifier", c"Instance variable"),
+    LexicalClass::new(17, c"SCE_RB_CLASS_VAR", c"identifier", c"Class variable"),
+    LexicalClass::new(18, c"SCE_RB_BACKTICKS", c"literal string interpolated", c"Back ticks"),
+    LexicalClass::new(19, c"SCE_RB_DATASECTION", c"data", c"Data section"),
+    LexicalClass::new(20, c"SCE_RB_HERE_DELIM", c"here-doc literal string", c"Here-doc (delimiter)"),
+    LexicalClass::new(21, c"SCE_RB_HERE_Q", c"here-doc literal string", c"Here-doc (single quoted, q)"),
+    LexicalClass::new(22, c"SCE_RB_HERE_QQ", c"here-doc literal string", c"Here-doc (double quoted, qq)"),
+    LexicalClass::new(23, c"SCE_RB_HERE_QX", c"here-doc literal string", c"Here-doc (back ticks, qx)"),
+    LexicalClass::new(24, c"SCE_RB_STRING_Q", c"literal string", c"Single quoted string, generic"),
+    LexicalClass::new(25, c"SCE_RB_STRING_QQ", c"literal string interpolated", c"qq = double quoted string"),
+    LexicalClass::new(26, c"SCE_RB_STRING_QX", c"literal string interpolated", c"qx = back ticks"),
+    LexicalClass::new(27, c"SCE_RB_STRING_QR", c"literal regex", c"qr = regex"),
+    LexicalClass::new(28, c"SCE_RB_STRING_QW", c"literal string interpolated", c"qw = array"),
+    LexicalClass::new(29, c"SCE_RB_WORD_DEMOTED", c"keyword", c"Keyword demoted"),
+    LexicalClass::new(30, c"SCE_RB_STDIN", c"file", c"Standard input stream"),
+    LexicalClass::new(31, c"SCE_RB_STDOUT", c"file", c"Standard output stream"),
+    LexicalClass::new(32, c"", c"predefined", c""),
+    LexicalClass::new(33, c"", c"predefined", c""),
+    LexicalClass::new(34, c"", c"predefined", c""),
+    LexicalClass::new(35, c"", c"predefined", c""),
+    LexicalClass::new(36, c"", c"predefined", c""),
+    LexicalClass::new(37, c"", c"predefined", c""),
+    LexicalClass::new(38, c"", c"predefined", c""),
+    LexicalClass::new(39, c"", c"predefined", c""),
+    LexicalClass::new(40, c"SCE_RB_STDERR", c"file", c"Standard error stream"),
+    LexicalClass::new(41, c"SCE_RB_STRING_W", c"literal string", c"String array"),
+    LexicalClass::new(42, c"SCE_RB_STRING_I", c"literal string", c"Symbol array"),
+    LexicalClass::new(43, c"SCE_RB_STRING_QI", c"literal string interpolated", c"Interpolable symbol array"),
+    LexicalClass::new(44, c"SCE_RB_STRING_QS", c"identifier symbol", c"Symbol"),
+];
+
+struct Options {
+    fold_compact: bool,
+    fold_comment: bool,
+}
+
+/// Lexilla's `LexerRuby`.
+struct LexerRuby {
+    keywords: WordList,
+    options: Options,
+    option_set: OptionSet<Options>,
+    sub_styles: SubStyles,
+}
+
+impl LexerRuby {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: WordList::default(),
+            options: Options { fold_compact: true, fold_comment: false },
+            option_set,
+            sub_styles: SubStyles::new(STYLE_SUBABLE),
+        }
+    }
+}
+
+impl Lexer for LexerRuby {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        if n == 0 && self.keywords.set(list, false) { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let lists: [*const WordList; 1] = [&self.keywords];
+        let classifier: *const WordClassifier = self.sub_styles.classifier(IDENT);
+        unsafe {
+            notex_ruby_lex(
+                Source::of(&mut source).0,
+                lists.as_ptr().cast(),
+                classifier.cast(),
+                start,
+                length as usize,
+                init_style,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let flags = u32::from(self.options.fold_compact) | (u32::from(self.options.fold_comment) << 1);
+        unsafe { notex_ruby_fold(Source::of(&mut source).0, start, length as usize, init_style, flags) }
+    }
+    fn allocate_sub_styles(&mut self, style_base: i32, number_styles: i32) -> i32 {
+        self.sub_styles.allocate(style_base, number_styles)
+    }
+    fn sub_styles_start(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.start(style_base)
+    }
+    fn sub_styles_length(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.length(style_base)
+    }
+    fn style_from_sub_style(&mut self, sub_style: i32) -> i32 {
+        self.sub_styles.base_style(sub_style)
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        style
+    }
+    fn free_sub_styles(&mut self) {
+        self.sub_styles.free();
+    }
+    fn set_identifiers(&mut self, style: i32, identifiers: Option<&[u8]>) {
+        self.sub_styles.set_identifiers(style, identifiers, false);
+    }
+    fn distance_to_secondary_styles(&mut self) -> i32 {
+        0
+    }
+    fn get_sub_style_bases(&mut self) -> *const c_char {
+        self.sub_styles.bases()
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"ruby".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_RUBY
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerRuby::new()))
+}
+
+pub static LEXER_MODULE: LexerModule = LexerModule {
+    language: SCLEX_RUBY,
+    name: c"ruby",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

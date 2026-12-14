@@ -1,0 +1,144 @@
+properties and indicators 0 127668 3ddf51d0e7491c97
+properties and indicators 16 129054 1ff087cc3f95ca86
+properties and indicators 32 151884 482139da01185cb5
+properties and indicators 48 127702 fb173f83d1f4dff4
+properties and indicators 64 129352 a2cffb7168a1836c
+properties and indicators 80 148050 1c303f7b19537147
+properties and indicators 96 127676 0be755697c84eb89
+properties and indicators 112 129222 588719c1ad684a76
+properties and indicators 128 153776 d6c82f9077157921
+properties and indicators 144 127702 ff904a70c912080e
+properties and indicators 160 128958 0f0ec960f9cb9425
+properties and indicators 176 149448 3b6d401cd2ef9a33
+properties and indicators 192 127692 65b583c03153bc04
+properties and indicators 208 129352 939c19cecf1ace06
+properties and indicators 224 153776 185f9a271d7a3b63
+properties and indicators 240 127668 e0df721cb913aa86
+empty 0 96 463e46f5f495e5b1
+empty 16 96 463e46f5f495e5b1
+empty 32 96 463e46f5f495e5b1
+empty 48 96 463e46f5f495e5b1
+empty 64 96 463e46f5f495e5b1
+empty 80 96 463e46f5f495e5b1
+empty 96 96 463e46f5f495e5b1
+empty 112 96 463e46f5f495e5b1
+empty 128 96 463e46f5f495e5b1
+empty 144 96 463e46f5f495e5b1
+empty 160 96 463e46f5f495e5b1
+empty 176 96 463e46f5f495e5b1
+empty 192 96 463e46f5f495e5b1
+empty 208 96 463e46f5f495e5b1
+empty 224 96 463e46f5f495e5b1
+empty 240 96 463e46f5f495e5b1
+last token 0 322 551f1abd3018952d
+last token 16 322 5505e331d16f6c47
+last token 32 364 0b3a6c024b3fcef2
+last token 48 322 551f1abd3018952d
+last token 64 322 5505e331d16f6c47
+last token 80 364 0b3a6c024b3fcef2
+last token 96 322 551f1abd3018952d
+last token 112 322 5505e331d16f6c47
+last token 128 364 0b3a6c024b3fcef2
+last token 144 322 551f1abd3018952d
+last token 160 322 5505e331d16f6c47
+last token 176 364 0b3a6c024b3fcef2
+last token 192 322 551f1abd3018952d
+last token 208 322 5505e331d16f6c47
+last token 224 364 0b3a6c024b3fcef2
+last token 240 322 551f1abd3018952d
+AllStyles.py 0 860272 73537c2ddbaecae1
+AllStyles.py 16 874573 b3116038b0ef360d
+AllStyles.py 32 1016675 31589a265cba0b71
+AllStyles.py 48 860272 9564c91f35715fb3
+AllStyles.py 64 874837 f01700ecbf5c8f89
+AllStyles.py 80 1016675 40397aca6741f82e
+AllStyles.py 96 860272 147fff46108520ff
+AllStyles.py 112 874573 0f2d606c6f99206f
+AllStyles.py 128 1016675 0d4104011daf7837
+AllStyles.py 144 860278 4c4f0a975a3af5fa
+AllStyles.py 160 874573 1875e49bf7b32a3a
+AllStyles.py 176 1016675 d7f0e9e340972b1b
+AllStyles.py 192 860272 69928b493f2f5031
+AllStyles.py 208 874573 984f2a32601b66bf
+AllStyles.py 224 1019525 b116c6853d24f2be
+AllStyles.py 240 860272 8ebd13feb941277b
+f-strings.py 0 59568 d67a35052b97decb
+f-strings.py 16 60656 6f1b3eca3600d487
+f-strings.py 32 70176 43664919352c6dd6
+f-strings.py 48 59568 829991647a81d769
+f-strings.py 64 60656 96c7cbeb40a3c661
+f-strings.py 80 70176 c4f04b9702534203
+f-strings.py 96 59568 d67a35052b97decb
+f-strings.py 112 60656 6f1b3eca3600d487
+f-strings.py 128 70176 65d66aae4515f3b8
+f-strings.py 144 59568 d23d14be69582d38
+f-strings.py 160 60656 51c23f86379464ab
+f-strings.py 176 70176 d1eac79af9ec98a0
+f-strings.py 192 59568 b9feb02cefa5998c
+f-strings.py 208 60656 f061bd25728e7ded
+f-strings.py 224 70176 65d66aae4515f3b8
+f-strings.py 240 59568 d23d14be69582d38
+matchcase.py 0 246516 bd4bfa2b0623deb9
+matchcase.py 16 249366 b10c1c78528742f2
+matchcase.py 32 287442 e2286228c1d0b91e
+matchcase.py 48 246604 f3a8978c2daa88b6
+matchcase.py 64 249366 f392b5a24763dde9
+matchcase.py 80 287442 f122ba10c3a008fa
+matchcase.py 96 246516 f1de3395056493f5
+matchcase.py 112 249366 4c7a0a16ab94f181
+matchcase.py 128 311374 7b348ec0ec1856aa
+matchcase.py 144 246516 074b776afaaae475
+matchcase.py 160 249366 4cda6cf4853b48c4
+matchcase.py 176 287442 83dee9c37b41ffbf
+matchcase.py 192 246516 9cd54697c62c5559
+matchcase.py 208 251158 b3148f91c0b9e3a6
+matchcase.py 224 287442 9528789bc6f32130
+matchcase.py 240 246516 bd4bfa2b0623deb9
+strings.py 0 58890 db6ce821cf269c2d
+strings.py 16 59930 1660d9fae3ee3964
+strings.py 32 69420 0e8bec3c51bed653
+strings.py 48 58890 db6ce821cf269c2d
+strings.py 64 59930 1660d9fae3ee3964
+strings.py 80 69420 0e8bec3c51bed653
+strings.py 96 58890 db6ce821cf269c2d
+strings.py 112 59930 1660d9fae3ee3964
+strings.py 128 69420 922ba3c4e32ab76e
+strings.py 144 58890 4e77479d5aea8c0d
+strings.py 160 59930 f43f2de5861c79a1
+strings.py 176 69420 922ba3c4e32ab76e
+strings.py 192 58890 4e77479d5aea8c0d
+strings.py 208 59930 f43f2de5861c79a1
+strings.py 224 69420 922ba3c4e32ab76e
+strings.py 240 58890 4e77479d5aea8c0d
+t-strings.py 0 59568 d67a35052b97decb
+t-strings.py 16 60656 6f1b3eca3600d487
+t-strings.py 32 70176 43664919352c6dd6
+t-strings.py 48 59568 829991647a81d769
+t-strings.py 64 60656 96c7cbeb40a3c661
+t-strings.py 80 70176 c4f04b9702534203
+t-strings.py 96 59568 d67a35052b97decb
+t-strings.py 112 60656 6f1b3eca3600d487
+t-strings.py 128 70176 65d66aae4515f3b8
+t-strings.py 144 59568 d23d14be69582d38
+t-strings.py 160 60656 51c23f86379464ab
+t-strings.py 176 70176 d1eac79af9ec98a0
+t-strings.py 192 59568 b9feb02cefa5998c
+t-strings.py 208 60656 f061bd25728e7ded
+t-strings.py 224 70176 65d66aae4515f3b8
+t-strings.py 240 59568 d23d14be69582d38
+x.py 0 130008 d667b8d6fe9b9524
+x.py 16 131680 6bebaf5af473dc58
+x.py 32 152976 004eb6b109bdfb73
+x.py 48 130008 1b7e1e16961fccfd
+x.py 64 132094 f6ff08dd32317154
+x.py 80 152976 078c6d4f22d1ea72
+x.py 96 130008 8498be2828759696
+x.py 112 131680 b2a2074e5b374322
+x.py 128 152976 8800266b24c677f5
+x.py 144 130042 e53829b3d0b99972
+x.py 160 131680 b9b78fc315f9f3ce
+x.py 176 152976 ed1929d39e0745c8
+x.py 192 130008 5c3d8539301e4ce5
+x.py 208 131680 4068a013b2a91be1
+x.py 224 157928 370d5e30f72f206a
+x.py 240 130008 d667b8d6fe9b9524

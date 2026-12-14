@@ -1,0 +1,8 @@
+00000 Specman sample.e Whole 3 164904 4fef6e12a0ed11e7
+00020 Specman random case 0 Partial 0 16961 4de10b4539582af2
+00040 Specman random case 20 Partial 0 16542 31c4d5df55441596
+00060 Specman random case 40 Partial 0 17520 f5f7d9e6b7fc9f4d
+00080 Specman random case 60 Partial 0 14929 5424c76c618db672
+00100 Specman random case 80 Partial 0 14349 dad89d1a61d1b50b
+00120 Specman random case 100 Partial 0 19154 0f9213e05be25954
+00140 Specman random case 120 Partial 0 6830 944e0b5ada3cb948

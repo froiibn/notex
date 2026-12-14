@@ -3,7 +3,7 @@
 //! See ../../lexilla/License.txt.
 
 use std::ffi::{CStr, c_char, c_void};
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword, operator};
 
 const DEFAULT: i32 = 0;
@@ -51,8 +51,7 @@ fn stream(style: i32) -> bool {
     matches!(style, COMMENT | DOC_COMMENT | DOC_KEYWORD | DOC_ERROR)
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_d_lex(
+unsafe fn notex_d_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -260,8 +259,7 @@ pub struct FoldOptions {
     end: *const c_char,
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_d_fold(
+unsafe fn notex_d_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -356,3 +354,174 @@ pub unsafe extern "C-unwind" fn notex_d_fold(
         }
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::CString;
+
+const SCLEX_D: i32 = 79;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Primary keywords and identifiers",
+    c"Secondary keywords and identifiers",
+    c"Documentation comment keywords",
+    c"Type definitions and aliases",
+    c"Keywords 5",
+    c"Keywords 6",
+    c"Keywords 7",
+];
+
+struct Options {
+    fold: bool,
+    fold_syntax_based: bool,
+    fold_comment: bool,
+    fold_comment_multiline: bool,
+    fold_comment_explicit: bool,
+    fold_explicit_start: Vec<u8>,
+    fold_explicit_end: Vec<u8>,
+    fold_explicit_anywhere: bool,
+    fold_compact: bool,
+    fold_at_else_int: i32,
+    fold_at_else: bool,
+}
+
+/// Lexilla's `LexerD`. The word lists are keywords and keywords2 to keywords7.
+struct LexerD {
+    case_sensitive: bool,
+    keywords: [WordList; 7],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerD {
+    fn new(case_sensitive: bool) -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.d.syntax.based", |options: &mut Options| &mut options.fold_syntax_based, "Set this property to 0 to disable syntax based folding.");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.d.comment.multiline", |options: &mut Options| &mut options.fold_comment_multiline, "Set this property to 0 to disable folding multi-line comments when fold.comment=1.");
+        option_set.define_bool("fold.d.comment.explicit", |options: &mut Options| &mut options.fold_comment_explicit, "Set this property to 0 to disable folding explicit fold points when fold.comment=1.");
+        option_set.define_str("fold.d.explicit.start", |options: &mut Options| &mut options.fold_explicit_start, "The string to use for explicit fold start points, replacing the standard //{.");
+        option_set.define_str("fold.d.explicit.end", |options: &mut Options| &mut options.fold_explicit_end, "The string to use for explicit fold end points, replacing the standard //}.");
+        option_set.define_bool("fold.d.explicit.anywhere", |options: &mut Options| &mut options.fold_explicit_anywhere, "Set this property to 1 to enable explicit fold points anywhere, not just in line comments.");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_int("lexer.d.fold.at.else", |options: &mut Options| &mut options.fold_at_else_int, "This option enables D folding on a \"} else {\" line of an if statement.");
+        option_set.define_bool("fold.at.else", |options: &mut Options| &mut options.fold_at_else, "");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            case_sensitive,
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options {
+                fold: false,
+                fold_syntax_based: true,
+                fold_comment: false,
+                fold_comment_multiline: true,
+                fold_comment_explicit: true,
+                fold_explicit_start: Vec::new(),
+                fold_explicit_end: Vec::new(),
+                fold_explicit_anywhere: false,
+                fold_compact: true,
+                fold_at_else_int: -1,
+                fold_at_else: false,
+            },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerD {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(words) = usize::try_from(n).ok().and_then(|n| self.keywords.get_mut(n)) else {
+            return -1;
+        };
+        let mut candidate = WordList::default();
+        candidate.set(list, false);
+        if *words != candidate {
+            words.set(list, false);
+            return 0;
+        }
+        -1
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, source.length()) {
+            return;
+        }
+        let words: [*const WordList; 7] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        unsafe {
+            notex_d_lex(
+                Source::of(&mut source).0,
+                words.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                self.case_sensitive,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, source.length()) {
+            return;
+        }
+        let options = &self.options;
+        let at_else = if options.fold_at_else_int >= 0 { options.fold_at_else_int != 0 } else { options.fold_at_else };
+        // The option text holds no NUL: OptionSet stores values up to their first NUL.
+        let explicit_start = CString::new(options.fold_explicit_start.clone()).unwrap_or_default();
+        let explicit_end = CString::new(options.fold_explicit_end.clone()).unwrap_or_default();
+        let fold = FoldOptions {
+            flags: u32::from(options.fold)
+                | (u32::from(options.fold_syntax_based) << 1)
+                | (u32::from(options.fold_comment) << 2)
+                | (u32::from(options.fold_comment_multiline) << 3)
+                | (u32::from(options.fold_comment_explicit) << 4)
+                | (u32::from(options.fold_explicit_anywhere) << 5)
+                | (u32::from(options.fold_compact) << 6)
+                | (u32::from(at_else) << 7),
+            start: explicit_start.as_ptr(),
+            end: explicit_end.as_ptr(),
+        };
+        unsafe { notex_d_fold(Source::of(&mut source).0, start, length as usize, init_style, &fold) }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"D".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_D
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerD::new(true)))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_D,
+    name: c"d",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

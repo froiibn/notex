@@ -2,6 +2,12 @@
 //! Original author Hadar Raz. Copyright 1998–2003 Neil Hodgson.
 //! Fold implementation by Sergio Lucato. See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -24,14 +30,71 @@ struct Cursor {
     previous: i32,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_apdl_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_apdl_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_apdl_word(context: *mut c_void, words: *const c_void) -> i32;
-    fn notex_apdl_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_apdl_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_apdl_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_apdl_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and the module's `WordList *` array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_end: context.at_line_end,
+        more: context.more(),
+        previous: context.ch_prev,
+    }
+}
+
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_apdl_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_apdl_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_apdl_word(context: *mut c_void, words: *const c_void) -> i32 {
+    let context = unsafe { &*context.cast::<StyleContext>() };
+    let mut buffer = [0u8; 100];
+    unsafe { context.get_current_lowered_into(buffer.as_mut_ptr(), buffer.len()) };
+    // SCE_APDL_PROCESSOR, COMMAND, SLASHCOMMAND, STARCOMMAND, ARGUMENT, FUNCTION.
+    const STYLES: [i32; 6] = [7, 8, 9, 10, 11, 12];
+    let words = words.cast::<*const WordList>();
+    for index in [0, 2, 3, 1, 4, 5] {
+        if unsafe { &**words.add(index) }.in_list_cstr(&buffer) {
+            return STYLES[index];
+        }
+    }
+    WORD
+}
+
+unsafe fn notex_apdl_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_apdl_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_apdl_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.level_at(line)
+}
+
+unsafe fn notex_apdl_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
 }
 
 struct Lexer<'a> {
@@ -127,8 +190,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_apdl_lex(
+unsafe fn notex_apdl_lex(
     context: *mut c_void,
     cursor: *mut Cursor,
     words: *const c_void,
@@ -149,8 +211,7 @@ fn fold_space(byte: u8) -> bool {
     matches!(byte, b'\t' | b'\n' | b'\r' | b' ')
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_apdl_fold(
+unsafe fn notex_apdl_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -215,3 +276,42 @@ unsafe extern "C-unwind" fn notex_apdl_fold(
         }
     }
 }
+
+fn lex_apdl(start: usize, length: isize, _: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let accessor: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, DEFAULT, accessor) };
+    let mut cursor = snapshot(&context);
+    unsafe { notex_apdl_lex((&raw mut context).cast(), &mut cursor, words_pointer(words)) };
+    context.complete();
+}
+
+fn fold_apdl(start: usize, length: isize, _: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_apdl_fold(accessor.cast(), first, first + length, compact) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 61, // SCLEX_APDL
+    name: c"apdl",
+    create: Create::Functions {
+        lexer: lex_apdl,
+        folder: Some(fold_apdl),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[
+        c"processors",
+        c"commands",
+        c"slashommands",
+        c"starcommands",
+        c"arguments",
+        c"functions",
+    ]),
+};

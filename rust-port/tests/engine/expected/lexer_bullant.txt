@@ -1,0 +1,8 @@
+00000 Bullant sample.ant Whole 3 161985 2938106eca50a9cb
+00020 Bullant random case 0 Partial 0 16121 f6ae59d55e8ee8d3
+00040 Bullant random case 20 Partial 0 15702 efefaf11aaaa07ad
+00060 Bullant random case 40 Partial 0 16680 00cf0fb3c6d833e3
+00080 Bullant random case 60 Partial 0 14089 ee52c1b6318e0bd7
+00100 Bullant random case 80 Partial 0 13509 702768f6c1eda245
+00120 Bullant random case 100 Partial 0 18314 4d2f071cb4b86c76
+00140 Bullant random case 120 Partial 0 6494 f0fbc7a89671df69

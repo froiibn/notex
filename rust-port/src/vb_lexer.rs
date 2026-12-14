@@ -1,7 +1,16 @@
 //! Visual Basic and VBScript styling based on the vendored Lexilla lexers.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{Document, IDocument, Position},
+    lexer::{Lexer as LexerInterface, LexicalClass},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -28,16 +37,72 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_vb_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_vb_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_vb_token(context: *mut c_void, buffer: *mut u8, length: usize);
-    fn notex_vb_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_vb_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_vb_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_vb_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_vb_indent(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_vb_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and the lexer's array of four
+// `WordList` objects.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
+}
+
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_vb_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_vb_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_vb_token(context: *mut c_void, buffer: *mut u8, length: usize) {
+    unsafe { (*context.cast::<StyleContext>()).get_current_lowered_into(buffer, length) };
+}
+
+unsafe fn notex_vb_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &*words.cast::<WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+unsafe fn notex_vb_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_vb_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_vb_line_start(accessor: *mut c_void, line: isize) -> isize {
+    unsafe { accessor_of(accessor) }.line_start(line)
+}
+
+unsafe fn notex_vb_indent(accessor: *mut c_void, line: isize) -> i32 {
+    let mut flags = 0;
+    let mut comment = |styler: &mut Accessor, position: isize, length: isize| length > 0 && styler.at(position) == b'\'';
+    unsafe { accessor_of(accessor) }.indent_amount(line, Some(&mut flags), Some(&mut comment))
+}
+
+unsafe fn notex_vb_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
 }
 
 fn ascii(value: i32) -> u8 {
@@ -202,8 +267,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_vb_lex(
+unsafe fn notex_vb_lex(
     context: *mut c_void,
     cursor: &mut Cursor,
     words: *const c_void,
@@ -227,8 +291,7 @@ unsafe extern "C-unwind" fn notex_vb_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_vb_fold(accessor: *mut c_void, mut start: isize, end: isize) {
+unsafe fn notex_vb_fold(accessor: *mut c_void, mut start: isize, end: isize) {
     let mut line = unsafe { notex_vb_line(accessor, start) };
     if start > 0 && line > 0 {
         line -= 1;
@@ -258,3 +321,158 @@ unsafe extern "C-unwind" fn notex_vb_fold(accessor: *mut c_void, mut start: isiz
         current = next;
     }
 }
+
+/// The adapter's `OptionsVB`.
+#[derive(Default)]
+struct OptionsVB {
+    fold: bool,
+    allow_multiline_str: bool,
+}
+
+const WORD_LIST_DESCRIPTIONS: &[&CStr] = &[c"Keywords", c"user1", c"user2", c"user3"];
+
+fn option_set() -> OptionSet<OptionsVB> {
+    let mut properties = OptionSet::new();
+    properties.define_bool("fold", |options: &mut OptionsVB| &mut options.fold, "");
+    properties.define_bool(
+        "lexer.vb.strings.multiline",
+        |options: &mut OptionsVB| &mut options.allow_multiline_str,
+        "Set to 1 to allow strings to continue over line ends.",
+    );
+    properties.define_word_list_sets(WORD_LIST_DESCRIPTIONS);
+    properties
+}
+
+const fn class(value: i32, name: &'static CStr, tags: &'static CStr, description: &'static CStr) -> LexicalClass {
+    LexicalClass { value, name, tags, description }
+}
+
+static LEXICAL_CLASSES: [LexicalClass; 13] = [
+    class(0, c"SCE_B_DEFAULT", c"default", c"White space"),
+    class(1, c"SCE_B_COMMENT", c"comment", c"Comment: '"),
+    class(2, c"SCE_B_NUMBER", c"literal numeric", c"Number"),
+    class(3, c"SCE_B_KEYWORD", c"keyword", c"Keyword"),
+    class(4, c"SCE_B_STRING", c"literal string", c"Double quoted string"),
+    class(5, c"SCE_B_PREPROCESSOR", c"preprocessor", c"Preprocessor"),
+    class(6, c"SCE_B_OPERATOR", c"operator", c"Operators"),
+    class(7, c"SCE_B_IDENTIFIER", c"identifier", c"Identifiers"),
+    class(8, c"SCE_B_DATE", c"literal date", c"Date"),
+    class(9, c"SCE_B_STRINGEOL", c"error literal string", c"End of line where string is not closed"),
+    class(10, c"SCE_B_KEYWORD2", c"identifier", c"Keywords2"),
+    class(11, c"SCE_B_KEYWORD3", c"identifier", c"Keywords3"),
+    class(12, c"SCE_B_KEYWORD4", c"identifier", c"Keywords4"),
+];
+
+/// The adapter's `LexerVB` (a `DefaultLexer` with an option set).
+struct LexerVB {
+    name: &'static CStr,
+    identifier: i32,
+    script: bool,
+    words: [WordList; 4],
+    options: OptionsVB,
+    properties: OptionSet<OptionsVB>,
+}
+
+impl LexerVB {
+    fn new(name: &'static CStr, identifier: i32, script: bool) -> Self {
+        Self {
+            name,
+            identifier,
+            script,
+            words: Default::default(),
+            options: OptionsVB::default(),
+            properties: option_set(),
+        }
+    }
+}
+
+impl LexerInterface for LexerVB {
+    fn property_names(&mut self) -> *const c_char {
+        self.properties.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.properties.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.properties.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.properties.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.properties.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.properties.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.words.get_mut(n))
+            .is_some_and(|words| words.set(list, true));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, mut initial: i32, document: *mut IDocument) {
+        if !valid_range(start, length, Document(document).length()) {
+            return;
+        }
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        accessor.start_at(start);
+        if initial == STRING_EOL || initial == COMMENT || initial == PREPROCESSOR {
+            initial = DEFAULT;
+        }
+        let mut context = unsafe { StyleContext::new(start, length as usize, initial, &mut accessor) };
+        let mut cursor = snapshot(&context);
+        let words: *const WordList = self.words.as_ptr();
+        unsafe {
+            notex_vb_lex(
+                (&raw mut context).cast(),
+                &mut cursor,
+                words.cast(),
+                self.script,
+                self.options.allow_multiline_str,
+            )
+        };
+        context.complete();
+    }
+    fn fold(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        if !self.options.fold || !valid_range(start, length, Document(document).length()) {
+            return;
+        }
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        let first = start as isize;
+        let accessor: *mut Accessor = &mut accessor;
+        unsafe { notex_vb_fold(accessor.cast(), first, first + length) };
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        self.name.as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        self.identifier
+    }
+}
+
+unsafe extern "C" fn factory_vb() -> *mut c_void {
+    crate::lexlib::lexer::into_raw(Box::new(LexerVB::new(c"vb", 8, false))) // SCLEX_VB
+}
+
+unsafe extern "C" fn factory_vbscript() -> *mut c_void {
+    crate::lexlib::lexer::into_raw(Box::new(LexerVB::new(c"vbscript", 28, true))) // SCLEX_VBSCRIPT
+}
+
+pub static MODULE_VB: LexerModule = LexerModule {
+    language: 8, // SCLEX_VB
+    name: c"vb",
+    create: Create::Factory(factory_vb),
+    word_list_descriptions: Some(WORD_LIST_DESCRIPTIONS),
+};
+
+pub static MODULE_VBSCRIPT: LexerModule = LexerModule {
+    language: 28, // SCLEX_VBSCRIPT
+    name: c"vbscript",
+    create: Create::Factory(factory_vbscript),
+    word_list_descriptions: Some(WORD_LIST_DESCRIPTIONS),
+};

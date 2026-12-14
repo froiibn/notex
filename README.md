@@ -21,14 +21,14 @@ may differ from signature validity.
 - Search and replace, change tracking, and selectable file comparison algorithms.
 - 142 built-in Rust lexer IDs, user-defined languages, function lists and completion.
 - Markdown preview beside the editor, project panels and a shared component theme.
-- A compatibility layer for supported plugin APIs. External lexer DLLs are supported
-  by MSVC builds only; compatibility depends on the individual plugin and API.
+- Plugins are not supported at present.
 
 This is an independent project, not an official Notepad++ release. The original
 build inputs are downloaded separately at a pinned revision; the full upstream
 tree and Git history are excluded from this repository. Required license and
 copyright notices remain. See [external build inputs](UPSTREAM.md).
-Native C++ ABI/SDK bridges remain; the application is not entirely free of C++.
+The editing engine is a Rust port of Scintilla. The product compiles no C++ on x64 or
+ARM64.
 
 Local Windows 11 x64 validation covers builds, tests, signed packaging and private
 install/update/uninstall workflows. Known limitations include slower regex search

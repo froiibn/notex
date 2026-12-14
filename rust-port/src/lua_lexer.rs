@@ -2,10 +2,18 @@
 //! Copyright Paul Winwood, Alexey Yutkin, Marcos E. Wurzius and Philippe Lhoste.
 //! See ../../lexilla/License.txt.
 
-use std::ffi::c_void;
+use std::ffi::{CStr, c_char, c_void};
 
-use crate::lexer_support as support;
-use support::{Context, Source, keyword};
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+    sub_styles::{SubStyles, WordClassifier},
+    support::{self, Context, Source, keyword},
+    word_list::WordList,
+};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -27,9 +35,6 @@ const FOLD_MASK: i32 = 0x0fff;
 const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 
-unsafe extern "C-unwind" {
-    fn notex_lua_substyle(classifier: *const c_void, text: *const u8, length: usize) -> i32;
-}
 
 fn word_start(ch: i32) -> bool {
     ch >= 128 || (65..=90).contains(&ch) || (97..=122).contains(&ch) || ch == 95
@@ -69,7 +74,7 @@ fn identifier_style(words: *const c_void, classifier: *const c_void, text: &[u8]
             return if slot == 0 { WORD } else { 12 + slot as i32 };
         }
     }
-    let substyle = unsafe { notex_lua_substyle(classifier, text.as_ptr(), text.len()) };
+    let substyle = support::classify(classifier, text);
     if substyle >= 0 { substyle } else { IDENTIFIER }
 }
 
@@ -111,8 +116,7 @@ fn scan_label(context: &mut Context, words: *const c_void) {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_lua_lex(
+unsafe fn notex_lua_lex(
     accessor: *mut c_void,
     words: *const c_void,
     classifier: *const c_void,
@@ -353,8 +357,7 @@ pub unsafe extern "C-unwind" fn notex_lua_lex(
     context.complete();
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_lua_fold(
+unsafe fn notex_lua_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -430,3 +433,176 @@ pub unsafe extern "C-unwind" fn notex_lua_fold(
     let flags = source.level(line) & !FOLD_MASK;
     source.set_level(line, previous_level | flags);
 }
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords",
+    c"Basic functions",
+    c"String, (table) & math functions",
+    c"(coroutines), I/O & system facilities",
+    c"user1",
+    c"user2",
+    c"user3",
+    c"user4",
+];
+
+const STYLE_SUBABLE: &[u8] = &[IDENTIFIER as u8];
+
+static LEXICAL_CLASSES: [LexicalClass; 21] = [
+    LexicalClass::new(0, c"SCE_LUA_DEFAULT", c"default", c"White space: Visible only in View Whitespace mode (or if it has a back colour)"),
+    LexicalClass::new(1, c"SCE_LUA_COMMENT", c"comment", c"Block comment (Lua 5.0)"),
+    LexicalClass::new(2, c"SCE_LUA_COMMENTLINE", c"comment line", c"Line comment"),
+    LexicalClass::new(3, c"SCE_LUA_COMMENTDOC", c"comment documentation", c"Doc comment"),
+    LexicalClass::new(4, c"SCE_LUA_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(5, c"SCE_LUA_WORD", c"keyword", c"Keyword"),
+    LexicalClass::new(6, c"SCE_LUA_STRING", c"literal string", c"(Double quoted) String"),
+    LexicalClass::new(7, c"SCE_LUA_CHARACTER", c"literal string character", c"Character (Single quoted string)"),
+    LexicalClass::new(8, c"SCE_LUA_LITERALSTRING", c"literal string", c"Literal string"),
+    LexicalClass::new(9, c"SCE_LUA_PREPROCESSOR", c"preprocessor", c"Preprocessor (obsolete in Lua 4.0 and up)"),
+    LexicalClass::new(10, c"SCE_LUA_OPERATOR", c"operator", c"Operators"),
+    LexicalClass::new(11, c"SCE_LUA_IDENTIFIER", c"identifier", c"Identifier (everything else...)"),
+    LexicalClass::new(12, c"SCE_LUA_STRINGEOL", c"error literal string", c"End of line where string is not closed"),
+    LexicalClass::new(13, c"SCE_LUA_WORD2", c"identifier", c"Other keywords"),
+    LexicalClass::new(14, c"SCE_LUA_WORD3", c"identifier", c"Other keywords"),
+    LexicalClass::new(15, c"SCE_LUA_WORD4", c"identifier", c"Other keywords"),
+    LexicalClass::new(16, c"SCE_LUA_WORD5", c"identifier", c"Other keywords"),
+    LexicalClass::new(17, c"SCE_LUA_WORD6", c"identifier", c"Other keywords"),
+    LexicalClass::new(18, c"SCE_LUA_WORD7", c"identifier", c"Other keywords"),
+    LexicalClass::new(19, c"SCE_LUA_WORD8", c"identifier", c"Other keywords"),
+    LexicalClass::new(20, c"SCE_LUA_LABEL", c"label", c"Labels"),
+];
+
+struct Options {
+    fold_compact: bool,
+}
+
+/// Lexilla's `LexerLua`.
+struct LexerLua {
+    keywords: [WordList; 8],
+    options: Options,
+    option_set: OptionSet<Options>,
+    sub_styles: SubStyles,
+}
+
+impl LexerLua {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options { fold_compact: true },
+            option_set,
+            sub_styles: SubStyles::new(STYLE_SUBABLE),
+        }
+    }
+}
+
+impl Lexer for LexerLua {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, source.length()) {
+            return;
+        }
+        let words: [*const WordList; 8] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        let classifier: *const WordClassifier = self.sub_styles.classifier(IDENTIFIER);
+        unsafe {
+            notex_lua_lex(
+                Source::of(&mut source).0,
+                words.as_ptr().cast(),
+                classifier.cast(),
+                start,
+                length as usize,
+                init_style,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        if !valid_range(start, length, source.length()) {
+            return;
+        }
+        unsafe {
+            notex_lua_fold(
+                Source::of(&mut source).0,
+                start,
+                length as usize,
+                init_style,
+                self.options.fold_compact,
+            )
+        }
+    }
+    fn allocate_sub_styles(&mut self, style_base: i32, number_styles: i32) -> i32 {
+        self.sub_styles.allocate(style_base, number_styles)
+    }
+    fn sub_styles_start(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.start(style_base)
+    }
+    fn sub_styles_length(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.length(style_base)
+    }
+    fn style_from_sub_style(&mut self, sub_style: i32) -> i32 {
+        self.sub_styles.base_style(sub_style)
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        style
+    }
+    fn free_sub_styles(&mut self) {
+        self.sub_styles.free();
+    }
+    fn set_identifiers(&mut self, style: i32, identifiers: Option<&[u8]>) {
+        self.sub_styles.set_identifiers(style, identifiers, false);
+    }
+    fn distance_to_secondary_styles(&mut self) -> i32 {
+        0
+    }
+    fn get_sub_style_bases(&mut self) -> *const c_char {
+        self.sub_styles.bases()
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"lua".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_LUA
+    }
+}
+
+const SCLEX_LUA: i32 = 15;
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerLua::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_LUA,
+    name: c"lua",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

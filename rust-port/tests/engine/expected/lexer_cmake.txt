@@ -1,0 +1,8 @@
+00000 Cmake Bug77_0.cmake Whole 0 111965 efaa53a70c1ddfc6
+00020 Cmake long line and split CRLF Partial 16 78006 a0d3ab1a32d9026a
+00040 Cmake random case 16 Partial 1 15923 29e6b66dc2005f99
+00060 Cmake random case 36 Partial 1 17268 60534ef6ab1b3c9e
+00080 Cmake random case 56 Partial 1 13937 73451f3f0944227f
+00100 Cmake random case 76 Partial 1 13053 64110cbcbe6b2a33
+00120 Cmake random case 96 Partial 1 17918 1a5735971057d0f4
+00140 Cmake random case 116 Partial 1 10596 d4544a5af18fad37

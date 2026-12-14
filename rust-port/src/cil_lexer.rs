@@ -1,7 +1,16 @@
 //! Common Intermediate Language styling based on the vendored Lexilla lexer.
 //! See lexilla/License.txt.
 
-use std::ffi::c_void;
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{Document, IDocument},
+    lexer::{Lexer as LexerTrait, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    style_context::StyleContext,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char, c_void};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -26,17 +35,238 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_cil_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_cil_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool);
-    fn notex_cil_token(context: *mut c_void, buffer: *mut u8, length: usize);
-    fn notex_cil_word(words: *const c_void, index: i32, token: *const u8) -> bool;
-    fn notex_cil_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_cil_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_cil_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_cil_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_cil_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `context` is a
+// `StyleContext`, `accessor` an `Accessor` used as a `LexAccessor` and `words`
+// the lexer's three word lists.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_start: context.at_line_start,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
 }
+
+#[inline]
+unsafe fn styler<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_cil_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_cil_state(context: *mut c_void, cursor: *mut Cursor, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_cil_token(context: *mut c_void, buffer: *mut u8, length: usize) {
+    unsafe { (*context.cast::<StyleContext>()).get_current_into(buffer, length) };
+}
+
+unsafe fn notex_cil_word(words: *const c_void, index: i32, token: *const u8) -> bool {
+    let token = unsafe { CStr::from_ptr(token.cast()) }.to_bytes();
+    unsafe { &*words.cast::<WordList>().offset(index as isize) }.in_list_cstr(token)
+}
+
+unsafe fn notex_cil_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { styler(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_cil_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { styler(accessor) }.get_line(position)
+}
+
+unsafe fn notex_cil_style(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a char.
+    i32::from(unsafe { styler(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_cil_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(accessor) }.level_at(line)
+}
+
+unsafe fn notex_cil_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(accessor) }.set_level(line, level);
+}
+
+struct OptionsCil {
+    fold: bool,
+    fold_comment: bool,
+    fold_comment_multiline: bool,
+    fold_compact: bool,
+}
+
+impl Default for OptionsCil {
+    fn default() -> Self {
+        Self {
+            fold: true,
+            fold_comment: false,
+            fold_comment_multiline: true,
+            fold_compact: true,
+        }
+    }
+}
+
+const WORD_LIST_DESCRIPTIONS: &[&CStr] = &[c"Primary CIL keywords", c"Metadata", c"Opcode instructions"];
+
+const LEXICAL_CLASSES: &[LexicalClass] = &[
+    LexicalClass { value: 0, name: c"SCE_CIL_DEFAULT", tags: c"default", description: c"White space" },
+    LexicalClass { value: 1, name: c"SCE_CIL_COMMENT", tags: c"comment", description: c"Multi-line comment" },
+    LexicalClass { value: 2, name: c"SCE_CIL_COMMENTLINE", tags: c"comment line", description: c"Line comment" },
+    LexicalClass { value: 3, name: c"SCE_CIL_WORD", tags: c"keyword", description: c"Keyword 1" },
+    LexicalClass { value: 4, name: c"SCE_CIL_WORD2", tags: c"keyword", description: c"Keyword 2" },
+    LexicalClass { value: 5, name: c"SCE_CIL_WORD3", tags: c"keyword", description: c"Keyword 3" },
+    LexicalClass { value: 6, name: c"SCE_CIL_STRING", tags: c"literal string", description: c"Double quoted string" },
+    LexicalClass { value: 7, name: c"SCE_CIL_LABEL", tags: c"label", description: c"Code label" },
+    LexicalClass { value: 8, name: c"SCE_CIL_OPERATOR", tags: c"operator", description: c"Operators" },
+    LexicalClass { value: 9, name: c"SCE_CIL_IDENTIFIER", tags: c"identifier", description: c"Identifiers" },
+    LexicalClass {
+        value: 10,
+        name: c"SCE_CIL_STRINGEOL",
+        tags: c"error literal string",
+        description: c"String is not closed",
+    },
+];
+
+fn valid(start: usize, length: isize, document: *mut IDocument) -> bool {
+    let size = Document(document).length() as usize;
+    start <= size && length >= 0 && length as usize <= size - start
+}
+
+/// The native `LexerCIL`: a `DefaultLexer` with an option set.
+struct LexerCil {
+    words: [WordList; 3],
+    options: OptionsCil,
+    properties: OptionSet<OptionsCil>,
+}
+
+impl LexerCil {
+    fn new() -> Self {
+        fn fold(options: &mut OptionsCil) -> &mut bool {
+            &mut options.fold
+        }
+        fn fold_comment(options: &mut OptionsCil) -> &mut bool {
+            &mut options.fold_comment
+        }
+        fn fold_comment_multiline(options: &mut OptionsCil) -> &mut bool {
+            &mut options.fold_comment_multiline
+        }
+        fn fold_compact(options: &mut OptionsCil) -> &mut bool {
+            &mut options.fold_compact
+        }
+        let mut properties = OptionSet::new();
+        properties.define_bool("fold", fold, "");
+        properties.define_bool("fold.comment", fold_comment, "");
+        properties.define_bool(
+            "fold.cil.comment.multiline",
+            fold_comment_multiline,
+            "Set this property to 0 to disable folding multi-line comments when fold.comment=1.",
+        );
+        properties.define_bool("fold.compact", fold_compact, "");
+        properties.define_word_list_sets(WORD_LIST_DESCRIPTIONS);
+        Self { words: Default::default(), options: OptionsCil::default(), properties }
+    }
+}
+
+impl LexerTrait for LexerCil {
+    fn property_names(&mut self) -> *const c_char {
+        self.properties.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.properties.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.properties.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> isize {
+        if self.properties.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.properties.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, slot: i32, word_list: &[u8]) -> isize {
+        let Some(words) = usize::try_from(slot).ok().and_then(|slot| self.words.get_mut(slot)) else {
+            return -1;
+        };
+        let mut updated = WordList::default();
+        updated.set(word_list, false);
+        if *words == updated {
+            return -1;
+        }
+        words.set(word_list, false);
+        0
+    }
+    fn lex(&mut self, start: usize, length: isize, initial: i32, document: *mut IDocument) {
+        if !valid(start, length, document) {
+            return;
+        }
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        let initial = if initial == STRING_EOL { DEFAULT } else { initial };
+        let raw: *mut Accessor = &mut accessor;
+        let mut context = unsafe { StyleContext::new(start, length as usize, initial, raw) };
+        let mut cursor = snapshot(&context);
+        let words: *const WordList = self.words.as_ptr();
+        unsafe { notex_cil_lex((&raw mut context).cast(), &mut cursor, words.cast()) };
+        context.complete();
+    }
+    fn fold(&mut self, start: usize, length: isize, initial: i32, document: *mut IDocument) {
+        if !self.options.fold || !valid(start, length, document) {
+            return;
+        }
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        let first = start as isize;
+        let document_length = accessor.length();
+        let comments = self.options.fold_comment && self.options.fold_comment_multiline;
+        let raw: *mut Accessor = &mut accessor;
+        unsafe {
+            notex_cil_fold(raw.cast(), first, first + length, document_length, initial, comments, self.options.fold_compact)
+        };
+    }
+    fn line_end_types_supported(&mut self) -> i32 {
+        1 // SC_LINE_END_TYPE_UNICODE
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        style
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"cil".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        127 // SCLEX_CIL
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.properties.property_get(key)
+    }
+}
+
+unsafe extern "C" fn create_cil_lexer() -> *mut c_void {
+    into_raw(Box::new(LexerCil::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 127, // SCLEX_CIL
+    name: c"cil",
+    create: Create::Factory(create_cil_lexer),
+    word_list_descriptions: Some(WORD_LIST_DESCRIPTIONS),
+};
 
 fn ascii(value: i32) -> u8 {
     u8::try_from(value).unwrap_or_default()
@@ -153,8 +383,7 @@ impl Lexer {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cil_lex(
+unsafe fn notex_cil_lex(
     context: *mut c_void,
     cursor: &mut Cursor,
     words: *const c_void,
@@ -171,8 +400,7 @@ unsafe extern "C-unwind" fn notex_cil_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cil_fold(
+unsafe fn notex_cil_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,

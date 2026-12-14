@@ -1,0 +1,8 @@
+00000 Smalltalk ClassificationTable.st Whole 0 185532 5087c44b57c5a312
+00020 Smalltalk random case 2 Partial 2 16500 edd1c310d7a2b097
+00040 Smalltalk random case 22 Partial 2 15757 cfdcee1073301b80
+00060 Smalltalk random case 42 Partial 2 16159 f4f9ccaf7bff6f80
+00080 Smalltalk random case 62 Partial 2 13658 b3b0e292b3402014
+00100 Smalltalk random case 82 Partial 2 14959 9367ef2d8f36dca9
+00120 Smalltalk random case 102 Partial 2 19386 ad82bc86e59c3090
+00140 Smalltalk random case 122 Partial 2 4140 df64f56af414af3c

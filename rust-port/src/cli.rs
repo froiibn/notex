@@ -191,9 +191,13 @@ impl Startup {
                 }
             }
         }
-        if result.no_plugins {
+        if result.no_plugins || !crate::plugins::PLUGINS_SUPPORTED {
             result.plugins.clear();
             result.load_installed_plugins = false;
+        }
+        if !crate::plugins::PLUGINS_SUPPORTED {
+            result.apply_plugin_changes = false;
+            result.plugin_message = None;
         }
         if result.quick_print {
             result.no_session = true;
@@ -315,6 +319,25 @@ mod tests {
             argv.iter().map(OsString::from).collect(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn plugin_options_load_nothing_and_open_no_file() {
+        let startup = parse(
+            "",
+            &[
+                "--plugin",
+                r"C:\a.dll",
+                "--load-installed-plugins",
+                "--apply-plugin-changes",
+                "-pluginMessage=text",
+                r"C:\a.txt",
+            ],
+        );
+        assert!(startup.plugins.is_empty());
+        assert!(!startup.load_installed_plugins && !startup.apply_plugin_changes);
+        assert!(startup.plugin_message.is_none());
+        assert_eq!(startup.files, [PathBuf::from(r"C:\a.txt")]);
     }
 
     #[test]

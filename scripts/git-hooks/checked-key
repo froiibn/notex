@@ -1,0 +1,4 @@
+#!/bin/sh
+# Identifies what scripts/check.ps1 checks in a commit: every file except the documents.
+set -e
+git ls-tree -r --full-tree "$1" | grep -vE '	([^/]+\.md|rust-port/[^/]+\.md|release-notes/.*)$' | git hash-object --stdin

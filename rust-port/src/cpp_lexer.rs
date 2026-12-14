@@ -2,14 +2,20 @@
 //! See lexilla/License.txt for the upstream licensing terms.
 
 use std::collections::BTreeMap;
-use std::ffi::{CStr, c_char, c_void};
+
+use crate::lexlib::{
+    accessor::Accessor, document::Position, sub_styles::WordClassifier, word_list::WordList,
+};
 
 #[path = "cpp_lexer/lexical.rs"]
 mod lexical;
+#[path = "cpp_lexer/object.rs"]
+mod object;
 #[path = "cpp_lexer/state.rs"]
 mod state;
 
 use lexical::{DOLLAR_START, HASH_START, WORD_DOLLAR, WORD_HASH};
+pub use object::{MODULE, MODULE_NO_CASE};
 
 const COMMENT: i32 = 1;
 const LINE_COMMENT: i32 = 2;
@@ -25,55 +31,49 @@ const FOLD_WHITE: i32 = 0x1000;
 const FOLD_HEADER: i32 = 0x2000;
 const FOLD_LEVEL_SHIFT: u32 = 16;
 
-#[repr(C)]
-struct FoldOptions {
+struct FoldOptions<'a> {
     flags: u32,
-    explicit_start: *const c_char,
-    explicit_end: *const c_char,
+    /// The custom start and end markers, present only when both are set.
+    markers: Option<(&'a [u8], &'a [u8])>,
 }
 
-impl FoldOptions {
+impl FoldOptions<'_> {
     fn has(&self, flag: u32) -> bool {
         self.flags & flag != 0
     }
 
     fn markers(&self) -> (&[u8], &[u8]) {
-        if self.explicit_start.is_null() || self.explicit_end.is_null() {
-            (b"//{", b"//}")
-        } else {
-            // The adapter keeps these strings alive during this fold call.
-            unsafe {
-                (
-                    CStr::from_ptr(self.explicit_start).to_bytes(),
-                    CStr::from_ptr(self.explicit_end).to_bytes(),
-                )
-            }
+        self.markers.unwrap_or((b"//{", b"//}"))
+    }
+}
+
+/// The keyword lists and substyle classifiers the lexer looks words up in.
+struct Words<'a> {
+    lists: &'a [WordList],
+    identifiers: &'a WordClassifier,
+    doc_keywords: &'a WordClassifier,
+}
+
+impl Words<'_> {
+    /// A keyword list membership (0 or 1), or for 6 and 7 the identifier and
+    /// documentation keyword substyle (-1 when none).
+    fn lookup(&self, list: i32, word: &[u8]) -> i32 {
+        match list {
+            6 => self.identifiers.value_for(word),
+            7 => self.doc_keywords.value_for(word),
+            _ => i32::from(self.lists[list as usize].in_list(word)),
         }
     }
 }
 
-unsafe extern "C-unwind" {
-    fn notex_cpp_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_cpp_style(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_cpp_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_cpp_line_start(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_cpp_line_end(accessor: *mut c_void, line: isize) -> isize;
-    fn notex_cpp_length(accessor: *mut c_void) -> isize;
-    fn notex_cpp_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_cpp_set_level(accessor: *mut c_void, line: isize, level: i32);
-    fn notex_cpp_match(
-        accessor: *mut c_void,
-        position: isize,
-        text: *const u8,
-        length: usize,
-    ) -> bool;
-}
-
-struct Document(*mut c_void);
+/// The lexer's view of the document: Lexilla's `LexAccessor` calls the
+/// original lexer makes.
+#[derive(Clone, Copy)]
+struct Document(*mut Accessor);
 
 impl Document {
     fn byte(&self, pos: isize) -> u8 {
-        unsafe { notex_cpp_byte(self.0, pos) }
+        unsafe { (*self.0).safe_get_char_at(pos, b' ') }
     }
 
     fn style(&self, pos: isize) -> i32 {
@@ -81,35 +81,71 @@ impl Document {
     }
 
     fn raw_style(&self, pos: isize) -> i32 {
-        unsafe { notex_cpp_style(self.0, pos) }
+        unsafe { (*self.0).style_index_at(pos) }
     }
 
     fn line(&self, pos: isize) -> isize {
-        unsafe { notex_cpp_line(self.0, pos) }
+        unsafe { (*self.0).get_line(pos) }
     }
 
     fn line_start(&self, line: isize) -> isize {
-        unsafe { notex_cpp_line_start(self.0, line) }
+        unsafe { (*self.0).line_start(line) }
     }
 
     fn line_end(&self, line: isize) -> isize {
-        unsafe { notex_cpp_line_end(self.0, line) }
+        unsafe { (*self.0).line_end(line) }
     }
 
     fn length(&self) -> isize {
-        unsafe { notex_cpp_length(self.0) }
+        unsafe { (*self.0).length() }
     }
 
     fn level(&self, line: isize) -> i32 {
-        unsafe { notex_cpp_level(self.0, line) }
+        unsafe { (*self.0).level_at(line) }
     }
 
     fn set_level(&self, line: isize, level: i32) {
-        unsafe { notex_cpp_set_level(self.0, line, level) };
+        unsafe { (*self.0).set_level(line, level) };
     }
 
     fn matches(&self, pos: isize, text: &[u8]) -> bool {
-        unsafe { notex_cpp_match(self.0, pos, text.as_ptr(), text.len()) }
+        unsafe { (*self.0).matches(pos, text) }
+    }
+
+    /// `GetCharRange` on the document behind the accessor.
+    fn read_bytes(&self, pos: isize, bytes: &mut [u8]) {
+        unsafe {
+            (*self.0)
+                .multi_byte_access()
+                .get_char_range(bytes.as_mut_ptr(), pos, bytes.len() as Position)
+        };
+    }
+
+    /// The character at `pos` and its width, as `StyleContext` reads it.
+    fn character(&self, pos: isize) -> (i32, isize) {
+        let accessor = unsafe { &mut *self.0 };
+        if accessor.encoding() != crate::lexlib::accessor::Encoding::EightBit {
+            let mut width = 1;
+            let value = accessor
+                .multi_byte_access()
+                .get_character_and_width(pos, &mut width);
+            return (value, width);
+        }
+        (i32::from(accessor.safe_get_char_at(pos, 0)), 1)
+    }
+
+    /// Styles up to `pos`, clamped to the document.
+    fn colour_to(&self, pos: isize, state: i32) {
+        let accessor = unsafe { &mut *self.0 };
+        let end = pos.min(accessor.length()).wrapping_sub(1);
+        accessor.colour_to(end as usize, state);
+    }
+
+    /// The style of `pos` after writing the pending styles.
+    fn buffer_style(&self, pos: isize) -> i32 {
+        let accessor = unsafe { &mut *self.0 };
+        accessor.flush();
+        accessor.style_index_at(pos)
     }
 
     fn skip_indent(&self, mut pos: isize, end: isize) -> isize {
@@ -235,18 +271,6 @@ fn primary_style(style: i32) -> i32 {
 
 fn stream_comment(style: i32) -> bool {
     matches!(style, COMMENT | DOC_COMMENT | DOC_KEYWORD | BAD_DOC_KEYWORD)
-}
-
-// The native adapter owns the accessor, range, options and marker strings.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cpp_fold(
-    accessor: *mut c_void,
-    start: isize,
-    end: isize,
-    initial: i32,
-    options: *const FoldOptions,
-) {
-    Document(accessor).fold(start, end, initial, unsafe { &*options });
 }
 
 type Token = Vec<u8>;

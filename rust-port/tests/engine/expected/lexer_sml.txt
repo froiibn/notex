@@ -1,0 +1,8 @@
+00000 Sml example.sml Whole 3 160228 15bffc48ea729900
+00020 Sml random case 0 Partial 0 16361 22eca575501b07eb
+00040 Sml random case 20 Partial 0 15942 15a6e8adccc40d4a
+00060 Sml random case 40 Partial 0 16920 dd808bfafa5456f8
+00080 Sml random case 60 Partial 0 14329 4d47c7cdfac5d33c
+00100 Sml random case 80 Partial 0 13749 8c86be586f08742f
+00120 Sml random case 100 Partial 0 18554 594e78ba9dfb4e1c
+00140 Sml random case 120 Partial 0 6590 5c1c5dc56739071d

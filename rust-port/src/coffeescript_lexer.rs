@@ -2,7 +2,7 @@
 //! Copyright Neil Hodgson and Eric Promislow. See ../../lexilla/License.txt.
 
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 
 const DEFAULT: i32 = 0;
@@ -69,8 +69,7 @@ fn follows_keyword(source: Source, position: usize) -> bool {
     source.style(pos) == WORD
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_coffeescript_lex(
+unsafe fn notex_coffeescript_lex(
     accessor: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -254,8 +253,7 @@ fn comment_line(source: Source, line: isize) -> bool {
     false
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_coffeescript_fold(
+unsafe fn notex_coffeescript_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -337,3 +335,23 @@ pub unsafe extern "C-unwind" fn notex_coffeescript_fold(
         line = next;
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_coffeescript(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_coffeescript_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_coffeescript(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_coffeescript_fold(support::Source::of(styler).0, start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 102, // SCLEX_COFFEESCRIPT
+    name: c"coffeescript",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_coffeescript, folder: Some(lexilla_fold_coffeescript), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords", c"Secondary keywords", c"Unused", c"Global classes"]),
+};

@@ -6,8 +6,11 @@ mod embedded;
 
 use super::{
     JS, PHP, PYTHON, PhpCursor, PhpDocument, Styles, VB, XML, classify_attribute, classify_tag,
-    classify_word, fold_script, instruction, is_string_style, line_state, notex_html_char_at,
-    notex_html_colour, notex_html_keyword, php_step, script_indicator,
+    classify_word, fold_script, instruction, is_string_style, line_state, notex_html_byte,
+    notex_html_char_at, notex_html_colour, notex_html_flush, notex_html_get_level,
+    notex_html_get_line, notex_html_get_line_state, notex_html_is_lead, notex_html_keyword,
+    notex_html_line_start, notex_html_range, notex_html_segment, notex_html_set_level,
+    notex_html_set_line_state, notex_html_start, notex_html_style, php_step, script_indicator,
 };
 use std::{collections::BTreeMap, ffi::c_void};
 const SCE_H_DEFAULT: i32 = 0;
@@ -141,35 +144,12 @@ const NON_FOLDING: &[&[u8]] = &[
     b"wbr",
 ];
 
-#[repr(C)]
-struct Config {
-    flags: u32,
-    asp: i32,
-    php: i32,
-    words: [*const c_void; 6],
-    classifiers: [*const c_void; 7],
-}
-
-unsafe extern "C-unwind" {
-    fn notex_html_byte(doc: *mut c_void, position: isize, fallback: i32) -> i32;
-    fn notex_html_start(doc: *mut c_void, position: isize);
-    fn notex_html_flush(doc: *mut c_void);
-    fn notex_html_segment(doc: *mut c_void) -> isize;
-    fn notex_html_style(doc: *mut c_void, position: isize) -> i32;
-    fn notex_html_get_line(doc: *mut c_void, position: isize) -> isize;
-    fn notex_html_line_start(doc: *mut c_void, line: isize) -> isize;
-    fn notex_html_get_line_state(doc: *mut c_void, line: isize) -> i32;
-    fn notex_html_set_line_state(doc: *mut c_void, line: isize, state: i32);
-    fn notex_html_get_level(doc: *mut c_void, line: isize) -> i32;
-    fn notex_html_set_level(doc: *mut c_void, line: isize, level: i32);
-    fn notex_html_is_lead(doc: *mut c_void, ch: i32) -> i32;
-    fn notex_html_range(
-        doc: *mut c_void,
-        start: isize,
-        end: isize,
-        output: *mut u8,
-        capacity: usize,
-    ) -> usize;
+pub(super) struct Config {
+    pub(super) flags: u32,
+    pub(super) asp: i32,
+    pub(super) php: i32,
+    pub(super) words: [*const c_void; 6],
+    pub(super) classifiers: [*const c_void; 7],
 }
 
 pub(super) fn range(doc: *mut c_void, start: isize, end: isize, lower: bool) -> Vec<u8> {
@@ -188,12 +168,12 @@ pub(super) fn range(doc: *mut c_void, start: isize, end: isize, lower: bool) -> 
 }
 
 #[derive(Clone, Copy)]
-struct Interpolation {
+pub(super) struct Interpolation {
     kind: i32,
     braces: i32,
 }
 
-type LineInterpolation = BTreeMap<isize, Vec<Interpolation>>;
+pub(super) type LineInterpolation = BTreeMap<isize, Vec<Interpolation>>;
 
 struct Cursor {
     i: isize,
@@ -1345,9 +1325,8 @@ fn previous_nonwhite(doc: *mut c_void, start: isize, language: i32) -> i32 {
     32
 }
 
-// The Lexilla module keeps the per-lexer interpolation table in this slot.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_html_lex(
+// The lexer object keeps the per-lexer interpolation table in this slot.
+pub(super) unsafe fn notex_html_lex(
     doc: *mut c_void,
     state_slot: &mut *mut LineInterpolation,
     mut start: isize,
@@ -1449,8 +1428,7 @@ unsafe extern "C-unwind" fn notex_html_lex(
 }
 
 // The slot is either null or points to the table allocated by notex_html_lex.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_html_release(state: *mut LineInterpolation) {
+pub(super) unsafe fn notex_html_release(state: *mut LineInterpolation) {
     if !state.is_null() {
         drop(unsafe { Box::from_raw(state) });
     }

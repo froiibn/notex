@@ -2,7 +2,18 @@
 //! Based on lexilla/lexers/LexRegistry.cxx by nkmathew.
 //! See lexilla/License.txt for license terms.
 
-use std::{ffi::c_void, ptr::null_mut};
+use crate::lexlib::{
+    accessor::Accessor,
+    document::IDocument,
+    lexer::{Lexer as LexerTrait, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+    style_context::StyleContext,
+};
+use std::{
+    ffi::{c_char, c_void},
+    ptr::null_mut,
+};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -36,22 +47,162 @@ struct Cursor {
     flags: i32,
 }
 
-// Native IDocument calls may raise C++ exceptions.
-unsafe extern "C-unwind" {
-    fn notex_registry_forward(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_registry_state(context: *mut c_void, style: i32);
-    fn notex_registry_read(
-        styler: *mut c_void,
-        start: usize,
-        count: usize,
-        text: *mut u8,
-        style_count: usize,
-        styles: *mut u8,
-    );
-    fn notex_registry_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_registry_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_registry_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `native` is a
+// `StyleContext` and `styler` an `Accessor` used as a `LexAccessor`.
+fn cursor_of(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos,
+        state: context.state,
+        previous: context.ch_prev,
+        current: context.ch,
+        next: context.ch_next,
+        flags: if context.at_line_start { LINE_START } else { 0 }
+            | if context.at_line_end { LINE_END } else { 0 }
+            | if context.more() { MORE } else { 0 },
+    }
 }
+
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
+}
+
+unsafe fn notex_registry_forward(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = cursor_of(context) };
+}
+
+unsafe fn notex_registry_state(context: *mut c_void, style: i32) {
+    unsafe { &mut *context.cast::<StyleContext>() }.set_state(style);
+}
+
+unsafe fn notex_registry_read(
+    styler: *mut c_void,
+    start: usize,
+    count: usize,
+    text: *mut u8,
+    style_count: usize,
+    styles: *mut u8,
+) {
+    let styler = unsafe { accessor(styler) };
+    let size = styler.length() as usize;
+    let available = if start < size { count.min(size - start) } else { 0 };
+    if available != 0 {
+        unsafe {
+            styler
+                .multi_byte_access()
+                .get_char_range(text, start as isize, available as isize)
+        };
+    }
+    unsafe { std::ptr::write_bytes(text.add(available), 0, count - available) };
+    for i in 0..style_count {
+        unsafe { *styles.add(i) = styler.style_index_at(start.wrapping_add(i) as isize) as u8 };
+    }
+}
+
+unsafe fn notex_registry_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_registry_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.level_at(line)
+}
+
+unsafe fn notex_registry_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+#[derive(Default)]
+struct Options {
+    compact: bool,
+    fold: bool,
+}
+
+/// The native `RustRegistry`: a `DefaultLexer` with the registry options.
+struct RegistryLexer {
+    options: Options,
+    properties: OptionSet<Options>,
+}
+
+impl RegistryLexer {
+    fn new() -> Self {
+        let mut properties = OptionSet::new();
+        fn compact(options: &mut Options) -> &mut bool {
+            &mut options.compact
+        }
+        fn fold(options: &mut Options) -> &mut bool {
+            &mut options.fold
+        }
+        properties.define_bool("fold.compact", compact, "");
+        properties.define_bool("fold", fold, "");
+        properties.define_word_list_sets(&[]);
+        Self { options: Options::default(), properties }
+    }
+}
+
+impl LexerTrait for RegistryLexer {
+    fn property_names(&mut self) -> *const c_char {
+        self.properties.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.properties.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.properties.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> isize {
+        if self.properties.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.properties.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.properties.describe_word_list_sets()
+    }
+    fn lex(&mut self, start: usize, length: isize, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let size = styler.length() as usize;
+        if start <= size && length >= 0 {
+            let count = (length as usize).min(size - start);
+            let raw: *mut Accessor = &mut styler;
+            let mut context = unsafe { StyleContext::new(start, count, init_style, raw) };
+            let mut cursor = cursor_of(&context);
+            unsafe { notex_registry_lex((&raw mut context).cast(), raw.cast(), &mut cursor) };
+            context.complete();
+        }
+    }
+    fn fold(&mut self, start: usize, length: isize, _: i32, document: *mut IDocument) {
+        if self.options.fold {
+            let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+            if valid_range(start, length, styler.length()) {
+                let raw: *mut Accessor = &mut styler;
+                unsafe { notex_registry_fold(raw.cast(), start, start + length as usize, i32::from(self.options.compact)) };
+            }
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"registry".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        115 // SCLEX_REGISTRY
+    }
+}
+
+unsafe extern "C" fn create_registry_lexer() -> *mut c_void {
+    into_raw(Box::new(RegistryLexer::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 115, // SCLEX_REGISTRY
+    name: c"registry",
+    create: Create::Factory(create_registry_lexer),
+    word_list_descriptions: Some(&[]),
+};
 
 unsafe extern "C" {
     fn isalpha(character: i32) -> i32;
@@ -346,8 +497,7 @@ impl Lexer<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_registry_lex(
+unsafe fn notex_registry_lex(
     native: *mut c_void,
     styler: *mut c_void,
     cursor: &mut Cursor,
@@ -388,8 +538,7 @@ fn inherited_level(styler: *mut c_void, line: isize) -> i32 {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_registry_fold(
+unsafe fn notex_registry_fold(
     styler: *mut c_void,
     start: usize,
     end: usize,

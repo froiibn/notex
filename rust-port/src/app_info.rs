@@ -33,10 +33,6 @@ const HELP: &str = "NoteX [options] [files]\r\n\r\n\
     --profile PATH\tUse a separate profile\r\n\
     --portable\tStore the profile beside the executable\r\n\
     --multi-instance\tStart an independent window\r\n\
-    --plugin DLL\tLoad a trusted DLL\r\n\
-    --load-installed-plugins\tLoad trusted DLLs from the installation\r\n\
-    -noPlugin\tDisable plugin loading\r\n\
-    -pluginMessage=TEXT\tSend text to loaded plugins\r\n\
     --register-shell\tRegister Windows Explorer commands\r\n\
     --unregister-shell\tRemove Windows Explorer commands\r\n\
     --\tEnd options";
@@ -67,6 +63,9 @@ pub fn loading(
 ) -> io::Result<()> {
     let mut text = String::new();
     for (label, duration) in timings {
+        if label == "Plugin loading" && !crate::plugins::PLUGINS_SUPPORTED {
+            continue;
+        }
         let milliseconds = duration.as_millis();
         write!(
             text,
@@ -105,13 +104,16 @@ pub fn debug<'a>(
     if let Some(profile) = crate::identity::profile_dir() {
         write!(text, "Profile {}\r\n", profile.display()).unwrap();
     }
-    write!(text, "Menu language {locale}\r\n\r\nLoaded plugins\r\n").unwrap();
-    let mut plugins = plugins.peekable();
-    if plugins.peek().is_none() {
-        text.push_str("None\r\n");
-    }
-    for path in plugins {
-        write!(text, "  {}\r\n", path.display()).unwrap();
+    write!(text, "Menu language {locale}\r\n").unwrap();
+    if crate::plugins::PLUGINS_SUPPORTED {
+        text.push_str("\r\nLoaded plugins\r\n");
+        let mut plugins = plugins.peekable();
+        if plugins.peek().is_none() {
+            text.push_str("None\r\n");
+        }
+        for path in plugins {
+            write!(text, "  {}\r\n", path.display()).unwrap();
+        }
     }
     show(owner, "NoteX Debug Info", &text)
 }

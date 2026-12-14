@@ -1,6 +1,6 @@
 //! MagikSF lexer and folding ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 
 const DEFAULT: i32 = 0;
@@ -42,8 +42,7 @@ fn scan_word(source: Source, start: usize) -> Vec<u8> {
         .collect()
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_magik_lex(
+unsafe fn notex_magik_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -171,8 +170,7 @@ pub unsafe extern "C-unwind" fn notex_magik_lex(
     sc.complete();
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_magik_fold(
+unsafe fn notex_magik_fold(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -224,3 +222,23 @@ pub unsafe extern "C-unwind" fn notex_magik_fold(
         }
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_magik(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_magik_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_magik(start: usize, length: isize, _: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_magik_fold(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 87, // SCLEX_MAGIK
+    name: c"magiksf",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_magik, folder: Some(lexilla_fold_magik), classes: &[] },
+    word_list_descriptions: Some(&[c"Accessors (local, global, self, super, thisthread)", c"Pragmatic (pragma, private)", c"Containers (method, block, proc)", c"Flow (if, then, elif, else)", c"Characters (space, tab, newline, return)", c"Fold Containers (method, proc, block, if, loop)"]),
+};

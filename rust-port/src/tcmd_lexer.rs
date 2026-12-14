@@ -1,6 +1,6 @@
 //! Take Command/TCC batch scanning and folding ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Source, keyword};
 fn space(ch: u8) -> bool {
     matches!(ch, 9..=13 | 32)
@@ -257,8 +257,7 @@ fn line(s: Source, words: *const c_void, buffer: &[u8], start: usize, end: usize
     }
     s.colour_to(end as isize, 0);
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_tcmd_lex(
+unsafe fn notex_tcmd_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -285,8 +284,7 @@ pub unsafe extern "C-unwind" fn notex_tcmd_lex(
 fn word(ch: u8) -> bool {
     ch.is_ascii_alphanumeric() || matches!(ch, b'.' | b'_')
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_tcmd_fold(raw: *mut c_void, start: usize, length: usize) {
+unsafe fn notex_tcmd_fold(raw: *mut c_void, start: usize, length: usize) {
     let s = Source(raw);
     let mut line = s.line(start as isize);
     let mut level = s.level(line);
@@ -346,3 +344,22 @@ pub unsafe extern "C-unwind" fn notex_tcmd_fold(raw: *mut c_void, start: usize, 
     }
 }
 
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_tcmd(start: usize, length: isize, _: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_tcmd_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize) }
+    }
+}
+
+fn lexilla_fold_tcmd(start: usize, length: isize, _: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_tcmd_fold(support::Source::of(styler).0, start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 103, // SCLEX_TCMD
+    name: c"tcmd",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_tcmd, folder: Some(lexilla_fold_tcmd), classes: &[] },
+    word_list_descriptions: Some(&[c"Internal Commands", c"Aliases"]),
+};

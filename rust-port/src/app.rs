@@ -77,7 +77,8 @@ use crate::hash_tools::{self, HashTools};
 use crate::identity::{APP_NAME, APP_NAME_W, WINDOW_CLASS};
 use crate::incremental_search::{self, IncrementalSearch};
 use crate::instance::{self, Instance, StartupRequest};
-use crate::large_utf8_loader::{self, OwnedDocument};
+use crate::editing_engine::OwnedDocument;
+use crate::large_utf8_loader;
 use crate::localization::{self, Locale};
 use crate::macros;
 use crate::markdown_preview::{self, Preview as MarkdownPreview};
@@ -8205,7 +8206,7 @@ impl App {
                 self.ui_locale.source_filename(),
                 self.plugins.loaded_paths(),
             ),
-            plugin_admin::COMMAND => {
+            plugin_admin::COMMAND if PLUGINS_SUPPORTED => {
                 let loaded: Vec<_> = self.plugins.loaded_paths().map(Path::to_owned).collect();
                 plugin_admin::show(self.window, &loaded).and_then(|restart| {
                     if restart {
@@ -11987,7 +11988,8 @@ fn run_window(
     });
     keymap.apply([data.scintilla_main, data.scintilla_second]);
     macros::reserve_editor_bindings(keymap.macro_reserved_bindings());
-    if !startup.quick_print
+    if PLUGINS_SUPPORTED
+        && !startup.quick_print
         && (primary.is_some() || startup.apply_plugin_changes)
         && let Err(error) =
             std::env::current_exe().and_then(|exe| plugin_admin::apply_pending(&exe))
@@ -12072,11 +12074,14 @@ fn run_window(
     let plugins = Rc::new(plugins);
     {
         let mut state = app.borrow_mut();
-        state.plugin_menu = install_plugin_menu(window, state.window_view.menu(), &plugins, locale)
-            .unwrap_or_else(|error| {
-                show_error(window, "Could not create the Plugins menu", &error);
-                null_mut()
-            });
+        if PLUGINS_SUPPORTED {
+            state.plugin_menu =
+                install_plugin_menu(window, state.window_view.menu(), &plugins, locale)
+                    .unwrap_or_else(|error| {
+                        show_error(window, "Could not create the Plugins menu", &error);
+                        null_mut()
+                    });
+        }
         if let Err(error) = mapper.update_menu(state.window_view.menu()) {
             show_error(window, "Could not update shortcut labels", &error);
         }

@@ -1,0 +1,8 @@
+00000 Lisp document.lsp Whole 3 159759 1d9422c1929e6712
+00020 Lisp random case 0 Partial 0 16221 0b92c4380f31a486
+00040 Lisp random case 20 Partial 0 15802 cd128176d4060ec5
+00060 Lisp random case 40 Partial 0 16780 f4ebf35acc78d9af
+00080 Lisp random case 60 Partial 0 14189 0fa59ccd65407db1
+00100 Lisp random case 80 Partial 0 13609 077db34e0741cf4a
+00120 Lisp random case 100 Partial 0 18414 603eeb8773357721
+00140 Lisp random case 120 Partial 0 6534 74d63c7634c63e52

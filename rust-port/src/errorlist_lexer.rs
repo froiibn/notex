@@ -1,6 +1,6 @@
 //! Diagnostic and ANSI sequence recognition ported from Lexilla's LexErrorList.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::Source;
 
 fn find(text: &[u8], token: &[u8]) -> Option<usize> {
@@ -316,8 +316,7 @@ fn colour(source: Source, text: &[u8], end: usize, separate: bool, escapes: bool
         source.colour_to(end as isize, style);
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_errorlist_lex(
+unsafe fn notex_errorlist_lex(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -341,3 +340,145 @@ pub unsafe extern "C-unwind" fn notex_errorlist_lex(
     }
     source.flush();
 }
+
+// Lexilla's `LexerErrorList` (options and metadata), formerly the generated
+// native adapter.
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+};
+use std::ffi::c_char;
+
+#[derive(Default)]
+struct OptionsErrorList {
+    value_separate: bool,
+    escape_sequences: bool,
+}
+
+fn option_set() -> OptionSet<OptionsErrorList> {
+    let mut set = OptionSet::<OptionsErrorList>::new();
+    set.define_bool("lexer.errorlist.value.separate", |options| &mut options.value_separate,
+        concat!(
+            "For lines in the output pane that are matches from Find in Files or GCC-style",
+            "diagnostics, style the path and line number separately from the rest of the",
+            "line with style 21 used for the rest of the line.",
+            "This allows matched text to be more easily distinguished from its location."
+        ));
+    set.define_bool("lexer.errorlist.escape.sequences", |options| &mut options.escape_sequences,
+        "Set to 1 to interpret escape sequences.");
+    set
+}
+
+static CLASSES: &[LexicalClass] = &[
+    LexicalClass { value: 0, name: c"SCE_ERR_DEFAULT", tags: c"diagnostic", description: c"Text" },
+    LexicalClass { value: 1, name: c"SCE_ERR_PYTHON", tags: c"diagnostic", description: c"Python Error" },
+    LexicalClass { value: 2, name: c"SCE_ERR_GCC", tags: c"diagnostic", description: c"GCC Error" },
+    LexicalClass { value: 3, name: c"SCE_ERR_MS", tags: c"diagnostic", description: c"Microsoft Error" },
+    LexicalClass { value: 4, name: c"SCE_ERR_CMD", tags: c"default", description: c"Command or return status" },
+    LexicalClass { value: 5, name: c"SCE_ERR_BORLAND", tags: c"diagnostic", description: c"Borland error and warning messages" },
+    LexicalClass { value: 6, name: c"SCE_ERR_PERL", tags: c"diagnostic", description: c"Perl error and warning messages" },
+    LexicalClass { value: 7, name: c"SCE_ERR_NET", tags: c"diagnostic", description: c".NET tracebacks" },
+    LexicalClass { value: 8, name: c"SCE_ERR_LUA", tags: c"diagnostic", description: c"Lua error and warning messages" },
+    LexicalClass { value: 9, name: c"SCE_ERR_CTAG", tags: c"diagnostic", description: c"ctags" },
+    LexicalClass { value: 10, name: c"SCE_ERR_DIFF_CHANGED", tags: c"default", description: c"Diff changed !" },
+    LexicalClass { value: 11, name: c"SCE_ERR_DIFF_ADDITION", tags: c"default", description: c"Diff addition +" },
+    LexicalClass { value: 12, name: c"SCE_ERR_DIFF_DELETION", tags: c"default", description: c"Diff deletion -" },
+    LexicalClass { value: 13, name: c"SCE_ERR_DIFF_MESSAGE", tags: c"default", description: c"Diff message ---" },
+    LexicalClass { value: 14, name: c"SCE_ERR_PHP", tags: c"diagnostic", description: c"PHP error" },
+    LexicalClass { value: 15, name: c"SCE_ERR_ELF", tags: c"diagnostic", description: c"Essential Lahey Fortran 90 error" },
+    LexicalClass { value: 16, name: c"SCE_ERR_IFC", tags: c"diagnostic", description: c"Intel Fortran Compiler error" },
+    LexicalClass { value: 17, name: c"SCE_ERR_IFORT", tags: c"diagnostic", description: c"Intel Fortran Compiler v8.0 error/warning" },
+    LexicalClass { value: 18, name: c"SCE_ERR_ABSF", tags: c"diagnostic", description: c"Absoft Pro Fortran 90/95 v8.2 error or warning" },
+    LexicalClass { value: 19, name: c"SCE_ERR_TIDY", tags: c"diagnostic", description: c"HTML Tidy" },
+    LexicalClass { value: 20, name: c"SCE_ERR_JAVA_STACK", tags: c"diagnostic", description: c"Java runtime stack trace" },
+    LexicalClass { value: 21, name: c"SCE_ERR_VALUE", tags: c"default", description: c"Text matched with find in files and message part of GCC errors" },
+    LexicalClass { value: 22, name: c"SCE_ERR_GCC_INCLUDED_FROM", tags: c"diagnostic", description: c"GCC showing include path to following error" },
+    LexicalClass { value: 23, name: c"SCE_ERR_ESCSEQ", tags: c"escapesequence", description: c"Escape sequence" },
+    LexicalClass { value: 24, name: c"SCE_ERR_ESCSEQ_UNKNOWN", tags: c"escapesequence", description: c"Escape sequence unknown" },
+    LexicalClass { value: 25, name: c"SCE_ERR_GCC_EXCERPT", tags: c"diagnostic", description: c"GCC showing excerpt of code with pointer" },
+    LexicalClass { value: 26, name: c"SCE_ERR_BASH", tags: c"diagnostic", description: c"Bash diagnostic" },
+    LexicalClass { value: 27, name: c"", tags: c"unused", description: c"" },
+    LexicalClass { value: 28, name: c"", tags: c"unused", description: c"" },
+    LexicalClass { value: 29, name: c"", tags: c"unused", description: c"" },
+    LexicalClass { value: 30, name: c"", tags: c"unused", description: c"" },
+    LexicalClass { value: 31, name: c"", tags: c"unused", description: c"" },
+    LexicalClass { value: 32, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 33, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 34, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 35, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 36, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 37, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 38, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 39, name: c"", tags: c"predefined", description: c"" },
+    LexicalClass { value: 40, name: c"SCE_ERR_ES_BLACK", tags: c"default", description: c"Black" },
+    LexicalClass { value: 41, name: c"SCE_ERR_ES_RED", tags: c"default", description: c"Red" },
+    LexicalClass { value: 42, name: c"SCE_ERR_ES_GREEN", tags: c"default", description: c"Green" },
+    LexicalClass { value: 43, name: c"SCE_ERR_ES_BROWN", tags: c"default", description: c"Brown" },
+    LexicalClass { value: 44, name: c"SCE_ERR_ES_BLUE", tags: c"default", description: c"Blue" },
+    LexicalClass { value: 45, name: c"SCE_ERR_ES_MAGENTA", tags: c"default", description: c"Magenta" },
+    LexicalClass { value: 46, name: c"SCE_ERR_ES_CYAN", tags: c"default", description: c"Cyan" },
+    LexicalClass { value: 47, name: c"SCE_ERR_ES_GRAY", tags: c"default", description: c"Gray" },
+    LexicalClass { value: 48, name: c"SCE_ERR_ES_DARK_GRAY", tags: c"default", description: c"Dark Gray" },
+    LexicalClass { value: 49, name: c"SCE_ERR_ES_BRIGHT_RED", tags: c"default", description: c"Bright Red" },
+    LexicalClass { value: 50, name: c"SCE_ERR_ES_BRIGHT_GREEN", tags: c"default", description: c"Bright Green" },
+    LexicalClass { value: 51, name: c"SCE_ERR_ES_YELLOW", tags: c"default", description: c"Yellow" },
+    LexicalClass { value: 52, name: c"SCE_ERR_ES_BRIGHT_BLUE", tags: c"default", description: c"Bright Blue" },
+    LexicalClass { value: 53, name: c"SCE_ERR_ES_BRIGHT_MAGENTA", tags: c"default", description: c"Bright Magenta" },
+    LexicalClass { value: 54, name: c"SCE_ERR_ES_BRIGHT_CYAN", tags: c"default", description: c"Bright Cyan" },
+    LexicalClass { value: 55, name: c"SCE_ERR_ES_WHITE", tags: c"default", description: c"White" },
+];
+
+struct LexerErrorList {
+    options: OptionsErrorList,
+    option_set: OptionSet<OptionsErrorList>,
+}
+
+impl Lexer for LexerErrorList {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn lex(&mut self, start: usize, length: Position, _: i32, document: *mut IDocument) {
+        let mut accessor = unsafe { Accessor::new(document, std::ptr::null()) };
+        if valid_range(start, length, accessor.length()) {
+            unsafe { notex_errorlist_lex(support::Source::of(&mut accessor).0, start, length as usize, self.options.value_separate, self.options.escape_sequences) }
+        }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"errorlist".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        10 // SCLEX_ERRORLIST
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut std::ffi::c_void {
+    into_raw(Box::new(LexerErrorList { options: OptionsErrorList::default(), option_set: option_set() }))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 10, // SCLEX_ERRORLIST
+    name: c"errorlist",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(&[]),
+};

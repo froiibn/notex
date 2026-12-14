@@ -1,6 +1,6 @@
 //! Clarion case-sensitive/insensitive lexer ported from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const LABEL: i32 = 1;
@@ -55,8 +55,7 @@ fn next_word(s: Source, start: usize, end: usize) -> Vec<u8> {
         .map(|ch| ch.to_ascii_uppercase())
         .collect()
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_clw_lex(
+unsafe fn notex_clw_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -256,8 +255,7 @@ fn fold_word(current: i32, word: &[u8]) -> i32 {
         current
     }
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_clw_fold(
+unsafe fn notex_clw_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -307,3 +305,36 @@ pub unsafe extern "C-unwind" fn notex_clw_fold(
     }
     s.set_level(line, previous | (s.level(line) & !0xfff));
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_clw(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_clw_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init, true) }
+    }
+}
+
+fn lexilla_lex_clw_nocase(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_clw_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init, false) }
+    }
+}
+
+fn lexilla_fold_clw(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_clw_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 45, // SCLEX_CLW
+    name: c"clarion",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_clw, folder: Some(lexilla_fold_clw), classes: &[] },
+    word_list_descriptions: Some(&[c"Clarion Keywords", c"Compiler Directives", c"Built-in Procedures and Functions", c"Runtime Expressions", c"Structure and Data Types", c"Attributes", c"Standard Equates", c"Reserved Words (Labels)", c"Reserved Words (Procedure Labels)"]),
+};
+
+pub static MODULE_NOCASE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 46, // SCLEX_CLWNOCASE
+    name: c"clarionnocase",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_clw_nocase, folder: Some(lexilla_fold_clw), classes: &[] },
+    word_list_descriptions: Some(&[c"Clarion Keywords", c"Compiler Directives", c"Built-in Procedures and Functions", c"Runtime Expressions", c"Structure and Data Types", c"Attributes", c"Standard Equates", c"Reserved Words (Labels)", c"Reserved Words (Procedure Labels)"]),
+};

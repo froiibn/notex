@@ -2,7 +2,6 @@
 //! See lexilla/License.txt for the upstream licensing terms.
 
 use std::collections::BTreeMap;
-use std::ffi::c_void;
 
 use super::{Definition, INACTIVE, Symbols, space_or_tab};
 
@@ -142,6 +141,17 @@ pub(super) struct State {
 }
 
 impl State {
+    /// Forgets the definitions of the "Preprocessor definitions" word list.
+    pub fn clear_macros(&mut self) {
+        self.initial_macros.clear();
+    }
+
+    /// Adds one definition of the "Preprocessor definitions" word list.
+    pub fn add_macro(&mut self, word: &[u8]) {
+        let (name, definition) = parse_macro(word, b"(=");
+        self.initial_macros.insert(name, definition);
+    }
+
     pub fn begin_macros(&mut self, line: isize, updates: bool) -> (Symbols, bool) {
         if !updates {
             self.history.clear();
@@ -222,28 +232,4 @@ pub(super) fn parse_macro(input: &[u8], separators: &[u8]) -> (Vec<u8>, Definiti
             arguments: arguments.to_vec(),
         },
     )
-}
-
-#[unsafe(no_mangle)]
-extern "C-unwind" fn notex_cpp_create() -> *mut c_void {
-    Box::into_raw(Box::<State>::default()).cast()
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cpp_release(state: *mut State) {
-    // The adapter releases each pointer returned by notex_cpp_create once.
-    drop(unsafe { Box::from_raw(state) });
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cpp_clear_macros(state: *mut State) {
-    unsafe { &mut *state }.initial_macros.clear();
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_cpp_add_macro(state: *mut State, text: *const u8, size: usize) {
-    let state = unsafe { &mut *state };
-    let word = unsafe { std::slice::from_raw_parts(text, size) };
-    let (name, definition) = parse_macro(word, b"(=");
-    state.initial_macros.insert(name, definition);
 }

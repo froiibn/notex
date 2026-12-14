@@ -1,6 +1,6 @@
 //! KVIrc lexer and folding ported from Lexilla. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -27,8 +27,7 @@ fn word_start(ch: i32) -> bool {
     (0..128).contains(&ch) && ((ch as u8).is_ascii_alphanumeric() || ch == 95)
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_kvirc_lex(
+unsafe fn notex_kvirc_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -118,8 +117,7 @@ pub unsafe extern "C-unwind" fn notex_kvirc_lex(
     sc.complete();
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_kvirc_fold(
+unsafe fn notex_kvirc_fold(
     accessor: *mut c_void,
     _: *const c_void,
     start: usize,
@@ -163,3 +161,23 @@ pub unsafe extern "C-unwind" fn notex_kvirc_fold(
         source.set_level(line, level);
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_kvirc(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_kvirc_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_kvirc(start: usize, length: isize, _: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_kvirc_fold(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 110, // SCLEX_KVIRC
+    name: c"kvirc",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_kvirc, folder: Some(lexilla_fold_kvirc), classes: &[] },
+    word_list_descriptions: Some(&[c"primary", c"function_keywords"]),
+};

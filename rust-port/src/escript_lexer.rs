@@ -1,6 +1,12 @@
 //! EScript lexer based on the vendored Lexilla implementation.
 //! Original copyright 2003 by Patrizio Bekerle. See lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::c_void;
 
 const DEFAULT: i32 = 0;
@@ -26,15 +32,80 @@ struct Cursor {
     more: bool,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_escript_advance(context: *mut c_void, cursor: *mut Cursor, style: i32);
-    fn notex_escript_state(context: *mut c_void, style: i32, paint: bool);
-    fn notex_escript_word(context: *mut c_void, words: *const c_void, case_sensitive: bool) -> i32;
-    fn notex_escript_byte(accessor: *mut c_void, position: isize) -> u8;
-    fn notex_escript_style_at(accessor: *mut c_void, position: isize) -> i32;
-    fn notex_escript_line(accessor: *mut c_void, position: isize) -> isize;
-    fn notex_escript_level(accessor: *mut c_void, line: isize) -> i32;
-    fn notex_escript_set_level(accessor: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext`, an `Accessor` and the module's `WordList *` array.
+fn snapshot(context: &StyleContext) -> Cursor {
+    Cursor {
+        current: context.ch,
+        next: context.ch_next,
+        state: context.state,
+        line_end: context.at_line_end,
+        more: context.more(),
+    }
+}
+
+unsafe fn accessor_of<'a>(accessor: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *accessor.cast::<Accessor>() }
+}
+
+unsafe fn notex_escript_advance(context: *mut c_void, cursor: *mut Cursor, style: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if style < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(style);
+    }
+    unsafe { *cursor = snapshot(context) };
+}
+
+unsafe fn notex_escript_state(context: *mut c_void, style: i32, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_escript_word(context: *mut c_void, words: *const c_void, case_sensitive: bool) -> i32 {
+    let context = unsafe { &*context.cast::<StyleContext>() };
+    let mut buffer = [0u8; 100];
+    unsafe {
+        if case_sensitive {
+            context.get_current_into(buffer.as_mut_ptr(), buffer.len());
+        } else {
+            context.get_current_lowered_into(buffer.as_mut_ptr(), buffer.len());
+        }
+    }
+    // SCE_ESCRIPT_WORD, WORD2, WORD3.
+    let words = words.cast::<*const WordList>();
+    for (index, style) in [5, 10, WORD3].into_iter().enumerate() {
+        if unsafe { &**words.add(index) }.in_list_cstr(&buffer) {
+            return style;
+        }
+    }
+    IDENTIFIER
+}
+
+unsafe fn notex_escript_byte(accessor: *mut c_void, position: isize) -> u8 {
+    unsafe { accessor_of(accessor) }.safe_get_char_at(position, b' ')
+}
+
+unsafe fn notex_escript_style_at(accessor: *mut c_void, position: isize) -> i32 {
+    // `StyleAt` returns a `char`.
+    i32::from(unsafe { accessor_of(accessor) }.style_at(position) as i8)
+}
+
+unsafe fn notex_escript_line(accessor: *mut c_void, position: isize) -> isize {
+    unsafe { accessor_of(accessor) }.get_line(position)
+}
+
+unsafe fn notex_escript_level(accessor: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor_of(accessor) }.level_at(line)
+}
+
+unsafe fn notex_escript_set_level(accessor: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor_of(accessor) }.set_level(line, level);
 }
 
 fn word(byte: u8) -> bool {
@@ -132,8 +203,7 @@ fn fold_keyword(token: &[u8], previous: &[u8]) -> i32 {
 
 /// # Safety
 /// The native cursor, accessor and word lists remain live during styling.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_escript_lex(
+unsafe fn notex_escript_lex(
     context: *mut c_void,
     cursor: *mut Cursor,
     words: *const c_void,
@@ -150,8 +220,7 @@ unsafe extern "C-unwind" fn notex_escript_lex(
 
 /// # Safety
 /// The accessor remains live during the folding pass.
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_escript_fold(
+unsafe fn notex_escript_fold(
     accessor: *mut c_void,
     start: isize,
     end: isize,
@@ -227,3 +296,42 @@ unsafe extern "C-unwind" fn notex_escript_fold(
     let flags = unsafe { notex_escript_level(accessor, line) } & !FOLD_MASK;
     unsafe { notex_escript_set_level(accessor, line, previous_level | flags) };
 }
+
+fn lex_escript(start: usize, length: isize, style: i32, words: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let pointer: *mut Accessor = accessor;
+    let mut context = unsafe { StyleContext::new(start, length as usize, style, pointer) };
+    let mut cursor = snapshot(&context);
+    let case_sensitive = unsafe { &*pointer }.get_property_int(b"escript.case.sensitive", 0) != 0;
+    unsafe {
+        notex_escript_lex((&raw mut context).cast(), &mut cursor, words_pointer(words), case_sensitive)
+    };
+    context.complete();
+}
+
+fn fold_escript(start: usize, length: isize, style: i32, _: Keywords, accessor: &mut Accessor) {
+    if !valid_range(start, length, accessor.length()) {
+        return;
+    }
+    let first = start as isize;
+    let compact = accessor.get_property_int(b"fold.compact", 1) != 0;
+    let accessor: *mut Accessor = accessor;
+    unsafe { notex_escript_fold(accessor.cast(), first, first + length, style, compact) };
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 41, // SCLEX_ESCRIPT
+    name: c"escript",
+    create: Create::Functions {
+        lexer: lex_escript,
+        folder: Some(fold_escript),
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[
+        c"Primary keywords and identifiers",
+        c"Intrinsic functions",
+        c"Extended and user defined functions",
+    ]),
+};

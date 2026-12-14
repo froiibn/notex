@@ -2,7 +2,12 @@
 //! Ported from lexilla/lexers/LexYAML.cxx, Copyright 2003- by Sean O'Dell.
 //! See lexilla/License.txt for license terms.
 
-use std::ffi::{c_char, c_void};
+use crate::lexlib::{
+    accessor::Accessor as Styler,
+    module::{Create, Keywords, LexerModule, valid_range},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char, c_void};
 
 const CHUNK: usize = 4096;
 const FOLD_BASE: i32 = 0x400;
@@ -32,19 +37,95 @@ enum Style {
     Operator = 9,
 }
 
-// A native IDocument may raise a C++ exception in a synchronous callback.
-unsafe extern "C-unwind" {
-    fn notex_yaml_read(styler: *mut c_void, start: usize, count: usize, output: *mut u8);
-    fn notex_yaml_colour_to(styler: *mut c_void, end: usize, style: i32);
-    fn notex_yaml_in_words(keywords: *const c_void, word: *const c_char) -> i32;
-    fn notex_yaml_line(styler: *mut c_void, position: isize) -> isize;
-    fn notex_yaml_length(styler: *mut c_void) -> isize;
-    fn notex_yaml_line_state(styler: *mut c_void, line: isize) -> i32;
-    fn notex_yaml_set_line_state(styler: *mut c_void, line: isize, state: i32);
-    fn notex_yaml_indent(styler: *mut c_void, line: isize) -> i32;
-    fn notex_yaml_comment(styler: *mut c_void, line: isize) -> i32;
-    fn notex_yaml_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `styler` is an
+// `Accessor` (`Styler` here) and `keywords` a `WordList`.
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Styler {
+    unsafe { &mut *styler.cast::<Styler>() }
 }
+
+unsafe fn notex_yaml_read(styler: *mut c_void, start: usize, count: usize, output: *mut u8) {
+    let styler = unsafe { accessor(styler) };
+    let has_next = start.wrapping_add(count) < styler.length() as usize;
+    unsafe {
+        styler.multi_byte_access().get_char_range(
+            output,
+            start as isize,
+            count.wrapping_add(usize::from(has_next)) as isize,
+        )
+    };
+    if !has_next {
+        unsafe { *output.add(count) = 0 };
+    }
+}
+
+unsafe fn notex_yaml_colour_to(styler: *mut c_void, end: usize, style: i32) {
+    let styler = unsafe { accessor(styler) };
+    if end > styler.get_start_segment() {
+        styler.colour_to(end - 1, style);
+    }
+}
+
+unsafe fn notex_yaml_in_words(keywords: *const c_void, word: *const c_char) -> i32 {
+    let word = unsafe { CStr::from_ptr(word) }.to_bytes();
+    i32::from(unsafe { &*keywords.cast::<WordList>() }.in_list_cstr(word))
+}
+
+unsafe fn notex_yaml_line(styler: *mut c_void, position: isize) -> isize {
+    unsafe { accessor(styler) }.get_line(position)
+}
+
+unsafe fn notex_yaml_length(styler: *mut c_void) -> isize {
+    unsafe { accessor(styler) }.length()
+}
+
+unsafe fn notex_yaml_line_state(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.get_line_state(line)
+}
+
+unsafe fn notex_yaml_set_line_state(styler: *mut c_void, line: isize, state: i32) {
+    unsafe { accessor(styler) }.set_line_state(line, state);
+}
+
+unsafe fn notex_yaml_indent(styler: *mut c_void, line: isize) -> i32 {
+    let mut flags = 0;
+    unsafe { accessor(styler) }.indent_amount(line, Some(&mut flags), None)
+}
+
+unsafe fn notex_yaml_comment(styler: *mut c_void, line: isize) -> i32 {
+    let styler = unsafe { accessor(styler) };
+    let start = styler.line_start(line);
+    i32::from(styler.at(start) == b'#')
+}
+
+unsafe fn notex_yaml_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+fn lex_yaml(start: usize, length: isize, _: i32, keywords: Keywords, styler: &mut Styler) {
+    if valid_range(start, length, styler.length()) {
+        styler.start_at(start);
+        styler.start_segment(start);
+        let words: *const WordList = keywords[0];
+        let styler: *mut Styler = styler;
+        unsafe { notex_yaml_lex(styler.cast(), words.cast(), start, start + length as usize) };
+    }
+}
+
+fn fold_yaml(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Styler) {
+    if valid_range(start, length, styler.length()) {
+        let fold_comments = styler.get_property_int(b"fold.comment.yaml", 0);
+        let styler: *mut Styler = styler;
+        unsafe { notex_yaml_fold(styler.cast(), start as isize, start as isize + length, fold_comments) };
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 48, // SCLEX_YAML
+    name: c"yaml",
+    create: Create::Functions { lexer: lex_yaml, folder: Some(fold_yaml), classes: &[] },
+    word_list_descriptions: Some(&[c"Keywords"]),
+};
 
 #[derive(Clone, Copy)]
 struct Document(*mut c_void);
@@ -253,8 +334,7 @@ impl Line {
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_yaml_lex(
+unsafe fn notex_yaml_lex(
     styler: *mut c_void,
     keywords: *const c_void,
     start: usize,
@@ -289,8 +369,7 @@ unsafe extern "C-unwind" fn notex_yaml_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_yaml_fold(
+unsafe fn notex_yaml_fold(
     styler: *mut c_void,
     start: isize,
     end: isize,

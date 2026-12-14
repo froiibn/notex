@@ -1,7 +1,7 @@
 //! Dart lexical/folding logic ported from LexDart.cxx.
 //! Based on Zufu Liu's Dart lexer, adapted by Jiri Techet. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const COMMENT_LINE: i32 = 1;
@@ -60,8 +60,7 @@ fn definable(ch: i32) -> bool {
         43 | 45 | 42 | 47 | 37 | 126 | 38 | 124 | 94 | 60 | 62 | 61 | 91 | 93
     )
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_dart_lex(
+unsafe fn notex_dart_lex(
     accessor: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -373,8 +372,7 @@ pub unsafe extern "C" fn notex_dart_lex(
 fn fold_parts(state: i32) -> (i32, i32) {
     (state & 1, (state >> 1) & 1)
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_dart_fold(
+unsafe fn notex_dart_fold(
     accessor: *mut c_void,
     mut start: usize,
     length: usize,
@@ -474,3 +472,137 @@ pub unsafe extern "C" fn notex_dart_fold(
         }
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_DART: i32 = 138;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Primary keywords",
+    c"Secondary keywords",
+    c"Tertiary keywords",
+    c"Global type definitions",
+];
+
+static LEXICAL_CLASSES: [LexicalClass; 28] = [
+    LexicalClass::new(0, c"SCE_DART_DEFAULT", c"default", c"White space"),
+    LexicalClass::new(1, c"SCE_DART_COMMENTLINE", c"comment line", c"Comment: //"),
+    LexicalClass::new(2, c"SCE_DART_COMMENTLINEDOC", c"comment line documentation", c"Comment: ///"),
+    LexicalClass::new(3, c"SCE_DART_COMMENTBLOCK", c"comment", c"Comment: /* */"),
+    LexicalClass::new(4, c"SCE_DART_COMMENTBLOCKDOC", c"comment documentation", c"Comment: /** */"),
+    LexicalClass::new(5, c"SCE_DART_STRING_SQ", c"literal string", c"Single quoted string"),
+    LexicalClass::new(6, c"SCE_DART_STRING_DQ", c"literal string", c"Double quoted string"),
+    LexicalClass::new(7, c"SCE_DART_TRIPLE_STRING_SQ", c"literal string multiline", c"Single quoted multiline string"),
+    LexicalClass::new(8, c"SCE_DART_TRIPLE_STRING_DQ", c"literal string multiline", c"Double quoted multiline string"),
+    LexicalClass::new(9, c"SCE_DART_RAWSTRING_SQ", c"literal string raw", c"Single quoted raw string"),
+    LexicalClass::new(10, c"SCE_DART_RAWSTRING_DQ", c"literal string raw", c"Double quoted raw string"),
+    LexicalClass::new(11, c"SCE_DART_TRIPLE_RAWSTRING_SQ", c"literal string multiline raw", c"Single quoted multiline raw string"),
+    LexicalClass::new(12, c"SCE_DART_TRIPLE_RAWSTRING_DQ", c"literal string multiline raw", c"Double quoted multiline raw string"),
+    LexicalClass::new(13, c"SCE_DART_ESCAPECHAR", c"literal string escapesequence", c"Escape sequence"),
+    LexicalClass::new(14, c"SCE_DART_IDENTIFIER", c"identifier", c"Identifier"),
+    LexicalClass::new(15, c"SCE_DART_IDENTIFIER_STRING", c"identifier interpolated", c"Identifier following $ inside strings"),
+    LexicalClass::new(16, c"SCE_DART_OPERATOR", c"operator", c"Operator"),
+    LexicalClass::new(17, c"SCE_DART_OPERATOR_STRING", c"operator interpolated", c"Braces following $ inside string"),
+    LexicalClass::new(18, c"SCE_DART_SYMBOL_IDENTIFIER", c"identifier symbol", c"Symbol name introduced by #"),
+    LexicalClass::new(19, c"SCE_DART_SYMBOL_OPERATOR", c"operator symbol", c"Operator introduced by #"),
+    LexicalClass::new(20, c"SCE_DART_NUMBER", c"literal numeric", c"Number"),
+    LexicalClass::new(21, c"SCE_DART_KEY", c"key", c"Keys preceding ':' and named parameters"),
+    LexicalClass::new(22, c"SCE_DART_METADATA", c"preprocessor", c"Metadata introduced by @"),
+    LexicalClass::new(23, c"SCE_DART_KW_PRIMARY", c"keyword", c"Primary keywords"),
+    LexicalClass::new(24, c"SCE_DART_KW_SECONDARY", c"identifier", c"Secondary keywords"),
+    LexicalClass::new(25, c"SCE_DART_KW_TERTIARY", c"identifier", c"Tertiary keywords"),
+    LexicalClass::new(26, c"SCE_DART_KW_TYPE", c"identifier", c"Global types"),
+    LexicalClass::new(27, c"SCE_DART_STRINGEOL", c"error literal string", c"End of line where string is not closed"),
+];
+
+struct Options {
+    fold: bool,
+}
+
+/// Lexilla's `LexerDart`.
+struct LexerDart {
+    keywords: [WordList; 4],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerDart {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options { fold: false },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerDart {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 4] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        unsafe { notex_dart_lex(Source::of(&mut styler).0, words.as_ptr().cast(), start, length as usize, init_style) }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        if !self.options.fold {
+            return;
+        }
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        unsafe { notex_dart_fold(Source::of(&mut styler).0, start, length as usize, init_style) }
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        &LEXICAL_CLASSES
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"dart".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_DART
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerDart::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_DART,
+    name: c"dart",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

@@ -1,7 +1,7 @@
 //! Visual Prolog lexical, nested syntax and line-state logic from LexVisualProlog.cxx.
 //! Copyright Thomas Linder Puls and Neil Hodgson. See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, category, keyword, operator};
 const DEFAULT: i32 = 0;
 const MAJOR: i32 = 1;
@@ -125,8 +125,7 @@ fn lookahead(source: Source, mut pos: isize) -> Vec<u8> {
     }
     text
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_visualprolog_lex(
+unsafe fn notex_visualprolog_lex(
     raw: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -362,8 +361,7 @@ pub unsafe extern "C" fn notex_visualprolog_lex(
     sc.complete();
     source.flush();
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn notex_visualprolog_fold(
+unsafe fn notex_visualprolog_fold(
     raw: *mut c_void,
     start: usize,
     length: usize,
@@ -403,3 +401,166 @@ pub unsafe extern "C" fn notex_visualprolog_fold(
         }
     }
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_VISUALPROLOG: i32 = 107;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Major keywords (class, predicates, ...)",
+    c"Minor keywords (if, then, try, ...)",
+    c"Directive keywords without the '#' (include, requires, ...)",
+    c"Documentation keywords without the '@' (short, detail, ...)",
+];
+
+static LEXICAL_CLASSES: [LexicalClass; 25] = [
+    LexicalClass::new(0, c"SCE_VISUALPROLOG_DEFAULT", c"default", c"Default style"),
+    LexicalClass::new(1, c"SCE_VISUALPROLOG_KEY_MAJOR", c"keyword major", c"Major keyword"),
+    LexicalClass::new(2, c"SCE_VISUALPROLOG_KEY_MINOR", c"keyword minor", c"Minor keyword"),
+    LexicalClass::new(3, c"SCE_VISUALPROLOG_KEY_DIRECTIVE", c"keyword preprocessor", c"Directove keyword"),
+    LexicalClass::new(4, c"SCE_VISUALPROLOG_COMMENT_BLOCK", c"comment", c"Multiline comment /* */"),
+    LexicalClass::new(5, c"SCE_VISUALPROLOG_COMMENT_LINE", c"comment line", c"Line comment % ..."),
+    LexicalClass::new(6, c"SCE_VISUALPROLOG_COMMENT_KEY", c"comment documentation keyword", c"Doc keyword in comment % @short ..."),
+    LexicalClass::new(7, c"SCE_VISUALPROLOG_COMMENT_KEY_ERROR", c"comment", c"A non recognized doc keyword % @qqq ..."),
+    LexicalClass::new(8, c"SCE_VISUALPROLOG_IDENTIFIER", c"identifier", c"Identifier (black)"),
+    LexicalClass::new(9, c"SCE_VISUALPROLOG_VARIABLE", c"variable identifier", c"Variable (green)"),
+    LexicalClass::new(10, c"SCE_VISUALPROLOG_ANONYMOUS", c"variable anonymous identifier", c"Anonymous Variable _XXX (dimmed green)"),
+    LexicalClass::new(11, c"SCE_VISUALPROLOG_NUMBER", c"numeric", c"Number"),
+    LexicalClass::new(12, c"SCE_VISUALPROLOG_OPERATOR", c"operator", c"Operator"),
+    LexicalClass::new(13, c"SCE_VISUALPROLOG_UNUSED1", c"unused", c""),
+    LexicalClass::new(14, c"SCE_VISUALPROLOG_UNUSED2", c"unused", c""),
+    LexicalClass::new(15, c"SCE_VISUALPROLOG_UNUSED3", c"unused", c""),
+    LexicalClass::new(16, c"SCE_VISUALPROLOG_STRING_QUOTE", c"literal string quote", c"Quotes surrounding string literals"),
+    LexicalClass::new(17, c"SCE_VISUALPROLOG_STRING_ESCAPE", c"literal string escapesequence", c"Escape sequence in string literal"),
+    LexicalClass::new(18, c"SCE_VISUALPROLOG_STRING_ESCAPE_ERROR", c"error literal string escapesequence", c"Error in escape sequence in string literal"),
+    LexicalClass::new(19, c"SCE_VISUALPROLOG_UNUSED4", c"unused", c""),
+    LexicalClass::new(20, c"SCE_VISUALPROLOG_STRING", c"literal string", c"String literal"),
+    LexicalClass::new(21, c"SCE_VISUALPROLOG_UNUSED5", c"unused", c""),
+    LexicalClass::new(22, c"SCE_VISUALPROLOG_STRING_EOL", c"literal string multiline raw escapesequence", c"Verbatim/multiline string literal EOL"),
+    LexicalClass::new(23, c"SCE_VISUALPROLOG_EMBEDDED", c"literal string embedded", c"Embedded syntax [| ... |]"),
+    LexicalClass::new(24, c"SCE_VISUALPROLOG_PLACEHOLDER", c"operator embedded", c"Syntax place holder {| ... |}:ident in embedded syntax"),
+];
+
+/// `getLexicalClass`: the class with value `style`, or an unnamed "unused" one.
+fn lexical_class(style: i32) -> (&'static CStr, &'static CStr, &'static CStr) {
+    LEXICAL_CLASSES
+        .iter()
+        .find(|class| class.value == style)
+        .map_or((c"", c"unused", c""), |class| (class.name, class.tags, class.description))
+}
+
+struct Options {
+    verbatim_strings: bool,
+    back_quoted_strings: bool,
+}
+
+/// Lexilla's `LexerVisualProlog`. The word lists are majorKeywords,
+/// minorKeywords, directiveKeywords and docKeywords.
+struct LexerVisualProlog {
+    keywords: [WordList; 4],
+    options: Options,
+    option_set: OptionSet<Options>,
+}
+
+impl LexerVisualProlog {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("lexer.visualprolog.verbatim.strings", |options: &mut Options| &mut options.verbatim_strings, "Set to 0 to disable highlighting verbatim strings using '@'.");
+        option_set.define_bool("lexer.visualprolog.backquoted.strings", |options: &mut Options| &mut options.back_quoted_strings, "Set to 1 to enable using back quotes (``) to delimit strings.");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: Options { verbatim_strings: true, back_quoted_strings: false },
+            option_set,
+        }
+    }
+}
+
+impl Lexer for LexerVisualProlog {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(words) = usize::try_from(n).ok().and_then(|n| self.keywords.get_mut(n)) else {
+            return -1;
+        };
+        let mut candidate = WordList::default();
+        candidate.set(list, false);
+        if *words != candidate {
+            words.set(list, false);
+            return 0;
+        }
+        -1
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let words: [*const WordList; 4] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        let flags = u32::from(self.options.verbatim_strings) | (u32::from(self.options.back_quoted_strings) << 1);
+        unsafe {
+            notex_visualprolog_lex(
+                Source::of(&mut styler).0,
+                words.as_ptr().cast(),
+                start,
+                length as usize,
+                init_style,
+                flags,
+            )
+        }
+    }
+    fn fold(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        unsafe { notex_visualprolog_fold(Source::of(&mut styler).0, start, length as usize, init_style) }
+    }
+    fn named_styles(&mut self) -> i32 {
+        LEXICAL_CLASSES.iter().fold(0, |named, class| named.max(class.value))
+    }
+    fn name_of_style(&mut self, style: i32) -> *const c_char {
+        lexical_class(style).0.as_ptr()
+    }
+    fn tags_of_style(&mut self, style: i32) -> *const c_char {
+        lexical_class(style).1.as_ptr()
+    }
+    fn description_of_style(&mut self, style: i32) -> *const c_char {
+        lexical_class(style).2.as_ptr()
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"visualprolog".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_VISUALPROLOG
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerVisualProlog::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_VISUALPROLOG,
+    name: c"visualprolog",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

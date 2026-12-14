@@ -1,6 +1,6 @@
 //! TADS3 strings, embedded expressions/HTML, line state and folding from Lexilla.
 use std::ffi::c_void;
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
 const XDEFAULT: i32 = 1;
@@ -425,8 +425,7 @@ fn number(sc: &mut Context) {
     }
     sc.set_state(end);
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_tads3_lex(
+unsafe fn notex_tads3_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -548,8 +547,7 @@ fn peek(source: Source, start: usize, end: usize) -> u8 {
     }
     b' '
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_tads3_fold(
+unsafe fn notex_tads3_fold(
     accessor: *mut c_void,
     start: usize,
     length: usize,
@@ -689,3 +687,23 @@ pub unsafe extern "C-unwind" fn notex_tads3_fold(
         i = i.wrapping_add(1);
     }
 }
+
+// Lexilla's catalogue entries, formerly the native adapter.
+fn lexilla_lex_tads3(start: usize, length: isize, init: i32, words: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_tads3_lex(support::Source::of(styler).0, crate::lexlib::module::words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn lexilla_fold_tads3(start: usize, length: isize, init: i32, _: crate::lexlib::module::Keywords, styler: &mut crate::lexlib::accessor::Accessor) {
+    if crate::lexlib::module::valid_range(start, length, styler.length()) {
+        unsafe { notex_tads3_fold(support::Source::of(styler).0, start, length as usize, init) }
+    }
+}
+
+pub static MODULE: crate::lexlib::module::LexerModule = crate::lexlib::module::LexerModule {
+    language: 70, // SCLEX_TADS3
+    name: c"tads3",
+    create: crate::lexlib::module::Create::Functions { lexer: lexilla_lex_tads3, folder: Some(lexilla_fold_tads3), classes: &[] },
+    word_list_descriptions: Some(&[c"TADS3 Keywords", c"User defined 1", c"User defined 2", c"User defined 3"]),
+};

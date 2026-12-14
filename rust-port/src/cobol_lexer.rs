@@ -2,8 +2,30 @@
 //! Copyright Laurent le Tynevez, Simon Steele, Mathias Rauen and Rod Falck.
 //! See ../../lexilla/License.txt.
 use std::ffi::c_void;
-use crate::lexer_support as support;
-use support::{Source, keyword};
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    support::{self, Source, keyword},
+};
+
+fn lex_cobol(start: usize, length: isize, init: i32, words: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        unsafe { notex_cobol_lex(Source::of(styler).0, words_pointer(words), start, length as usize, init) }
+    }
+}
+
+fn fold_cobol(start: usize, length: isize, _: i32, words: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        unsafe { notex_cobol_fold(Source::of(styler).0, words_pointer(words), start, length as usize) }
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 92, // SCLEX_COBOL
+    name: c"COBOL",
+    create: Create::Functions { lexer: lex_cobol, folder: Some(fold_cobol), classes: &[] },
+    word_list_descriptions: Some(&[c"A Keywords", c"B Keywords", c"Extended Keywords"]),
+};
 
 const DEFAULT: i32 = 0;
 const COMMENT: i32 = 1;
@@ -90,8 +112,7 @@ fn classify(
     result
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_cobol_lex(
+unsafe fn notex_cobol_lex(
     accessor: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -234,8 +255,7 @@ pub unsafe extern "C-unwind" fn notex_cobol_lex(
     source.colour_to(end as isize - 1, state);
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_cobol_fold(
+unsafe fn notex_cobol_fold(
     accessor: *mut c_void,
     _: *const c_void,
     start: usize,

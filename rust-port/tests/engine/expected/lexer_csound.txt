@@ -1,0 +1,8 @@
+00000 Csound instrument.orc Whole 3 160636 c2e3412b857528bd
+00020 Csound random case 0 Partial 0 16241 094feec11beb2b10
+00040 Csound random case 20 Partial 0 15822 a176de0084e8e7ec
+00060 Csound random case 40 Partial 0 16800 0d0806bc63cb87fa
+00080 Csound random case 60 Partial 0 14209 2a0eefe1e14b9ecb
+00100 Csound random case 80 Partial 0 13629 d992b458f1b36bd5
+00120 Csound random case 100 Partial 0 18434 13c2ce6526dd242e
+00140 Csound random case 120 Partial 0 6542 6ee4f4d899958d1b

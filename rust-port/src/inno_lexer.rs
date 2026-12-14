@@ -1,6 +1,11 @@
 // Port of the Lexilla Inno Setup lexer by Friedrich Vedder and Michael Heath.
 // See ../../lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range, words_pointer},
+    word_list::WordList,
+};
 use std::ffi::{c_int, c_uint, c_void};
 
 const DEFAULT: c_int = 0;
@@ -25,23 +30,93 @@ const FOLD_HEADER: c_int = 0x2000;
 const FOLD_NUMBER_MASK: c_int = 0x0fff;
 const READ_SIZE: usize = 4096;
 
-unsafe extern "C-unwind" {
-    fn notex_inno_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8);
-    fn notex_inno_lead(styler: *mut c_void, ch: u8) -> bool;
-    fn notex_inno_colour(styler: *mut c_void, end: usize, style: c_int);
-    fn notex_inno_in_words(
-        words: *const c_void,
-        slot: c_uint,
-        word: *const u8,
-        length: usize,
-    ) -> bool;
-    fn notex_inno_style_at(styler: *mut c_void, pos: usize) -> c_int;
-    fn notex_inno_line(styler: *mut c_void, pos: usize) -> isize;
-    fn notex_inno_line_state(styler: *mut c_void, line: isize) -> c_int;
-    fn notex_inno_set_line_state(styler: *mut c_void, line: isize, state: c_int);
-    fn notex_inno_level(styler: *mut c_void, line: isize) -> c_int;
-    fn notex_inno_set_level(styler: *mut c_void, line: isize, level: c_int);
+// The native adapter's callbacks over the Rust lexer runtime; `styler` is an
+// `Accessor` and `words` the keyword list array.
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
 }
+
+unsafe fn notex_inno_read(styler: *mut c_void, start: usize, count: usize, text: *mut u8) {
+    unsafe {
+        accessor(styler)
+            .multi_byte_access()
+            .get_char_range(text, start as isize, count as isize)
+    };
+}
+
+unsafe fn notex_inno_lead(styler: *mut c_void, ch: u8) -> bool {
+    unsafe { accessor(styler) }.is_lead_byte(ch)
+}
+
+unsafe fn notex_inno_colour(styler: *mut c_void, end: usize, style: c_int) {
+    let styler = unsafe { accessor(styler) };
+    if end > styler.get_start_segment() {
+        styler.colour_to(end - 1, style);
+    }
+}
+
+unsafe fn notex_inno_in_words(words: *const c_void, slot: c_uint, word: *const u8, length: usize) -> bool {
+    let word = unsafe { std::slice::from_raw_parts(word, length) };
+    unsafe { &**words.cast::<*const WordList>().add(slot as usize) }.in_list(word)
+}
+
+unsafe fn notex_inno_style_at(styler: *mut c_void, pos: usize) -> c_int {
+    // `StyleAt` returns a char.
+    c_int::from(unsafe { accessor(styler) }.style_at(pos as isize) as i8)
+}
+
+unsafe fn notex_inno_line(styler: *mut c_void, pos: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(pos as isize)
+}
+
+unsafe fn notex_inno_line_state(styler: *mut c_void, line: isize) -> c_int {
+    unsafe { accessor(styler) }.get_line_state(line)
+}
+
+unsafe fn notex_inno_set_line_state(styler: *mut c_void, line: isize, state: c_int) {
+    unsafe { accessor(styler) }.set_line_state(line, state);
+}
+
+unsafe fn notex_inno_level(styler: *mut c_void, line: isize) -> c_int {
+    unsafe { accessor(styler) }.level_at(line)
+}
+
+unsafe fn notex_inno_set_level(styler: *mut c_void, line: isize, level: c_int) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+fn lex_inno(start: usize, length: isize, _: i32, words: Keywords, styler: &mut Accessor) {
+    let size = styler.length() as usize;
+    if valid_range(start, length, size as isize) {
+        styler.start_at(start);
+        styler.start_segment(start);
+        let styler: *mut Accessor = styler;
+        unsafe { notex_inno_lex(styler.cast(), words_pointer(words), start, start + length as usize, size) };
+    }
+}
+
+fn fold_inno(start: usize, length: isize, _: i32, _: Keywords, styler: &mut Accessor) {
+    let size = styler.length() as usize;
+    if valid_range(start, length, size as isize) {
+        let styler: *mut Accessor = styler;
+        unsafe { notex_inno_fold(styler.cast(), start, start + length as usize, size) };
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 76, // SCLEX_INNOSETUP
+    name: c"inno",
+    create: Create::Functions { lexer: lex_inno, folder: Some(fold_inno), classes: &[] },
+    word_list_descriptions: Some(&[
+        c"Sections",
+        c"Keywords",
+        c"Parameters",
+        c"Preprocessor directives",
+        c"Pascal keywords",
+        c"User defined keywords",
+    ]),
+};
 
 struct Source {
     styler: *mut c_void,
@@ -317,8 +392,7 @@ fn line_ends(ch: u8, next: u8) -> bool {
 /// # Safety
 /// The pointers must address the live Lexilla accessor and its word lists.
 /// The range must be within the accessor's document of length `size`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_inno_lex(
+unsafe fn notex_inno_lex(
     styler: *mut c_void,
     words: *const c_void,
     start: usize,
@@ -363,8 +437,7 @@ pub unsafe extern "C-unwind" fn notex_inno_lex(
 /// # Safety
 /// The pointer must address a live Lexilla accessor.
 /// The range must be within the accessor's document of length `size`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_inno_fold(
+unsafe fn notex_inno_fold(
     styler: *mut c_void,
     start: usize,
     end: usize,

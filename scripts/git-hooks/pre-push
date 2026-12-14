@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stops a push of commits that scripts/check.ps1 has not passed, which GitHub Actions
+# would report as a failure.
+hooks=$(dirname "$0")
+passed=$(git rev-parse --path-format=absolute --git-common-dir)/notex-checked
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case $local_sha in *[!0]*) ;; *) continue ;; esac                   # a deleted branch
+    [ -n "$(git rev-list -1 "$local_sha" --not --remotes)" ] || continue # already on GitHub
+    if [ ! -f "$passed/$(sh "$hooks/checked-key" "$local_sha")" ]; then
+        echo "Push stopped: $local_ref has not passed scripts/check.ps1." >&2
+        exit 1
+    fi
+done

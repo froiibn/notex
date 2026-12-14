@@ -1,5 +1,4 @@
 /// Reset a string that ended at the previous line before constructing StyleContext.
-#[unsafe(no_mangle)]
 pub extern "C" fn notex_lexer_initial_style(language: u32, style: i32) -> i32 {
     let terminal = match language {
         0 => 8,  // SCE_AVE_STRINGEOL

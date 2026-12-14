@@ -439,7 +439,6 @@ impl Formatter<'_> {
     }
 }
 
-#[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_format(
     text: *const u16,
     length: usize,
@@ -481,7 +480,6 @@ pub unsafe extern "C" fn notex_regex_format(
     }
     Box::into_raw(owner).cast()
 }
-#[unsafe(no_mangle)]
 pub unsafe extern "C" fn notex_regex_format_drop(owner: *mut c_void) {
     if !owner.is_null() {
         drop(unsafe { Box::from_raw(owner.cast::<Output>()) });

@@ -1,0 +1,8 @@
+00000 Yaml x.yaml Whole 3 105002 9dcf22d5a29012f8
+00020 Yaml long line and split CRLF Partial 3 78696 2601dbf7a6b0f383
+00040 Yaml random case 16 Partial 1 16103 487ef37076a9e077
+00060 Yaml random case 36 Partial 1 17448 0f06efea14d655fb
+00080 Yaml random case 56 Partial 1 14117 e955ca4d1f24dfb0
+00100 Yaml random case 76 Partial 1 13233 809473522c35ade0
+00120 Yaml random case 96 Partial 1 18098 a5107da429a46556
+00140 Yaml random case 116 Partial 1 10704 78e4ead0fdebdad4

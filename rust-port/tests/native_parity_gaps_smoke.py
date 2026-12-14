@@ -18,27 +18,6 @@ CB_GETCOUNT, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL = 0x146, 0x148, 0x149, 
 LVM_GETCOLUMNWIDTH, LVM_SETCOLUMNWIDTH = 0x101D, 0x101E
 
 
-def verify_project_drag(executable, root, plugin):
-    from native_dock_smoke import run
-    from xml.etree import ElementTree
-    profile = root / "project-profile"
-    profile.mkdir()
-    workspace = root / "workspace.xml"
-    original = ('<NotepadPlus><Project name="Fixture"><Folder name="Source">'
-                '<File name="source.rs"/></Folder><Folder name="Target"/></Project></NotepadPlus>')
-    workspace.write_text(original, encoding="utf-8")
-    units = [int.from_bytes(str(workspace).encode("utf-16-le")[offset:offset + 2], "little")
-             for offset in range(0, len(str(workspace).encode("utf-16-le")), 2)]
-    (profile / "project-panels.json").write_text(json.dumps([units, None, None]))
-    # WM_NOTIFY is not supported across processes. Exercise real TreeView
-    # notifications on the GUI thread using our original-header fixture DLL.
-    run(executable, plugin, profile, "project-drag")
-    saved = ElementTree.fromstring(workspace.read_bytes())
-    assert saved.find("./Project/Folder[@name='Target']/Folder[@name='Source']/File").get("name") == "source.rs"
-    run(executable, plugin, profile, "project-restart")
-    print("PASS: project subtree drag, Escape, cycle rejection, expanded state, explicit save and restart")
-
-
 def set_text(dialog, control, text):
     value = ctypes.create_unicode_buffer(text)
     assert send(control, WM_SETTEXT, 0, ctypes.addressof(value))
@@ -142,7 +121,7 @@ def document_list(process, main):
     return wait_for(process, "Document List", lambda: windows(process, parent=main, class_name="SysListView32", title="Document List"))[0]
 
 
-def verify_columns(executable, root, plugin):
+def verify_columns(executable, root):
     profile = root / "column-profile"
     profile.mkdir()
     (profile / "config.xml").write_text(
@@ -182,11 +161,6 @@ def verify_columns(executable, root, plugin):
         assert send(listing, LVM_GETCOLUMNWIDTH, 2) == 0
         post(main, WM_COMMAND, 43507)
         wait_for(process, "hidden width retained after restart", lambda: send(listing, LVM_GETCOLUMNWIDTH, 2) == 191)
-    from native_dock_smoke import run
-    run(executable, plugin, profile, "columns-drag")
-    values = json.loads(settings.read_text())
-    assert values["order"] == [2, 0, 1] and values["widths"][2] == 149
-    run(executable, plugin, profile, "columns-restart")
     print("PASS: legacy Document List columns, toggle, width retention, grouping and restart")
 
 
@@ -238,12 +212,10 @@ def verify_markdown_defaults(executable, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--executable", type=Path, required=True)
-    parser.add_argument("--dock-plugin", type=Path, required=True)
     args = parser.parse_args()
     with TemporaryDirectory(prefix="notex-parity-gaps-x64-") as directory:
         root = Path(directory)
         verify_udl(args.executable.resolve(), root)
-        verify_columns(args.executable.resolve(), root, args.dock_plugin.resolve())
+        verify_columns(args.executable.resolve(), root)
         verify_detection(args.executable.resolve(), root)
         verify_markdown_defaults(args.executable.resolve(), root)
-        verify_project_drag(args.executable.resolve(), root, args.dock_plugin.resolve())

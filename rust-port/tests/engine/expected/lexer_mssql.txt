@@ -1,0 +1,5 @@
+00000 Mssql AllStyles.tsql Whole 0 87800 ecaebb839cfed3bf
+00020 Mssql AllStyles.tsql Partial 4 11160 9a113e7e3b0c8c5c
+00040 Mssql Issue87.tsql Partial 0 4788 4f58b905de0ba428
+00060 Mssql Issue90.tsql Lines 4 7212 4d2eadbc1dc15106
+00080 Mssql Various.tsql Lines 0 493456 b20d9dd17b090264

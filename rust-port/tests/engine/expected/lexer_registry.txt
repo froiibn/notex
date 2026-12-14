@@ -1,0 +1,8 @@
+00000 Registry registry sections and continued values Whole 3 98485 6e5ed0ab1e3f7eae
+00020 Registry mixed EOL and raw bytes Lines 3 78032 c3f225c4aa91b1c5
+00040 Registry random case 15 Partial 0 14801 3c5efda209181641
+00060 Registry random case 35 Partial 0 18038 0e7f2c4696cedfcd
+00080 Registry random case 55 Partial 0 13669 16238e8acad20d10
+00100 Registry random case 75 Partial 0 13567 df242bb3110c7a48
+00120 Registry random case 95 Partial 0 17851 00490e1935917a03
+00140 Registry random case 115 Partial 0 11945 58208afedc11a9e1

@@ -1,6 +1,12 @@
 // Port of the Smalltalk lexer written by Sergey Philippov for Lexilla.
 // Copyright 1998-2002 by Neil Hodgson. See ../../lexilla/License.txt.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    module::{Create, Keywords, LexerModule, valid_range},
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::ffi::{c_int, c_void};
 
 const DEFAULT: c_int = 0;
@@ -28,11 +34,38 @@ pub struct SmalltalkCursor {
     more: c_int,
 }
 
-unsafe extern "C-unwind" {
-    fn notex_smalltalk_forward(context: *mut c_void, cursor: *mut SmalltalkCursor);
-    fn notex_smalltalk_state(context: *mut c_void, style: c_int, paint: bool);
-    fn notex_smalltalk_relative(context: *mut c_void, offset: isize) -> c_int;
-    fn notex_smalltalk_is_selector(words: *const c_void, word: *const u8, length: usize) -> bool;
+// The native adapter's callbacks, now over the Rust lexer runtime. The opaque
+// pointers are a `StyleContext` and a `WordList`.
+fn cursor_of(context: &StyleContext) -> SmalltalkCursor {
+    SmalltalkCursor {
+        current: context.ch,
+        next: context.ch_next,
+        more: c_int::from(context.more()),
+    }
+}
+
+unsafe fn notex_smalltalk_forward(context: *mut c_void, cursor: *mut SmalltalkCursor) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    context.forward();
+    unsafe { *cursor = cursor_of(context) };
+}
+
+unsafe fn notex_smalltalk_state(context: *mut c_void, style: c_int, paint: bool) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint {
+        context.set_state(style);
+    } else {
+        context.change_state(style);
+    }
+}
+
+unsafe fn notex_smalltalk_relative(context: *mut c_void, offset: isize) -> c_int {
+    unsafe { &mut *context.cast::<StyleContext>() }.get_relative(offset)
+}
+
+unsafe fn notex_smalltalk_is_selector(words: *const c_void, word: *const u8, length: usize) -> bool {
+    let word = unsafe { std::slice::from_raw_parts(word, length) };
+    unsafe { &*words.cast::<WordList>() }.in_list(word)
 }
 
 struct Lexer<'a> {
@@ -230,8 +263,7 @@ fn radix_digit(ch: u8, radix: c_int) -> bool {
 /// # Safety
 /// The context, cursor, and selector list must be live and paired by the native adapter.
 /// The cursor must be exclusively accessible during this call.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_smalltalk_lex(
+unsafe fn notex_smalltalk_lex(
     context: *mut c_void,
     cursor: *mut SmalltalkCursor,
     selectors: *const c_void,
@@ -282,3 +314,27 @@ pub unsafe extern "C-unwind" fn notex_smalltalk_lex(
         lexer.advance();
     }
 }
+
+fn lex_smalltalk(start: usize, length: isize, style: i32, words: Keywords, styler: &mut Accessor) {
+    if valid_range(start, length, styler.length()) {
+        let styler: *mut Accessor = styler;
+        let mut context = unsafe { StyleContext::new(start, length as usize, style, styler) };
+        let mut cursor = cursor_of(&context);
+        let selectors: *const WordList = words[0];
+        unsafe {
+            notex_smalltalk_lex((&raw mut context).cast(), &mut cursor, selectors.cast(), style)
+        };
+        context.complete();
+    }
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 72, // SCLEX_SMALLTALK
+    name: c"smalltalk",
+    create: Create::Functions {
+        lexer: lex_smalltalk,
+        folder: None,
+        classes: &[],
+    },
+    word_list_descriptions: Some(&[c"Special selectors"]),
+};

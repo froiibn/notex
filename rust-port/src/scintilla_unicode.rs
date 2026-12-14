@@ -5,7 +5,6 @@ use std::{ffi::c_int, mem::MaybeUninit, ptr, slice};
 
 pub(crate) const INVALID: c_int = 8;
 pub(crate) const WIDTH_MASK: c_int = 7;
-const REPLACEMENT: u32 = 0xfffd;
 const SUPPLEMENTAL: u32 = 0x10000;
 const NO_SPACE: usize = usize::MAX;
 
@@ -118,23 +117,6 @@ fn utf8_units(mut text: &[u8]) -> impl Iterator<Item = (usize, &[u8])> {
     })
 }
 
-fn fixed_chunks(mut text: &[u8]) -> impl Iterator<Item = &[u8]> {
-    std::iter::from_fn(move || {
-        if text.is_empty() {
-            return None;
-        }
-        let classification = classify(text);
-        if classification & INVALID != 0 {
-            text = &text[1..];
-            Some(b"\xef\xbf\xbd".as_slice())
-        } else {
-            let (unit, rest) = text.split_at((classification & WIDTH_MASK) as usize);
-            text = rest;
-            Some(unit)
-        }
-    })
-}
-
 // The adapters supply initialized pointers and lengths from C++ views/buffers.
 // Empty C++ views may use null pointers, which are valid only as empty Rust slices.
 unsafe fn input<'a, T>(bytes: *const T, count: usize) -> &'a [T] {
@@ -160,58 +142,7 @@ fn write_units<T: Copy>(dest: &mut [MaybeUninit<T>], source: &[T]) {
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_classify_utf8(text: *const u8, length: usize) -> c_int {
-    classify(unsafe { input(text, length) })
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_unicode_from_utf8(text: *const u8, length: usize) -> u32 {
-    let text = unsafe { input(text, length) };
-    if let Some((width, unit)) = utf8_units(text).next()
-        && width == unit.len()
-    {
-        return decode(unit);
-    }
-    REPLACEMENT
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_valid_utf8(text: *const u8, length: usize) -> bool {
-    let mut text = unsafe { input(text, length) };
-    while !text.is_empty() {
-        let classification = classify(text);
-        if classification & INVALID != 0 {
-            return false;
-        }
-        text = &text[(classification & WIDTH_MASK) as usize..];
-    }
-    true
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_fixed_utf8_length(text: *const u8, length: usize) -> usize {
-    fixed_chunks(unsafe { input(text, length) })
-        .map(<[u8]>::len)
-        .sum()
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_fix_utf8(
-    text: *const u8,
-    length: usize,
-    dest: *mut u8,
-    capacity: usize,
-) {
-    let mut dest = unsafe { output(dest, capacity) };
-    for unit in fixed_chunks(unsafe { input(text, length) }) {
-        let (write, rest) = dest.split_at_mut(unit.len());
-        write_units(write, unit);
-        dest = rest;
-    }
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf8_length(text: *const u16, length: usize) -> usize {
+pub(crate) unsafe extern "C" fn notex_scintilla_utf8_length(text: *const u16, length: usize) -> usize {
     utf16_codepoints(unsafe { input(text, length) })
         .map(|value| match value {
             0..=0x7f => 1,
@@ -222,8 +153,7 @@ unsafe extern "C" fn notex_scintilla_utf8_length(text: *const u16, length: usize
         .sum()
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf8_position(
+pub(crate) unsafe extern "C" fn notex_scintilla_utf8_position(
     text: *const u8,
     length: usize,
     target: usize,
@@ -241,7 +171,7 @@ unsafe extern "C" fn notex_scintilla_utf8_position(
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf8_from_utf16(
+pub(crate) unsafe extern "C" fn notex_scintilla_utf8_from_utf16(
     text: *const u16,
     length: usize,
     dest: *mut u8,
@@ -262,28 +192,14 @@ unsafe extern "C" fn notex_scintilla_utf8_from_utf16(
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf8_from_utf32(value: c_int, dest: *mut u8) {
-    let mut bytes = [0; 4];
-    let width = encode(value, &mut bytes);
-    let (write, nul) = unsafe { output(dest, width + 1) }.split_at_mut(width);
-    write_units(write, &bytes[..width]);
-    nul[0].write(0);
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf16_length(text: *const u8, length: usize) -> usize {
+pub(crate) unsafe extern "C" fn notex_scintilla_utf16_length(text: *const u8, length: usize) -> usize {
     utf8_units(unsafe { input(text, length) })
         .map(|(width, unit)| 1 + usize::from(width == 4 && unit.len() == width))
         .sum()
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf32_length(text: *const u8, length: usize) -> usize {
-    utf8_units(unsafe { input(text, length) }).count()
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf16_from_utf8(
+pub(crate) unsafe extern "C" fn notex_scintilla_utf16_from_utf8(
     text: *const u8,
     length: usize,
     dest: *mut u16,
@@ -315,44 +231,6 @@ unsafe extern "C" fn notex_scintilla_utf16_from_utf8(
         }
     }
     written
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf32_from_utf8(
-    text: *const u8,
-    length: usize,
-    dest: *mut u32,
-    capacity: usize,
-) -> usize {
-    let dest = unsafe { output(dest, capacity) };
-    let mut written = 0;
-    for (width, unit) in utf8_units(unsafe { input(text, length) }) {
-        let Some(out) = dest.get_mut(written) else {
-            return if width == unit.len() {
-                NO_SPACE
-            } else {
-                written
-            };
-        };
-        out.write(if width == unit.len() {
-            decode(unit)
-        } else {
-            u32::from(unit[0])
-        });
-        written += 1;
-    }
-    written
-}
-
-#[unsafe(no_mangle)]
-unsafe extern "C" fn notex_scintilla_utf16_from_utf32(value: u32, dest: *mut u16) -> u32 {
-    if value < SUPPLEMENTAL {
-        unsafe { *dest = value as u16 };
-        1
-    } else {
-        write_units(unsafe { output(dest, 2) }, &surrogate_pair(value));
-        2
-    }
 }
 
 #[cfg(test)]

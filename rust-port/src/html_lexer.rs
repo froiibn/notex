@@ -4,7 +4,16 @@
 #[path = "html_lexer_markup.rs"]
 mod markup;
 
-use std::ffi::{c_char, c_void};
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{self, LexicalClass, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    sub_styles::{SubStyles, WordClassifier},
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char, c_void};
 
 const TAG: i32 = 1;
 const TAG_UNKNOWN: i32 = 2;
@@ -45,16 +54,99 @@ const PHP_STRING_VARIABLE: i32 = 126;
 const PHP_OPERATOR: i32 = 127;
 const PHP_COMPLEX_VARIABLE: i32 = 104;
 
-// The bridge provides live native WordList/WordClassifier objects. Classifier
-// lookup may allocate, so let C++ failures propagate to the native lexer host.
-unsafe extern "C-unwind" {
-    fn notex_html_keyword(words: *const c_void, text: *const u8, length: usize) -> i32;
-    fn notex_html_has_keywords(words: *const c_void) -> i32;
-    fn notex_html_substyle(classifier: *const c_void, text: *const u8, length: usize) -> i32;
-    fn notex_html_char_at(styler: *mut c_void, position: isize) -> i32;
-    fn notex_html_match(styler: *mut c_void, position: isize, text: *const c_char) -> i32;
-    fn notex_html_colour(styler: *mut c_void, end: isize, style: i32);
+// Document and word list access on the Rust lexer runtime: a styler is an
+// [`Accessor`], a keyword list a [`WordList`] and a classifier a
+// [`WordClassifier`].
+unsafe fn styler<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
+}
 
+unsafe fn notex_html_keyword(words: *const c_void, text: *const u8, length: usize) -> i32 {
+    let text = unsafe { std::slice::from_raw_parts(text, length) };
+    i32::from(unsafe { &*words.cast::<WordList>() }.in_list(text))
+}
+
+unsafe fn notex_html_has_keywords(words: *const c_void) -> i32 {
+    i32::from(!unsafe { &*words.cast::<WordList>() }.is_empty())
+}
+
+unsafe fn notex_html_substyle(classifier: *const c_void, text: *const u8, length: usize) -> i32 {
+    let text = unsafe { std::slice::from_raw_parts(text, length) };
+    unsafe { &*classifier.cast::<WordClassifier>() }.value_for(text)
+}
+
+unsafe fn notex_html_byte(doc: *mut c_void, position: isize, fallback: i32) -> i32 {
+    i32::from(unsafe { styler(doc) }.safe_get_char_at(position, fallback as u8))
+}
+
+unsafe fn notex_html_char_at(doc: *mut c_void, position: isize) -> i32 {
+    unsafe { notex_html_byte(doc, position, i32::from(b' ')) }
+}
+
+unsafe fn notex_html_match(doc: *mut c_void, position: isize, text: *const c_char) -> i32 {
+    let text = unsafe { CStr::from_ptr(text) }.to_bytes();
+    i32::from(unsafe { styler(doc) }.matches(position, text))
+}
+
+unsafe fn notex_html_colour(doc: *mut c_void, end: isize, style: i32) {
+    unsafe { styler(doc) }.colour_to(end as usize, style);
+}
+
+unsafe fn notex_html_start(doc: *mut c_void, start: isize) {
+    let styler = unsafe { styler(doc) };
+    styler.start_at(start as usize);
+    styler.start_segment(start as usize);
+}
+
+unsafe fn notex_html_flush(doc: *mut c_void) {
+    unsafe { styler(doc) }.flush();
+}
+
+unsafe fn notex_html_segment(doc: *mut c_void) -> isize {
+    unsafe { styler(doc) }.get_start_segment() as isize
+}
+
+unsafe fn notex_html_style(doc: *mut c_void, position: isize) -> i32 {
+    unsafe { styler(doc) }.style_index_at(position)
+}
+
+unsafe fn notex_html_get_line(doc: *mut c_void, position: isize) -> isize {
+    unsafe { styler(doc) }.get_line(position)
+}
+
+unsafe fn notex_html_line_start(doc: *mut c_void, line: isize) -> isize {
+    unsafe { styler(doc) }.line_start(line)
+}
+
+unsafe fn notex_html_get_line_state(doc: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(doc) }.get_line_state(line)
+}
+
+unsafe fn notex_html_set_line_state(doc: *mut c_void, line: isize, state: i32) {
+    unsafe { styler(doc) }.set_line_state(line, state);
+}
+
+unsafe fn notex_html_get_level(doc: *mut c_void, line: isize) -> i32 {
+    unsafe { styler(doc) }.level_at(line)
+}
+
+unsafe fn notex_html_set_level(doc: *mut c_void, line: isize, level: i32) {
+    unsafe { styler(doc) }.set_level(line, level);
+}
+
+unsafe fn notex_html_range(doc: *mut c_void, start: isize, end: isize, output: *mut u8, capacity: usize) -> usize {
+    let styler = unsafe { styler(doc) };
+    let length = end.min(styler.length()) - start;
+    if start < 0 || length <= 0 {
+        return 0;
+    }
+    let count = (length as usize).min(capacity);
+    unsafe { styler.multi_byte_access().get_char_range(output, start, count as isize) };
+    count
+}
+
+unsafe fn notex_html_is_lead(doc: *mut c_void, ch: i32) -> i32 {
+    i32::from(unsafe { styler(doc) }.is_lead_byte(ch as u8))
 }
 
 struct Styles {
@@ -700,3 +792,540 @@ fn php_step(mut doc: PhpDocument<'_>, styles: Styles, segment: isize, cursor: &m
         _ => {}
     }
 }
+
+const SCLEX_HTML: i32 = 4;
+const SCLEX_XML: i32 = 5;
+const SCLEX_PHPSCRIPT: i32 = 69;
+/// `eScriptJS`.
+const SCRIPT_JS: i32 = 1;
+/// `AllowPHP::Question`.
+const ALLOW_PHP_QUESTION: i32 = 2;
+
+const SCE_HB_WORD: i32 = VB_KEYWORD;
+const SCE_HP_WORD: i32 = PYTHON_KEYWORD;
+const SCE_HPHP_WORD: i32 = PHP_KEYWORD;
+
+const HTML_WORD_LISTS: &[&CStr] = &[
+    c"HTML elements and attributes",
+    c"JavaScript keywords",
+    c"VBScript keywords",
+    c"Python keywords",
+    c"PHP keywords",
+    c"SGML and DTD keywords",
+];
+
+const PHPSCRIPT_WORD_LISTS: &[&CStr] = &[c"", c"", c"", c"", c"PHP keywords", c""];
+
+const STYLE_SUBABLE: &[u8] = &[
+    TAG as u8,
+    ATTRIBUTE as u8,
+    JS_WORD as u8,
+    61, // SCE_HJA_WORD
+    SCE_HB_WORD as u8,
+    SCE_HP_WORD as u8,
+    SCE_HPHP_WORD as u8,
+];
+/// Sub-styles go from 0xC0 to 0xFF so that 0x80 to 0xBF stay contiguous.
+const SUB_STYLES_HTML: i32 = 0xC0;
+
+macro_rules! classes {
+    ($($value:literal $name:literal $tags:literal $description:literal),* $(,)?) => {
+        [$(LexicalClass::new($value, $name, $tags, $description)),*]
+    };
+}
+
+static LEXICAL_CLASSES_HTML: [LexicalClass; 128] = classes![
+    0 c"SCE_H_DEFAULT" c"default" c"Text",
+    1 c"SCE_H_TAG" c"tag" c"Tags",
+    2 c"SCE_H_TAGUNKNOWN" c"error tag" c"Unknown Tags",
+    3 c"SCE_H_ATTRIBUTE" c"attribute" c"Attributes",
+    4 c"SCE_H_ATTRIBUTEUNKNOWN" c"error attribute" c"Unknown Attributes",
+    5 c"SCE_H_NUMBER" c"literal numeric" c"Numbers",
+    6 c"SCE_H_DOUBLESTRING" c"literal string" c"Double quoted strings",
+    7 c"SCE_H_SINGLESTRING" c"literal string" c"Single quoted strings",
+    8 c"SCE_H_OTHER" c"tag operator" c"Other inside tag, including space and '='",
+    9 c"SCE_H_COMMENT" c"comment" c"Comment",
+    10 c"SCE_H_ENTITY" c"literal" c"Entities",
+    11 c"SCE_H_TAGEND" c"tag" c"XML style tag ends '/>'",
+    12 c"SCE_H_XMLSTART" c"identifier" c"XML identifier start '<?'",
+    13 c"SCE_H_XMLEND" c"identifier" c"XML identifier end '?>'",
+    14 c"SCE_H_SCRIPT" c"error" c"Internal state which should never be visible",
+    15 c"SCE_H_ASP" c"preprocessor" c"ASP <% ... %>",
+    16 c"SCE_H_ASPAT" c"preprocessor" c"ASP <%@ ... %>",
+    17 c"SCE_H_CDATA" c"literal" c"CDATA",
+    18 c"SCE_H_QUESTION" c"preprocessor" c"PHP",
+    19 c"SCE_H_VALUE" c"literal string" c"Unquoted values",
+    20 c"SCE_H_XCCOMMENT" c"comment" c"ASP.NET, JSP Comment <%-- ... --%>",
+    21 c"SCE_H_SGML_DEFAULT" c"default" c"SGML tags <! ... >",
+    22 c"SCE_H_SGML_COMMAND" c"preprocessor" c"SGML command",
+    23 c"SCE_H_SGML_1ST_PARAM" c"preprocessor" c"SGML 1st param",
+    24 c"SCE_H_SGML_DOUBLESTRING" c"literal string" c"SGML double string",
+    25 c"SCE_H_SGML_SIMPLESTRING" c"literal string" c"SGML single string",
+    26 c"SCE_H_SGML_ERROR" c"error" c"SGML error",
+    27 c"SCE_H_SGML_SPECIAL" c"literal" c"SGML special (#XXXX type)",
+    28 c"SCE_H_SGML_ENTITY" c"literal" c"SGML entity",
+    29 c"SCE_H_SGML_COMMENT" c"comment" c"SGML comment",
+    30 c"SCE_H_SGML_1ST_PARAM_COMMENT" c"error comment" c"SGML first parameter - lexer internal. It is an error if any text is in this style.",
+    31 c"SCE_H_SGML_BLOCK_DEFAULT" c"default" c"SGML block",
+    32 c"" c"predefined" c"",
+    33 c"" c"predefined" c"",
+    34 c"" c"predefined" c"",
+    35 c"" c"predefined" c"",
+    36 c"" c"predefined" c"",
+    37 c"" c"predefined" c"",
+    38 c"" c"predefined" c"",
+    39 c"" c"predefined" c"",
+    40 c"SCE_HJ_START" c"client javascript default" c"JS Start - allows eol filled background to not start on same line as SCRIPT tag",
+    41 c"SCE_HJ_DEFAULT" c"client javascript default" c"JS Default",
+    42 c"SCE_HJ_COMMENT" c"client javascript comment" c"JS Comment",
+    43 c"SCE_HJ_COMMENTLINE" c"client javascript comment line" c"JS Line Comment",
+    44 c"SCE_HJ_COMMENTDOC" c"client javascript comment documentation" c"JS Doc comment",
+    45 c"SCE_HJ_NUMBER" c"client javascript literal numeric" c"JS Number",
+    46 c"SCE_HJ_WORD" c"client javascript identifier" c"JS Word",
+    47 c"SCE_HJ_KEYWORD" c"client javascript keyword" c"JS Keyword",
+    48 c"SCE_HJ_DOUBLESTRING" c"client javascript literal string" c"JS Double quoted string",
+    49 c"SCE_HJ_SINGLESTRING" c"client javascript literal string" c"JS Single quoted string",
+    50 c"SCE_HJ_SYMBOLS" c"client javascript operator" c"JS Symbols",
+    51 c"SCE_HJ_STRINGEOL" c"client javascript error literal string" c"JavaScript EOL",
+    52 c"SCE_HJ_REGEX" c"client javascript literal regex" c"JavaScript RegEx",
+    53 c"SCE_HJ_TEMPLATELITERAL" c"client javascript literal template" c"JS Template Literal",
+    54 c"" c"unused" c"",
+    55 c"SCE_HJA_START" c"server javascript default" c"JS Start - allows eol filled background to not start on same line as SCRIPT tag",
+    56 c"SCE_HJA_DEFAULT" c"server javascript default" c"JS Default",
+    57 c"SCE_HJA_COMMENT" c"server javascript comment" c"JS Comment",
+    58 c"SCE_HJA_COMMENTLINE" c"server javascript comment line" c"JS Line Comment",
+    59 c"SCE_HJA_COMMENTDOC" c"server javascript comment documentation" c"JS Doc comment",
+    60 c"SCE_HJA_NUMBER" c"server javascript literal numeric" c"JS Number",
+    61 c"SCE_HJA_WORD" c"server javascript identifier" c"JS Word",
+    62 c"SCE_HJA_KEYWORD" c"server javascript keyword" c"JS Keyword",
+    63 c"SCE_HJA_DOUBLESTRING" c"server javascript literal string" c"JS Double quoted string",
+    64 c"SCE_HJA_SINGLESTRING" c"server javascript literal string" c"JS Single quoted string",
+    65 c"SCE_HJA_SYMBOLS" c"server javascript operator" c"JS Symbols",
+    66 c"SCE_HJA_STRINGEOL" c"server javascript error literal string" c"JavaScript EOL",
+    67 c"SCE_HJA_REGEX" c"server javascript literal regex" c"JavaScript RegEx",
+    68 c"SCE_HJA_TEMPLATELITERAL" c"server javascript literal template" c"JS Template Literal",
+    69 c"" c"unused" c"",
+    70 c"SCE_HB_START" c"client basic default" c"Start",
+    71 c"SCE_HB_DEFAULT" c"client basic default" c"Default",
+    72 c"SCE_HB_COMMENTLINE" c"client basic comment line" c"Comment",
+    73 c"SCE_HB_NUMBER" c"client basic literal numeric" c"Number",
+    74 c"SCE_HB_WORD" c"client basic keyword" c"KeyWord",
+    75 c"SCE_HB_STRING" c"client basic literal string" c"String",
+    76 c"SCE_HB_IDENTIFIER" c"client basic identifier" c"Identifier",
+    77 c"SCE_HB_STRINGEOL" c"client basic literal string" c"Unterminated string",
+    78 c"" c"unused" c"",
+    79 c"" c"unused" c"",
+    80 c"SCE_HBA_START" c"server basic default" c"Start",
+    81 c"SCE_HBA_DEFAULT" c"server basic default" c"Default",
+    82 c"SCE_HBA_COMMENTLINE" c"server basic comment line" c"Comment",
+    83 c"SCE_HBA_NUMBER" c"server basic literal numeric" c"Number",
+    84 c"SCE_HBA_WORD" c"server basic keyword" c"KeyWord",
+    85 c"SCE_HBA_STRING" c"server basic literal string" c"String",
+    86 c"SCE_HBA_IDENTIFIER" c"server basic identifier" c"Identifier",
+    87 c"SCE_HBA_STRINGEOL" c"server basic literal string" c"Unterminated string",
+    88 c"" c"unused" c"",
+    89 c"" c"unused" c"",
+    90 c"SCE_HP_START" c"client python default" c"Embedded Python",
+    91 c"SCE_HP_DEFAULT" c"client python default" c"Embedded Python",
+    92 c"SCE_HP_COMMENTLINE" c"client python comment line" c"Comment",
+    93 c"SCE_HP_NUMBER" c"client python literal numeric" c"Number",
+    94 c"SCE_HP_STRING" c"client python literal string" c"String",
+    95 c"SCE_HP_CHARACTER" c"client python literal string character" c"Single quoted string",
+    96 c"SCE_HP_WORD" c"client python keyword" c"Keyword",
+    97 c"SCE_HP_TRIPLE" c"client python literal string" c"Triple quotes",
+    98 c"SCE_HP_TRIPLEDOUBLE" c"client python literal string" c"Triple double quotes",
+    99 c"SCE_HP_CLASSNAME" c"client python identifier" c"Class name definition",
+    100 c"SCE_HP_DEFNAME" c"client python identifier" c"Function or method name definition",
+    101 c"SCE_HP_OPERATOR" c"client python operator" c"Operators",
+    102 c"SCE_HP_IDENTIFIER" c"client python identifier" c"Identifiers",
+    103 c"" c"unused" c"",
+    104 c"SCE_HPHP_COMPLEX_VARIABLE" c"server php identifier" c"PHP complex variable",
+    105 c"SCE_HPA_START" c"server python default" c"ASP Python",
+    106 c"SCE_HPA_DEFAULT" c"server python default" c"ASP Python",
+    107 c"SCE_HPA_COMMENTLINE" c"server python comment line" c"Comment",
+    108 c"SCE_HPA_NUMBER" c"server python literal numeric" c"Number",
+    109 c"SCE_HPA_STRING" c"server python literal string" c"String",
+    110 c"SCE_HPA_CHARACTER" c"server python literal string character" c"Single quoted string",
+    111 c"SCE_HPA_WORD" c"server python keyword" c"Keyword",
+    112 c"SCE_HPA_TRIPLE" c"server python literal string" c"Triple quotes",
+    113 c"SCE_HPA_TRIPLEDOUBLE" c"server python literal string" c"Triple double quotes",
+    114 c"SCE_HPA_CLASSNAME" c"server python identifier" c"Class name definition",
+    115 c"SCE_HPA_DEFNAME" c"server python identifier" c"Function or method name definition",
+    116 c"SCE_HPA_OPERATOR" c"server python operator" c"Operators",
+    117 c"SCE_HPA_IDENTIFIER" c"server python identifier" c"Identifiers",
+    118 c"SCE_HPHP_DEFAULT" c"server php default" c"Default",
+    119 c"SCE_HPHP_HSTRING" c"server php literal string" c"Double quoted String",
+    120 c"SCE_HPHP_SIMPLESTRING" c"server php literal string" c"Single quoted string",
+    121 c"SCE_HPHP_WORD" c"server php keyword" c"Keyword",
+    122 c"SCE_HPHP_NUMBER" c"server php literal numeric" c"Number",
+    123 c"SCE_HPHP_VARIABLE" c"server php identifier" c"Variable",
+    124 c"SCE_HPHP_COMMENT" c"server php comment" c"Comment",
+    125 c"SCE_HPHP_COMMENTLINE" c"server php comment line" c"One line comment",
+    126 c"SCE_HPHP_HSTRING_VARIABLE" c"server php literal string identifier" c"PHP variable in double quoted string",
+    127 c"SCE_HPHP_OPERATOR" c"server php operator" c"PHP operator",
+];
+
+static LEXICAL_CLASSES_XML: [LexicalClass; 32] = classes![
+    0 c"SCE_H_DEFAULT" c"default" c"Default",
+    1 c"SCE_H_TAG" c"tag" c"Tags",
+    2 c"SCE_H_TAGUNKNOWN" c"error tag" c"Unknown Tags",
+    3 c"SCE_H_ATTRIBUTE" c"attribute" c"Attributes",
+    4 c"SCE_H_ATTRIBUTEUNKNOWN" c"error attribute" c"Unknown Attributes",
+    5 c"SCE_H_NUMBER" c"literal numeric" c"Numbers",
+    6 c"SCE_H_DOUBLESTRING" c"literal string" c"Double quoted strings",
+    7 c"SCE_H_SINGLESTRING" c"literal string" c"Single quoted strings",
+    8 c"SCE_H_OTHER" c"tag operator" c"Other inside tag, including space and '='",
+    9 c"SCE_H_COMMENT" c"comment" c"Comment",
+    10 c"SCE_H_ENTITY" c"literal" c"Entities",
+    11 c"SCE_H_TAGEND" c"tag" c"XML style tag ends '/>'",
+    12 c"SCE_H_XMLSTART" c"identifier" c"XML identifier start '<?'",
+    13 c"SCE_H_XMLEND" c"identifier" c"XML identifier end '?>'",
+    14 c"" c"unused" c"",
+    15 c"" c"unused" c"",
+    16 c"" c"unused" c"",
+    17 c"SCE_H_CDATA" c"literal" c"CDATA",
+    18 c"SCE_H_QUESTION" c"preprocessor" c"Question",
+    19 c"SCE_H_VALUE" c"literal string" c"Unquoted Value",
+    20 c"" c"unused" c"",
+    21 c"SCE_H_SGML_DEFAULT" c"default" c"SGML tags <! ... >",
+    22 c"SCE_H_SGML_COMMAND" c"preprocessor" c"SGML command",
+    23 c"SCE_H_SGML_1ST_PARAM" c"preprocessor" c"SGML 1st param",
+    24 c"SCE_H_SGML_DOUBLESTRING" c"literal string" c"SGML double string",
+    25 c"SCE_H_SGML_SIMPLESTRING" c"literal string" c"SGML single string",
+    26 c"SCE_H_SGML_ERROR" c"error" c"SGML error",
+    27 c"SCE_H_SGML_SPECIAL" c"literal" c"SGML special (#XXXX type)",
+    28 c"SCE_H_SGML_ENTITY" c"literal" c"SGML entity",
+    29 c"SCE_H_SGML_COMMENT" c"comment" c"SGML comment",
+    30 c"" c"unused" c"",
+    31 c"SCE_H_SGML_BLOCK_DEFAULT" c"default" c"SGML block",
+];
+
+/// Lexilla's `OptionsHTML`. The `AllowPHP` fields hold the enumeration's value.
+struct OptionsHtml {
+    asp_default_language: i32,
+    case_sensitive: bool,
+    allow_scripts: bool,
+    allow_php_in_xml: i32,
+    allow_php_in_html: i32,
+    is_mako: bool,
+    is_django: bool,
+    allow_asp_in_xml: bool,
+    allow_asp_in_html: bool,
+    fold: bool,
+    fold_html: bool,
+    fold_html_preprocessor: bool,
+    fold_compact: bool,
+    fold_comment: bool,
+    fold_heredoc: bool,
+    fold_xml_at_tag_open: bool,
+}
+
+impl Default for OptionsHtml {
+    fn default() -> Self {
+        Self {
+            asp_default_language: SCRIPT_JS,
+            case_sensitive: false,
+            allow_scripts: true,
+            allow_php_in_xml: ALLOW_PHP_QUESTION,
+            allow_php_in_html: ALLOW_PHP_QUESTION,
+            is_mako: false,
+            is_django: false,
+            allow_asp_in_xml: true,
+            allow_asp_in_html: true,
+            fold: false,
+            fold_html: false,
+            fold_html_preprocessor: true,
+            fold_compact: true,
+            fold_comment: false,
+            fold_heredoc: false,
+            fold_xml_at_tag_open: false,
+        }
+    }
+}
+
+/// Lexilla's `OptionSetHTML`.
+fn option_set(is_php_script: bool) -> OptionSet<OptionsHtml> {
+    type O = OptionsHtml;
+    let mut set = OptionSet::new();
+    set.define_int(
+        "asp.default.language",
+        |o: &mut O| &mut o.asp_default_language,
+        "Script in ASP code is initially assumed to be in JavaScript. \
+         To change this to VBScript set asp.default.language to 2. Python is 3.",
+    );
+    set.define_bool(
+        "html.tags.case.sensitive",
+        |o: &mut O| &mut o.case_sensitive,
+        "For XML and HTML, setting this property to 1 will make tags match in a case \
+         sensitive way which is the expected behaviour for XML and XHTML.",
+    );
+    set.define_bool(
+        "lexer.xml.allow.scripts",
+        |o: &mut O| &mut o.allow_scripts,
+        "Set to 0 to disable scripts in XML.",
+    );
+    set.define_int(
+        "lexer.xml.allow.php",
+        |o: &mut O| &mut o.allow_php_in_xml,
+        "Set to 0 to disable PHP in XML, 1 to accept <?php and <?=, 2 to also accept <?.\
+         The default is 2.",
+    );
+    set.define_int(
+        "lexer.html.allow.php",
+        |o: &mut O| &mut o.allow_php_in_html,
+        "Set to 0 to disable PHP in HTML, 1 to accept <?php and <?=, 2 to also accept <?.\
+         The default is 2.",
+    );
+    set.define_bool(
+        "lexer.html.mako",
+        |o: &mut O| &mut o.is_mako,
+        "Set to 1 to enable the mako template language.",
+    );
+    set.define_bool(
+        "lexer.html.django",
+        |o: &mut O| &mut o.is_django,
+        "Set to 1 to enable the django template language.",
+    );
+    set.define_bool(
+        "lexer.xml.allow.asp",
+        |o: &mut O| &mut o.allow_asp_in_xml,
+        "Set to 0 to disable ASP in XML.",
+    );
+    set.define_bool(
+        "lexer.html.allow.asp",
+        |o: &mut O| &mut o.allow_asp_in_html,
+        "Set to 0 to disable ASP in HTML.",
+    );
+    set.define_bool("fold", |o: &mut O| &mut o.fold, "");
+    set.define_bool(
+        "fold.html",
+        |o: &mut O| &mut o.fold_html,
+        "Folding is turned on or off for HTML and XML files with this option. \
+         The fold option must also be on for folding to occur.",
+    );
+    set.define_bool(
+        "fold.html.preprocessor",
+        |o: &mut O| &mut o.fold_html_preprocessor,
+        "Folding is turned on or off for scripts embedded in HTML files with this option. \
+         The default is on.",
+    );
+    set.define_bool("fold.compact", |o: &mut O| &mut o.fold_compact, "");
+    set.define_bool(
+        "fold.hypertext.comment",
+        |o: &mut O| &mut o.fold_comment,
+        "Allow folding for comments in scripts embedded in HTML. \
+         The default is off.",
+    );
+    set.define_bool(
+        "fold.hypertext.heredoc",
+        |o: &mut O| &mut o.fold_heredoc,
+        "Allow folding for heredocs in scripts embedded in HTML. \
+         The default is off.",
+    );
+    set.define_bool(
+        "fold.xml.at.tag.open",
+        |o: &mut O| &mut o.fold_xml_at_tag_open,
+        "Enable folding for XML at the start of open tag. \
+         The default is off.",
+    );
+    set.define_word_list_sets(if is_php_script { PHPSCRIPT_WORD_LISTS } else { HTML_WORD_LISTS });
+    set
+}
+
+/// Lexilla's `LexerHTML`, which serves the HTML, XML and PHP script modules.
+/// Folding happens while lexing, so it has no `Fold`.
+struct LexerHtml {
+    is_xml: bool,
+    is_php_script: bool,
+    /// HTML, JavaScript, VBScript, Python, PHP and SGML keywords.
+    keywords: [WordList; 6],
+    options: OptionsHtml,
+    option_set: OptionSet<OptionsHtml>,
+    /// The string interpolation states at line ends.
+    interpolating_at_eol: *mut markup::LineInterpolation,
+    sub_styles: SubStyles,
+}
+
+impl LexerHtml {
+    fn new(is_xml: bool, is_php_script: bool) -> Self {
+        Self {
+            is_xml,
+            is_php_script,
+            keywords: std::array::from_fn(|_| WordList::default()),
+            options: OptionsHtml::default(),
+            option_set: option_set(is_php_script),
+            interpolating_at_eol: std::ptr::null_mut(),
+            sub_styles: SubStyles::with(STYLE_SUBABLE, SUB_STYLES_HTML, 0x40, 0),
+        }
+    }
+}
+
+impl Drop for LexerHtml {
+    fn drop(&mut self) {
+        unsafe { markup::notex_html_release(self.interpolating_at_eol) };
+    }
+}
+
+impl lexer::Lexer for LexerHtml {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let Some(words) = usize::try_from(n).ok().and_then(|n| self.keywords.get_mut(n)) else {
+            return -1;
+        };
+        // HTML and VBScript keywords are case insensitive.
+        let lower_case = matches!(n, 0 | 2);
+        if words.set(list, lower_case) { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, initial: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let size = styler.length() as usize;
+        if start > size || length < 0 || length as usize > size - start {
+            return;
+        }
+        let options = &self.options;
+        let allow_asp = if self.is_xml { options.allow_asp_in_xml } else { options.allow_asp_in_html };
+        let flags = u32::from(self.is_xml)
+            | (u32::from(self.is_php_script) << 1)
+            | (u32::from(options.case_sensitive) << 2)
+            | (u32::from(options.allow_scripts) << 3)
+            | (u32::from(options.is_mako) << 4)
+            | (u32::from(options.is_django) << 5)
+            | (u32::from(allow_asp) << 6)
+            | (u32::from(options.fold_html) << 7)
+            | (u32::from(options.fold) << 8)
+            | (u32::from(options.fold_html_preprocessor) << 9)
+            | (u32::from(options.fold_compact) << 10)
+            | (u32::from(options.fold_comment) << 11)
+            | (u32::from(options.fold_heredoc) << 12)
+            | (u32::from(options.fold_xml_at_tag_open) << 13);
+        let classifier = |base| -> *const c_void {
+            let classifier: *const WordClassifier = self.sub_styles.classifier(base);
+            classifier.cast()
+        };
+        let config = markup::Config {
+            flags,
+            asp: options.asp_default_language,
+            php: if self.is_xml { options.allow_php_in_xml } else { options.allow_php_in_html },
+            words: std::array::from_fn(|n| (&self.keywords[n] as *const WordList).cast()),
+            classifiers: [
+                classifier(TAG),
+                classifier(ATTRIBUTE),
+                classifier(JS_WORD),
+                classifier(61),
+                classifier(SCE_HB_WORD),
+                classifier(SCE_HP_WORD),
+                classifier(SCE_HPHP_WORD),
+            ],
+        };
+        unsafe {
+            markup::notex_html_lex(
+                (&mut styler as *mut Accessor).cast(),
+                &mut self.interpolating_at_eol,
+                start as isize,
+                length,
+                initial,
+                &config,
+            )
+        };
+    }
+    fn allocate_sub_styles(&mut self, style_base: i32, number_styles: i32) -> i32 {
+        self.sub_styles.allocate(style_base, number_styles)
+    }
+    fn sub_styles_start(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.start(style_base)
+    }
+    fn sub_styles_length(&mut self, style_base: i32) -> i32 {
+        self.sub_styles.length(style_base)
+    }
+    fn style_from_sub_style(&mut self, sub_style: i32) -> i32 {
+        self.sub_styles.base_style(sub_style)
+    }
+    fn primary_style_from_style(&mut self, style: i32) -> i32 {
+        style
+    }
+    fn free_sub_styles(&mut self) {
+        self.sub_styles.free();
+    }
+    fn set_identifiers(&mut self, style: i32, identifiers: Option<&[u8]>) {
+        let base = self.sub_styles.base_style(style);
+        let lower_case = matches!(base, TAG | ATTRIBUTE | SCE_HB_WORD);
+        self.sub_styles.set_identifiers(style, identifiers, lower_case);
+    }
+    fn distance_to_secondary_styles(&mut self) -> i32 {
+        0
+    }
+    fn get_sub_style_bases(&mut self) -> *const c_char {
+        self.sub_styles.bases()
+    }
+    fn lexical_classes(&self) -> &'static [LexicalClass] {
+        if self.is_xml { &LEXICAL_CLASSES_XML } else { &LEXICAL_CLASSES_HTML }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        if self.is_xml {
+            c"xml".as_ptr()
+        } else if self.is_php_script {
+            c"phpscript".as_ptr()
+        } else {
+            c"hypertext".as_ptr()
+        }
+    }
+    fn get_identifier(&mut self) -> i32 {
+        if self.is_xml {
+            SCLEX_XML
+        } else if self.is_php_script {
+            SCLEX_PHPSCRIPT
+        } else {
+            SCLEX_HTML
+        }
+    }
+}
+
+unsafe extern "C" fn factory_html() -> *mut c_void {
+    into_raw(Box::new(LexerHtml::new(false, false)))
+}
+
+unsafe extern "C" fn factory_xml() -> *mut c_void {
+    into_raw(Box::new(LexerHtml::new(true, false)))
+}
+
+unsafe extern "C" fn factory_php_script() -> *mut c_void {
+    into_raw(Box::new(LexerHtml::new(false, true)))
+}
+
+pub static MODULE_HTML: LexerModule = LexerModule {
+    language: SCLEX_HTML,
+    name: c"hypertext",
+    create: Create::Factory(factory_html),
+    word_list_descriptions: Some(HTML_WORD_LISTS),
+};
+
+pub static MODULE_XML: LexerModule = LexerModule {
+    language: SCLEX_XML,
+    name: c"xml",
+    create: Create::Factory(factory_xml),
+    word_list_descriptions: Some(HTML_WORD_LISTS),
+};
+
+pub static MODULE_PHPSCRIPT: LexerModule = LexerModule {
+    language: SCLEX_PHPSCRIPT,
+    name: c"phpscript",
+    create: Create::Factory(factory_php_script),
+    word_list_descriptions: Some(PHPSCRIPT_WORD_LISTS),
+};

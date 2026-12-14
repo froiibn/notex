@@ -1,6 +1,6 @@
 //! Raku lexer and folding algorithms migrated from LexRaku.cxx.
 //! Copyright Mark Reay and Neil Hodgson. See lexilla/License.txt.
-use crate::lexer_support as support;
+use crate::lexlib::support;
 use std::ffi::c_void;
 use support::{Context, Source, keyword};
 const DEFAULT: i32 = 0;
@@ -459,8 +459,7 @@ fn contains_qto(s: Source, start: isize, end: isize) -> bool {
     }
     buf.windows(3).any(|w| w == b":to")
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_raku_lex(
+unsafe fn notex_raku_lex(
     raw: *mut c_void,
     words: *const c_void,
     mut start: usize,
@@ -827,8 +826,7 @@ fn comment_line(s: Source, line: isize) -> bool {
     }
     false
 }
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn notex_raku_fold(
+unsafe fn notex_raku_fold(
     raw: *mut c_void,
     mut start: usize,
     length: usize,
@@ -937,3 +935,124 @@ pub unsafe extern "C-unwind" fn notex_raku_fold(
     }
     s.set_level(line, previous | (s.level(line) & !0xfff));
 }
+
+use crate::lexlib::{
+    accessor::Accessor,
+    document::{IDocument, Position},
+    lexer::{Lexer, into_raw},
+    module::{Create, LexerModule},
+    option_set::OptionSet,
+    word_list::WordList,
+};
+use std::ffi::{CStr, c_char};
+
+const SCLEX_RAKU: i32 = 131;
+
+const WORD_LISTS: &[&CStr] = &[
+    c"Keywords and identifiers",
+    c"Functions",
+    c"Types basic",
+    c"Types composite",
+    c"Types domain-specific",
+    c"Types exception",
+    c"Adverbs",
+];
+
+struct Options {
+    fold: bool,
+    fold_compact: bool,
+    fold_comment: bool,
+    fold_comment_multiline: bool,
+    fold_comment_pod: bool,
+}
+
+/// Lexilla's `LexerRaku`. The word lists are keywords, functions, typesBasic,
+/// typesComposite, typesDomainSpecific, typesExceptions and adverbs.
+struct LexerRaku {
+    options: Options,
+    option_set: OptionSet<Options>,
+    keywords: [WordList; 7],
+}
+
+impl LexerRaku {
+    fn new() -> Self {
+        let mut option_set = OptionSet::new();
+        option_set.define_bool("fold", |options: &mut Options| &mut options.fold, "");
+        option_set.define_bool("fold.comment", |options: &mut Options| &mut options.fold_comment, "");
+        option_set.define_bool("fold.compact", |options: &mut Options| &mut options.fold_compact, "");
+        option_set.define_bool("fold.raku.comment.multiline", |options: &mut Options| &mut options.fold_comment_multiline, "Set this property to 0 to disable folding multi-line comments when fold.comment=1.");
+        option_set.define_bool("fold.raku.comment.pod", |options: &mut Options| &mut options.fold_comment_pod, "Set this property to 0 to disable folding POD comments when fold.comment=1.");
+        option_set.define_word_list_sets(WORD_LISTS);
+        Self {
+            options: Options {
+                fold: true,
+                fold_compact: false,
+                fold_comment: true,
+                fold_comment_multiline: true,
+                fold_comment_pod: true,
+            },
+            option_set,
+            keywords: std::array::from_fn(|_| WordList::default()),
+        }
+    }
+}
+
+impl Lexer for LexerRaku {
+    fn property_names(&mut self) -> *const c_char {
+        self.option_set.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.option_set.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.option_set.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> Position {
+        if self.option_set.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.option_set.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.option_set.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, n: i32, list: &[u8]) -> Position {
+        let changed = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.keywords.get_mut(n))
+            .is_some_and(|words| words.set(list, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: Position, init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let lists: [*const WordList; 7] = std::array::from_fn(|n| &self.keywords[n] as *const WordList);
+        unsafe { notex_raku_lex(Source::of(&mut source).0, lists.as_ptr().cast(), start, length as usize, init_style) }
+    }
+    fn fold(&mut self, start: usize, length: Position, _init_style: i32, document: *mut IDocument) {
+        let mut source = unsafe { Accessor::new(document, std::ptr::null()) };
+        let options = &self.options;
+        let flags = u32::from(options.fold)
+            | (u32::from(options.fold_comment) << 1)
+            | (u32::from(options.fold_compact) << 2)
+            | (u32::from(options.fold_comment_multiline) << 3)
+            | (u32::from(options.fold_comment_pod) << 4);
+        unsafe { notex_raku_fold(Source::of(&mut source).0, start, length as usize, flags) }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"raku".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        SCLEX_RAKU
+    }
+}
+
+unsafe extern "C" fn factory() -> *mut c_void {
+    into_raw(Box::new(LexerRaku::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: SCLEX_RAKU,
+    name: c"raku",
+    create: Create::Factory(factory),
+    word_list_descriptions: Some(WORD_LISTS),
+};

@@ -2,8 +2,17 @@
 //! Ported from lexilla/lexers/LexJSON.cxx by nkmathew.
 //! See lexilla/License.txt for license terms.
 
+use crate::lexlib::{
+    accessor::Accessor,
+    document::IDocument,
+    lexer::{Lexer as LexerTrait, into_raw},
+    module::{Create, LexerModule, valid_range},
+    option_set::OptionSet,
+    style_context::StyleContext,
+    word_list::WordList,
+};
 use std::{
-    ffi::{c_char, c_void},
+    ffi::{CStr, c_char, c_void},
     ptr::null_mut,
 };
 
@@ -73,23 +82,221 @@ struct Cursor {
     flags: i32,
 }
 
-// A native IDocument may raise a C++ exception in synchronous callbacks.
-unsafe extern "C-unwind" {
-    fn notex_json_forward(context: *mut c_void, cursor: *mut Cursor, state: i32);
-    fn notex_json_state(context: *mut c_void, state: i32, paint: i32);
-    fn notex_json_read(
-        styler: *mut c_void,
-        start: usize,
-        count: usize,
-        text: *mut u8,
-        style_count: usize,
-        styles: *mut u8,
-    );
-    fn notex_json_word(words: *const c_void, word: *const c_char) -> i32;
-    fn notex_json_line(styler: *mut c_void, position: usize) -> isize;
-    fn notex_json_level(styler: *mut c_void, line: isize) -> i32;
-    fn notex_json_set_level(styler: *mut c_void, line: isize, level: i32);
+// The native adapter's callbacks over the Rust lexer runtime; `native` is a
+// `StyleContext`, `styler` an `Accessor` used as a `LexAccessor` and `words` a
+// `WordList`.
+fn cursor_of(context: &StyleContext) -> Cursor {
+    Cursor {
+        position: context.current_pos,
+        state: context.state,
+        previous: context.ch_prev,
+        current: context.ch,
+        next: context.ch_next,
+        flags: if context.at_line_start { LINE_START } else { 0 }
+            | if context.at_line_end { AT_LINE_END } else { 0 }
+            | if context.match_line_end() { MATCH_LINE_END } else { 0 }
+            | if context.more() { MORE } else { 0 },
+    }
 }
+
+#[inline]
+unsafe fn accessor<'a>(styler: *mut c_void) -> &'a mut Accessor {
+    unsafe { &mut *styler.cast::<Accessor>() }
+}
+
+unsafe fn notex_json_forward(context: *mut c_void, cursor: *mut Cursor, state: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if state < 0 {
+        context.forward();
+    } else {
+        context.forward_set_state(state);
+    }
+    unsafe { *cursor = cursor_of(context) };
+}
+
+unsafe fn notex_json_state(context: *mut c_void, state: i32, paint: i32) {
+    let context = unsafe { &mut *context.cast::<StyleContext>() };
+    if paint != 0 {
+        context.set_state(state);
+    } else {
+        context.change_state(state);
+    }
+}
+
+unsafe fn notex_json_read(
+    styler: *mut c_void,
+    start: usize,
+    count: usize,
+    text: *mut u8,
+    style_count: usize,
+    styles: *mut u8,
+) {
+    let styler = unsafe { accessor(styler) };
+    let size = styler.length() as usize;
+    let available = if start < size { count.min(size - start) } else { 0 };
+    if available != 0 {
+        unsafe {
+            styler
+                .multi_byte_access()
+                .get_char_range(text, start as isize, available as isize)
+        };
+    }
+    unsafe { std::ptr::write_bytes(text.add(available), 0, count - available) };
+    for i in 0..style_count {
+        unsafe { *styles.add(i) = styler.style_index_at(start.wrapping_add(i) as isize) as u8 };
+    }
+}
+
+unsafe fn notex_json_word(words: *const c_void, word: *const c_char) -> i32 {
+    let word = unsafe { CStr::from_ptr(word) }.to_bytes();
+    i32::from(unsafe { &*words.cast::<WordList>() }.in_list_cstr(word))
+}
+
+unsafe fn notex_json_line(styler: *mut c_void, position: usize) -> isize {
+    unsafe { accessor(styler) }.get_line(position as isize)
+}
+
+unsafe fn notex_json_level(styler: *mut c_void, line: isize) -> i32 {
+    unsafe { accessor(styler) }.level_at(line)
+}
+
+unsafe fn notex_json_set_level(styler: *mut c_void, line: isize, level: i32) {
+    unsafe { accessor(styler) }.set_level(line, level);
+}
+
+const WORD_LIST_DESCRIPTIONS: &[&CStr] = &[c"JSON Keywords", c"JSON-LD Keywords"];
+
+#[derive(Default)]
+struct Options {
+    compact: bool,
+    fold: bool,
+    allow_comments: bool,
+    escape_sequence: bool,
+}
+
+/// The native `RustJson`: a `DefaultLexer` with the JSON options and lists.
+struct JsonLexer {
+    options: Options,
+    properties: OptionSet<Options>,
+    words: [WordList; 2],
+    state: LexerState,
+}
+
+impl JsonLexer {
+    fn new() -> Self {
+        fn escape_sequence(options: &mut Options) -> &mut bool {
+            &mut options.escape_sequence
+        }
+        fn allow_comments(options: &mut Options) -> &mut bool {
+            &mut options.allow_comments
+        }
+        fn compact(options: &mut Options) -> &mut bool {
+            &mut options.compact
+        }
+        fn fold(options: &mut Options) -> &mut bool {
+            &mut options.fold
+        }
+        let mut properties = OptionSet::new();
+        properties.define_bool(
+            "lexer.json.escape.sequence",
+            escape_sequence,
+            "Set to 1 to enable highlighting of escape sequences in strings",
+        );
+        properties.define_bool(
+            "lexer.json.allow.comments",
+            allow_comments,
+            "Set to 1 to enable highlighting of line/block comments in JSON",
+        );
+        properties.define_bool("fold.compact", compact, "");
+        properties.define_bool("fold", fold, "");
+        properties.define_word_list_sets(WORD_LIST_DESCRIPTIONS);
+        Self {
+            options: Options::default(),
+            properties,
+            words: Default::default(),
+            state: LexerState { escape_digits: 0, iri_colons: 0, iri_invalid: 0 },
+        }
+    }
+}
+
+impl LexerTrait for JsonLexer {
+    fn property_names(&mut self) -> *const c_char {
+        self.properties.property_names()
+    }
+    fn property_type(&mut self, name: &[u8]) -> i32 {
+        self.properties.property_type(name)
+    }
+    fn describe_property(&mut self, name: &[u8]) -> *const c_char {
+        self.properties.describe_property(name)
+    }
+    fn property_set(&mut self, key: &[u8], value: &[u8]) -> isize {
+        if self.properties.property_set(&mut self.options, key, value) { 0 } else { -1 }
+    }
+    fn property_get(&mut self, key: &[u8]) -> *const c_char {
+        self.properties.property_get(key)
+    }
+    fn describe_word_list_sets(&mut self) -> *const c_char {
+        self.properties.describe_word_list_sets()
+    }
+    fn word_list_set(&mut self, slot: i32, value: &[u8]) -> isize {
+        let changed = usize::try_from(slot)
+            .ok()
+            .and_then(|slot| self.words.get_mut(slot))
+            .is_some_and(|words| words.set(value, false));
+        if changed { 0 } else { -1 }
+    }
+    fn lex(&mut self, start: usize, length: isize, init_style: i32, document: *mut IDocument) {
+        let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+        let size = styler.length() as usize;
+        if start <= size && length >= 0 {
+            let count = (length as usize).min(size - start);
+            let raw: *mut Accessor = &mut styler;
+            let mut context = unsafe { StyleContext::new(start, count, init_style, raw) };
+            let mut cursor = cursor_of(&context);
+            let keywords: *const WordList = &self.words[0];
+            let keywords_ld: *const WordList = &self.words[1];
+            unsafe {
+                notex_json_lex(
+                    (&raw mut context).cast(),
+                    raw.cast(),
+                    &mut cursor,
+                    &mut self.state,
+                    keywords.cast(),
+                    keywords_ld.cast(),
+                    i32::from(self.options.escape_sequence),
+                    i32::from(self.options.allow_comments),
+                )
+            };
+            context.complete();
+        }
+    }
+    fn fold(&mut self, start: usize, length: isize, _: i32, document: *mut IDocument) {
+        if self.options.fold {
+            let mut styler = unsafe { Accessor::new(document, std::ptr::null()) };
+            if valid_range(start, length, styler.length()) {
+                let raw: *mut Accessor = &mut styler;
+                unsafe { notex_json_fold(raw.cast(), start, start + length as usize, i32::from(self.options.compact)) };
+            }
+        }
+    }
+    fn get_name(&mut self) -> *const c_char {
+        c"json".as_ptr()
+    }
+    fn get_identifier(&mut self) -> i32 {
+        120 // SCLEX_JSON
+    }
+}
+
+unsafe extern "C" fn create_json_lexer() -> *mut c_void {
+    into_raw(Box::new(JsonLexer::new()))
+}
+
+pub static MODULE: LexerModule = LexerModule {
+    language: 120, // SCLEX_JSON
+    name: c"json",
+    create: Create::Factory(create_json_lexer),
+    word_list_descriptions: Some(WORD_LIST_DESCRIPTIONS),
+};
 
 struct Context<'a> {
     native: *mut c_void,
@@ -278,8 +485,8 @@ fn begin_escape(context: &mut Context<'_>, state: &mut LexerState, highlight: bo
     context.forward();
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_json_lex(
+#[expect(clippy::too_many_arguments, reason = "The JSON lexer keeps the native adapter's explicit call arguments")]
+unsafe fn notex_json_lex(
     native: *mut c_void,
     styler: *mut c_void,
     cursor: &mut Cursor,
@@ -409,8 +616,7 @@ unsafe extern "C-unwind" fn notex_json_lex(
     }
 }
 
-#[unsafe(no_mangle)]
-unsafe extern "C-unwind" fn notex_json_fold(
+unsafe fn notex_json_fold(
     styler: *mut c_void,
     start: usize,
     end: usize,
