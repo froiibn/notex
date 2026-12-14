@@ -13,9 +13,8 @@
 // - Reads the original makes beyond its buffers (undefined behaviour) read 0 and such
 //   writes are dropped; slices handed to the document stop at the end of the buffer.
 // - The measurement cache always locks; `needs_locking` is kept for the original's
-//   signature. Its hash follows the standard library the original would be built
-//   with (`PositionCacheHash`): the slot an entry lands in is part of the observable
-//   cache behaviour.
+//   signature. Its hash is that of the Microsoft standard library: the slot an
+//   entry lands in is part of the observable cache behaviour.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -1349,50 +1348,7 @@ impl<'a> BreakFinder<'a> {
 
 pub const POSITION_CACHE_DEFAULT_SIZE: usize = 0x400;
 
-/// The standard library hash the position cache imitates. The slot that holds an entry
-/// depends on it, so it follows the toolchain the original would be compiled with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PositionCacheHash {
-    /// libstdc++ (`_Hash_bytes` with seed 0xc70f6907, identity for integers).
-    LibStdCxx,
-    /// The Microsoft STL (FNV-1a over the bytes of the value).
-    Msvc,
-}
-
-impl Default for PositionCacheHash {
-    fn default() -> Self {
-        if cfg!(target_env = "msvc") { Self::Msvc } else { Self::LibStdCxx }
-    }
-}
-
-fn shift_mix(v: u64) -> u64 {
-    v ^ (v >> 47)
-}
-
-/// libstdc++ `std::_Hash_bytes` for 64-bit `size_t`.
-fn hash_bytes_libstdcxx(buf: &[u8], seed: u64) -> u64 {
-    const MUL: u64 = (0xc6a4_a793_u64 << 32) + 0x5bd1_e995;
-    let len = buf.len();
-    let len_aligned = len & !0x7;
-    let mut hash = seed ^ (len as u64).wrapping_mul(MUL);
-    for chunk in buf[..len_aligned].as_chunks::<8>().0 {
-        let load = u64::from_le_bytes(*chunk);
-        let data = shift_mix(load.wrapping_mul(MUL)).wrapping_mul(MUL);
-        hash ^= data;
-        hash = hash.wrapping_mul(MUL);
-    }
-    if (len & 0x7) != 0 {
-        let mut data: u64 = 0;
-        for &byte in buf[len_aligned..].iter().rev() {
-            data = (data << 8).wrapping_add(u64::from(byte));
-        }
-        hash ^= data;
-        hash = hash.wrapping_mul(MUL);
-    }
-    hash = shift_mix(hash).wrapping_mul(MUL);
-    shift_mix(hash)
-}
-
+/// The hash of the Microsoft standard library. The slot that holds an entry depends on it.
 fn fnv1a(bytes: &[u8]) -> u64 {
     let mut hash: u64 = 14_695_981_039_346_656_037;
     for &byte in bytes {
@@ -1444,12 +1400,8 @@ impl PositionCacheEntry {
         false
     }
 
-    fn hash(kind: PositionCacheHash, style_number: u32, unicode: bool, sv: &[u8]) -> u64 {
-        let (h1, h2) = match kind {
-            PositionCacheHash::LibStdCxx => (hash_bytes_libstdcxx(sv, 0xc70f_6907), u64::from(style_number)),
-            PositionCacheHash::Msvc => (fnv1a(sv), fnv1a(&style_number.to_le_bytes())),
-        };
-        h1 ^ (h2 << 1) ^ u64::from(unicode)
+    fn hash(style_number: u32, unicode: bool, sv: &[u8]) -> u64 {
+        fnv1a(sv) ^ (fnv1a(&style_number.to_le_bytes()) << 1) ^ u64::from(unicode)
     }
 
     fn newer_than(&self, other: &PositionCacheEntry) -> bool {
@@ -1485,20 +1437,15 @@ pub trait IPositionCache: Send + Sync {
 #[derive(Debug)]
 pub struct PositionCache {
     state: Mutex<PositionCacheState>,
-    hash_kind: PositionCacheHash,
 }
 
 impl Default for PositionCache {
     fn default() -> Self {
-        Self::with_hash(PositionCacheHash::default())
+        Self { state: Mutex::new(PositionCacheState { pces: vec![PositionCacheEntry::default(); POSITION_CACHE_DEFAULT_SIZE], clock: 1, all_clear: true }) }
     }
 }
 
 impl PositionCache {
-    pub fn with_hash(hash_kind: PositionCacheHash) -> Self {
-        Self { state: Mutex::new(PositionCacheState { pces: vec![PositionCacheEntry::default(); POSITION_CACHE_DEFAULT_SIZE], clock: 1, all_clear: true }), hash_kind }
-    }
-
     fn state(&self) -> std::sync::MutexGuard<'_, PositionCacheState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -1525,7 +1472,7 @@ impl PositionCache {
             // long comments with only a single comment.
 
             // Two way associative: try two probe positions.
-            let hash_value = PositionCacheEntry::hash(self.hash_kind, style_number, unicode, sv);
+            let hash_value = PositionCacheEntry::hash(style_number, unicode, sv);
             probe = (hash_value % size as u64) as usize;
             let state = self.state();
             if state.pces[probe].retrieve(style_number, unicode, sv, positions) {
