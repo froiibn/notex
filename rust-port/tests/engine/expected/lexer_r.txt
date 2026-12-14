@@ -1,0 +1,9 @@
+00000 R AllStyles.r Whole 3 145986 6987e20e792a3c08
+00020 R long line and split CRLF Partial 4 197003 33d197946a2ee608
+00040 R random case 4 Partial 4 16862 4698be1e83197f7d
+00060 R random case 24 Partial 4 17613 3ac8e02b9ab762ac
+00080 R random case 44 Partial 4 15594 acb1471ef8a58a4f
+00100 R random case 64 Partial 4 13597 c8f3389368ba71d2
+00120 R random case 84 Partial 4 16077 f8fceeadab7f6930
+00140 R random case 104 Partial 4 18211 7ea5fda63129b2df
+00160 R random case 124 Partial 4 3656 9819c3581a88a58f

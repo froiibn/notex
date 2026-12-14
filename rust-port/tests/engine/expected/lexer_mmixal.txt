@@ -1,0 +1,8 @@
+00000 Mmixal sample.mms Whole 3 160251 efdd18f9e94511b1
+00020 Mmixal random case 0 Partial 0 16281 9a8bcedc7fcd9772
+00040 Mmixal random case 20 Partial 0 15862 b2b6c18029fea250
+00060 Mmixal random case 40 Partial 0 16840 bf0663d447053fef
+00080 Mmixal random case 60 Partial 0 14249 4168bc5e6393e5b1
+00100 Mmixal random case 80 Partial 0 13669 9a3e219d3bc00438
+00120 Mmixal random case 100 Partial 0 18474 3758df6025e4c041
+00140 Mmixal random case 120 Partial 0 6558 055bebb678f1f3aa

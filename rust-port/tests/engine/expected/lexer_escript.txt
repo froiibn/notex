@@ -1,0 +1,8 @@
+00000 EScript example.src Whole 3 161910 e410ea80a53d2816
+00020 EScript random case 0 Partial 0 16641 178017ad15c882d2
+00040 EScript random case 20 Partial 0 16222 f64288de06b1ccc2
+00060 EScript random case 40 Partial 0 17200 4ae9a812896a5c66
+00080 EScript random case 60 Partial 0 14609 54e52eb5b481a27f
+00100 EScript random case 80 Partial 0 14029 72c16e2eda57363d
+00120 EScript random case 100 Partial 0 18834 fef2fbddfc5ca455
+00140 EScript random case 120 Partial 0 6702 f0f421a20f5d42b9

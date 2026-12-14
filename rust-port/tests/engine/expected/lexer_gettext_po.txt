@@ -1,0 +1,8 @@
+00000 Po messages.po Whole 3 165908 afbbb12076402d24
+00020 Po random case 0 Partial 0 16361 1c9386c6138f6894
+00040 Po random case 20 Partial 0 15942 a95fab10c17c059b
+00060 Po random case 40 Partial 0 16920 02f4d17e2dcd6e30
+00080 Po random case 60 Partial 0 14329 34b98e20647fd9c7
+00100 Po random case 80 Partial 0 13749 1e164a814b4333a4
+00120 Po random case 100 Partial 0 18554 e66564d8aa8eef98
+00140 Po random case 120 Partial 0 6590 7ce23c5c3ed01e4e

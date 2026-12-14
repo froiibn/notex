@@ -1,0 +1,8 @@
+00000 Apdl sample.mac Whole 3 161763 64a4cc023b4e249e
+00020 Apdl random case 0 Partial 0 17025 cbf4113693da0ec1
+00040 Apdl random case 20 Partial 0 16786 2f67a4b420653ef2
+00060 Apdl random case 40 Partial 0 17786 60dadb4ba201701d
+00080 Apdl random case 60 Partial 0 14971 a2a3c3981af2f8b7
+00100 Apdl random case 80 Partial 0 14187 2ef4efeb20db9c65
+00120 Apdl random case 100 Partial 0 19164 4bcae7dbe8cce3fc
+00140 Apdl random case 120 Partial 0 7110 25ff2b44816991c3

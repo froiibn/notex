@@ -1,0 +1,8 @@
+00000 Plm example.plm Whole 3 97326 890a90e187916bbf
+00020 Plm mixed EOL and raw bytes Lines 3 77442 c8d6504aa85c2ebe
+00040 Plm random case 15 Partial 0 14685 a9d0070dc6017b11
+00060 Plm random case 35 Partial 0 17920 8d1bb08e45dcc513
+00080 Plm random case 55 Partial 0 13563 a293f7f2200d1c6e
+00100 Plm random case 75 Partial 0 13453 1501fb5d7e6e08d5
+00120 Plm random case 95 Partial 0 17733 4493c64edf4994a5
+00140 Plm random case 115 Partial 0 11871 2d7ef9b379a25d8b

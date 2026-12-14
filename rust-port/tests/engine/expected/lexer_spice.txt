@@ -1,0 +1,8 @@
+00000 Spice netlist.cir Whole 3 97080 5d92c28ae9480ee4
+00020 Spice mixed EOL and raw bytes Lines 3 76894 e92a85cccb0dd189
+00040 Spice random case 15 Partial 0 14505 389a26bf67848f34
+00060 Spice random case 35 Partial 0 17740 40cf96543ad41069
+00080 Spice random case 55 Partial 0 13383 fc0530b3ceee59ae
+00100 Spice random case 75 Partial 0 13273 d1a73a5e3592df14
+00120 Spice random case 95 Partial 0 17553 3ce8fe0349272e09
+00140 Spice random case 115 Partial 0 11754 321512b5079429f3

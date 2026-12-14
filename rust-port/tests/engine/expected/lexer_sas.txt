@@ -1,0 +1,8 @@
+00000 Sas sample.sas Whole 3 163489 2ba843f1924a7627
+00020 Sas random case 0 Partial 0 16541 4290d28475c39095
+00040 Sas random case 20 Partial 0 16122 eaf0a9d7c5c28d1c
+00060 Sas random case 40 Partial 0 17100 f53a65f7c584c5cc
+00080 Sas random case 60 Partial 0 14509 3d0c8642a0fd9d02
+00100 Sas random case 80 Partial 0 13929 4e3a43907e05f0e2
+00120 Sas random case 100 Partial 0 18734 5fe56c4f76f8ecf4
+00140 Sas random case 120 Partial 0 6662 d51049503e6d4da2

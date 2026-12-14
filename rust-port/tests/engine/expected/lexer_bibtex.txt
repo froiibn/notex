@@ -1,0 +1,8 @@
+00000 BibTex refs.bib Whole 3 162178 16f6ce33aeb5796a
+00020 BibTex random case 0 Partial 0 16281 0bdfdb174b62c7f0
+00040 BibTex random case 20 Partial 0 15862 d750c4b3f9c7f88b
+00060 BibTex random case 40 Partial 0 16840 2fc06ba4c250ad96
+00080 BibTex random case 60 Partial 0 14249 1dfe542a5c1535f6
+00100 BibTex random case 80 Partial 0 13669 2337ff16afb15bd8
+00120 BibTex random case 100 Partial 0 18474 b1b49e8d11640bbd
+00140 BibTex random case 120 Partial 0 6558 c3f3a93712203cd3

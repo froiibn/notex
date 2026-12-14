@@ -1,0 +1,8 @@
+00000 Crontab schedule.tab Whole 3 161852 9799ad208491f6f6
+00020 Crontab random case 0 Partial 0 16321 5c15cf08c88709be
+00040 Crontab random case 20 Partial 0 15902 a6c2256ad0feec34
+00060 Crontab random case 40 Partial 0 16880 dc4d39199fceade5
+00080 Crontab random case 60 Partial 0 14289 8dbb75354994697a
+00100 Crontab random case 80 Partial 0 13709 a41615dc0ac5771b
+00120 Crontab random case 100 Partial 0 18514 70d9a89728730727
+00140 Crontab random case 120 Partial 0 6574 fce59fd8211e3957

@@ -1,0 +1,9 @@
+00000 PowerShell AllStyles.ps1 Whole 2 49835 b8c4f48e37787f33
+00020 PowerShell long line and split CRLF Partial 1 168225 8c204843447d1868
+00040 PowerShell mixed EOL and raw bytes Lines 18 61832 2ea727738ac905e6
+00060 PowerShell random case 15 Partial 0 14811 bc25912cda901782
+00080 PowerShell random case 35 Partial 0 17625 40473b90b1eb9272
+00100 PowerShell random case 55 Partial 0 13533 a1d1e9993ec16e97
+00120 PowerShell random case 75 Partial 0 13301 cc54de608ebdea5b
+00140 PowerShell random case 95 Partial 0 17462 bc94305f7384eea6
+00160 PowerShell random case 115 Partial 0 11453 635c02a921e51a55

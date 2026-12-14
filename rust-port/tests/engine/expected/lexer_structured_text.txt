@@ -1,0 +1,8 @@
+00000 Sttxt sample.st Whole 3 167889 937fd113322cdc12
+00020 Sttxt random case 0 Partial 0 16935 137f75a874f5cf1a
+00040 Sttxt random case 20 Partial 0 16516 85b4af01b12da141
+00060 Sttxt random case 40 Partial 0 17498 e5690249109303b6
+00080 Sttxt random case 60 Partial 0 14893 28a20dbdaac8e593
+00100 Sttxt random case 80 Partial 0 14325 890d1eb502fa8809
+00120 Sttxt random case 100 Partial 0 19134 02dd4d3a97a119ca
+00140 Sttxt random case 120 Partial 0 6818 0f20419f5c812fef

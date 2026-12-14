@@ -1,0 +1,8 @@
+00000 Forth AllStyles.forth Whole 3 118733 8400fa19f854377d
+00020 Forth random case 5 Partial 0 16755 27cf088146b4d2b3
+00040 Forth random case 25 Partial 0 16624 b420334bedb56dc6
+00060 Forth random case 45 Partial 0 15154 9391cf721a12f7c2
+00080 Forth random case 65 Partial 0 13895 149b4bd78221ee06
+00100 Forth random case 85 Partial 0 16213 db7dacef45e9fa51
+00120 Forth random case 105 Partial 0 18203 4af3f6c3154b0a2a
+00140 Forth random case 125 Partial 0 2293 733406dc72419bc6

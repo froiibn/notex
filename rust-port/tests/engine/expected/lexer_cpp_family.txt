@@ -1,0 +1,19 @@
+00000 Cpp C++ styles Whole 3 234299 44e707e134703d2e
+00020 Cpp empty Whole 2 129879 8b7f350d6ea3bf6a
+00040 Cpp random case 11 Partial 1 41055 fb9f624ba7e7ecf2
+00060 Cpp random case 31 Partial 1 40819 a37ed43b291fd5a2
+00080 Cpp random case 51 Partial 1 38655 0d7e357d393875ed
+00100 Cpp random case 71 Partial 1 38647 90c1999506f35c5f
+00120 Cpp random case 91 Partial 1 41085 0c334e161abe20fc
+00140 Cpp random case 111 Partial 1 40356 76e7be1a33bfc66d
+00160 Cpp fold options and explicit markers Whole 1 30196 97ba246b8c48cd1b
+00180 Cpp fold options and explicit markers Partial 27 203153 def566500086f5f8
+00200 CppNoCase long line and split CRLF Partial 1 160247 372113e1e296cb78
+00220 CppNoCase random case 10 Partial 0 41399 e1d62fae0382ffd2
+00240 CppNoCase random case 30 Partial 0 41073 6c19c354e5a5407d
+00260 CppNoCase random case 50 Partial 0 38549 3f2244f80596b843
+00280 CppNoCase random case 70 Partial 0 39317 aaf904aa31406d32
+00300 CppNoCase random case 90 Partial 0 40464 86908e16e3a0b582
+00320 CppNoCase random case 110 Partial 0 40754 32c63f07a958e5f9
+00340 CppNoCase fold options and explicit markers Partial 0 30140 9bda6abcae221d02
+00360 CppNoCase fold options and explicit markers Lines 27 3254 837be4bc20f2123b

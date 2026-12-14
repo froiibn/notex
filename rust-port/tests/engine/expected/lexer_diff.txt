@@ -1,0 +1,8 @@
+00000 Diff AllStyles.diff Whole 3 144617 356acf6a4f2476a4
+00020 Diff long line and split CRLF Partial 4 47230 f3891508028d2326
+00040 Diff random case 19 Partial 4 15158 8cc3986a08a501fc
+00060 Diff random case 39 Partial 4 16937 a3ce569c04a4a0c8
+00080 Diff random case 59 Partial 4 13977 74231c0ffd90541e
+00100 Diff random case 79 Partial 4 12758 13861f6eee59c6e6
+00120 Diff random case 99 Partial 4 18535 1993aa5501058162
+00140 Diff random case 119 Partial 4 7578 3c8e08d7966337b4

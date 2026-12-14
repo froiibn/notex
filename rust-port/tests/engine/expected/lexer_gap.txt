@@ -1,0 +1,8 @@
+00000 Gap sample.g Whole 3 160881 3de04d364515578b
+00020 Gap random case 0 Partial 0 16321 bc4f35f2efa5d3a7
+00040 Gap random case 20 Partial 0 15902 b7420b569b665e1b
+00060 Gap random case 40 Partial 0 16880 6b3d09d5be8caddd
+00080 Gap random case 60 Partial 0 14289 853ba70678562e31
+00100 Gap random case 80 Partial 0 13709 9e692aa155017fb0
+00120 Gap random case 100 Partial 0 18514 f3da2f7bc7c83292
+00140 Gap random case 120 Partial 0 6574 72c5a49e9b3e9d4b

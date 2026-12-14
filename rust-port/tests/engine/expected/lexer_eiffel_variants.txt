@@ -1,0 +1,15 @@
+00000 Eiffel sample.e Whole 3 162650 abe48c42e3b93cd5
+00020 Eiffel random case 0 Partial 0 16121 3b606adf79a46b46
+00040 Eiffel random case 20 Partial 0 15702 b77036ebbd706f75
+00060 Eiffel random case 40 Partial 0 16680 fdc756f261082c89
+00080 Eiffel random case 60 Partial 0 14089 b5742e2ea3a3d655
+00100 Eiffel random case 80 Partial 0 13509 52cc80d6fffa4514
+00120 Eiffel random case 100 Partial 0 18314 77f2f08e5dead96d
+00140 Eiffel random case 120 Partial 0 72467 15c3f8709b20daba
+00160 EiffelKeywords mixed EOL and raw bytes Lines 2 106592 324441c533eb9cb7
+00180 EiffelKeywords random case 12 Partial 2 15644 1d7d6eb0cd62434a
+00200 EiffelKeywords random case 32 Partial 2 16833 12cdfce30590596b
+00220 EiffelKeywords random case 52 Partial 2 14465 974876792c6ba3c8
+00240 EiffelKeywords random case 72 Partial 2 13485 97fd37eadd2ae406
+00260 EiffelKeywords random case 92 Partial 2 16841 e9333086359ecb26
+00280 EiffelKeywords random case 112 Partial 2 13726 fe27af1757404603

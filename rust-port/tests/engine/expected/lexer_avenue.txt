@@ -1,0 +1,8 @@
+00000 Ave sample.ave Whole 3 161694 d38857985ed77652
+00020 Ave random case 0 Partial 0 16341 25f1c6422639e037
+00040 Ave random case 20 Partial 0 15922 e86a6dcd014f72d6
+00060 Ave random case 40 Partial 0 16900 55bef9620b8f41e8
+00080 Ave random case 60 Partial 0 14309 5ff9e11dee8aa32a
+00100 Ave random case 80 Partial 0 13729 3fae28dc629fbb82
+00120 Ave random case 100 Partial 0 18534 21a4ea10c9913b37
+00140 Ave random case 120 Partial 0 6582 9310e5a15eda9978

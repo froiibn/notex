@@ -1,0 +1,8 @@
+00000 Pov scene.pov Whole 3 132725 9f99e9e9bac1a094
+00020 Pov empty Whole 4 48233 2327fbac8ccf264c
+00040 Pov random case 17 Partial 2 17035 65f275d6bb6127e9
+00060 Pov random case 37 Partial 2 17932 8f7c23672d627491
+00080 Pov random case 57 Partial 2 14499 bb5c60d896ce14b2
+00100 Pov random case 77 Partial 2 13570 2bd421faf5305941
+00120 Pov random case 97 Partial 2 19778 6624bb305e727395
+00140 Pov random case 117 Partial 2 9946 c2a5f206de6c5a79

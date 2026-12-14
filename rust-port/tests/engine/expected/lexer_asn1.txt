@@ -1,0 +1,8 @@
+00000 Asn1 sample.mib Whole 0 162584 ec4c07329159f32c
+00020 Asn1 random case 0 Partial 0 16261 456af67157e53696
+00040 Asn1 random case 20 Partial 0 15842 ec1d7e862b6ca310
+00060 Asn1 random case 40 Partial 0 16820 ae9653e277e821f8
+00080 Asn1 random case 60 Partial 0 14229 979481528095a800
+00100 Asn1 random case 80 Partial 0 13649 fabdb14f72b65ff2
+00120 Asn1 random case 100 Partial 0 18454 18e3c749e9cf4a2b
+00140 Asn1 random case 120 Partial 0 6550 b9e82217f9843cf8
