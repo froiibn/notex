@@ -1,7 +1,11 @@
 name: NoteX Windows
 
+# A branch is built through its pull request, so that each push runs once. Start the
+# workflow by hand for a branch without one.
 on:
   push:
+    branches: [main]
+    tags: ['notex-v*']
     paths:
       - .github/workflows/notex.yml
       - rust-port/**
