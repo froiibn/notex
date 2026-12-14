@@ -81,7 +81,9 @@ def preview_header_aligned(editor, preview, path, button):
     assert previous
     try:
         source, markdown, header, action = map(bounds, (editor, preview, path, button))
-        return (header.top < action.top < action.bottom <= header.bottom == markdown.top
+        # The title of the panel is between the file action row and the text.
+        title = 48 * user32.GetDpiForWindow(preview) // 96
+        return (header.top < action.top < action.bottom <= header.bottom <= markdown.top <= header.bottom + title
                 and source.top >= header.bottom
                 and source.right < markdown.left <= action.left < action.right <= markdown.right
                 and markdown.right == header.right)
