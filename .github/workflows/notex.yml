@@ -39,18 +39,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # One fixed version, which scripts/check.ps1 reads from here: a newer Clippy has
+        # new warnings, which fail here although the code passed on the developer's PC.
         include:
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
-            toolchain: stable-x86_64-pc-windows-msvc
+            toolchain: 1.99.1-x86_64-pc-windows-msvc
             architecture: x64
           - target: aarch64-pc-windows-msvc
             runner: windows-11-arm
-            toolchain: stable-aarch64-pc-windows-msvc
+            toolchain: 1.99.1-aarch64-pc-windows-msvc
             architecture: arm64
           - target: x86_64-pc-windows-gnu
             runner: windows-latest
-            toolchain: stable-x86_64-pc-windows-gnu
+            toolchain: 1.99.1-x86_64-pc-windows-gnu
             architecture: x64
     env:
       NOTEX_TARGET: ${{ matrix.target }}

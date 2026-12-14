@@ -434,8 +434,8 @@ fn python_options_as_recorded() {
             for line in 0..text.lines() {
                 let (start, end) = (text.line_start(line), text.line_start(line + 1));
                 if options % 3 == 2 {
-                    for split in start + 1..end.min(start + 8) {
-                        if bytes[split] & 0xC0 != 0x80 {
+                    for (split, &byte) in bytes.iter().enumerate().take(end.min(start + 8)).skip(start + 1) {
+                        if byte & 0xC0 != 0x80 {
                             ranges.extend([(start, split), (split, end)]);
                         }
                     }

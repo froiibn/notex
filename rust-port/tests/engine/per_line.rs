@@ -60,8 +60,8 @@ fn compare_markers(log: &mut Digest, port: &LineMarkers, lines: isize, max_handl
     for line in -1..=lines {
         log.add(port.mark_value(line));
         for which in -1..5 {
-            log.add(port.handle_from_line(line, which as i32));
-            log.add(port.number_from_line(line, which as i32));
+            log.add(port.handle_from_line(line, which));
+            log.add(port.number_from_line(line, which));
         }
     }
     for handle in 0..=max_handle + 1 {

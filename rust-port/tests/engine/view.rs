@@ -1882,20 +1882,20 @@ fn run_layout(s: &mut Reader<'_>) -> i32 {
     li(i64::from(ll.x_highlight_guide));
     li(i64::from(ll.brace_previous_styles[0]));
     li(i64::from(ll.brace_previous_styles[1]));
-    for i in 0..=line_length as usize {
-        li(i64::from(ll.styles[i]));
+    for &style in &ll.styles[..=line_length as usize] {
+        li(i64::from(style));
     }
     ll.restore_braces_highlight(range_line, braces, ignore_style);
     li(i64::from(ll.x_highlight_guide));
-    for i in 0..=line_length as usize {
-        li(i64::from(ll.styles[i]));
+    for &style in &ll.styles[..=line_length as usize] {
+        li(i64::from(style));
     }
 
     // Screen lines
     ll.ensure_bidi_data();
     if let Some(bidi) = &mut ll.bidi_data {
-        for i in 0..=line_length as usize {
-            bidi.width_reprs[i] = if i % 3 == 0 { 0.0 } else { i as f64 * 0.5 };
+        for (i, width) in bidi.width_reprs[..=line_length as usize].iter_mut().enumerate() {
+            *width = if i % 3 == 0 { 0.0 } else { i as f64 * 0.5 };
         }
     }
     vs.line_height = 15;

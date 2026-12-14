@@ -41,9 +41,17 @@ cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -
 # One test or one module's tests: add a name filter before `--`
 cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX dark_mode -- --test-threads=1
 
-# Lint exactly as CI does (warnings are errors; CI runs it for debug and --release)
-cargo clippy --locked --manifest-path rust-port/Cargo.toml --all-targets -- -D warnings
+# Everything CI checks first (Clippy with warnings as errors and all tests, debug and
+# release), with the Rust version CI uses. Run it on the commit to be pushed.
+./scripts/check.ps1
 ```
+
+- Push only commits that `scripts/check.ps1` has passed; a failed run on GitHub sends the
+  owner an email. The pre-push hook enforces it once it is enabled in the clone with
+  `git config core.hooksPath scripts/git-hooks`. Do not bypass it. ARM64, packaging and
+  installation are checked on GitHub only, so read the result of each run.
+- The workflow names one fixed Rust version. Raise it on purpose, together with the fixes
+  for the new Clippy warnings, not through a `stable` toolchain.
 
 - Toolchains: GNU needs the MinGW-w64 linker (`gcc`) on `PATH`; for MSVC use
   `cargo +stable-x86_64-pc-windows-msvc ...` from a VS developer environment. Shipping
