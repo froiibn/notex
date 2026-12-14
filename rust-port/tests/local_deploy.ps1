@@ -238,7 +238,7 @@ Assert-DeployTest (Test-Path (Join-Path $fixture 'rust-port/tests/lifecycle.txt'
 Assert-DeployTest ($script:uploadedFiles.Count -eq 6) 'Full flow did not upload the six verified assets'
 $cargoStages = @($script:stages | Where-Object { $_ -like 'cargo:*' })
 Assert-DeployTest ($cargoStages.Count -eq 3) 'Unexpected build/test stages'
-Assert-DeployTest ($cargoStages[0] -like 'cargo:clippy*' -and $cargoStages[1] -like 'cargo:test*--features native-lexer-reference-tests*' -and $cargoStages[2] -ceq 'cargo:build --locked --release --manifest-path rust-port/Cargo.toml') 'Canonical build or validation order changed'
+Assert-DeployTest ($cargoStages[0] -like 'cargo:clippy*' -and $cargoStages[1] -ceq 'cargo:test --locked --release --manifest-path rust-port/Cargo.toml -- --test-threads=1' -and $cargoStages[2] -ceq 'cargo:build --locked --release --manifest-path rust-port/Cargo.toml') 'Canonical build or validation order changed'
 Assert-DeployTest (@($script:stages | Where-Object { $_ -like 'gh:run*' -or $_ -like 'gh:workflow*' }).Count -eq 0) 'Local deployment depended on GitHub CI'
 Assert-DeployTest (@(Compare-Object $envNamesBefore @((Get-ChildItem Env:).Name | Sort-Object)).Count -eq 0 -and $env:PATH -ceq $envBefore) 'Successful deployment changed caller environment'
 $releaseResult = Get-Content (Join-Path (Split-Path $result[0].Assets) 'result.json') -Raw | ConvertFrom-Json

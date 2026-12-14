@@ -59,7 +59,6 @@ DIALOGS = [
     ('preferences-large-files', [('command', 48011), ('tab', 1), ('click', LARGE_FILES)]),
     ('preferences-editor-display', [('command', 48011), ('click', EDITOR_DISPLAY)]),
     ('preferences-all-categories', [('command', 48011), ('click', ALL_CATEGORIES)]),
-    ('plugin-admin', [('command', 48015)]),
     ('windows', [('command', 11001)]),
     ('about', [('command', 47000)]),
     ('arguments', [('command', 47010)]),

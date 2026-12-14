@@ -41,29 +41,27 @@ cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -
 # One test or one module's tests: add a name filter before `--`
 cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX dark_mode -- --test-threads=1
 
-# Lint exactly as CI does (warnings are errors; CI runs it for debug and --release)
-cargo clippy --locked --manifest-path rust-port/Cargo.toml --all-targets -- -D warnings
-
-# Rust engine and lexers vs. the original C++ (opt-in feature, slow)
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --features native-lexer-reference-tests --test native_lexer_reference -- --test-threads=1
+# Everything CI checks first (Clippy with warnings as errors and all tests, debug and
+# release), with the Rust version CI uses. Run it on the commit to be pushed.
+./scripts/check.ps1
 ```
 
-- Toolchains: GNU needs a MinGW-w64 `g++` on `PATH`; for MSVC use
+- Push only commits that `scripts/check.ps1` has passed; a failed run on GitHub sends the
+  owner an email. The pre-push hook enforces it once it is enabled in the clone with
+  `git config core.hooksPath scripts/git-hooks`. Do not bypass it. ARM64, packaging and
+  installation are checked on GitHub only, so read the result of each run.
+- The workflow names one fixed Rust version. Raise it on purpose, together with the fixes
+  for the new Clippy warnings, not through a `stable` toolchain.
+
+- Toolchains: GNU needs the MinGW-w64 linker (`gcc`) on `PATH`; for MSVC use
   `cargo +stable-x86_64-pc-windows-msvc ...` from a VS developer environment. Shipping
   builds are MSVC with `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static`.
-  After building with `--features native-lexer-reference-tests`, rebuild the product
-  without the feature before validating the EXE.
-- `--features cpp-engine` builds the product with the C++ engine that `src/sci` replaced,
-  for comparing the two. Use another `--target-dir` so it does not replace the product.
-  `native-lexer-reference-tests` implies it.
 - `autotests = false`: a new file under `rust-port/tests/` is not compiled until it is
   either registered as `[[test]]` in `Cargo.toml` or pulled into a `src` module with
   `#[cfg(test)] #[path = "../tests/..."]` (the existing `*_tests.rs` files use the latter).
 - GUI smoke tests are Python scripts that drive a real window under a temporary
   profile, e.g. `python rust-port/tests/native_app_smoke.py rust-port/target/release/NoteX.exe`.
-  Never run two at once; they share mouse capture and window order. Some need a
-  fixture DLL built with `cl`/`g++` first (commands in `rust-port/README.md` and
-  `rust-port/REMAINING.md`).
+  Never run two at once; they share mouse capture and window order.
 - Verification logs and captures go under `rust-port/target/verification/`.
 - Do not run `cargo fmt`. There is no rustfmt config and much of the source is
   hand-compacted; formatting would rewrite unrelated code, which AGENTS.md forbids.
@@ -93,24 +91,23 @@ The editing surface is a Scintilla window driven by `SCI_*` messages (`src/edito
 engine is `src/sci/`, a Rust port of Scintilla: the document, views and editor, with the
 Win32 window, GDI and Direct2D drawing in `sci/win32/`. `src/editing_engine.rs` connects it
 to the product (window classes, documents filled before they are shown). `src/*_lexer.rs`
-are the 142 lexers and `src/lexlib/` their runtime. Plugins keep their C ABI, and external
-lexers the `ILexer5`/`IDocument` one, through vtables made in Rust.
+are the 142 lexers and `src/lexlib/` their runtime. The results recorded from the original
+C++ engine before it was deleted are the expected values of `tests/engine/`.
+
+The repository holds no C++, and none may be added (owner's decision of 2026-12-15). Plugins
+and external lexer DLLs are not supported for now: `plugins::PLUGINS_SUPPORTED` is `false`
+and switches off loading, the menu, Plugin Admin and the options. Do not turn it on or add
+plugin features unless the user asks.
 
 `build.rs` embeds the version resource/manifest/icon, then calls `engine::build()` in
 `engine/mod.rs`. That build module:
 
-- compiles no C++ for x64. ARM64 still has one file, `engine/plugin_callbacks.cxx`.
-- with the feature `cpp-engine` (off by default), compiles the C++ engine that `src/sci`
-  replaced from the prepared external trees, with the adapters in `engine/*.cxx`, `*.h`,
-  `*.inc`. The `engine/*_sources.rs` modules fingerprint the upstream text so a changed
-  input fails the build. The external trees themselves are never edited.
 - generates Rust into `OUT_DIR` that `src` pulls in with `include!`: language profiles
   and bundled themes (from `PowerEditor/`), menu/dialog localization (from the
   `nativeLang` XML files), the lexer module list, and Unicode and key tables.
 
-The modules listed in `src/cpp_engine_modules.rs` are the Rust halves of the C++ engine and
-exist only with that feature. Details: `rust-port/CPP_REMOVAL_PLAN.md`,
-`rust-port/NATIVE_ENGINE_MIGRATION.md` (the history before the port), `rust-port/LEXERS.md`.
+The external trees are read as data and never edited or compiled. History of the port:
+`rust-port/CPP_REMOVAL_PLAN.md`, `rust-port/NATIVE_ENGINE_MIGRATION.md`, `rust-port/LEXERS.md`.
 
 ### UI component layer
 

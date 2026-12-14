@@ -1107,10 +1107,8 @@ impl StructureWalk {
                 let size = self.rng.range(0, 300);
                 self.apply(kind, 9, size, 0, 0, &[]);
             }
-            8 => {
-                if self.rng.chance(5) {
-                    self.apply(kind, 8, 0, 0, 0, &[]);
-                }
+            8 if self.rng.chance(5) => {
+                self.apply(kind, 8, 0, 0, 0, &[]);
             }
             _ => {}
         }
@@ -1151,10 +1149,8 @@ impl StructureWalk {
                 let count = self.rng.range(0, (length - position).min(8 * scale));
                 self.apply(kind, 9, position, count, 0, &[]);
             }
-            6 => {
-                if self.rng.chance(5) {
-                    self.apply(kind, 8, 0, 0, 0, &[]);
-                }
+            6 if self.rng.chance(5) => {
+                self.apply(kind, 8, 0, 0, 0, &[]);
             }
             _ => {}
         }
@@ -1184,7 +1180,7 @@ impl StructureWalk {
         match self.rng.below(9) {
             0 | 1 => {
                 let position = self.rng.range(0, length);
-                let value = self.rng.range(0, 3) as isize;
+                let value = self.rng.range(0, 3);
                 self.apply(kind, 5, position, value, 0, &[]);
             }
             2 | 3 => {
@@ -1212,10 +1208,8 @@ impl StructureWalk {
                     self.apply(kind, 12, position, 0, 0, &[]);
                 }
             }
-            7 => {
-                if self.rng.chance(5) {
-                    self.apply(kind, 8, 0, 0, 0, &[]);
-                }
+            7 if self.rng.chance(5) => {
+                self.apply(kind, 8, 0, 0, 0, &[]);
             }
             _ => {}
         }
