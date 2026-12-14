@@ -1,6 +1,7 @@
 // Native differential tests for migrated Lexilla lexer catalogue entries.
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <exception>
 #include <memory>
@@ -957,9 +958,19 @@ bool Configure(Scintilla::ILexer5 &first, Scintilla::ILexer5 &second, Lexer id, 
 	        property("fold.compact", options & 2 ? "1" : "0"));
 }
 
+// What runs, for the message about a comparison that does not return.
+std::atomic<const void *> runningLexer, runningOriginal;
+std::atomic<Sci_Position> runningStart, runningEnd;
+std::atomic<bool> runningFold;
+
 void Style(Scintilla::ILexer5 &lexer, FixtureDocument &doc, Sci_Position start, Sci_Position end) {
 	const int initial = start > 0 ? doc.StyleAt(start - 1) : 0;
+	runningLexer = &lexer;
+	runningStart = start;
+	runningEnd = end;
+	runningFold = false;
 	lexer.Lex(start, end - start, initial, &doc);
+	runningFold = true;
 	lexer.Fold(start, end - start, initial, &doc);
 }
 
@@ -1505,6 +1516,12 @@ extern "C" bool notex_plain_initial_empty_indent_is_safe() noexcept {
 	}
 }
 
+extern "C" void notex_lexer_comparison_stage(char *text, size_t capacity) noexcept {
+    const void *lexer = runningLexer;
+    std::snprintf(text, capacity, "the %s lexer, %s [%td,%td)", lexer == runningOriginal ? "original" : "ported",
+        runningFold ? "folding" : "styling", static_cast<ptrdiff_t>(runningStart), static_cast<ptrdiff_t>(runningEnd));
+}
+
 extern "C" bool notex_compare_named_lexer(
     const char *name, const char *text, size_t length, int mode,
     const char *const *keywords, size_t keywordCount,
@@ -1521,6 +1538,7 @@ extern "C" bool notex_compare_named_lexer(
             return false;
         }
         LexerPtr original(reference->Create()), ported(CreateLexer(name));
+        runningOriginal = original.get();
         if (!original || !ported || !SameMetadata(*original, *ported)) {
             std::snprintf(error, capacity, "lexer missing or native metadata differs");
             return false;
