@@ -327,32 +327,6 @@ pub fn build() {
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
     generate_rust_data(repository, Path::new(&manifest), &output);
 
-    // The C++ of the product: none on x64, which stops the C++ exceptions of plugins in
-    // Rust (src/plugin_ffi.rs). ARM64 keeps the native guard until the Rust one is
-    // validated there.
-    let plugin_callbacks = Path::new(&manifest).join("engine/plugin_callbacks.cxx");
-    println!("cargo:rerun-if-changed={}", plugin_callbacks.display());
-    println!("cargo:rerun-if-changed={}", repository.join("PowerEditor/src/MISC/PluginsManager/PluginInterface.h").display());
-    let mut native = cc::Build::new();
-    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") {
-        native
-            .cpp(true)
-            .opt_level(3)
-            .std("c++17")
-            .include(repository)
-            .include(Path::new(&manifest).join("engine"))
-            .include(repository.join("PowerEditor/src/MISC/PluginsManager"))
-            .include(repository.join("scintilla/include"))
-            .define("NDEBUG", None)
-            .warnings(false);
-        if native.get_compiler().is_like_msvc() {
-            native.flag("/utf-8").flag("/EHsc");
-        }
-        native.file(plugin_callbacks).compile("notex_plugin_callbacks");
-    }
-    let sources = native.get_files().map(|path| path.to_string_lossy().into_owned()).collect::<Vec<_>>();
-    fs::write(output.join("notex_product_sources.txt"), sources.join("\n")).expect("write active native source inventory");
-
     if env::var_os("CARGO_FEATURE_CPP_ENGINE").is_some() {
         build_cpp_engine(repository, &manifest, output);
     }

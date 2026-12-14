@@ -196,6 +196,9 @@ pub struct ShortcutKey {
     key: u8,
 }
 
+// The plugin ABI of PluginInterface.h on 64-bit Windows.
+const _: () = assert!(size_of::<NppData>() == 24 && size_of::<FuncItem>() == 152 && size_of::<ShortcutKey>() == 4);
+
 impl ShortcutKey {
     pub fn from_accelerator(accelerator: ACCEL) -> Option<Self> {
         Some(Self {
