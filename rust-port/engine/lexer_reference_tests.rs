@@ -1205,6 +1205,11 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     }
     catalogue_original.define("LEXILLA_NO_EXPORT", None).file(lexilla.join("src/Lexilla.cxx"))
         .compile("notex_lexer_catalogue_original");
+    // The original lexers with character tests that are defined for every character
+    let characters = manifest.join("tests/native_lexer_characters.h");
+    println!("cargo:rerun-if-changed={}", characters.display());
+    let mut lexers = native.clone();
+    lexers.flag(if lexers.get_compiler().is_like_msvc() { "/FI" } else { "-include" }).flag(&characters);
     for (source, symbol, renamed, archive) in [
         ("LexAsn1.cxx", "lmAsn1", "lmAsn1Original", "asn1"),
         ("LexBatch.cxx", "lmBatch", "lmBatchOriginal", "batch"),
@@ -1343,7 +1348,7 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
         ("LexHTML.cxx", "lmHTML", "lmHTMLOriginal", "html"),
         ("LexPython.cxx", "lmPython", "lmPythonOriginal", "python"),
     ] {
-        let mut reference = native.clone();
+        let mut reference = lexers.clone();
         reference.define(symbol, renamed);
         if source == "LexEiffel.cxx" {
             reference.define("lmEiffelkw", "lmEiffelkwOriginal");
@@ -1361,7 +1366,7 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             .file(lexilla.join("lexers").join(source))
             .compile(&format!("notex_lexer_reference_{archive}"));
     }
-    super::ported_lexers::build_references(repository, &native);
+    super::ported_lexers::build_references(repository, &lexers);
     super::sci_cell_buffer_reference::build(repository, manifest, &native);
     super::sci_view_reference::build(repository, manifest, &native);
     super::sci_popup_reference::build(repository, manifest, &native);
@@ -1370,8 +1375,7 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
     // The original lexers, the original catalogue and the harnesses share one
     // copy of the original Lexilla support library. The product has none, so it
     // keeps its namespace; MinGW resolves archives in order, so it comes last.
-    native
-        .clone()
+    lexers
         .files(super::cxx_sources(&lexilla.join("lexlib")))
         .compile("notex_lexilla_original");
 }
