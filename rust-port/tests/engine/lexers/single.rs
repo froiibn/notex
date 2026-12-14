@@ -1439,17 +1439,17 @@ fn vb_and_vbscript_as_recorded() {
             (
                 Lexer::Vb,
                 "AllStyles.vb",
-                example!("vb/AllStyles.vb").as_slice(),
+                example!("vb/AllStyles.vb"),
             ),
             (
                 Lexer::VbScript,
                 "AllStyles.vbs",
-                example!("vb/AllStyles.vbs").as_slice(),
+                example!("vb/AllStyles.vbs"),
             ),
             (
                 Lexer::Vb,
                 "x.vb",
-                example!("vb/x.vb").as_slice(),
+                example!("vb/x.vb"),
             ),
         ] {
             for mode in [Mode::Whole, Mode::Lines, Mode::Partial] {
