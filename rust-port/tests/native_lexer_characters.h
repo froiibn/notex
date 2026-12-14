@@ -5,10 +5,14 @@
 // depends on the library, and with that of MinGW's older runtime the Modula lexer does not
 // end on malformed UTF-8. Here nothing outside a byte is a letter, a digit or a space, as in
 // the Rust lexers.
+//
+// The same goes for atoi() and a number that does not fit: that runtime wraps it around,
+// where the current one and the Rust lexers stay at the limit, as strtol() does everywhere.
 
 #pragma once
 
 #include <cctype>
+#include <cstdlib>
 #include <string>
 #include <locale>
 
@@ -35,3 +39,10 @@ NOTEX_CHARACTER_TEST(isxdigit)
 #define isupper(ch) NotexOriginal_isupper(ch)
 #define islower(ch) NotexOriginal_islower(ch)
 #define isxdigit(ch) NotexOriginal_isxdigit(ch)
+
+inline int NotexOriginal_atoi(const char *text) noexcept {
+	static_assert(sizeof(long) == sizeof(int));
+	return static_cast<int>(::strtol(text, nullptr, 10));
+}
+namespace std { using ::NotexOriginal_atoi; }
+#define atoi(text) NotexOriginal_atoi(text)
