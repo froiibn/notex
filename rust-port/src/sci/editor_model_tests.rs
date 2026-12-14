@@ -1,6 +1,6 @@
 // Unit tests of the Rust editor model (stage 4b). The expected values follow the original
-// Scintilla classes; tests/sci_edit_model_oracle_reference.rs compares long random
-// operation sequences with the original C++ directly.
+// Scintilla classes; tests/engine/edit_model.rs holds what the original answered to long
+// random operation sequences.
 
 use std::rc::Rc;
 

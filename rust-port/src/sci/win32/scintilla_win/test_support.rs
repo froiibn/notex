@@ -2,9 +2,6 @@
 //! method, a clipboard, timers, settings, OLE with a Hanja dictionary, and stand-ins for
 //! the Direct2D that `seam` leaves out. A test decides what they answer (`Session`) and
 //! reads what was done to them from one log.
-//!
-//! The original C++ window of the differential test calls the same functions
-//! (`tests/sci_scintilla_win_oracle_reference.rs`), so whatever is logged here is compared.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -732,7 +729,7 @@ pub fn reconvert_fields(rc: &RECONVERTSTRING) -> String {
     )
 }
 
-// Fonts and surfaces, the same as in native_sci_scintilla_win_oracle.cxx.
+// Fonts and surfaces.
 
 pub struct TestFont {
     size: f64,

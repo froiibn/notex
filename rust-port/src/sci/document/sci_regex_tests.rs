@@ -1,6 +1,6 @@
 // Unit tests of the connection between the Rust Document and the product's regular
-// expression engine. The differential tests against the C++ bridge and the original Boost
-// engine are in tests/sci_regex_oracle_reference.rs.
+// expression engine. What the original answered is in
+// tests/engine/regex.rs.
 
 use super::*;
 use crate::sci::document::{document_option, find_option};

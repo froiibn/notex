@@ -473,8 +473,8 @@ impl Run {
     #[allow(clippy::too_many_arguments, reason = "the arguments of FindText")]
     fn find_with(&mut self, engine: Option<usize>, document: usize, from: Position, to: Position, pattern: &[u8], flags: i32) {
         let flags = flags | find_option::REG_EXP;
-        // The matcher aborts the process when it
-        // backtracks over a repeat in malformed UTF-8 (".*z" in "a\xA9").
+        // Left out when the original was compared. `native_regex_malformed_tests.rs` has
+        // repeats in malformed UTF-8.
         let entry = &self.documents[document];
         if entry.doc.code_page() == 65001 && pattern.iter().any(|ch| b"*+?{".contains(ch)) && std::str::from_utf8(&entry.text()).is_err() {
             return;

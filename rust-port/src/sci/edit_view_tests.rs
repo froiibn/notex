@@ -3,8 +3,8 @@
 // The Scintilla License.txt file describes the conditions under which this software
 // may be distributed.
 //
-// The differential tests against the original C++ are in
-// tests/sci_edit_view_oracle_reference.rs; these check behaviour that can be stated by
+// What the original answered to long scripts is in
+// tests/engine/edit_view.rs; these check behaviour that can be stated by
 // hand. Every byte is 10 pixels wide on their surface.
 
 use std::sync::Arc;

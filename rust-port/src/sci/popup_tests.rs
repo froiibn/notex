@@ -3,8 +3,8 @@
 // The Scintilla License.txt file describes the conditions under which this software
 // may be distributed.
 //
-// The differential tests against the original C++ are in
-// tests/sci_popup_oracle_reference.rs; these check behaviour that can be stated by hand
+// What the original answered to long scripts is in
+// tests/engine/popups.rs; these check behaviour that can be stated by hand
 // and the places where the port deliberately differs from the original.
 
 use std::cell::{Cell, RefCell};

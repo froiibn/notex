@@ -1,5 +1,5 @@
-// Unit tests of the Rust port of Scintilla's Document. The differential tests against
-// the original are in tests/sci_document_oracle_reference.rs.
+// Unit tests of the Rust port of Scintilla's Document. What the original
+// answered is in tests/engine/document.rs.
 
 use std::cell::RefCell;
 use std::ffi::{c_char, c_void};

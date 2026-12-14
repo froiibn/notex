@@ -1,5 +1,5 @@
-//! In-progress pure-Rust compatibility engine. Not used by production until
-//! the independent original-Boost differential gate is complete.
+//! The regular expressions of the product, compatible with Boost. Known differences from
+//! it are listed at `Patterns::boost` in `tests/engine/regex.rs`.
 use std::collections::BTreeMap;
 #[path = "boost_regex_engine/input.rs"]
 mod input;

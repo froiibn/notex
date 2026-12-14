@@ -1,5 +1,5 @@
-//! Unit tests of the Hanja dictionary with one of the test's, which
-//! `tests/sci_hanja_oracle_reference.rs` also compares with the original.
+//! Unit tests of the Hanja dictionary with one of the test's. It was
+//! compared with the original until the C++ was deleted.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;

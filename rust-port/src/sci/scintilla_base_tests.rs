@@ -3,8 +3,8 @@
 // The Scintilla License.txt file describes the conditions under which this software
 // may be distributed.
 //
-// The differential tests against the original C++ are in
-// tests/sci_base_application_reference.rs; these check behaviour that can be stated by
+// What the original answered to long scripts is in
+// tests/engine/base_application.rs; these check behaviour that can be stated by
 // hand, and the places where the original uses memory that is not its own or calls what is
 // not there and the port deliberately does not.
 

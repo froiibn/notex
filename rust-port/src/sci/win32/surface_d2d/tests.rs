@@ -1,5 +1,5 @@
-//! Tests of the Direct2D surface by itself, on bitmaps in memory. How it compares with the
-//! original is in `tests/sci_surface_d2d_oracle_reference.rs`.
+//! Tests of the Direct2D surface by itself, on bitmaps in memory. It was compared with the
+//! original until the C++ was deleted.
 
 use std::ptr;
 

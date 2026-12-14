@@ -49,7 +49,7 @@
 //! and bitmaps, drawing with GDI and Direct2D, drag and drop, the Hanja dictionary and the
 //! editor window itself (`win32::scintilla_win`).
 
-#![allow(dead_code, reason = "the API of the original, of which the product and the comparison tests use different parts")]
+#![allow(dead_code, reason = "the API of the original, of which the product and the tests use different parts")]
 
 pub mod auto_complete;
 pub mod call_tip;

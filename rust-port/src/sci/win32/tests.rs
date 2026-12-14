@@ -1,5 +1,5 @@
-//! Unit tests of the Win32 platform. They cover what the comparison with the original
-//! (`tests/sci_platwin_oracle_reference.rs`) cannot: the answers where the original's
+//! Unit tests of the Win32 platform. They cover what the comparison with the original,
+//! made until the C++ was deleted, could not: the answers where the original's
 //! behaviour is undefined or where this port differs on purpose, and what a delegate may
 //! do to the list box that calls it.
 

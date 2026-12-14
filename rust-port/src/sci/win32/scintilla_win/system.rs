@@ -1,7 +1,7 @@
 //! The functions of Windows whose answers depend on the user's session, or which change it:
 //! the keyboard, the input method, the clipboard, timers, the mouse, the user's settings,
 //! and OLE with the COM classes it finds. This module, `ole` and `hanja` call them here, so
-//! that tests can put a system of their own in place (`System`). Both sides of the differential test share one.
+//! that tests can put a system of their own in place (`System`).
 
 use std::ffi::c_void;
 

@@ -3,8 +3,8 @@
 // The Scintilla License.txt file describes the conditions under which this software
 // may be distributed.
 //
-// The differential tests against the original C++ are in
-// tests/sci_editor_oracle_reference.rs; these check behaviour that can be stated by hand,
+// What the original answered to long scripts is in
+// tests/engine/editor.rs; these check behaviour that can be stated by hand,
 // what an application may do from inside the editor, and the places where the original
 // never ends or reads memory that is not its own and the port deliberately does not.
 
@@ -172,7 +172,7 @@ fn send(editor: &Editor, message: Message, w_param: usize, l_param: isize) -> is
 
 #[test]
 fn structures_have_the_layout_of_scintilla_h() {
-    // On 64-bit Windows. The differential tests read the original's structures with these.
+    // On 64-bit Windows.
     assert_eq!(size_of::<TextRangeFull>(), 24);
     assert_eq!(size_of::<TextToFindFull>(), 40);
     assert_eq!(size_of::<RangeToFormatFull>(), 64);

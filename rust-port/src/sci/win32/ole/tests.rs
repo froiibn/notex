@@ -1,6 +1,6 @@
 //! Unit tests of the objects for OLE: what the original leaves undefined or does wrong, and
-//! how long everything lives. What the methods answer is compared with the original in
-//! `tests/sci_ole_oracle_reference.rs`.
+//! how long everything lives. What the methods answer was compared with the original
+//! until the C++ was deleted.
 
 use std::cell::Cell;
 

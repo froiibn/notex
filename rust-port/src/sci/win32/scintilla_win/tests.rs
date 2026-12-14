@@ -1,6 +1,6 @@
 //! Unit tests of the editor window: what is decided differently from the original, and an
 //! application that destroys windows or sends messages while the editor calls it. The rest
-//! is compared with the original in `tests/sci_scintilla_win_oracle_reference.rs`.
+//! was compared with the original until the C++ was deleted.
 
 use std::cell::RefCell;
 use std::ffi::c_void;

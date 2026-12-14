@@ -1,6 +1,6 @@
 // Unit tests of the Rust document layer. The expected values follow the original
-// Scintilla classes; tests/native_sci_document_reference.rs compares long random
-// operation sequences with the original C++ directly.
+// Scintilla classes; tests/engine/ holds what the original answered to long random
+// operation sequences.
 
 use super::case_folder::{CaseFolder, CaseFolderTable, CaseFolderUnicode};
 use super::char_classify::{CharClassify, CharacterClass};
