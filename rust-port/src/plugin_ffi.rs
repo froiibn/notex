@@ -5,33 +5,15 @@
 //! violations and the like) still propagate; this is an ABI guard, not a
 //! sandbox.
 //!
-//! On x64 the guard is a small assembly frame with a structured exception
-//! handler. C++ exceptions from MSVC (0xE06D7363) and from GCC/MinGW
-//! (0x20474343) are both SEH exceptions there; the handler unwinds to the
-//! frame with `RtlUnwindEx`, which runs the destructors of the frames in
-//! between. ARM64 still uses the native adapter until its guard can be
-//! validated on that hardware.
+//! The guard is a small assembly frame with a structured exception handler.
+//! C++ exceptions from MSVC (0xE06D7363) and from GCC/MinGW (0x20474343) are
+//! both SEH exceptions on 64-bit Windows; the handler unwinds to the frame
+//! with `RtlUnwindEx`, which runs the destructors of the frames in between.
 use crate::plugins::NppData;
 use std::ffi::{c_char, c_void};
 
-#[cfg(target_arch = "aarch64")]
-unsafe extern "C" {
-    pub fn notex_plugin_unicode(callback: *const c_void, value: *mut i32) -> i32;
-    pub fn notex_plugin_name(callback: *const c_void, value: *mut *const u16) -> i32;
-    pub fn notex_plugin_info(callback: *const c_void, data: NppData) -> i32;
-    pub fn notex_plugin_functions(callback: *const c_void, count: *mut i32, value: *mut *mut c_void) -> i32;
-    pub fn notex_plugin_command(callback: *const c_void) -> i32;
-    pub fn notex_plugin_notify(callback: *const c_void, event: *mut c_void) -> i32;
-    pub fn notex_plugin_message(callback: *const c_void, message: u32, w: usize, l: isize) -> i32;
-    pub fn notex_external_count(callback: *const c_void, value: *mut i32) -> i32;
-    pub fn notex_external_name(callback: *const c_void, index: u32, name: *mut c_char, capacity: i32) -> i32;
-    pub fn notex_external_create(callback: *const c_void, name: *const c_char, lexer: *mut *mut c_void) -> i32;
-}
-
-#[cfg(target_arch = "x86_64")]
 pub use guarded::*;
 
-#[cfg(target_arch = "x86_64")]
 mod guarded {
     use super::*;
     use windows_sys::Win32::Foundation::{ERROR_UNHANDLED_EXCEPTION, SetLastError};
@@ -51,6 +33,7 @@ mod guarded {
         information: [usize; 15],
     }
 
+    // The same on x64 and ARM64 up to the history table, the last member used here.
     #[repr(C)]
     struct DispatcherContext {
         control_pc: u64,
@@ -62,8 +45,6 @@ mod guarded {
         language_handler: *mut c_void,
         handler_data: *mut c_void,
         history_table: *mut c_void,
-        scope_index: u32,
-        fill0: u32,
     }
 
     #[link(name = "kernel32")]
@@ -92,6 +73,7 @@ mod guarded {
     // The frame reserves the 32-byte home area plus alignment. The handler
     // unwinds to `notex_seh_guard_caught` with RAX = 0, restoring RSP to the
     // establisher frame (after the prologue) and the nonvolatile registers.
+    #[cfg(target_arch = "x86_64")]
     std::arch::global_asm!(
         ".text",
         ".globl notex_seh_guard",
@@ -111,6 +93,39 @@ mod guarded {
         "    nop",
         "notex_seh_guard_caught:",
         "    add rsp, 40",
+        "    ret",
+        ".seh_endproc",
+    );
+
+    // The same for ARM64, where the frame only saves the frame pointer and the
+    // link register, and the return value is in X0.
+    #[cfg(target_arch = "aarch64")]
+    std::arch::global_asm!(
+        ".text",
+        ".globl notex_seh_guard",
+        ".globl notex_seh_guard_caught",
+        ".def notex_seh_guard",
+        ".scl 2",
+        ".type 32",
+        ".endef",
+        ".p2align 2",
+        ".seh_proc notex_seh_guard",
+        ".seh_handler notex_seh_guard_handler, @except",
+        "notex_seh_guard:",
+        "    stp x29, x30, [sp, #-16]!",
+        "    .seh_save_fplr_x 16",
+        "    mov x29, sp",
+        "    .seh_set_fp",
+        "    .seh_endprologue",
+        "    mov x8, x0",
+        "    mov x0, x1",
+        "    blr x8",
+        "    mov w0, #1",
+        "notex_seh_guard_caught:",
+        "    .seh_startepilogue",
+        "    ldp x29, x30, [sp], #16",
+        "    .seh_save_fplr_x 16",
+        "    .seh_endepilogue",
         "    ret",
         ".seh_endproc",
     );
