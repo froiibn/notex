@@ -218,11 +218,11 @@ unsafe extern "C" fn notex_edit_view_guides(
 unsafe extern "C" fn notex_edit_view_tab_arrow(
     c: *mut c_void,
     f: Call,
-    rect: Rect,
+    rect: *const Rect,
     y: i32,
     width: f64,
 ) -> bool {
-    unsafe { arrow(c, f, rect, y, width) }.is_ok()
+    unsafe { arrow(c, f, *rect, y, width) }.is_ok()
 }
 #[unsafe(no_mangle)]
 extern "C" fn notex_edit_view_inverted_light(colour: u32) -> u32 {
@@ -248,7 +248,7 @@ struct GuideCopy {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn notex_edit_view_guide_copy(
     start: f64,
-    rect: Rect,
+    rect: *const Rect,
     highlight: bool,
     offset: bool,
     result: *mut GuideCopy,
@@ -258,7 +258,7 @@ unsafe extern "C" fn notex_edit_view_guide_copy(
             rect: Rect {
                 left: start + 1.0,
                 right: start + 2.0,
-                ..rect
+                ..*rect
             },
             from: Point {
                 x: 0.0,

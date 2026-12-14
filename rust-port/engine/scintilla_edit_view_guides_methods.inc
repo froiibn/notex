@@ -1,8 +1,8 @@
 namespace{
 ColourRGBA InvertedLight(ColourRGBA colour)noexcept{return ColourRGBA(static_cast<int>(notex_edit_view_inverted_light(static_cast<unsigned int>(colour.AsInteger()))));}
-void DrawTabArrow(Surface *surface,PRectangle rectangle,int y,const ViewStyle &view,Stroke stroke){ArrowContext context{surface,&view,stroke};if(!notex_edit_view_tab_arrow(&context,ArrowCall,rectangle,y,stroke.width)&&context.error)std::rethrow_exception(context.error);}
+void DrawTabArrow(Surface *surface,PRectangle rectangle,int y,const ViewStyle &view,Stroke stroke){ArrowContext context{surface,&view,stroke};if(!notex_edit_view_tab_arrow(&context,ArrowCall,&rectangle,y,stroke.width)&&context.error)std::rethrow_exception(context.error);}
 }
-void EditView::DrawIndentGuide(Surface *surface,XYPOSITION start,PRectangle rectangle,bool highlight,bool offset)const{NotexGuideCopy copy;notex_edit_view_guide_copy(start,rectangle,highlight,offset,&copy);Surface *sources[]={pixmapIndentGuide.get(),pixmapIndentGuideHighlight.get()};surface->Copy(copy.rect,copy.from,*sources[copy.index]);}
+void EditView::DrawIndentGuide(Surface *surface,XYPOSITION start,PRectangle rectangle,bool highlight,bool offset)const{NotexGuideCopy copy;notex_edit_view_guide_copy(start,&rectangle,highlight,offset,&copy);Surface *sources[]={pixmapIndentGuide.get(),pixmapIndentGuideHighlight.get()};surface->Copy(copy.rect,copy.from,*sources[copy.index]);}
 void EditView::DrawIndentGuidesOverEmpty(Surface *surface,const EditModel &model,const ViewStyle &view,const LineLayout *line,Sci::Line documentLine,int x,PRectangle rectangle,int subline,Sci::Line visible){
  struct Context{EditView *self;Surface *surface;const EditModel *model;const ViewStyle *view;const LineLayout *line;std::exception_ptr error;};Context context{this,surface,&model,&view,line};NotexGuideRequest request;request.line=documentLine;request.visible=visible;request.x=x;request.rect=rectangle;request.subline=subline;
  const auto call=[](void *opaque,unsigned int operation,size_t,NotexGuideValue *value)noexcept->bool{auto &c=*static_cast<Context *>(opaque);try{switch(operation){
