@@ -12,3 +12,9 @@ pub fn find(symbol: &str) -> Option<&'static LexerModule> {
         .find(|(name, _)| *name == symbol)
         .map(|(_, module)| *module)
 }
+
+/// The symbol of the module with this lexer name.
+#[cfg(test)]
+pub fn symbol(name: &str) -> Option<&'static str> {
+    MODULES.iter().find(|(_, module)| module.name.to_bytes() == name.as_bytes()).map(|(symbol, _)| *symbol)
+}

@@ -1,0 +1,8 @@
+00000 Sorcus installation Whole 0 159710 2175f8aad50d1bbc
+00020 Sorcus random case 0 Partial 0 16221 51f3fbd17fee644c
+00040 Sorcus random case 20 Partial 0 15802 a63f3a831fcd26c7
+00060 Sorcus random case 40 Partial 0 16780 ac7a302cdd6e4d15
+00080 Sorcus random case 60 Partial 0 14189 4bc045dabad66ef0
+00100 Sorcus random case 80 Partial 0 13609 d155eacc1e8b9554
+00120 Sorcus random case 100 Partial 0 18414 9168f10a394cb904
+00140 Sorcus random case 120 Partial 0 6534 31798dbb7e3cf4d2

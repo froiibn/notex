@@ -1,0 +1,8 @@
+00000 Lot results.lot Whole 3 161502 d200c65f8c36cc1e
+00020 Lot random case 2 Partial 2 16320 70e22766363a02da
+00040 Lot random case 22 Partial 2 15577 06ac30e58087d7c5
+00060 Lot random case 42 Partial 2 15979 3709eb57551c3293
+00080 Lot random case 62 Partial 2 13478 9e8236bb197595ad
+00100 Lot random case 82 Partial 2 14779 2fcb3b5e435e19e4
+00120 Lot random case 102 Partial 2 19206 51e45f482cbf3ebc
+00140 Lot random case 122 Partial 2 4086 59fe4663a3870985

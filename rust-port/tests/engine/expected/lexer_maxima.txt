@@ -1,0 +1,8 @@
+00000 Maxima example.mac Whole 0 157904 abc37cb31a028324
+00020 Maxima random case 0 Partial 0 16081 24df171e3010cfba
+00040 Maxima random case 20 Partial 0 15662 576f5357ab456d5e
+00060 Maxima random case 40 Partial 0 16640 dbe9b68627b8efdb
+00080 Maxima random case 60 Partial 0 14049 78924f5782785e8f
+00100 Maxima random case 80 Partial 0 13469 d4d0e66b4f9daeee
+00120 Maxima random case 100 Partial 0 18274 bf8a914827e2cd9e
+00140 Maxima random case 120 Partial 0 6478 a1ce31f71e442b91

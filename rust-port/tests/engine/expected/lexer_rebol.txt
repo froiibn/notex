@@ -1,0 +1,8 @@
+00000 Rebol sample.r Whole 3 162669 337a59427916ff55
+00020 Rebol random case 0 Partial 0 16435 5ec28d0633d8d684
+00040 Rebol random case 20 Partial 0 16016 d85c2256116acbf8
+00060 Rebol random case 40 Partial 0 16998 c692efbd62250216
+00080 Rebol random case 60 Partial 0 14393 ce4e04ddb540237e
+00100 Rebol random case 80 Partial 0 13825 7b800ed967980d16
+00120 Rebol random case 100 Partial 0 18634 e49858e8cc9b9c43
+00140 Rebol random case 120 Partial 0 6618 e52b19c56d529c7c

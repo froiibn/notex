@@ -1,0 +1,24 @@
+00000 Html HTML tags and attributes Whole 3 75016 c7eb6839075b8e69
+00020 Html long line and split CRLF Partial 0 203346 d7bab74e6e108a05
+00040 Html random case 7 Partial 2 54822 56b26654676b640e
+00060 Html random case 27 Partial 2 54232 89a2c564968972ac
+00080 Html random case 47 Partial 2 52087 4a77c3f3d4a616da
+00100 Html random case 67 Partial 2 51629 2daf27032a68b3ca
+00120 Html random case 87 Partial 2 53362 cf66863a65858559
+00140 Html random case 107 Partial 2 55215 8efb0271e2894902
+00160 Html random case 127 Partial 2 114193 a8a751012f42c889
+00180 Xml long line and split CRLF Partial 3 88708 b09db5537fc609b8
+00200 Xml random case 16 Partial 1 27223 e6a4a102345cf15c
+00220 Xml random case 36 Partial 1 28568 4d5803cfcc1f68ab
+00240 Xml random case 56 Partial 1 25237 c81e7a95072355c4
+00260 Xml random case 76 Partial 1 24353 e82a5ea5a97e7b7d
+00280 Xml random case 96 Partial 1 29218 3710ab68c043b36b
+00300 Xml random case 116 Partial 1 38878 459f9a3520cc7804
+00320 PhpScript PHP strings with CRLF Whole 3 201435 5b237efd5d4f817e
+00340 PhpScript random case 3 Partial 3 53349 41ef28276cd24af7
+00360 PhpScript random case 23 Partial 3 53866 574f9a40ec2cdad8
+00380 PhpScript random case 43 Partial 3 53719 55e6e3b5c06a72db
+00400 PhpScript random case 63 Partial 3 50201 68d77847659a73d8
+00420 PhpScript random case 83 Partial 3 52483 b4f061887c702589
+00440 PhpScript random case 103 Partial 3 56102 1c50edc7fa7d426a
+00460 PhpScript random case 123 Partial 3 13393 4c58c032be0557ae

@@ -1,0 +1,8 @@
+00000 Props Issue96Folding.props Whole 3 131490 a46f5961f091d19a
+00020 Props long line and split CRLF Partial 4 47510 f47dd5e6af3023e4
+00040 Props random case 19 Partial 4 15438 3987a20c9052007e
+00060 Props random case 39 Partial 4 17217 90e210bbb046a1fe
+00080 Props random case 59 Partial 4 14257 f12056762d813c47
+00100 Props random case 79 Partial 4 13038 12b2fd377b4a3aa2
+00120 Props random case 99 Partial 4 18815 55178a53011739a0
+00140 Props random case 119 Partial 4 7704 2b506f27d116ac6c

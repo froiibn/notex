@@ -1,0 +1,8 @@
+00000 Inno x.iss Whole 0 184098 e2068a6f0c839697
+00020 Inno random case 2 Partial 2 16540 d605a34c657b5be6
+00040 Inno random case 22 Partial 2 15797 3daa3355fe048c8b
+00060 Inno random case 42 Partial 2 16199 cc7a38169dfaca11
+00080 Inno random case 62 Partial 2 13698 63e285a9858380f9
+00100 Inno random case 82 Partial 2 14999 2f2896b5b141048c
+00120 Inno random case 102 Partial 2 19426 26730c1f21bd25ab
+00140 Inno random case 122 Partial 2 4152 cddbc7e811b7ab7b

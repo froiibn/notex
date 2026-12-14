@@ -1,0 +1,8 @@
+00000 Toml AllStyles.toml Whole 3 358747 28211207cef63f20
+00020 Toml random case 2 Partial 2 16500 db52df83f28e05d3
+00040 Toml random case 22 Partial 2 15757 c97e47ae582de742
+00060 Toml random case 42 Partial 2 16159 b258d23b075386e1
+00080 Toml random case 62 Partial 2 13658 6a4e93b477f77746
+00100 Toml random case 82 Partial 2 14959 3cc409aa9bae2a2e
+00120 Toml random case 102 Partial 2 19386 bdc108800afced73
+00140 Toml random case 122 Partial 2 4140 c8954a61e860e363

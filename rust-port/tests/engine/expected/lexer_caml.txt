@@ -1,0 +1,3 @@
+00000 Caml AllStyles.ml Whole 0 36476 78231d50e92a0600
+00020 Caml AllStyles.ml Lines 3 45892 70cad3452270d45f
+00040 Caml AllStyles.ml Partial 6 14128 792208b2bac7463d

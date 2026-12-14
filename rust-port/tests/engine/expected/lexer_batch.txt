@@ -1,0 +1,8 @@
+00000 Batch x.bat Whole 0 140317 1d93c3fa6c825ff3
+00020 Batch long line and split CRLF Partial 3 80070 6353429e9b389229
+00040 Batch random case 16 Partial 1 17943 35999ff914b5b73f
+00060 Batch random case 36 Partial 1 19288 751ba6362c72380e
+00080 Batch random case 56 Partial 1 15957 2bd3b1aba3b900f0
+00100 Batch random case 76 Partial 1 15073 82a77081c5d8cf2b
+00120 Batch random case 96 Partial 1 19938 fb55ffe9e5581173
+00140 Batch random case 116 Partial 1 11808 7cfe289cbf0e6e17

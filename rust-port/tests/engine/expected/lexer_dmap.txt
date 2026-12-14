@@ -1,0 +1,8 @@
+00000 Dmap sample.dmap Whole 3 161066 9dc66d61d909c1fe
+00020 Dmap random case 0 Partial 0 16675 e1127014ff9b6271
+00040 Dmap random case 20 Partial 0 16256 55d44d61dc0e7f02
+00060 Dmap random case 40 Partial 0 17238 dc548e163faec091
+00080 Dmap random case 60 Partial 0 14633 3362e7df921cb0b1
+00100 Dmap random case 80 Partial 0 14065 efe5d7451597a56f
+00120 Dmap random case 100 Partial 0 18874 77e1846d6e999bee
+00140 Dmap random case 120 Partial 0 6714 efd02efd5202f133

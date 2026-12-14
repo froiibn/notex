@@ -1,0 +1,9 @@
+00000 Python Python styles Whole 3 66476 1b7bb9fb763a51c5
+00020 Python mixed EOL and raw bytes Lines 1 143809 1b92d8cd8f4fcb91
+00040 Python random case 9 Partial 4 25003 80d8b6e12fd102f7
+00060 Python random case 29 Partial 4 24974 8b36e2f1e9120cca
+00080 Python random case 49 Partial 4 22459 f2fe0ef22438a69d
+00100 Python random case 69 Partial 4 23407 e88bf31353f0b8a9
+00120 Python random case 89 Partial 4 23978 5797d05b637c6c2a
+00140 Python random case 109 Partial 4 25011 c5bdc51b358d604b
+00160 Python Python indentation and format options Lines 0 8716 073eafbbec01f6f5

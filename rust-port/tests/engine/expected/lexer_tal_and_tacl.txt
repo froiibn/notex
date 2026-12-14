@@ -1,0 +1,8 @@
+00000 Tal TAL/TACL mixed syntax Whole 0 8276 4843624d3abb6472
+00020 Tal TAL/TACL mixed syntax Partial 6 8119 2d0bd701c5608e2b
+00040 Tal TAL/TACL mixed syntax Lines 5 8585 c3bcace59952501c
+00060 Tal TAL/TACL mixed syntax Whole 4 8196 c8ea784367494adf
+00080 Tacl TAL/TACL mixed syntax Partial 2 8199 eca46ee9d47f250a
+00100 Tacl TAL/TACL mixed syntax Lines 1 8585 9fd68fa111e7ce24
+00120 Tacl TAL/TACL mixed syntax Whole 0 8145 883eb68895296412
+00140 Tacl TAL/TACL mixed syntax Partial 6 1783 dbd30ae5b0123861

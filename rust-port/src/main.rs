@@ -159,6 +159,9 @@ mod lexlib;
 #[cfg(target_os = "windows")]
 mod native_regex_policy;
 mod sci;
+#[cfg(test)]
+#[path = "../tests/engine/mod.rs"]
+mod engine_tests;
 #[cfg(target_os = "windows")]
 mod native_regex_format;
 #[cfg(target_os = "windows")]

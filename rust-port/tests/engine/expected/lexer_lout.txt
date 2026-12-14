@@ -1,0 +1,8 @@
+00000 Lout document.lt Whole 3 159092 c4a82c1aa20bef20
+00020 Lout random case 0 Partial 0 16441 48657403e7ce8e7c
+00040 Lout random case 20 Partial 0 16022 91d380ec014495ba
+00060 Lout random case 40 Partial 0 17000 203e9e9861481f82
+00080 Lout random case 60 Partial 0 14409 3ea0c7fba709acf0
+00100 Lout random case 80 Partial 0 13829 e92f5db9e543145e
+00120 Lout random case 100 Partial 0 18634 b7e074f9d5d0a164
+00140 Lout random case 120 Partial 0 6622 837688c427811670

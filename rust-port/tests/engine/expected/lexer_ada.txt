@@ -1,0 +1,8 @@
+00000 Ada example.adb Whole 3 161503 581bc23b2d99e13e
+00020 Ada random case 0 Partial 0 16121 0ba9dc32c054534b
+00040 Ada random case 20 Partial 0 15702 90b307c4466137f7
+00060 Ada random case 40 Partial 0 16680 91b4106ac95ec3df
+00080 Ada random case 60 Partial 0 14089 cfa74949708e6e24
+00100 Ada random case 80 Partial 0 13509 86da63c6c7af9c19
+00120 Ada random case 100 Partial 0 18314 fb0be011ece398ae
+00140 Ada random case 120 Partial 0 6494 a3ec6fac8152a837

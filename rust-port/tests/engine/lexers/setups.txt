@@ -1,0 +1,4249 @@
+@A68k 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+@A68k 1
+p	fold	1
+w	0	add move.l trap
+w	1	a0 d0 d1
+w	2	dc.b include macro endm
+w	3	ext add
+w	4	TODO FIXME
+w	5	\brief \param
+@Ada 0 2
+p	fold	1
+w	0	
+@Ada 1 3
+p	fold	1
+w	0	procedure is begin null end goto all
+@Ada 4
+p	fold	0
+w	0	
+@Apdl 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.compact	1
+@Apdl 1
+p	fold	1
+w	0	/prep7
+w	1	finish n et
+w	2	/title
+w	3	*if *do *endif *enddo
+w	4	all
+w	5	sqrt abs
+p	fold.compact	1
+@Apdl 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.compact	0
+@Apdl 3
+p	fold	1
+w	0	/prep7
+w	1	finish n et
+w	2	/title
+w	3	*if *do *endif *enddo
+w	4	all
+w	5	sqrt abs
+p	fold.compact	0
+@Apdl 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.compact	1
+@Asn1 0
+p	fold	1
+w	0	DEFINITIONS BEGIN END IMPORTS FROM
+w	1	SYNTAX STATUS DESCRIPTION
+w	2	current obsolete mandatory
+w	3	INTEGER OBJECT IDENTIFIER SEQUENCE
+@Asn1 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+@Asn1 2
+p	fold	1
+w	0	^BEGIN
+w	1	^SYN
+w	2	^cur
+w	3	^INT
+@Asn1 4
+p	fold	0
+w	0	DEFINITIONS BEGIN END IMPORTS FROM
+w	1	SYNTAX STATUS DESCRIPTION
+w	2	current obsolete mandatory
+w	3	INTEGER OBJECT IDENTIFIER SEQUENCE
+@Asy 0
+p	fold	1
+w	0	
+w	1	
+p	fold.comment	0
+p	fold.compact	1
+p	fold.at.else	0
+@Asy 1
+p	fold	1
+w	0	draw pair label if else
+w	1	currentpicture import drawline
+p	fold.comment	0
+p	fold.compact	1
+p	fold.at.else	0
+@Asy 2
+p	fold	1
+w	0	
+w	1	
+p	fold.comment	1
+p	fold.compact	1
+p	fold.at.else	0
+@Asy 3
+p	fold	1
+w	0	draw pair label if else
+w	1	currentpicture import drawline
+p	fold.comment	1
+p	fold.compact	1
+p	fold.at.else	0
+@Asy 4
+p	fold	0
+w	0	
+w	1	
+p	fold.comment	0
+p	fold.compact	0
+p	fold.at.else	0
+@Ave 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.compact	1
+@Ave 1
+p	fold	1
+w	0	if then for while end elseif
+w	1	av
+w	2	project
+w	3	list
+w	4	view
+w	5	thetheme
+p	fold.compact	1
+@Ave 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.compact	0
+@Ave 3
+p	fold	1
+w	0	if then for while end elseif
+w	1	av
+w	2	project
+w	3	list
+w	4	view
+w	5	thetheme
+p	fold.compact	0
+@Ave 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.compact	1
+@Avs 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.comment	0
+p	fold.compact	1
+@Avs 1
+p	fold	1
+w	0	function return global
+w	1	trim crop
+w	2	ffvideosource
+w	3	string eval
+w	4	width height
+w	5	custom
+p	fold.comment	0
+p	fold.compact	1
+@Avs 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.comment	1
+p	fold.compact	1
+@Avs 3
+p	fold	1
+w	0	function return global
+w	1	trim crop
+w	2	ffvideosource
+w	3	string eval
+w	4	width height
+w	5	custom
+p	fold.comment	1
+p	fold.compact	1
+@Avs 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.comment	0
+p	fold.compact	0
+@Batch 0
+p	fold	1
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	0	
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	1	
+w	1	
+w	1	
+w	1	
+w	64	unsupported
+w	64	
+w	64	unsupported
+w	64	unsupported
+@Batch 1
+p	fold	1
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	0	
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	1	start choice sample.cmd .\sample.exe task ^util
+w	1	
+w	1	start choice sample.cmd .\sample.exe task ^util
+w	1	start choice sample.cmd .\sample.exe task ^util
+w	64	unsupported
+w	64	
+w	64	unsupported
+w	64	unsupported
+@Batch 2
+p	fold	1
+w	0	
+w	0	
+w	0	
+w	0	
+w	1	
+w	1	
+w	1	
+w	1	
+w	64	unsupported
+w	64	
+w	64	unsupported
+w	64	unsupported
+@Batch 3
+p	fold	1
+w	0	
+w	0	
+w	0	
+w	0	
+w	1	start choice sample.cmd .\sample.exe task ^util
+w	1	
+w	1	start choice sample.cmd .\sample.exe task ^util
+w	1	start choice sample.cmd .\sample.exe task ^util
+w	64	unsupported
+w	64	
+w	64	unsupported
+w	64	unsupported
+@Batch 4
+p	fold	0
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	0	
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	0	call defined do echo else errorlevel exist exit for goto if in not set
+w	1	
+w	1	
+w	1	
+w	1	
+w	64	unsupported
+w	64	
+w	64	unsupported
+w	64	unsupported
+@BibTex 0
+p	fold	1
+w	0	
+p	fold.compact	1
+@BibTex 1
+p	fold	1
+w	0	article book inproceedings misc string techreport
+p	fold.compact	1
+@BibTex 2
+p	fold	1
+w	0	
+p	fold.compact	0
+@BibTex 3
+p	fold	1
+w	0	article book inproceedings misc string techreport
+p	fold.compact	0
+@BibTex 4
+p	fold	0
+w	0	
+p	fold.compact	1
+@Bullant 0 2
+p	fold	1
+w	0	
+@Bullant 1 3
+p	fold	1
+w	0	method case class debug test if lock transaction trap until while end
+@Bullant 4
+p	fold	0
+w	0	
+@Caml 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	lexer.caml.magic	0
+@Caml 1
+p	fold	1
+w	0	val datatype fn let
+w	1	int
+w	2	map
+p	lexer.caml.magic	0
+@Caml 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	lexer.caml.magic	1
+@Caml 3
+p	fold	1
+w	0	val datatype fn let
+w	1	int
+w	2	map
+p	lexer.caml.magic	1
+@Caml 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+p	lexer.caml.magic	0
+@Caml 5
+p	fold	0
+w	0	andalso val datatype fn let
+w	1	int
+w	2	map
+p	lexer.caml.magic	0
+@Caml 6
+p	fold	0
+w	0	
+w	1	
+w	2	
+p	lexer.caml.magic	1
+@Caml 7
+p	fold	0
+w	0	andalso val datatype fn let
+w	1	int
+w	2	map
+p	lexer.caml.magic	1
+@Cil 0
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	0
+p	fold.cil.comment.multiline	0
+p	fold.compact	0
+@Cil 1
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	0
+p	fold.cil.comment.multiline	0
+p	fold.compact	0
+@Cil 2
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	1
+p	fold.cil.comment.multiline	0
+p	fold.compact	0
+@Cil 3
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	1
+p	fold.cil.comment.multiline	0
+p	fold.compact	0
+@Cil 4
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	0
+p	fold.cil.comment.multiline	1
+p	fold.compact	0
+@Cil 5
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	0
+p	fold.cil.comment.multiline	1
+p	fold.compact	0
+@Cil 6
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	1
+p	fold.cil.comment.multiline	1
+p	fold.compact	0
+@Cil 7
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	1
+p	fold.cil.comment.multiline	1
+p	fold.compact	0
+@Cil 8
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	0
+p	fold.cil.comment.multiline	0
+p	fold.compact	1
+@Cil 9
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	0
+p	fold.cil.comment.multiline	0
+p	fold.compact	1
+@Cil 10
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	1
+p	fold.cil.comment.multiline	0
+p	fold.compact	1
+@Cil 11
+p	fold	1
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	1
+p	fold.cil.comment.multiline	0
+p	fold.compact	1
+@Cil 12
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	0
+p	fold.cil.comment.multiline	1
+p	fold.compact	1
+@Cil 13
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	0
+p	fold.cil.comment.multiline	1
+p	fold.compact	1
+@Cil 14
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	0
+p	fold.comment	1
+p	fold.cil.comment.multiline	1
+p	fold.compact	1
+@Cil 15
+p	fold	0
+w	0	public static void cil managed int32 string
+w	1	.method .assembly .locals
+w	2	ldstr ldarg.0 call ret init
+p	fold	1
+p	fold.comment	1
+p	fold.cil.comment.multiline	1
+p	fold.compact	1
+@Cmake 0 1 2 3
+p	fold	1
+w	0	
+w	1	MSVC80 MSVC90 APPLE
+w	2	
+p	fold.at.else	0
+@Cmake 4
+p	fold	0
+w	0	
+w	1	MSVC80 MSVC90 APPLE
+w	2	
+p	fold.at.else	0
+@Cmake 8
+p	fold	1
+w	0	message set
+w	1	MSVC80 MSVC90 APPLE
+w	2	customcommand
+p	fold.at.else	0
+@Cmake 16
+p	fold	1
+w	0	
+w	1	MSVC80 MSVC90 APPLE
+w	2	
+p	fold.at.else	1
+@Cmake 24
+p	fold	1
+w	0	message set
+w	1	MSVC80 MSVC90 APPLE
+w	2	customcommand
+p	fold.at.else	1
+@Conf 0
+p	fold	1
+w	0	listen documentroot servername options
+w	1	on off followsymlinks utf8
+@Conf 1 3
+p	fold	1
+w	0	
+w	1	
+@Conf 2
+p	fold	1
+w	0	^listen
+w	1	^follow
+@Conf 4
+p	fold	0
+w	0	listen documentroot servername options
+w	1	on off followsymlinks utf8
+@Cpp 0
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 1
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	0
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 2
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	0
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 3
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 4
+p	fold	0
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 7
+p	fold	0
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 11
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	1
+p	fold.at.else	1
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 19
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	OPEN
+p	fold.cpp.explicit.end	CLOSE
+p	fold.cpp.explicit.anywhere	1
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 27
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	1
+p	fold.at.else	1
+p	fold.cpp.explicit.start	OPEN
+p	fold.cpp.explicit.end	CLOSE
+p	fold.cpp.explicit.anywhere	1
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 35
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	0
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 67
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	0
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@Cpp 131
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	0
+p	styling.within.preprocessor	0
+@Cpp 259
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	1
+@Cpp 387
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	0
+p	styling.within.preprocessor	1
+@CppNoCase 0
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 1
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	0
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 2
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	0
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 3
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 4
+p	fold	0
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 7
+p	fold	0
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 11
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	1
+p	fold.at.else	1
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 19
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	OPEN
+p	fold.cpp.explicit.end	CLOSE
+p	fold.cpp.explicit.anywhere	1
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 27
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	1
+p	fold.at.else	1
+p	fold.cpp.explicit.start	OPEN
+p	fold.cpp.explicit.end	CLOSE
+p	fold.cpp.explicit.anywhere	1
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 35
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	0
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 67
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	0
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	0
+@CppNoCase 131
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	0
+p	styling.within.preprocessor	0
+@CppNoCase 259
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	1
+p	styling.within.preprocessor	1
+@CppNoCase 387
+p	fold	1
+w	0	class in int let return static uuid var
+w	1	charCodeAt second stringify Upper
+w	2	file
+w	3	global JSON
+w	4	HAVE_COLOUR FEATURE=2 VERSION(a,b)=a+b
+w	5	TODO
+s	11	map string vector
+s	17	module
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.cpp.preprocessor.at.else	0
+p	fold.at.else	0
+p	fold.cpp.explicit.start	
+p	fold.cpp.explicit.end	
+p	fold.cpp.explicit.anywhere	0
+p	lexer.cpp.escape.sequence	1
+p	lexer.cpp.enable.preprocessor	1
+p	lexer.cpp.track.preprocessor	1
+p	lexer.cpp.update.preprocessor	0
+p	styling.within.preprocessor	1
+@Crontab 0 2
+p	fold	1
+w	0	Action Time IF THEN
+w	1	BEEP DELAY <JScript>
+w	2	ALL OnceADay
+@Crontab 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+@Crontab 4
+p	fold	0
+w	0	Action Time IF THEN
+w	1	BEEP DELAY <JScript>
+w	2	ALL OnceADay
+@Csound 0 2
+p	fold	1
+w	0	instr endin oscili out
+w	1	sr kr ksmps
+w	2	Custom
+@Csound 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+@Csound 4
+p	fold	0
+w	0	instr endin oscili out
+w	1	sr kr ksmps
+w	2	Custom
+@Diff 0 1 2 3
+p	fold	1
+@Diff 4
+p	fold	0
+@Dmap 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	fold.compact	1
+@Dmap 1
+p	fold	1
+w	0	if then else endif do while enddo
+w	1	sqrt abs
+w	2	custom matrix
+p	fold.compact	1
+@Dmap 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	fold.compact	0
+@Dmap 3
+p	fold	1
+w	0	if then else endif do while enddo
+w	1	sqrt abs
+w	2	custom matrix
+p	fold.compact	0
+@Dmap 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+p	fold.compact	1
+@Dmis 0 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+@Dmis 1 3
+p	fold	1
+w	0	IF ENDIF DO ENDDO FEAT
+w	1	POINT CART
+w	2	UNSUPPORTED
+w	3	EXPERIMENTAL
+w	4	IF DO
+w	5	ENDIF ENDDO
+@Dmis 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+@EScript 0
+p	fold	1
+w	0	print Print join
+w	1	var include
+w	2	program function if else elseif endif endprogram endfunction for endfor
+p	escript.case.sensitive	0
+p	fold.compact	1
+@EScript 1
+p	fold	1
+w	0	print Print join
+w	1	var include
+w	2	program function if else elseif endif endprogram endfunction for endfor
+p	escript.case.sensitive	1
+p	fold.compact	1
+@EScript 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	escript.case.sensitive	0
+p	fold.compact	0
+@EScript 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	escript.case.sensitive	1
+p	fold.compact	0
+@EScript 4
+p	fold	0
+w	0	print Print join
+w	1	var include
+w	2	program function if else elseif endif endprogram endfunction for endfor
+p	escript.case.sensitive	0
+p	fold.compact	1
+@Eiffel 0 2
+p	fold	1
+w	0	
+@Eiffel 1 3
+p	fold	1
+w	0	class deferred do end from if then once check inspect feature debug
+@Eiffel 4
+p	fold	0
+w	0	
+@EiffelKeywords 0 2
+p	fold	1
+w	0	
+@EiffelKeywords 1 3
+p	fold	1
+w	0	class deferred do end from if then once check inspect feature debug
+@EiffelKeywords 4
+p	fold	0
+w	0	
+@Flagship 0
+p	fold	1
+w	0	local if int char method
+w	1	printf write
+w	2	procedure return exit
+w	3	class
+w	4	
+p	lexer.flagship.styling.within.preprocessor	0
+@Flagship 1
+p	fold	1
+w	0	local if int char method
+w	1	printf write
+w	2	procedure return exit
+w	3	class
+w	4	
+p	lexer.flagship.styling.within.preprocessor	1
+@Flagship 2
+p	fold	1
+w	0	local if int char method
+w	1	printf write
+w	2	procedure return exit
+w	3	class
+w	4	param return
+p	lexer.flagship.styling.within.preprocessor	0
+@Flagship 3
+p	fold	1
+w	0	local if int char method
+w	1	printf write
+w	2	procedure return exit
+w	3	class
+w	4	param return
+p	lexer.flagship.styling.within.preprocessor	1
+@Forth 0 1 2 3
+p	fold	1
+w	0	begin do else if loop +loop repeat then until while
+w	1	! @ . .s >in ?dup 2@ 2! 2dup 2drop 2over 2swap bye cr dup drop emit over rot space swap
+w	2	: ;
+w	3	['] ascii char compile postpone to with
+w	4	include require
+w	5	" ." abort" c" s" z"
+@Forth 4
+p	fold	0
+w	0	begin do else if loop +loop repeat then until while
+w	1	! @ . .s >in ?dup 2@ 2! 2dup 2drop 2over 2swap bye cr dup drop emit over rot space swap
+w	2	: ;
+w	3	['] ascii char compile postpone to with
+w	4	include require
+w	5	" ." abort" c" s" z"
+@Forth 8
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+@Gap 0 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+@Gap 1 3
+p	fold	1
+w	0	function if fi do od repeat until end
+w	1	Print Group
+w	2	local return
+w	3	true fail
+@Gap 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+@Gui4Cli 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+p	fold.compact	1
+@Gui4Cli 1
+p	fold	1
+w	0	GLOBAL
+w	1	XONLOAD XBUTTON
+w	2	TEXT LABEL
+w	3	IF WHILE ENDIF
+w	4	SAY OPEN SHOW
+p	fold.compact	1
+@Gui4Cli 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+p	fold.compact	0
+@Gui4Cli 3
+p	fold	1
+w	0	GLOBAL
+w	1	XONLOAD XBUTTON
+w	2	TEXT LABEL
+w	3	IF WHILE ENDIF
+w	4	SAY OPEN SHOW
+p	fold.compact	0
+@Gui4Cli 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+p	fold.compact	1
+@Html 0 2
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	0
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Html 1 3
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Html 4
+p	fold	0
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	0
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Html 11
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	1
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Html 19
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	1
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Html 35
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	0
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Html 67
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	0
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Html 131
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	0
+p	fold.xml.at.tag.open	0
+@Html 259
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	1
+@Html 419
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	0
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	0
+p	fold.xml.at.tag.open	1
+@Indent 0
+p	fold	1
+@Indent 4
+p	fold	0
+@Inno 0
+p	fold	1
+w	0	code custommessages files ini messages registry setup
+w	1	appname appcopyright onlybelowversion wizardsmallimagefile
+w	2	destdir key onlybelowversion root source string valuetype
+w	3	define
+w	4	and begin break case const continue do downto else end except exit false finally for function if not of on or procedure repeat then to true try type until uses var while with
+w	5	
+@Inno 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+@Inno 2
+p	fold	1
+w	0	code custommessages files ini messages registry setup
+w	1	appname appcopyright onlybelowversion wizardsmallimagefile
+w	2	destdir key onlybelowversion root source string valuetype
+w	3	define
+w	4	and begin break case const continue do downto else end except exit false finally for function if not of on or procedure repeat then to true try type until uses var while with
+w	5	^my customword
+@Inno 4
+p	fold	0
+w	0	code custommessages files ini messages registry setup
+w	1	appname appcopyright onlybelowversion wizardsmallimagefile
+w	2	destdir key onlybelowversion root source string valuetype
+w	3	define
+w	4	and begin break case const continue do downto else end except exit false finally for function if not of on or procedure repeat then to true try type until uses var while with
+w	5	
+@Json 0
+p	fold	1
+w	0	false true null
+w	1	@id @context @type @value @language @container @list @set @reverse @index @base @vocab @graph
+p	lexer.json.escape.sequence	0
+p	lexer.json.allow.comments	0
+p	fold.compact	1
+@Json 1
+p	fold	1
+w	0	false true null
+w	1	@id @context @type @value @language @container @list @set @reverse @index @base @vocab @graph
+p	lexer.json.escape.sequence	1
+p	lexer.json.allow.comments	0
+p	fold.compact	1
+@Json 2
+p	fold	1
+w	0	false true null
+w	1	@id @context @type @value @language @container @list @set @reverse @index @base @vocab @graph
+p	lexer.json.escape.sequence	0
+p	lexer.json.allow.comments	1
+p	fold.compact	1
+@Json 3
+p	fold	1
+w	0	false true null
+w	1	@id @context @type @value @language @container @list @set @reverse @index @base @vocab @graph
+p	lexer.json.escape.sequence	1
+p	lexer.json.allow.comments	1
+p	fold.compact	1
+@Json 4
+p	fold	0
+w	0	false true null
+w	1	@id @context @type @value @language @container @list @set @reverse @index @base @vocab @graph
+p	lexer.json.escape.sequence	0
+p	lexer.json.allow.comments	0
+p	fold.compact	1
+@Json 8
+p	fold	1
+w	0	false true null
+w	1	@id @context @type @value @language @container @list @set @reverse @index @base @vocab @graph
+p	lexer.json.escape.sequence	0
+p	lexer.json.allow.comments	0
+p	fold.compact	0
+@Json 11
+p	fold	1
+w	0	false true null
+w	1	@id @context @type @value @language @container @list @set @reverse @index @base @vocab @graph
+p	lexer.json.escape.sequence	1
+p	lexer.json.allow.comments	1
+p	fold.compact	0
+@Kix 0
+p	fold	1
+w	0	if endif else goto select case endselect
+w	1	abs len exist
+w	2	userid date error
+@Kix 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+@Kix 2
+p	fold	1
+w	0	^if
+w	1	^le
+w	2	^us
+@Kix 4
+p	fold	0
+w	0	if endif else goto select case endselect
+w	1	abs len exist
+w	2	userid date error
+@Lisp 0 2
+p	fold	1
+w	0	
+w	1	
+@Lisp 1 3
+p	fold	1
+w	0	defun let quote format setf
+w	1	loop for when collect
+@Lisp 4
+p	fold	0
+w	0	
+w	1	
+@Lot 0 2
+p	fold	1
+p	fold.compact	0
+@Lot 1 3
+p	fold	1
+p	fold.compact	1
+@Lot 4
+p	fold	0
+p	fold.compact	0
+@Lout 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	fold.compact	1
+@Lout 1
+p	fold	1
+w	0	@Begin @End @Include @Doc @Text
+w	1	// && := |
+w	2	def macro export
+p	fold.compact	1
+@Lout 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	fold.compact	0
+@Lout 3
+p	fold	1
+w	0	@Begin @End @Include @Doc @Text
+w	1	// && := |
+w	2	def macro export
+p	fold.compact	0
+@Lout 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+p	fold.compact	1
+@Make 0
+w	64	ifdef ^inc
+w	1	ifdef ^inc
+w	0	ifdef ^inc
+w	64	^if include
+w	1	^if include
+w	0	^if include
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+p	fold	1
+@Make 1
+w	64	ifdef ^inc
+w	1	ifdef ^inc
+w	0	ifdef ^inc
+w	64	^if include
+w	1	^if include
+w	0	^if include
+w	64	
+w	1	
+w	0	
+w	64	ifdef ^inc
+w	1	ifdef ^inc
+w	0	ifdef ^inc
+w	64	ifdef ^inc
+w	1	ifdef ^inc
+w	0	ifdef ^inc
+p	fold	1
+@Make 2
+w	64	ifdef ^inc
+w	1	ifdef ^inc
+w	0	ifdef ^inc
+w	64	^if include
+w	1	^if include
+w	0	^if include
+w	64	
+w	1	
+w	0	
+w	64	^if include
+w	1	^if include
+w	0	^if include
+w	64	^if include
+w	1	^if include
+w	0	^if include
+p	fold	1
+@Make 3
+w	64	ifdef ^inc
+w	1	ifdef ^inc
+w	0	ifdef ^inc
+w	64	^if include
+w	1	^if include
+w	0	^if include
+w	64	
+w	1	
+w	0	
+w	64	ifdef
+w	1	ifdef
+w	0	ifdef
+w	64	ifdef
+w	1	ifdef
+w	0	ifdef
+p	fold	1
+@Make 4
+w	64	ifdef ^inc
+w	1	ifdef ^inc
+w	0	ifdef ^inc
+w	64	^if include
+w	1	^if include
+w	0	^if include
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+p	fold	0
+@Maxima 0 1 2 3
+p	fold	1
+@Maxima 4
+p	fold	0
+@Metapost 0
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	0
+@Metapost 1
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	0
+@Metapost 2
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	0
+@Metapost 3
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	0
+@Metapost 4
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	1
+@Metapost 5
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	1
+@Metapost 6
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	1
+@Metapost 7
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	1
+@Metapost 8
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	2
+@Metapost 9
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	2
+@Metapost 10
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	2
+@Metapost 11
+p	fold	1
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	2
+@Metapost 12
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	3
+@Metapost 13
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	0
+p	lexer.metapost.interface.default	3
+@Metapost 14
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	0
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	3
+@Metapost 15
+p	fold	0
+w	0	draw fill beginfig endfig def enddef known if fi
+w	1	textext scaled
+w	2	xyz_foo
+w	3	beginfig def if
+w	4	endfig enddef fi
+p	fold.compact	1
+p	lexer.metapost.comment.process	1
+p	lexer.metapost.interface.default	3
+@Mmixal 0 2
+p	fold	1
+w	0	ADD GET LOC TRAP BYTE 2ADDU
+w	1	rA rG rJ
+w	2	@ Data_Segment Fputs
+@Mmixal 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+@Mmixal 4
+p	fold	0
+w	0	ADD GET LOC TRAP BYTE 2ADDU
+w	1	rA rG rJ
+w	2	@ Data_Segment Fputs
+@Mssql 0
+p	fold	1
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	0
+p	fold	0
+p	fold.compact	0
+@Mssql 1
+p	fold	1
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	1
+p	fold	0
+p	fold.compact	0
+@Mssql 2
+p	fold	1
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	0
+p	fold	1
+p	fold.compact	0
+@Mssql 3
+p	fold	1
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	1
+p	fold	1
+p	fold.compact	0
+@Mssql 4
+p	fold	0
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	0
+p	fold	0
+p	fold.compact	1
+@Mssql 5
+p	fold	0
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	1
+p	fold	0
+p	fold.compact	1
+@Mssql 6
+p	fold	0
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	0
+p	fold	1
+p	fold.compact	1
+@Mssql 7
+p	fold	0
+w	0	select from as begin end case else when then declare create table exec
+w	1	int nvarchar case
+w	2	sysobjects dbo.sysobjects
+w	3	rowcount
+w	4	rowcount count
+w	5	sp_help
+w	6	or and is null like
+p	fold.comment	1
+p	fold	1
+p	fold.compact	1
+@Null 0
+p	fold	1
+@Null 4
+p	fold	0
+@Opal 0 2
+p	fold	1
+w	0	
+w	1	
+@Opal 1 3
+p	fold	1
+w	0	FUN DEF IF THEN ELSE FI
+w	1	Bool Nat String
+@Opal 4
+p	fold	0
+w	0	
+w	1	
+@PhpScript 0 2
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	0
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@PhpScript 1 3
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@PhpScript 4
+p	fold	0
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	0
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@PhpScript 11
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	1
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@PhpScript 19
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	1
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@PhpScript 35
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	0
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@PhpScript 67
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	0
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@PhpScript 131
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	0
+p	fold.xml.at.tag.open	0
+@PhpScript 259
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	1
+@PhpScript 419
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	0
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	0
+p	fold.xml.at.tag.open	1
+@Plm 0
+p	fold	1
+w	0	procedure end
+p	fold.comment	0
+p	fold.compact	1
+@Plm 1
+p	fold	1
+w	0	procedure do end declare byte case while return
+p	fold.comment	1
+p	fold.compact	1
+@Plm 2
+p	fold	1
+w	0	procedure end
+p	fold.comment	0
+p	fold.compact	0
+@Plm 3
+p	fold	1
+w	0	procedure do end declare byte case while return
+p	fold.comment	1
+p	fold.compact	0
+@Plm 4
+p	fold	0
+w	0	procedure end
+p	fold.comment	0
+p	fold.compact	1
+@Po 0
+p	fold	1
+p	fold.comment	0
+p	fold.compact	0
+@Po 1
+p	fold	1
+p	fold.comment	1
+p	fold.compact	0
+@Po 2
+p	fold	1
+p	fold.comment	0
+p	fold.compact	1
+@Po 3
+p	fold	1
+p	fold.comment	1
+p	fold.compact	1
+@Po 4
+p	fold	0
+p	fold.comment	0
+p	fold.compact	0
+@Pov 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+w	7	
+p	fold.comment	0
+p	fold.compact	1
+p	fold.directive	0
+@Pov 1
+p	fold	1
+w	0	declare include if end
+w	1	sphere box union
+w	2	texture pigment
+w	3	clock pi
+w	4	sin cos
+w	5	First
+w	6	Second
+w	7	Third
+p	fold.comment	0
+p	fold.compact	1
+p	fold.directive	0
+@Pov 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+w	7	
+p	fold.comment	1
+p	fold.compact	1
+p	fold.directive	0
+@Pov 3
+p	fold	1
+w	0	declare include if end
+w	1	sphere box union
+w	2	texture pigment
+w	3	clock pi
+w	4	sin cos
+w	5	First
+w	6	Second
+w	7	Third
+p	fold.comment	1
+p	fold.compact	1
+p	fold.directive	0
+@Pov 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+w	7	
+p	fold.comment	0
+p	fold.compact	0
+p	fold.directive	0
+@PowerShell 0
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	0
+p	fold.compact	0
+p	fold.at.else	0
+@PowerShell 1
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	1
+p	fold.compact	0
+p	fold.at.else	0
+@PowerShell 2
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	0
+p	fold.compact	1
+p	fold.at.else	0
+@PowerShell 3
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	1
+p	fold.compact	1
+p	fold.at.else	0
+@PowerShell 4
+p	fold	0
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	0
+p	fold.compact	0
+p	fold.at.else	0
+@PowerShell 8
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+p	fold.comment	0
+p	fold.compact	0
+p	fold.at.else	0
+@PowerShell 16
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	0
+p	fold.compact	0
+p	fold.at.else	1
+@PowerShell 17
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	1
+p	fold.compact	0
+p	fold.at.else	1
+@PowerShell 18
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	0
+p	fold.compact	1
+p	fold.at.else	1
+@PowerShell 19
+p	fold	1
+w	0	break if else in local
+w	1	write-host write-output
+w	2	cd chdir cat
+w	3	mkdir prompt get-verb
+w	4	lexilla 7z
+w	5	synopsis
+p	fold.comment	1
+p	fold.compact	1
+p	fold.at.else	1
+@Props 0
+p	fold	1
+p	lexer.props.allow.initial.spaces	0
+p	fold.compact	0
+@Props 1
+p	fold	1
+p	lexer.props.allow.initial.spaces	1
+p	fold.compact	0
+@Props 2
+p	fold	1
+p	lexer.props.allow.initial.spaces	0
+p	fold.compact	1
+@Props 3
+p	fold	1
+p	lexer.props.allow.initial.spaces	1
+p	fold.compact	1
+@Props 4
+p	fold	0
+p	lexer.props.allow.initial.spaces	0
+p	fold.compact	0
+@Ps 0
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	0
+@Ps 1
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	0
+@Ps 2
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	0
+@Ps 3
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	0
+@Ps 4
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	0
+@Ps 5
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	0
+@Ps 6
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	0
+@Ps 7
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	0
+@Ps 8
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	1
+@Ps 9
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	1
+@Ps 10
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	1
+@Ps 11
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	1
+@Ps 12
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	1
+@Ps 13
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	1
+@Ps 14
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	1
+@Ps 15
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	1
+@Ps 16
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	2
+@Ps 17
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	2
+@Ps 18
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	2
+@Ps 19
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	2
+@Ps 20
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	2
+@Ps 21
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	2
+@Ps 22
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	2
+@Ps 23
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	2
+@Ps 24
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	3
+@Ps 25
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	3
+@Ps 26
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	3
+@Ps 27
+p	fold	1
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	3
+@Ps 28
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	0
+p	ps.level	3
+@Ps 29
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	0
+p	ps.level	3
+@Ps 30
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	0
+p	fold.at.else	1
+p	ps.level	3
+@Ps 31
+p	fold	0
+w	0	moveto dup add level1
+w	1	show save level2
+w	2	exch level3
+w	3	rip
+w	4	user
+p	fold.compact	1
+p	fold.at.else	1
+p	ps.level	3
+@Python 0 2
+p	fold	1
+s	11	additional classified
+w	0	case class def else for if import in match pass print return while with yield
+w	1	hilight
+p	fold.compact	1
+p	fold.quotes.python	0
+p	tab.timmy.whinge.level	0
+p	lexer.python.strings.f.pep.701	0
+@Python 1 3
+p	fold	1
+s	11	additional classified
+w	0	case class def else for if import in match pass print return while with yield
+w	1	hilight
+p	fold.compact	1
+p	fold.quotes.python	1
+p	tab.timmy.whinge.level	0
+p	lexer.python.strings.f.pep.701	0
+@Python 4
+p	fold	0
+s	11	additional classified
+w	0	case class def else for if import in match pass print return while with yield
+w	1	hilight
+p	fold.compact	1
+p	fold.quotes.python	0
+p	tab.timmy.whinge.level	0
+p	lexer.python.strings.f.pep.701	0
+@Python 9
+p	fold	1
+s	11	additional classified
+w	0	case class def else for if import in match pass print return while with yield
+w	1	hilight
+p	fold.compact	1
+p	fold.quotes.python	1
+p	tab.timmy.whinge.level	0
+p	lexer.python.strings.f.pep.701	1
+@Python 16
+p	fold	1
+s	11	additional classified
+w	0	case class def else for if import in match pass print return while with yield
+w	1	hilight
+p	fold.compact	1
+p	fold.quotes.python	0
+p	tab.timmy.whinge.level	4
+p	lexer.python.strings.f.pep.701	0
+@Python 25
+p	fold	1
+s	11	additional classified
+w	0	case class def else for if import in match pass print return while with yield
+w	1	hilight
+p	fold.compact	1
+p	fold.quotes.python	1
+p	tab.timmy.whinge.level	4
+p	lexer.python.strings.f.pep.701	1
+@R 0
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	0
+p	fold.compact	0
+p	fold.at.else	0
+@R 1
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	1
+p	fold.compact	0
+p	fold.at.else	0
+@R 2
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	0
+p	fold.compact	1
+p	fold.at.else	0
+@R 3
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	1
+p	fold.compact	1
+p	fold.at.else	0
+@R 4
+p	fold	0
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	0
+p	fold.compact	0
+p	fold.at.else	0
+@R 8
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	lexer.r.escape.sequence	0
+p	fold.compact	0
+p	fold.at.else	0
+@R 16
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	0
+p	fold.compact	0
+p	fold.at.else	1
+@R 17
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	1
+p	fold.compact	0
+p	fold.at.else	1
+@R 18
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	0
+p	fold.compact	1
+p	fold.at.else	1
+@R 19
+p	fold	1
+w	0	if
+w	1	abbreviate
+w	2	acme
+p	lexer.r.escape.sequence	1
+p	fold.compact	1
+p	fold.at.else	1
+@Rebol 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+w	7	
+@Rebol 1
+p	fold	1
+w	0	print form comment
+w	1	f2
+w	2	f3
+w	3	f4
+w	4	f5
+w	5	f6
+w	6	f7
+w	7	f8
+@Rebol 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+w	7	f8 print
+@Rebol 3
+p	fold	1
+w	0	print form comment
+w	1	f2
+w	2	f3
+w	3	f4
+w	4	f5
+w	5	f6
+w	6	f7
+w	7	f8 print
+@Rebol 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+w	7	
+@Registry 0 1
+p	fold	1
+w	0	unused
+w	1	unused
+w	64	unused
+p	fold.compact	0
+@Registry 2 3
+p	fold	1
+w	0	unused
+w	1	unused
+w	64	unused
+p	fold.compact	1
+@Registry 4
+p	fold	0
+w	0	unused
+w	1	unused
+w	64	unused
+p	fold.compact	0
+@Rust 0
+p	fold	1
+w	0	fn if else return match struct const let
+w	1	String u8 u32 Result
+w	2	^self crate
+w	3	test
+w	4	attribute
+w	5	custom
+w	6	reserve
+p	fold.comment	1
+p	fold.at.else	1
+p	fold.compact	1
+p	fold.rust.explicit.start	
+p	fold.rust.explicit.end	
+p	fold.rust.explicit.anywhere	0
+@Rust 1
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+p	fold.comment	1
+p	fold.at.else	1
+p	fold.compact	1
+p	fold.rust.explicit.start	
+p	fold.rust.explicit.end	
+p	fold.rust.explicit.anywhere	0
+@Rust 2
+p	fold	1
+w	0	fn if else return match struct const let
+w	1	String u8 u32 Result
+w	2	^self crate
+w	3	test
+w	4	attribute
+w	5	custom
+w	6	reserve
+p	fold.comment	1
+p	fold.at.else	0
+p	fold.compact	1
+p	fold.rust.explicit.start	
+p	fold.rust.explicit.end	
+p	fold.rust.explicit.anywhere	0
+@Rust 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+w	4	
+w	5	
+w	6	
+p	fold.comment	1
+p	fold.at.else	0
+p	fold.compact	1
+p	fold.rust.explicit.start	
+p	fold.rust.explicit.end	
+p	fold.rust.explicit.anywhere	0
+@Rust 4
+p	fold	0
+w	0	fn if else return match struct const let
+w	1	String u8 u32 Result
+w	2	^self crate
+w	3	test
+w	4	attribute
+w	5	custom
+w	6	reserve
+p	fold.comment	1
+p	fold.at.else	1
+p	fold.compact	1
+p	fold.rust.explicit.start	
+p	fold.rust.explicit.end	
+p	fold.rust.explicit.anywhere	0
+@Sas 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+p	fold.compact	1
+p	fold.at.else	0
+@Sas 1
+p	fold	1
+w	0	%macro %mend
+w	1	data proc run %do %end
+w	2	%substr %eval
+w	3	select output put set
+p	fold.compact	1
+p	fold.at.else	0
+@Sas 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+p	fold.compact	0
+p	fold.at.else	0
+@Sas 3
+p	fold	1
+w	0	%macro %mend
+w	1	data proc run %do %end
+w	2	%substr %eval
+w	3	select output put set
+p	fold.compact	0
+p	fold.at.else	0
+@Sas 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+p	fold.compact	1
+p	fold.at.else	1
+@Scriptol 0
+p	fold	1
+w	0	
+@Scriptol 1
+p	fold	1
+w	0	class print if while return
+@Sinex 0 2
+p	fold	1
+p	fold.comment	0
+@Sinex 1 3
+p	fold	1
+p	fold.comment	1
+@Sinex 4
+p	fold	0
+p	fold.comment	0
+@Smalltalk 0
+p	fold	1
+w	0	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	1	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	64	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	0	
+w	1	
+w	64	
+w	0	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	1	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	64	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	0	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	1	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	64	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+@Smalltalk 1
+p	fold	1
+w	0	
+w	1	
+w	64	
+w	0	
+w	1	
+w	64	
+w	0	
+w	1	
+w	64	
+w	0	
+w	1	
+w	64	
+@Smalltalk 2
+p	fold	1
+w	0	^while #ignored
+w	1	^while #ignored
+w	64	^while #ignored
+w	0	
+w	1	
+w	64	
+w	0	^while #ignored
+w	1	^while #ignored
+w	64	^while #ignored
+w	0	^while #ignored
+w	1	^while #ignored
+w	64	^while #ignored
+@Smalltalk 3
+p	fold	1
+w	0	ifTrue: Global false super
+w	1	ifTrue: Global false super
+w	64	ifTrue: Global false super
+w	0	
+w	1	
+w	64	
+w	0	ifTrue: Global false super
+w	1	ifTrue: Global false super
+w	64	ifTrue: Global false super
+w	0	ifTrue: Global false super
+w	1	ifTrue: Global false super
+w	64	ifTrue: Global false super
+@Smalltalk 4
+p	fold	0
+w	0	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	1	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	64	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	0	
+w	1	
+w	64	
+w	0	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	1	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	64	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	0	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	1	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+w	64	ifTrue: ifFalse: whileTrue: whileFalse: ifNil: ifNotNil: whileTrue whileFalse repeat isNil notNil
+@Sml 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	lexer.caml.magic	0
+@Sml 1
+p	fold	1
+w	0	val datatype fn let
+w	1	int
+w	2	map
+p	lexer.caml.magic	0
+@Sml 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+p	lexer.caml.magic	1
+@Sml 3
+p	fold	1
+w	0	val datatype fn let
+w	1	int
+w	2	map
+p	lexer.caml.magic	1
+@Sml 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+p	lexer.caml.magic	0
+@Sorcus 0
+p	fold	1
+w	0	MODE READ M7 SAME
+w	1	CHANNEL PARAMETER SAME
+w	2	ON OFF
+@Sorcus 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+@Sorcus 2
+p	fold	1
+w	0	^MO
+w	1	^CHA
+w	2	^OF
+@Sorcus 4
+p	fold	0
+w	0	MODE READ M7 SAME
+w	1	CHANNEL PARAMETER SAME
+w	2	ON OFF
+@Specman 0
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+p	fold.comment	0
+p	fold.compact	1
+p	fold.at.else	0
+@Specman 1
+p	fold	1
+w	0	struct if else extend
+w	1	keep uint
+w	2	sequence body
+w	3	Custom
+p	fold.comment	0
+p	fold.compact	1
+p	fold.at.else	0
+@Specman 2
+p	fold	1
+w	0	
+w	1	
+w	2	
+w	3	
+p	fold.comment	1
+p	fold.compact	1
+p	fold.at.else	0
+@Specman 3
+p	fold	1
+w	0	struct if else extend
+w	1	keep uint
+w	2	sequence body
+w	3	Custom
+p	fold.comment	1
+p	fold.compact	1
+p	fold.at.else	0
+@Specman 4
+p	fold	0
+w	0	
+w	1	
+w	2	
+w	3	
+p	fold.comment	0
+p	fold.compact	0
+p	fold.at.else	0
+@Spice 0 2
+p	fold	1
+w	0	tran ac dc end all
+w	1	sin pulse exp
+w	2	param temp all
+@Spice 1 3
+p	fold	1
+w	0	
+w	1	
+w	2	
+@Spice 4
+p	fold	0
+w	0	tran ac dc end all
+w	1	sin pulse exp
+w	2	param temp all
+@Stata 0
+p	fold	1
+w	0	
+w	1	
+p	fold.compact	1
+p	fold.at.else	0
+@Stata 1
+p	fold	1
+w	0	regress program display if else end
+w	1	double float byte str10
+p	fold.compact	1
+p	fold.at.else	1
+@Stata 2
+p	fold	1
+w	0	
+w	1	
+p	fold.compact	0
+p	fold.at.else	0
+@Stata 3
+p	fold	1
+w	0	regress program display if else end
+w	1	double float byte str10
+p	fold.compact	0
+p	fold.at.else	1
+@Stata 4
+p	fold	0
+w	0	
+w	1	
+p	fold.compact	1
+p	fold.at.else	0
+@Sttxt 0
+p	fold	1
+w	0	function_block var_input end_var if then end_if end_function_block
+w	1	int real
+w	2	sin
+w	3	fb1
+w	4	local
+w	5	pragma
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.compact	0
+@Sttxt 1
+p	fold	1
+w	0	function_block var_input end_var if then end_if end_function_block
+w	1	int real
+w	2	sin
+w	3	fb1
+w	4	local
+w	5	pragma
+p	fold.comment	1
+p	fold.preprocessor	0
+p	fold.compact	0
+@Sttxt 2
+p	fold	1
+w	0	function_block var_input end_var if then end_if end_function_block
+w	1	int real
+w	2	sin
+w	3	fb1
+w	4	local
+w	5	pragma
+p	fold.comment	0
+p	fold.preprocessor	1
+p	fold.compact	0
+@Sttxt 3
+p	fold	1
+w	0	function_block var_input end_var if then end_if end_function_block
+w	1	int real
+w	2	sin
+w	3	fb1
+w	4	local
+w	5	pragma
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.compact	0
+@Sttxt 4
+p	fold	0
+w	0	function_block var_input end_var if then end_if end_function_block
+w	1	int real
+w	2	sin
+w	3	fb1
+w	4	local
+w	5	pragma
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.compact	1
+@Tacl 0
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.compact	0
+@Tacl 1
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	0
+p	fold.compact	0
+@Tacl 2
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	1
+p	fold.compact	0
+@Tacl 3
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.compact	0
+@Tacl 4
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.compact	1
+@Tacl 5
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	0
+p	fold.compact	1
+@Tacl 6
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	1
+p	fold.compact	1
+@Tacl 7
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.compact	1
+@Tal 0
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.compact	0
+@Tal 1
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	0
+p	fold.compact	0
+@Tal 2
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	1
+p	fold.compact	0
+@Tal 3
+p	fold	1
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.compact	0
+@Tal 4
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	0
+p	fold.compact	1
+@Tal 5
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	0
+p	fold.compact	1
+@Tal 6
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	0
+p	fold.preprocessor	1
+p	fold.compact	1
+@Tal 7
+p	fold	0
+w	0	begin block end asm builtin
+w	1	move label
+w	2	nonreserved command
+p	fold.comment	1
+p	fold.preprocessor	1
+p	fold.compact	1
+@Tcl 0
+p	fold	1
+w	0	proc set socket vwait puts expr
+w	1	label
+w	2	class
+w	3	bind
+w	4	expand
+w	5	user1 -flag
+w	6	user2
+w	7	user3
+w	8	user4
+p	fold.comment	0
+p	fold.compact	0
+@Tcl 1
+p	fold	1
+w	0	proc set socket vwait puts expr
+w	1	label
+w	2	class
+w	3	bind
+w	4	expand
+w	5	user1 -flag
+w	6	user2
+w	7	user3
+w	8	user4
+p	fold.comment	1
+p	fold.compact	0
+@Tcl 2
+p	fold	1
+w	0	proc set socket vwait puts expr
+w	1	label
+w	2	class
+w	3	bind
+w	4	expand
+w	5	user1 -flag
+w	6	user2
+w	7	user3
+w	8	user4
+p	fold.comment	0
+p	fold.compact	1
+@Tcl 3
+p	fold	1
+w	0	proc set socket vwait puts expr
+w	1	label
+w	2	class
+w	3	bind
+w	4	expand
+w	5	user1 -flag
+w	6	user2
+w	7	user3
+w	8	user4
+p	fold.comment	1
+p	fold.compact	1
+@Toml 0
+w	64	false inf nan true
+w	1	false inf nan true
+w	0	false inf nan true
+w	64	false ^tr
+w	1	false ^tr
+w	0	false ^tr
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+p	fold	1
+@Toml 1 3
+w	64	false inf nan true
+w	1	false inf nan true
+w	0	false inf nan true
+w	64	false ^tr
+w	1	false ^tr
+w	0	false ^tr
+w	64	
+w	1	
+w	0	
+w	64	false inf nan true
+w	1	false inf nan true
+w	0	false inf nan true
+w	64	false inf nan true
+w	1	false inf nan true
+w	0	false inf nan true
+p	fold	1
+@Toml 2
+w	64	false inf nan true
+w	1	false inf nan true
+w	0	false inf nan true
+w	64	false ^tr
+w	1	false ^tr
+w	0	false ^tr
+w	64	
+w	1	
+w	0	
+w	64	false ^tr
+w	1	false ^tr
+w	0	false ^tr
+w	64	false ^tr
+w	1	false ^tr
+w	0	false ^tr
+p	fold	1
+@Toml 4
+w	64	false inf nan true
+w	1	false inf nan true
+w	0	false inf nan true
+w	64	false ^tr
+w	1	false ^tr
+w	0	false ^tr
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+p	fold	0
+@Vb 0
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	0
+p	lexer.vb.strings.multiline	0
+@Vb 1
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	1
+p	lexer.vb.strings.multiline	0
+@Vb 2
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	0
+p	lexer.vb.strings.multiline	1
+@Vb 3
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	1
+p	lexer.vb.strings.multiline	1
+@VbScript 0
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	0
+p	lexer.vb.strings.multiline	0
+@VbScript 1
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	1
+p	lexer.vb.strings.multiline	0
+@VbScript 2
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	0
+p	lexer.vb.strings.multiline	1
+@VbScript 3
+p	fold	1
+w	0	as dim or string put close
+w	1	key2
+w	2	key3
+w	3	key4
+p	fold	1
+p	lexer.vb.strings.multiline	1
+@X12 0
+p	fold	1
+p	fold	0
+@X12 1
+p	fold	1
+p	fold	1
+@Xml 0 2
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	0
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Xml 1 3
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Xml 4
+p	fold	0
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	0
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Xml 11
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	1
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Xml 19
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	1
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Xml 35
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	0
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Xml 67
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	0
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	0
+@Xml 131
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	0
+p	fold.xml.at.tag.open	0
+@Xml 259
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	1
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	1
+p	fold.xml.at.tag.open	1
+@Xml 419
+p	fold	1
+w	0	b br body content div encoding head href html img language li link meta name p rel runat script src strong title type ul version xml xmlns
+w	1	const function var
+w	2	dim sub
+w	3	import pass
+w	4	echo __file__ __line__
+w	5	DOCTYPE ELEMENT ENTITY NOTATION
+s	1	destination
+s	3	from
+s	46	let
+s	61	serve
+s	76	PEEK
+s	102	parse
+s	121	decrypt nl2br
+p	fold.html	1
+p	fold.html.preprocessor	1
+p	fold.hypertext.comment	1
+p	lexer.html.mako	0
+p	lexer.html.django	0
+p	lexer.xml.allow.scripts	0
+p	lexer.xml.allow.php	2
+p	lexer.xml.allow.asp	0
+p	fold.xml.at.tag.open	1
+@Yaml 0
+w	64	true false yes no null ~
+w	1	true false yes no null ~
+w	0	true false yes no null ~
+w	64	TRUE False ^tr
+w	1	TRUE False ^tr
+w	0	TRUE False ^tr
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+p	fold	1
+p	fold.comment.yaml	0
+@Yaml 1
+w	64	true false yes no null ~
+w	1	true false yes no null ~
+w	0	true false yes no null ~
+w	64	TRUE False ^tr
+w	1	TRUE False ^tr
+w	0	TRUE False ^tr
+w	64	
+w	1	
+w	0	
+w	64	true false yes no null ~
+w	1	true false yes no null ~
+w	0	true false yes no null ~
+w	64	true false yes no null ~
+w	1	true false yes no null ~
+w	0	true false yes no null ~
+p	fold	1
+p	fold.comment.yaml	0
+@Yaml 2
+w	64	true false yes no null ~
+w	1	true false yes no null ~
+w	0	true false yes no null ~
+w	64	TRUE False ^tr
+w	1	TRUE False ^tr
+w	0	TRUE False ^tr
+w	64	
+w	1	
+w	0	
+w	64	TRUE False ^tr
+w	1	TRUE False ^tr
+w	0	TRUE False ^tr
+w	64	TRUE False ^tr
+w	1	TRUE False ^tr
+w	0	TRUE False ^tr
+p	fold	1
+p	fold.comment.yaml	1
+@Yaml 3
+w	64	true false yes no null ~
+w	1	true false yes no null ~
+w	0	true false yes no null ~
+w	64	TRUE False ^tr
+w	1	TRUE False ^tr
+w	0	TRUE False ^tr
+w	64	
+w	1	
+w	0	
+w	64	true false yes no
+w	1	true false yes no
+w	0	true false yes no
+w	64	true false yes no
+w	1	true false yes no
+w	0	true false yes no
+p	fold	1
+p	fold.comment.yaml	1
+@Yaml 4
+w	64	true false yes no null ~
+w	1	true false yes no null ~
+w	0	true false yes no null ~
+w	64	TRUE False ^tr
+w	1	TRUE False ^tr
+w	0	TRUE False ^tr
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+w	64	
+w	1	
+w	0	
+p	fold	0
+p	fold.comment.yaml	0

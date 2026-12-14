@@ -1,0 +1,8 @@
+00000 Gui4Cli sample.gui Whole 3 161703 efbf51e045094157
+00020 Gui4Cli random case 0 Partial 0 16615 f8b469922f80b8d3
+00040 Gui4Cli random case 20 Partial 0 16196 2eb0e34bdf58cbbb
+00060 Gui4Cli random case 40 Partial 0 17178 06ab40b6557edd7b
+00080 Gui4Cli random case 60 Partial 0 14573 885ea9183ecb3860
+00100 Gui4Cli random case 80 Partial 0 14005 b6adc4ff41038d78
+00120 Gui4Cli random case 100 Partial 0 18814 c6113204dcb1a157
+00140 Gui4Cli random case 120 Partial 0 6690 21dadb55aa398883

@@ -1,0 +1,9 @@
+00000 Json AllStyles.json Whole 3 13072 a3fd0bf643fb4b0b
+00020 Json long line and split CRLF Partial 0 223917 6dff2f38edc8aa9c
+00040 Json random case 1 Partial 1 17463 ab8386214dcaba99
+00060 Json random case 21 Partial 1 16693 eebb67b3bd165577
+00080 Json random case 41 Partial 1 17509 32d77708a7ba5b5a
+00100 Json random case 61 Partial 1 14504 f089579449e663ad
+00120 Json random case 81 Partial 1 15643 2e59835bae6bfdfd
+00140 Json random case 101 Partial 1 19215 2287d15afa23f0dd
+00160 Json random case 121 Partial 1 5571 98489fe405d87ad1

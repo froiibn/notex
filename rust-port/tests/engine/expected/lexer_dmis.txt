@@ -1,0 +1,8 @@
+00000 Dmis sample.dmi Whole 3 160663 0823e44e53540f58
+00020 Dmis random case 0 Partial 0 16541 6474028e186ee682
+00040 Dmis random case 20 Partial 0 16122 e2aa7a5be2204ff1
+00060 Dmis random case 40 Partial 0 17100 c669922b23b715c7
+00080 Dmis random case 60 Partial 0 14509 10619cf381899419
+00100 Dmis random case 80 Partial 0 13929 183f9111ce55aea0
+00120 Dmis random case 100 Partial 0 18734 3f26ec428c2e9f81
+00140 Dmis random case 120 Partial 0 6662 47a3e8b8a8513714
