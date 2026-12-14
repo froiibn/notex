@@ -195,7 +195,7 @@ fn metapost_returns_for_a_long_word_and_any_interface() {
 
 #[test]
 fn x12_returns_for_cut_headers() {
-    let text = include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/x12/x.x12"));
+    let text = example!("x12/x.x12");
     let lexer = Handle::new("lmX12");
     lexer.property("fold", "1");
     let mut whole = Text::new(text, false);
@@ -419,12 +419,12 @@ fn python_options_as_recorded() {
         ("properties and indicators", PYTHON.as_bytes()),
         ("empty", b""),
         ("last token", b"name"),
-        ("AllStyles.py", include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/AllStyles.py"))),
-        ("f-strings.py", include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/f-strings.py"))),
-        ("matchcase.py", include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/matchcase.py"))),
-        ("strings.py", include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/strings.py"))),
-        ("t-strings.py", include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/t-strings.py"))),
-        ("x.py", include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/python/x.py"))),
+        ("AllStyles.py", example!("python/AllStyles.py")),
+        ("f-strings.py", example!("python/f-strings.py")),
+        ("matchcase.py", example!("python/matchcase.py")),
+        ("strings.py", example!("python/strings.py")),
+        ("t-strings.py", example!("python/t-strings.py")),
+        ("x.py", example!("python/x.py")),
     ];
     for (label, bytes) in texts {
         for options in 0..256 {

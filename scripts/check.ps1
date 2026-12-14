@@ -18,6 +18,12 @@ try {
     $key = git -c 'alias.checked-key=!sh scripts/git-hooks/checked-key' checked-key $commit
     if ($LASTEXITCODE -or $key -notmatch '^[0-9a-f]{40}$') { throw 'Could not read the commit.' }
     $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+    # The original inputs come from the pinned archive, as they do in GitHub Actions. A Git
+    # checkout of them can have other line endings.
+    . (Join-Path $PSScriptRoot 'upstream-path.ps1')
+    $inputs = (Get-NotexUpstreamRoot) + '-archive'
+    & (Join-Path $PSScriptRoot 'prepare-source.ps1') -SourceRoot $inputs
+    $env:NOTEX_UPSTREAM_DIR = $inputs
     $toolchains = @()
     foreach ($run in @(@('x86_64-pc-windows-gnu', @()), @('x86_64-pc-windows-msvc', @('--release')))) {
         $triple, $options = $run

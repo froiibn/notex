@@ -30,7 +30,7 @@ fn examples(name: &str) -> Vec<(String, Vec<u8>)> {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if path.is_file() && ![".styled", ".folded", ".properties", ".txt~"].iter().any(|ending| name.ends_with(ending)) {
-            samples.push((name, std::fs::read(path).unwrap()));
+            samples.push((name, with_crlf(&std::fs::read(path).unwrap())));
         }
     }
     samples.sort();

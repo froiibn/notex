@@ -4,6 +4,13 @@
 //! of `tests/lexer_fixtures/*.json`. `setups.txt` holds the keywords and properties that
 //! the option numbers of `single.rs` stand for.
 
+/// An example of Lexilla, as bytes that do not depend on the checkout it comes from.
+macro_rules! example {
+    ($path:literal) => {
+        crate::engine_tests::lexers::with_crlf(include_bytes!(concat!(env!("NOTEX_UPSTREAM_DIR"), "/lexilla/test/examples/", $path))).leak()
+    };
+}
+
 mod families;
 mod single;
 mod suites;
@@ -16,6 +23,19 @@ use crate::sci::uni_conversion::{unicode_from_utf8, utf8_classify, UTF8_MASK_INV
 use std::ffi::{c_char, CStr, CString};
 
 const FOLD_LEVEL_BASE: i32 = 0x400;
+
+/// The pinned archive has the examples with LF and a Git checkout on Windows with CRLF.
+/// The answers of the original are those for CRLF.
+fn with_crlf(example: &[u8]) -> Vec<u8> {
+    let mut text = Vec::with_capacity(example.len());
+    for &byte in example {
+        if byte == b'\n' && text.last() != Some(&b'\r') {
+            text.push(b'\r');
+        }
+        text.push(byte);
+    }
+    text
+}
 
 /// A lexer behind the interface through which plugins and the editor use it.
 pub(super) struct Handle(*mut LexerObject);
