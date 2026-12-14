@@ -14,10 +14,8 @@ See the [complete lexer list](LEXERS.md) for the 142 IDs and their implementatio
 The editing engine is a Rust port of Scintilla (`src/sci/`): the document, styles, layout,
 editor commands and popups, the Win32 window, and drawing with GDI and Direct2D. Lexers run
 on a Rust port of Lexilla's support library (`src/lexlib/`), and regular expressions on a
-Boost-compatible Rust engine. An x64 build compiles no C++; ARM64 keeps
-`engine/plugin_callbacks.cxx`, which stops C++ exceptions of plugins. Applications and
-plugins see the same window classes, `SCI_*` messages and `ILexer5`/`IDocument` interfaces
-as before.
+Boost-compatible Rust engine. The product compiles no C++ on x64 or ARM64. Applications see
+the same window classes and `SCI_*` messages as before.
 
 The C++ engine it replaced can still be built with the Cargo feature `cpp-engine`, to
 compare the two:
@@ -104,8 +102,7 @@ navigate with the arrow keys, **Enter** to return to the active document, or
 The Document List context menu can show or hide extension/folder columns;
 widths, column order and grouping persist and import the legacy settings.
 Project folders and files can be dragged into another group, with Escape to
-cancel. Plugin dock tabs can be reordered, detached or merged into an existing
-floating/docked group. Workspace roots support **Move Root Up/Down** and
+cancel. Workspace roots support **Move Root Up/Down** and
 **Ctrl+Up/Down**, and workspace context menus open a terminal or default app.
 
 The UDL manager previews valid keyword and style edits in both visible panes;
@@ -123,8 +120,7 @@ The app defaults to dark appearance for new profiles. The activity bar, file
 and folder icons and editor actions use the bundled [SVG icons](assets/icons.svg).
 The application brand uses the approved transparent PNG and its seven-size
 Windows ICO; see [application icon generation and packaging](assets/APP-ICON.md).
-Plugin-provided and profile artwork retain their existing formats. Plugins can
-retrieve the menu with `NPPM_GETMENUHANDLE`.
+Profile artwork retains its existing formats.
 
 On Windows, run from the repository root with the GNU Rust toolchain and a
 MinGW-w64 on `PATH`, for its linker and resource compiler:
@@ -147,11 +143,7 @@ Desktop development with C++ workload:
 cargo +stable-x86_64-pc-windows-msvc run --locked --manifest-path rust-port/Cargo.toml
 ```
 
-Original MSVC external lexer DLLs require the MSVC build. By the support policy
-confirmed on 2026-11-27, GNU external lexer DLL loading is intentionally unsupported
-and excluded from remaining port work. GNU external lexer registration stays
-disabled; built-in Rust lexers and ordinary C plugin commands retain their
-existing support. For an MSVC release, activate its toolchain/developer environment and
+For an MSVC release, activate its toolchain/developer environment and
 set `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static`
 before the canonical release build to avoid an additional Visual C++ runtime
 installation requirement. The x64 and ARM64 CI releases already use static CRT.
@@ -168,14 +160,6 @@ and plugins. For command-line setup, use `--silent` and optionally
 The setup ZIP also includes the portable archive and PowerShell installer, which
 requests administrator rights itself when started without them. The portable ZIP
 needs no installation or administrator rights.
-
-Ordinary users cannot write to the installation folder, so an installed copy
-keeps each user's plugins in `%LOCALAPPDATA%\notex\plugins` (or under the folder
-given with `--profile`). Plugin Admin works there without administrator rights.
-`NPPM_GETPLUGINHOMEPATH` reports that folder and `NPPM_GETNPPDIRECTORY` the
-installation folder; a plugin that looks for its files under
-`<installation>\plugins` instead of beside its own DLL will not find them.
-A portable or development copy keeps plugins beside the executable.
 
 Releases up to 0.1.16 installed for one user under
 `%LOCALAPPDATA%\Programs\notex` with lowercase file names. Setup moves that
@@ -548,41 +532,8 @@ python rust-port/tests/plugin_admin_windows/run.py $exe
   A migrated profile can keep separate windows for named sessions or for
   every launch. Windows restart registration honors `noRestartAutomatically.xml`
   in the profile or beside the executable.
-- Pass `--plugin 'C:\path\to\plugin.dll'` to load a trusted DLL explicitly.
-  Repeat the option to load multiple plugins. Pass `--load-installed-plugins`
-  to also load trusted DLLs from `plugins/<name>/<name>.dll` beside the executable,
-  or in the profile for an installed copy.
-  DLLs run in the editor process and must match its architecture.
-  Pass `-pluginMessage='KEY=VALUE'` to deliver a Unicode notification to
-  loaded DLLs. A running same-profile window accepts forwarded plugin text
-  when it is running without elevation.
-  MSVC builds also attach original external lexer DLLs and read their
-  `plugins/Config/<module>.xml` definitions for styles, extension matching,
-  keywords, tab settings and comments.
-  Open **Plugins > Plugin Admin** to browse the official catalog or open a
-  local catalog. Review the selected package before staging an installation
-  or update. NoteX verifies the archive's SHA-256 and applies pending changes
-  on restart. Updates replace package files and retain other files in the
-  plugin folder. If an update is interrupted, the next restart can restore the
-  original files or finish a committed update. Use **Restart now** to save and
-  close through the normal session flow. Plugin execution follows the same
-  launch options after restart.
-  The bridge supports these API areas:
-
-  - Plugin menus, default keyboard shortcuts, Scintilla notifications, file
-    lifecycle notifications, and interplugin messages.
-  - Document and view IDs, tab activation, file open, reload, save and copy,
-    XML session listing/save/load, and supported language, encoding and
-    line-ending queries or changes.
-  - Configuration paths, editor colors, modeless dialogs, dynamic command,
-    marker and indicator IDs, and native panels grouped into tabs at each
-    edge. Drag the caption to float or redock a panel group, or double-click
-    it to toggle docking. Profiles with plugin panel restoration enabled
-    reopen panels from already loaded DLLs and restore their active tabs.
-  - Private Scintilla controls, Lexilla lexer creation, current text queries,
-    user-language menu IDs, and before/cancel/after shutdown notifications.
-  - Native toolbar buttons, light and dark plugin icons, menu checks,
-    and the current menu-language XML filename.
-
-The bridge reports the NoteX version. Plugins that depend on additional icon
-sets or other unsupported APIs can still be incompatible.
+- NoteX does not support plugins at present. It loads no plugin or external
+  lexer DLL, and has no Plugins menu or Plugin Admin. The options of earlier
+  versions (`--plugin`, `--load-installed-plugins`, `-pluginMessage=`) are
+  accepted and ignored. Files an earlier version kept under `plugins` stay
+  where they are.

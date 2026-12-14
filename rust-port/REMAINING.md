@@ -24,13 +24,19 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
 다중 화면·다른 DPI·접근성·실물 프린터·OS 재부팅·최소 지원 Windows의 보류 표는
 [9번 완료·보류 기록](WINDOWS_SHELL_ENVIRONMENT.md)에 있다.
 
+## 2026-12-15 플러그인 미지원 결정
+
+사용자가 플러그인을 지금은 지원하지 않기로 했다. 사용자가 많아지면 그때 추가 기능을 만든다.
+`plugins::PLUGINS_SUPPORTED`가 `false`인 동안 플러그인·외부 렉서 DLL 불러오기, 플러그인 메뉴,
+플러그인 관리자, 명령줄 옵션이 모두 꺼진다. 이 문서의 이전 플러그인 항목은 그 전의 기록이다.
+
 ## 2026-12-12 C++ 엔진 제거 (진행 중, 미완료)
 
 사용자가 제품의 C++ 제거를 지시했다. 계획·결정·진행은
 [CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) 0절이 기준이다. **아직 완료가 아니다.**
 
 - **제품 엔진은 Rust `src/sci`다(단계 6 전환, 2026-12-13).** 제품이 컴파일하는 C++ 번역 단위는 188 → 0(x64)이다.
-  ARM64는 `engine/plugin_callbacks.cxx` 1개가 남는다. C++ 엔진은 비교용 선택 기능 `cpp-engine`으로만 빌드한다.
+  ARM64에 남았던 `engine/plugin_callbacks.cxx`도 2026-12-15에 Rust로 바꿨다. C++ 엔진은 비교용 선택 기능 `cpp-engine`으로만 빌드한다.
 - 렉서 142개 모듈은 `src/lexlib`에서 돈다(단계 2).
 - UTF-8 문서의 깨진 바이트에서 정규식 검색이 프로세스를 끝내던 결함은 고쳤다(3559c2bca). 원본 Boost와 결과가
   다른 드문 패턴은 남아 있다. 목록은 `tests/sci_regex_oracle_reference.rs`에 있다.

@@ -25,6 +25,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::plugin_lexer::{self, ExternalLexer};
 
+/// NoteX does not offer plugins yet. While this is false no plugin DLL is
+/// loaded, and the menu, Plugin Admin and the command-line options are off.
+pub const PLUGINS_SUPPORTED: bool = false;
+
 // The Win32 message numbers and C structures match Notepad_plus_msgs.h and
 // PluginInterface.h. The plugin command range comes from resource.h.
 const NPPMSG: u32 = WM_USER + 1000;
@@ -459,6 +463,12 @@ impl Plugins {
         data: NppData,
         installed_file: Option<File>,
     ) -> io::Result<()> {
+        if !PLUGINS_SUPPORTED {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "NoteX does not support plugins",
+            ));
+        }
         let module_name = path.file_name().ok_or_else(|| {
             io::Error::new(io::ErrorKind::InvalidInput, "Plugin path has no DLL name")
         })?;
