@@ -109,7 +109,14 @@ try {
             $linkArgs = @('-C', 'link-arg=-Wl,--no-insert-timestamp')
         } else {
             $rc = Get-NotexResourceCompiler
-            & $rc /nologo /fo notex-setup.res notex-setup.rc
+            # Outside a developer environment INCLUDE is not set, so name the headers
+            # that belong to the SDK compiler.
+            $includeArgs = @()
+            if ($rc -match '^(?<root>.+)\\bin\\(?<version>10\.[\d.]+)\\[^\\]+\\rc\.exe$') {
+                $headers = Join-Path $Matches.root "Include/$($Matches.version)"
+                $includeArgs = @('/i', (Join-Path $headers 'um'), '/i', (Join-Path $headers 'shared'))
+            }
+            & $rc /nologo @includeArgs /fo notex-setup.res notex-setup.rc | Out-Host
             $native = 'notex-setup.res'
             $linkArgs = @('-C', 'link-arg=/MANIFEST:NO', '-C', 'link-arg=/Brepro', '-C', 'target-feature=+crt-static')
             $variable = 'CARGO_TARGET_' + $Target.Replace('-', '_').ToUpperInvariant() + '_LINKER'

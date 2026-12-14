@@ -167,8 +167,10 @@ try {
     Assert-True ((Get-RegisteredValue 'DisplayVersion') -ceq $initial.Version) 'Uninstall registration version differs.'
     Assert-True ((Get-RegisteredValue 'Publisher') -ceq 'SEIZIA') 'Uninstall registration has no publisher.'
     Assert-True ((Get-RegisteredValue 'UninstallString').Contains($directory)) 'Uninstall command points to a different directory.'
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-    Assert-True ($link.TargetPath -eq $binary -and $link.WorkingDirectory -eq $directory) 'Shortcut does not target NoteX.'
+    # WScript.Shell cannot read this folder name back on every system code page.
+    $shortcutFolder = (New-Object -ComObject Shell.Application).NameSpace([IO.Path]::GetDirectoryName($shortcut))
+    $link = $shortcutFolder.ParseName([IO.Path]::GetFileName($shortcut)).GetLink
+    Assert-True ($link.Path -eq $binary -and $link.WorkingDirectory -eq $directory) 'Shortcut does not target NoteX.'
     $shortcutHash = Get-NotexHash $shortcut
     $pluginFolder = Join-Path $directory 'plugins/Config'
     $null = [IO.Directory]::CreateDirectory($pluginFolder)

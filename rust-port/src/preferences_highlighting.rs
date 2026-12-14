@@ -2,7 +2,9 @@
 //! indicators. They never change the selection, search target or document bytes.
 use std::{cell::Cell,ops::Range};
 use windows_sys::Win32::{Foundation::HWND,UI::WindowsAndMessaging::SendMessageW};
-thread_local!{static BUSY:Cell<bool>=const{Cell::new(false)};}
+thread_local!{
+    #[allow(clippy::missing_const_for_thread_local)] // GNU Windows lowers this to dynamic TLS.
+    static BUSY:Cell<bool>=const{Cell::new(false)};}
 fn send(w:HWND,m:u32,a:usize,b:isize)->isize{unsafe{SendMessageW(w,m,a,b)}}
 struct Target{window:HWND,start:isize,end:isize,flags:isize,indicator:isize,value:isize}
 impl Target{fn save(window:HWND)->Self{Self{window,start:send(window,2191,0,0),end:send(window,2193,0,0),flags:send(window,2199,0,0),indicator:send(window,2501,0,0),value:send(window,2503,0,0)}}}

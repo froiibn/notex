@@ -2,7 +2,9 @@ struct NotexGuideValue{ptrdiff_t integer=0;double real=0;PRectangle rect{};void 
 struct NotexGuideRequest{ptrdiff_t line=0,visible=0;int x=0,subline=0;PRectangle rect{};};
 struct NotexGuideCopy{PRectangle rect{};Point from;size_t index;};
 static_assert(sizeof(NotexGuideValue)==64&&sizeof(NotexGuideRequest)==56&&sizeof(NotexGuideCopy)==56&&sizeof(Point)==16);
-extern "C"{using NotexGuideCall=bool(*)(void *,unsigned int,size_t,NotexGuideValue *)noexcept;bool notex_edit_view_guides(void *,NotexGuideCall,const NotexGuideRequest *)noexcept;bool notex_edit_view_tab_arrow(void *,NotexGuideCall,PRectangle,int,double)noexcept;unsigned int notex_edit_view_inverted_light(unsigned int)noexcept;void notex_edit_view_guide_copy(double,PRectangle,bool,bool,NotexGuideCopy *)noexcept;}
+// PRectangle has constructors, so MSVC for ARM64 does not pass it by value the way
+// Rust passes a plain struct of four doubles. Pass its address.
+extern "C"{using NotexGuideCall=bool(*)(void *,unsigned int,size_t,NotexGuideValue *)noexcept;bool notex_edit_view_guides(void *,NotexGuideCall,const NotexGuideRequest *)noexcept;bool notex_edit_view_tab_arrow(void *,NotexGuideCall,const PRectangle *,int,double)noexcept;unsigned int notex_edit_view_inverted_light(unsigned int)noexcept;void notex_edit_view_guide_copy(double,const PRectangle *,bool,bool,NotexGuideCopy *)noexcept;}
 namespace{
 ColourRGBA InvertedLight(ColourRGBA)noexcept;
 void DrawTabArrow(Surface *,PRectangle,int,const ViewStyle &,Stroke);
