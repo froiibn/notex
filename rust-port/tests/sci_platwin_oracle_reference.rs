@@ -1871,9 +1871,19 @@ fn list_boxes_leave_nothing_behind() {
             for _ in 0..20 {
                 run(1, &s);
             }
-            leaked.push(assert_no_objects_left(what, || {
-                run(1, &s);
-            }));
+            // What every round leaves shows in every count. A single change of the heaps by
+            // something else does not: on a CI machine they shrank once by 25,760 bytes.
+            let mut bytes = f64::MAX;
+            for _ in 0..3 {
+                bytes = assert_no_objects_left(what, || {
+                    run(1, &s);
+                });
+                if bytes.abs() < 8.0 {
+                    break;
+                }
+                println!("{what}: {bytes:.2} bytes in the heaps for each round");
+            }
+            leaked.push(bytes);
         }
         // The count sees what is really left.
         let before = heap_in_use();

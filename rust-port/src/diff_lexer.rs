@@ -3,10 +3,10 @@
 //! See lexilla/License.txt for license terms.
 
 use crate::lexlib::{
-    accessor::Accessor,
+    accessor::{Accessor, c_atoi},
     module::{Create, Keywords, LexerModule, valid_range},
 };
-use std::ffi::{c_char, c_void};
+use std::ffi::c_void;
 
 const CHUNK: usize = 4096;
 const FOLD_BASE: i32 = 0x400;
@@ -105,17 +105,11 @@ pub static MODULE: LexerModule = LexerModule {
     word_list_descriptions: Some(&[]),
 };
 
-unsafe extern "C" {
-    fn atoi(text: *const c_char) -> i32;
-}
-
-// The caller appends a NUL, so the native numeric conversion has the same
-// bounded input and CRT overflow semantics as the original lexer.
+// The caller appends a NUL, which ends the number as in the original lexer.
 fn classify(line: &[u8]) -> Style {
     let fourth = line.get(3).copied().unwrap_or_default();
     let numbered_position = || {
-        let suffix = line[4..].as_ptr().cast();
-        (unsafe { atoi(suffix) != 0 })
+        c_atoi(&line[4..]) != 0
             && !line
                 .iter()
                 .take_while(|&&byte| byte != 0)

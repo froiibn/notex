@@ -24,6 +24,7 @@ use std::ffi::{c_char, CStr};
 
 use super::geometry::{trunc_i32, ColourRGBA, PRectangle, BLACK};
 use super::surface::Surface;
+use crate::lexlib::accessor::c_atoi as atoi;
 
 /// XPM data that the original rejects with an exception.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,26 +70,6 @@ fn measure_length(s: &[u8]) -> usize {
         i += 1;
     }
     i
-}
-
-/// `atoi`: leading white space, an optional sign and decimal digits; values beyond the
-/// range of `int` saturate as the Windows runtime does.
-pub(crate) fn atoi(s: &[u8]) -> i32 {
-    let mut i = 0;
-    while matches!(byte_at(s, i), b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r') {
-        i += 1;
-    }
-    let negative = byte_at(s, i) == b'-';
-    if matches!(byte_at(s, i), b'+' | b'-') {
-        i += 1;
-    }
-    let mut value: i64 = 0;
-    while byte_at(s, i).is_ascii_digit() {
-        value = (value * 10 + i64::from(byte_at(s, i) - b'0')).min(i64::from(i32::MAX) + 1);
-        i += 1;
-    }
-    let value = if negative { -value } else { value };
-    value.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
 }
 
 fn value_of_hex(ch: u8) -> u32 {

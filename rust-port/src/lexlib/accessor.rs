@@ -33,18 +33,26 @@ pub fn make_lower_case(ch: u8) -> u8 {
     if ch.is_ascii_uppercase() { ch - b'A' + b'a' } else { ch }
 }
 
-unsafe extern "C" {
-    // The C runtime's conversion, as Lexilla uses it; keeps its whitespace,
-    // sign and overflow behavior.
-    fn atoi(value: *const c_char) -> i32;
-}
-
-/// Lexilla's `atoi` use on a property value.
-pub fn c_atoi(value: &[u8]) -> i32 {
-    let mut terminated = Vec::with_capacity(value.len() + 1);
-    terminated.extend_from_slice(value);
-    terminated.push(0);
-    unsafe { atoi(terminated.as_ptr().cast()) }
+/// `atoi`: leading white space, an optional sign and decimal digits. A value beyond the
+/// range of `int` stays at the limit, as in the Universal C runtime; `msvcrt.dll`, which a
+/// GNU build can link, wraps it around.
+pub fn c_atoi(text: &[u8]) -> i32 {
+    let byte_at = |index: usize| text.get(index).copied().unwrap_or_default();
+    let mut i = 0;
+    while matches!(byte_at(i), b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r') {
+        i += 1;
+    }
+    let negative = byte_at(i) == b'-';
+    if matches!(byte_at(i), b'+' | b'-') {
+        i += 1;
+    }
+    let mut value: i64 = 0;
+    while byte_at(i).is_ascii_digit() {
+        value = (value * 10 + i64::from(byte_at(i) - b'0')).min(i64::from(i32::MAX) + 1);
+        i += 1;
+    }
+    let value = if negative { -value } else { value };
+    value.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
 }
 
 /// Lexilla's `PropSetSimple`: string properties with an integer reader.
