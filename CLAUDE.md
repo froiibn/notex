@@ -41,8 +41,8 @@ cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -
 # One test or one module's tests: add a name filter before `--`
 cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX dark_mode -- --test-threads=1
 
-# Everything CI checks first (Clippy with warnings as errors and all tests, debug and
-# release), with the Rust version CI uses. Run it on the commit to be pushed.
+# What CI checks first (Clippy with warnings as errors and all tests), with the Rust version
+# CI uses: GNU debug and MSVC release. Run it on the commit to be pushed.
 ./scripts/check.ps1
 ```
 
