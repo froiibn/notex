@@ -398,13 +398,14 @@ impl<P: PartitionInt> LineVectorOps for LineVector<P> {
         }
     }
 
+    // The original asserts that each index has as many lines as the document. An
+    // application that releases an index it did not allocate breaks that, so it is not
+    // asserted here.
     fn set_line_characters_width(&mut self, line: Line, width: CountWidths) {
         if self.active_indices.contains(LineCharacterIndexType::UTF32) {
-            debug_assert_eq!(self.starts_utf32.starts.partitions(), self.starts.partitions());
             self.starts_utf32.set_line_width(line, width.width_utf32());
         }
         if self.active_indices.contains(LineCharacterIndexType::UTF16) {
-            debug_assert_eq!(self.starts_utf16.starts.partitions(), self.starts.partitions());
             self.starts_utf16.set_line_width(line, width.width_utf16());
         }
     }

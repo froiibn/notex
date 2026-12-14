@@ -70,6 +70,10 @@ fn split_find_char(view: &SplitView, start: Position, length: Position, ch: u8) 
         start += range1_length;
     }
     let remaining = length - range1_length;
+    if remaining == 0 {
+        // The range may end before the second segment starts.
+        return -1;
+    }
     let offset = start - length1;
     let end = (offset + remaining).min(view.segment2.len());
     if offset < end

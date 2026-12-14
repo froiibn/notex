@@ -26,6 +26,7 @@ use crate::native_regex_controller::{document_id, Controller, RegexDocument};
 use crate::sci::{Position, RuntimeError};
 
 thread_local! {
+    #[allow(clippy::missing_const_for_thread_local)] // GNU Windows lowers this to dynamic TLS.
     static EXCEPTION_MESSAGE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 

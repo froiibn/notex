@@ -144,8 +144,10 @@ impl<T: Default + PartialEq> SparseVector<T> {
         }
     }
 
+    /// The original asserts that the position is inside. It is not for a contraction state
+    /// that `SCI_CREATEDOCUMENT` replaced by one of a single line while the editor shows
+    /// more lines, so it is not asserted here.
     pub fn delete_position(&mut self, position: Position) -> Result<(), RuntimeError> {
-        debug_assert!(position < self.length());
         let mut partition = self.starts.partition_from_position(position);
         let start_partition = self.starts.position_from_partition(partition);
         if start_partition == position {

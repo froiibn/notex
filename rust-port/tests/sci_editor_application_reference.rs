@@ -1176,8 +1176,8 @@ impl Application {
     }
 
     fn log_memory(&self, address: isize, size: usize) {
-        // SAFETY: a buffer of this size that is kept.
-        self.log_bytes(unsafe { std::slice::from_raw_parts(address as *const u8, size) });
+        // SAFETY: a buffer of this size that is kept. An empty document has none.
+        self.log_bytes(if size == 0 { &[] } else { unsafe { std::slice::from_raw_parts(address as *const u8, size) } });
     }
 
     fn row(message: Message) -> &'static Row {
