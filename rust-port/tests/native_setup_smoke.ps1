@@ -88,10 +88,11 @@ try {
         throw "The install registration is incomplete. Expected path $target and version $expectedVersion, registered $($record.InstallLocation) and $($record.DisplayVersion)."
     }
 
-    $shell = New-Object -ComObject WScript.Shell
-    $link = $shell.CreateShortcut($shortcut)
+    # WScript.Shell cannot read this folder name back on every system code page.
+    $shell = New-Object -ComObject Shell.Application
+    $link = $shell.NameSpace([IO.Path]::GetDirectoryName($shortcut)).ParseName([IO.Path]::GetFileName($shortcut)).GetLink
     try {
-        if ($link.TargetPath -cne $binary) { throw 'The Start Menu shortcut targets another executable.' }
+        if ($link.Path -cne $binary) { throw 'The Start Menu shortcut targets another executable.' }
     } finally {
         $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($link)
         $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
