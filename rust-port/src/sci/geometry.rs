@@ -473,55 +473,38 @@ pub fn cpp_min<T: PartialOrd + Copy>(a: T, b: T) -> T {
     if b < a { b } else { a }
 }
 
-/// `std::clamp(value, low, high)` as the standard library of the target implements it.
-/// The original requires `low <= high`; when it is not (`ViewStyle::GetFrameWidth` with
-/// a line height below 3) libstdc++ gives `std::min(std::max(value, low), high)` and the
-/// Microsoft library `high < value ? high : value < low ? low : value`. They differ for a
-/// value that is not above `high`.
+/// `std::clamp(value, low, high)` as the Microsoft library implements it. C++ requires
+/// `low <= high`, which `ViewStyle::GetFrameWidth` does not keep with a line height below 3.
 pub fn cpp_clamp<T: PartialOrd + Copy>(value: T, low: T, high: T) -> T {
-    if cfg!(target_env = "msvc") {
-        if high < value {
-            high
-        } else if value < low {
-            low
-        } else {
-            value
-        }
+    if high < value {
+        high
+    } else if value < low {
+        low
     } else {
-        cpp_min(cpp_max(value, low), high)
+        value
     }
 }
 
-/// A double converted to a 32-bit integer the way the target's own instruction does it:
-/// truncated, with NaN and out of range values giving `i32::MIN` on x64, and on ARM64 0 for
-/// NaN and the nearest integer for what is out of range.
+/// A double converted to a 32-bit integer the way the instruction of x64 does it:
+/// truncated, with NaN and out of range values giving `i32::MIN`.
 pub fn trunc_i32(value: f64) -> i32 {
-    if cfg!(target_arch = "aarch64") {
-        return value as i32;
-    }
     if value.is_nan() || value >= 2_147_483_648.0 || value <= -2_147_483_649.0 { i32::MIN } else { value as i32 }
 }
 
 /// `std::lround` with Windows' 32-bit `long`: rounded half away from zero, with NaN and
-/// out of range values giving 0 from the Microsoft library and `i32::MIN` from MinGW's.
+/// out of range values giving 0 as the Microsoft library does.
 pub fn lround(value: f64) -> i32 {
     let rounded = value.round();
     if (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&rounded) {
         rounded as i32
-    } else if cfg!(target_env = "msvc") {
-        0
     } else {
-        i32::MIN
+        0
     }
 }
 
 /// `static_cast<unsigned int>(double)` as x64 compilers do it: truncated to a 64-bit
-/// integer whose low 32 bits are kept. ARM64 gives 0 for NaN and the nearest integer for
-/// what is out of range.
+/// integer whose low 32 bits are kept.
 pub fn double_to_u32(value: f64) -> u32 {
-    if cfg!(target_arch = "aarch64") {
-        return value as u32;
-    }
     // -2^63; 2^63 is its exact opposite, which an i64 cannot hold.
     const LOWEST: f64 = i64::MIN as f64;
     let wide = if value.is_nan() || value >= -LOWEST || value < LOWEST {

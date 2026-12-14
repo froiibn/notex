@@ -30,23 +30,27 @@ Clippy 경고 0개와 각 718개 검사, 비교 강조 충돌 수정 후 앱 231
 `plugins::PLUGINS_SUPPORTED`가 `false`인 동안 플러그인·외부 렉서 DLL 불러오기, 플러그인 메뉴,
 플러그인 관리자, 명령줄 옵션이 모두 꺼진다. 이 문서의 이전 플러그인 항목은 그 전의 기록이다.
 
-## 2026-12-12 C++ 엔진 제거 (진행 중, 미완료)
+## 2026-12-12 C++ 엔진 제거 (2026-12-15 삭제 완료)
 
 사용자가 제품의 C++ 제거를 지시했다. 계획·결정·진행은
-[CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) 0절이 기준이다. **아직 완료가 아니다.**
+[CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) 0절이 기준이다. **저장소에 C++ 파일이 남아 있지 않다.**
 
 - **제품 엔진은 Rust `src/sci`다(단계 6 전환, 2026-12-13).** 제품이 컴파일하는 C++ 번역 단위는 188 → 0(x64)이다.
-  ARM64에 남았던 `engine/plugin_callbacks.cxx`도 2026-12-15에 Rust로 바꿨다. C++ 엔진은 비교용 선택 기능 `cpp-engine`으로만 빌드한다.
+  ARM64에 남았던 `engine/plugin_callbacks.cxx`도 2026-12-15에 Rust로 바꿨다.
+  비교용 C++ 엔진과 원본 비교 테스트는 2026-12-15에 지웠고, 그 시나리오의 답을 `tests/engine/expected/`에 기록해 계속 검사한다.
 - 렉서 142개 모듈은 `src/lexlib`에서 돈다(단계 2).
 - UTF-8 문서의 깨진 바이트에서 정규식 검색이 프로세스를 끝내던 결함은 고쳤다(3559c2bca). 원본 Boost와 결과가
-  다른 드문 패턴은 남아 있다. 목록은 `tests/sci_regex_oracle_reference.rs`에 있다.
+  다른 드문 패턴은 남아 있다. 목록은 `tests/engine/regex.rs`의 `Patterns::boost`에 있다.
 - **확인 범위:** MSVC x64(출하 구성)·ARM64·GNU x64가 CI에서 원본 비교·제품 테스트·릴리스 빌드·패키지까지 통과했고
   x64는 실제 설치·제거도 통과했다(2026-12-14, bb648b750). GUI 스모크는 로컬에서 GNU(bf7b12b6f)와 MSVC(2026-12-15)로 했고,
-  MSVC 외부 렉서 DLL도 통과했다. ARM64 기기에서의 조작, 공식 플러그인, 실제 IME, 마우스 끌어놓기, 인쇄 대화 상자를 거치는 인쇄, 서명된 설치본은 미확인이다.
+  MSVC 외부 렉서 DLL도 통과했다. ARM64 기기에서의 조작, 실제 IME, 마우스 끌어놓기,
+  인쇄 대화 상자를 거치는 인쇄, 공개한 설치본의 실제 설치는 미확인이다. 서명된 설치본은 배포 예행연습(`scripts/deploy.ps1 -PackageOnly`,
+  2026-12-15, b0679defa, C++ 삭제 전)에서 서명과 임시 폴더 설치 검사를 통과했다.
   자세한 것은 CPP_REMOVAL_PLAN.md "단계 6 확인 결과"에 있다.
-- 남은 일: 단계 6의 남은 수락 조건(공식 플러그인, 서명된 설치본), 단계 7(C++ 어댑터와 생성기 정리, 문서·CI), 단계 8(출하 툴체인, 사용자 결정 필요).
+- 남은 일: 단계 8(출하 툴체인, 사용자 결정 필요). 공식 플러그인 확인은 플러그인을 지원하지 않기로 해 빠졌다.
 - 플러그인 C++ 예외: x64는 Rust 가드로 교체. 실제 예외 10사례 통과(MinGW 빌드 DLL).
-  MSVC 제품과 MSVC 빌드 플러그인도 통과(2026-12-15). ARM64는 **미확인**.
+  MSVC 제품과 MSVC 빌드 플러그인도 통과(2026-12-15). ARM64 가드는 CI의 단위 테스트를 통과했다(2026-12-15, 실행 49331664826).
+  지금은 플러그인을 불러오지 않으므로 제품에서는 쓰이지 않는다.
 - MSVC 구성은 원격 CI와 이 PC에서 확인한다. 빌드 방법은 CPP_REMOVAL_PLAN.md "단계 6 확인 결과"에 있다.
 
 ## 2026-12-12 모든 사용자 설치 (Program Files)
@@ -304,12 +308,8 @@ C++ ABI·객체 수명·Windows SDK 연결과 상수 평가 호환 경계는 유
 
 ```powershell
 cargo test --locked --release --manifest-path rust-port/Cargo.toml --bin NoteX -- --test-threads=1
-cargo test --locked --release --manifest-path rust-port/Cargo.toml --features native-lexer-reference-tests --test native_lexer_reference -- --test-threads=1
-# 원본 비교용 기능 빌드 후 제품 빌드를 다시 만든다.
 cargo build --locked --release --manifest-path rust-port/Cargo.toml
-g++ -std=c++17 -shared -O2 -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -I PowerEditor/src/MISC/PluginsManager -I PowerEditor/src/WinControls/DockingWnd -I scintilla/include rust-port/tests/native_dock_plugin.cxx -o rust-port/target/verification/parity-gaps-x64/DockFixture.dll -lcomctl32 -static-libgcc -static-libstdc++
-python rust-port/tests/native_parity_gaps_smoke.py --executable rust-port/target/release/NoteX.exe --dock-plugin rust-port/target/verification/parity-gaps-x64/DockFixture.dll
-python rust-port/tests/native_dock_smoke.py rust-port/target/release/NoteX.exe rust-port/target/verification/parity-gaps-x64/DockFixture.dll
+python rust-port/tests/native_parity_gaps_smoke.py --executable rust-port/target/release/NoteX.exe
 & ./scripts/sign.ps1
 ```
 

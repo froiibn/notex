@@ -1,5 +1,8 @@
 # 10번 빌드·품질·릴리스 검증
 
+> 아래는 당시의 검증 기록이다. 여기 나오는 C++ 시험 파일, 그것을 쓰던 스크립트와 기능
+> `native-lexer-reference-tests`는 2026-12-15에 저장소에서 지웠다([CPP_REMOVAL_PLAN.md](CPP_REMOVAL_PLAN.md) 단계 7 결과).
+
 검증 기간: 2026-11-28~29, NoteX **0.1.14**. **10번의 로컬 Windows x64 범위를
 완료했다.** 최종 실행파일·서명 설치파일과 설치 수명 검증을 확정했다.
 근거는 `target/verification/build-quality-release-x64/acceptance.json`에 있다.

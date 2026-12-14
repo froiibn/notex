@@ -1,5 +1,5 @@
 //! Native locale/character primitives used by the Rust matching algorithm.
-//! MSVC mirrors w32_regex_traits; GNU mirrors the default classic CRT facet.
+//! They follow Boost's w32_regex_traits: Windows decides, in the language of the user.
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetUserDefaultLCID() -> u32;
@@ -34,12 +34,6 @@ unsafe extern "system" {
         capacity: i32,
     ) -> i32;
 }
-unsafe extern "C" {
-    fn _isctype(value: i32, mask: i32) -> i32;
-    fn iswctype(value: u16, mask: u16) -> i32;
-    fn tolower(value: i32) -> i32;
-    fn towlower(value: u16) -> u16;
-}
 pub(super) struct Traits {
     wide: bool,
     locale: u32,
@@ -48,12 +42,6 @@ pub(super) struct Traits {
 }
 impl Traits {
     fn primary(&self, text: &[u16]) -> Vec<u8> {
-        if !cfg!(target_env = "msvc") {
-            return text
-                .iter()
-                .flat_map(|c| self.lower(*c).to_le_bytes())
-                .collect();
-        }
         let mut buffer = [0_u16; 128];
         let count = if self.wide {
             unsafe {
@@ -97,14 +85,15 @@ impl Traits {
         self.primary(a) == self.primary(b)
     }
     pub fn new(wide: bool) -> Self {
-        let locale = unsafe { GetUserDefaultLCID() };
+        // The expectations of the tests are from English, so that they hold on any PC.
+        let locale = if cfg!(test) { 0x409 } else { unsafe { GetUserDefaultLCID() } };
         let mut value = Self {
             wide,
             locale,
             narrow_types: [0; 256],
             narrow_lower: std::array::from_fn(|i| i as u8),
         };
-        if cfg!(target_env = "msvc") && !wide {
+        if !wide {
             let bytes: [u8; 256] = std::array::from_fn(|i| i as u8);
             unsafe {
                 GetStringTypeExA(
@@ -134,45 +123,24 @@ impl Traits {
         value
     }
     fn flags(&self, value: u16) -> u16 {
-        if cfg!(target_env = "msvc") {
-            if !self.wide {
-                return self.narrow_types[usize::from(value & 255)];
-            }
-            let mut flags = 0;
-            unsafe {
-                GetStringTypeExW(self.locale, 1, &value, 1, &mut flags);
-            }
-            flags
-        } else {
-            let mut flags = 0;
-            for mask in [1u16, 2, 4, 8, 16, 32, 64, 128, 256] {
-                let yes = if self.wide {
-                    unsafe { iswctype(value, mask) }
-                } else {
-                    unsafe { _isctype(i32::from(value & 255), i32::from(mask)) }
-                };
-                if yes != 0 {
-                    flags |= mask;
-                }
-            }
-            flags
+        if !self.wide {
+            return self.narrow_types[usize::from(value & 255)];
         }
+        let mut flags = 0;
+        unsafe {
+            GetStringTypeExW(self.locale, 1, &value, 1, &mut flags);
+        }
+        flags
     }
     pub fn lower(&self, value: u16) -> u16 {
-        if cfg!(target_env = "msvc") {
-            if !self.wide {
-                return u16::from(self.narrow_lower[usize::from(value & 255)]);
-            }
-            let mut output = value;
-            if unsafe { LCMapStringW(self.locale, 0x100, &value, 1, &mut output, 1) } == 0 {
-                value
-            } else {
-                output
-            }
-        } else if self.wide {
-            unsafe { towlower(value) }
+        if !self.wide {
+            return u16::from(self.narrow_lower[usize::from(value & 255)]);
+        }
+        let mut output = value;
+        if unsafe { LCMapStringW(self.locale, 0x100, &value, 1, &mut output, 1) } == 0 {
+            value
         } else {
-            unsafe { tolower(i32::from(value & 255)) as u8 as u16 }
+            output
         }
     }
     pub fn separator(&self, value: u16) -> bool {
