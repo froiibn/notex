@@ -47,8 +47,13 @@ fn the_dictionary_has_the_methods_of_the_original() {
     let mut iid = windows_core::GUID::default();
     let count = unsafe { notex_win_oracle_hanja_methods(places.as_mut_ptr(), &mut iid) };
     assert_eq!(iid, IHanjaDic::IID);
-    // After those of IUnknown. Visual C++ would turn the pairs at the end around.
-    assert_eq!(places[..count], std::array::from_fn::<usize, 27, _>(|i| i + 3));
+    // After those of IUnknown. Visual C++ turns the two pairs with one name each around.
+    let mut expected: [usize; 27] = std::array::from_fn(|i| i + 3);
+    if cfg!(target_env = "msvc") {
+        expected.swap(23, 24);
+        expected.swap(25, 26);
+    }
+    assert_eq!(places[..count], expected);
     let offsets = [
         std::mem::offset_of!(IHanjaDic_Vtbl, OpenMainDic),
         std::mem::offset_of!(IHanjaDic_Vtbl, CloseMainDic),

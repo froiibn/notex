@@ -66,6 +66,9 @@ enum Kind {
     Character,
     /// A few characters, as text.
     Short,
+    /// Text in place of a character. The original reads the width of an empty one from
+    /// before its buffer.
+    Replacement,
     Font,
     Locale,
     Serialized,
@@ -309,7 +312,7 @@ const ROWS: &[Row] = rows![
     (RGBAImageSetScale, Int(50, 200), Zero), (ScrollToStart, Zero, Zero), (ScrollToEnd, Zero, Zero),
     (SetTechnology, Int(0, 2), Zero), (GetTechnology, Zero, Zero), (VCHomeDisplay, Zero, Zero), (VCHomeDisplayExtend, Zero, Zero),
     (GetCaretLineVisibleAlways, Zero, Zero), (SetCaretLineVisibleAlways, Bool, Zero), (SetLineEndTypesAllowed, Int(0, 2), Zero),
-    (GetLineEndTypesAllowed, Zero, Zero), (GetLineEndTypesActive, Zero, Zero), (SetRepresentation, Character, Short),
+    (GetLineEndTypesAllowed, Zero, Zero), (GetLineEndTypesActive, Zero, Zero), (SetRepresentation, Character, Replacement),
     (GetRepresentation, Character, Out), (ClearRepresentation, Character, Zero), (ClearAllRepresentations, Zero, Zero),
     (SetRepresentationAppearance, Character, Int(0, 3)), (GetRepresentationAppearance, Character, Zero),
     (SetRepresentationColour, Character, ColourAlpha), (GetRepresentationColour, Character, Zero), (EOLAnnotationSetText, Line, Text),
@@ -924,6 +927,7 @@ impl Application {
             Cells => self.text(3).into_iter().flat_map(|byte| [byte, byte % 8]).collect(),
             Character => self.pick(&[b"\x01" as &[u8], b"\t", b"\r\n", b"a", b"\xc3\xa9", b"\x7f", b"", b"\r", b"\n"]).to_vec(),
             Short => self.pick(&[b"" as &[u8], b"abc", b"_$", b"\t ", b"AZ09", b"...", b"\xc2\xb7"]).to_vec(),
+            Replacement => self.pick(&[b"x" as &[u8], b"abc", b"_$", b"\t ", b"AZ09", b"...", b"\xc2\xb7"]).to_vec(),
             Font => {
                 if self.config.several_fonts {
                     self.pick(&[b"Verdana" as &[u8], b"Mono Sans", b"Segoe UI"]).to_vec()

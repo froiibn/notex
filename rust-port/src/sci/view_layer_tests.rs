@@ -183,16 +183,27 @@ fn cpp_helpers_follow_the_original_conversions() {
     assert_eq!(cpp_clamp(0, 1, 3), 1);
     // Reversed bounds, as ViewStyle::GetFrameWidth meets them with a line height below 3.
     assert_eq!(cpp_clamp(1, 1, 0), 0);
-    // Only a value below both bounds differs between the libraries.
+    assert_eq!(cpp_clamp(2, 3, 1), 1);
+    assert_eq!(cpp_clamp(4, 3, 1), 1);
+    // Only a value that is not above the high bound differs between the libraries.
     assert_eq!(cpp_clamp(0, 1, 0), if cfg!(target_env = "msvc") { 1 } else { 0 });
     assert_eq!(trunc_i32(2.9), 2);
     assert_eq!(trunc_i32(-2.9), -2);
-    assert_eq!(trunc_i32(f64::NAN), i32::MIN);
-    assert_eq!(trunc_i32(3e9), i32::MIN);
+    let saturates = cfg!(target_arch = "aarch64");
+    assert_eq!(trunc_i32(f64::NAN), if saturates { 0 } else { i32::MIN });
+    assert_eq!(trunc_i32(3e9), if saturates { i32::MAX } else { i32::MIN });
+    assert_eq!(trunc_i32(-3e9), i32::MIN);
     assert_eq!(lround(2.5), 3);
     assert_eq!(lround(-2.5), -3);
-    assert_eq!(double_to_u32(-1.0), u32::MAX);
-    assert_eq!(double_to_u32(4_294_967_297.0), 1);
+    let out_of_range = if cfg!(target_env = "msvc") { 0 } else { i32::MIN };
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 2_147_483_647.5, -2_147_483_648.5, 3e9] {
+        assert_eq!(lround(value), out_of_range, "{value}");
+    }
+    assert_eq!(lround(2_147_483_647.4), i32::MAX);
+    assert_eq!(lround(-2_147_483_648.4), i32::MIN);
+    assert_eq!(double_to_u32(2.9), 2);
+    assert_eq!(double_to_u32(-1.0), if saturates { 0 } else { u32::MAX });
+    assert_eq!(double_to_u32(4_294_967_297.0), if saturates { u32::MAX } else { 1 });
 }
 
 #[test]
