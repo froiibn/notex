@@ -1367,11 +1367,12 @@ pub fn build(repository: &Path, manifest: &Path, output: &Path) {
             .compile(&format!("notex_lexer_reference_{archive}"));
     }
     super::ported_lexers::build_references(repository, &lexers);
-    super::sci_cell_buffer_reference::build(repository, manifest, &native);
-    super::sci_view_reference::build(repository, manifest, &native);
-    super::sci_popup_reference::build(repository, manifest, &native);
-    super::sci_platwin_reference::build(repository, manifest, output, &native);
-    super::sci_scintilla_win_reference::build(repository, manifest, &native);
+    // The original engine reads numbers with atoi() too.
+    super::sci_cell_buffer_reference::build(repository, manifest, &lexers);
+    super::sci_view_reference::build(repository, manifest, &lexers);
+    super::sci_popup_reference::build(repository, manifest, &lexers);
+    super::sci_platwin_reference::build(repository, manifest, output, &lexers);
+    super::sci_scintilla_win_reference::build(repository, manifest, &lexers);
     // The original lexers, the original catalogue and the harnesses share one
     // copy of the original Lexilla support library. The product has none, so it
     // keeps its namespace; MinGW resolves archives in order, so it comes last.
