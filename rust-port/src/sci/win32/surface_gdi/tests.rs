@@ -304,6 +304,42 @@ fn positions_are_those_after_each_character() {
     assert!(long[0] == ascii[0] || long[0] == 0.0);
 }
 
+/// The default editor font has no Hangul. GDI drew it in Malgun Gothic shrunk to the line of
+/// Consolas, about a fifth smaller; it now has the em size of the font around it.
+#[test]
+fn hangul_in_a_font_without_it_has_the_em_size_of_that_font() {
+    // 11 points at 100 %
+    let at_15 = |face| PlatformFont(font::allocate(&FontParameters { size: 15.0, ..parameters(face) }));
+    let (consolas, malgun) = (at_15(b"Consolas"), at_15(b"Malgun Gothic"));
+    let (consolas, malgun): (Option<&dyn Font>, Option<&dyn Font>) = (Some(&consolas), Some(&malgun));
+    let mut surface = allocate();
+    surface.init(ptr::null_mut());
+    let hangul = "한글".as_bytes();
+    assert_eq!(surface.width_text_utf8(consolas, hangul), surface.width_text_utf8(malgun, hangul));
+    // Latin letters stay in Consolas, and the Hangul after them starts where they end.
+    let mut positions = vec![0.0; "a한b".len()];
+    surface.measure_widths_utf8(consolas, "a한b".as_bytes(), &mut positions);
+    let a = surface.width_text_utf8(consolas, b"a");
+    let han = surface.width_text_utf8(malgun, "한".as_bytes());
+    assert_eq!(positions, [a, a + han, a + han, a + han, a + han + a]);
+    assert_eq!(surface.width_text_utf8(consolas, "a한b".as_bytes()), positions[4]);
+
+    let draw = |font: Option<&dyn Font>, text: &str| {
+        let mut canvas = Canvas::new(80, 24);
+        canvas.surface.draw_text_no_clip_utf8(rect(0, 0, 80, 24), font, 18.0, text.as_bytes(), ColourRGBA::rgb(0, 0, 0), ColourRGBA::rgb(0xFF, 0xFF, 0xFF));
+        canvas.rows()
+    };
+    assert_eq!(draw(consolas, "한글"), draw(malgun, "한글"));
+    // Mixed text is drawn part after part on one background.
+    let mixed = draw(consolas, "a한");
+    let latin = draw(consolas, "a");
+    let left = a as usize;
+    for (y, (row, alone)) in mixed.iter().zip(&latin).enumerate() {
+        assert_eq!(row[..left], alone[..left], "row {y}");
+    }
+    assert!(mixed.iter().any(|row| row[left..].iter().any(|&pixel| pixel != WHITE)));
+}
+
 #[test]
 fn without_a_font_or_a_device_context_nothing_is_known() {
     struct Foreign;
