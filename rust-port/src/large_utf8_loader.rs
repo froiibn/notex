@@ -65,6 +65,8 @@ pub(crate) fn open(
         return Ok(None);
     }
     let bom = read_bom(&mut file)?;
+    // The UTF-8 of a legacy code page is longer than the file: its share of the prefix.
+    let mut growth = None;
     let (encoding, bom_length, preserve_utf8) = if let Some((encoding, length)) = bom {
         (encoding, length, true)
     } else {
@@ -72,17 +74,29 @@ pub(crate) fn open(
         let mut prefix =
             vec![0; stamp.length().min(document::ENCODING_SAMPLE_BYTES as u64) as usize];
         file.read_exact(&mut prefix)?;
-        let Some(preserve_utf8) =
-            document::probable_unmarked_utf8(path, &prefix, stamp.length(), detect_encoding)
-        else {
-            return Ok(None);
-        };
         file.rewind()?;
-        (Encoding::Utf8, 0, preserve_utf8)
+        // A legacy code page that the whole-file reader would try first, such as the
+        // Korean code page of a log written by a Windows program.
+        if let Some(encoding) =
+            document::streamable_legacy_encoding(path, &prefix, detect_encoding)
+        {
+            growth = Some(utf8_growth(&prefix, encoding));
+            (encoding, 0, true)
+        } else {
+            let Some(preserve_utf8) =
+                document::probable_unmarked_utf8(path, &prefix, stamp.length(), detect_encoding)
+            else {
+                return Ok(None);
+            };
+            (Encoding::Utf8, 0, preserve_utf8)
+        }
     };
 
     let expected = stamp.length().saturating_sub(bom_length);
-    let capacity = isize::try_from(expected)
+    let capacity = growth.map_or(expected, |(utf8, raw)| {
+        (expected.saturating_mul(utf8) / raw.max(1)).max(expected) + expected / 64
+    });
+    let capacity = isize::try_from(capacity)
         .map_err(|_| io::Error::other("The large document exceeds the editor's address space"))?;
     let mut loader = Loader::new(capacity, unstyled)?;
     let mut language_sample = String::new();
@@ -100,16 +114,18 @@ pub(crate) fn open(
         loader.append(bytes)
     };
     let default_eol = defaults.newline as u8;
-    let result = if matches!(encoding, Encoding::Utf8 | Encoding::Utf8Bom) {
-        stream_bounded(&file, expected, default_eol, &mut append)
-    } else {
-        stream_utf16_bounded(
+    let result = match encoding {
+        Encoding::Utf8 | Encoding::Utf8Bom => {
+            stream_bounded(&file, expected, default_eol, &mut append)
+        }
+        Encoding::Utf16Le | Encoding::Utf16Be => stream_utf16_bounded(
             &file,
             expected,
             encoding == Encoding::Utf16Le,
             default_eol,
             &mut append,
-        )
+        ),
+        legacy => stream_legacy_bounded(&file, expected, legacy, default_eol, &mut append),
     };
     if !document::read_path_matches(path, &file, stamp, false)? {
         return Err(file_changed());
@@ -131,6 +147,17 @@ pub(crate) fn open(
         stamp,
         language_sample,
     }))
+}
+
+/// The length of the UTF-8 that `prefix` decodes to, and the length of `prefix`.
+fn utf8_growth(prefix: &[u8], encoding: Encoding) -> (u64, u64) {
+    let mut utf8 = 0;
+    // The end of the prefix may split a character, so a failed decode still counts.
+    let _ = document::stream_legacy(prefix, encoding, |block| {
+        utf8 += block.len() as u64;
+        Ok(())
+    });
+    (utf8, prefix.len() as u64)
 }
 
 fn read_bom(mut input: impl Read) -> io::Result<Option<(Encoding, u64)>> {
@@ -185,6 +212,39 @@ fn stream_utf16_bounded(
         }
     }
     result?;
+    if remaining != 0 {
+        return Err(file_changed());
+    }
+    Ok(eol.resolve(default_eol))
+}
+
+/// Like `stream_utf16_bounded` for a legacy code page. A file that is not in the code page
+/// is `InvalidData`, so that the whole-file reader decides what it is.
+fn stream_legacy_bounded(
+    mut input: impl Read,
+    expected: u64,
+    encoding: Encoding,
+    default_eol: u8,
+    mut append: impl FnMut(&[u8]) -> io::Result<()>,
+) -> io::Result<u8> {
+    let mut bounded = (&mut input).take(expected);
+    let mut eol = Eol::default();
+    let result = document::stream_legacy(&mut bounded, encoding, |block| {
+        let bytes = block.as_bytes();
+        eol.observe(bytes);
+        append(bytes)
+    });
+    let remaining = bounded.limit();
+    if remaining == 0 {
+        match input.read_exact(&mut [0]) {
+            Ok(()) => return Err(file_changed()),
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => (),
+            Err(error) => return Err(error),
+        }
+    }
+    if let Err(error) = result? {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, error));
+    }
     if remaining != 0 {
         return Err(file_changed());
     }
@@ -351,6 +411,42 @@ mod tests {
             assert_eq!(output, text.as_bytes());
             assert!(output.len() > payload.len());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_stream_matches_the_whole_file_decoder() -> io::Result<()> {
+        let encoding = Encoding::Windows949;
+        let text = format!(
+            "{}\r\n{}",
+            "2026-12-16 00:00:00 [INFO ] 요청 처리 완료".repeat(5000),
+            "x".repeat(BUFFER_BYTES)
+        );
+        let Ok(payload) = document::encoded_bytes(&text, encoding) else {
+            return Ok(()); // The code page is not installed.
+        };
+        let mut output = Vec::new();
+        let eol = stream_legacy_bounded(&payload[..], payload.len() as u64, encoding, EOL_LF, |block| {
+            assert!(std::str::from_utf8(block).is_ok());
+            output.extend_from_slice(block);
+            Ok(())
+        })?;
+        assert_eq!(eol, EOL_CRLF);
+        assert_eq!(output, document::decode(&payload, encoding)?.as_bytes());
+        let (utf8, raw) = utf8_growth(&payload[..4096], encoding);
+        assert_eq!(raw, 4096);
+        assert!(utf8 > raw && utf8 <= raw * 3 / 2, "{utf8} from {raw}");
+
+        // A longer file changed while it was read; bytes outside the code page go back
+        // to the whole-file reader.
+        let error = stream_legacy_bounded(&payload[..], payload.len() as u64 - 1, encoding, EOL_LF, |_| Ok(()))
+            .unwrap_err();
+        assert_eq!(error.to_string(), file_changed().to_string());
+        let mut invalid = payload.clone();
+        invalid.extend([0x81, 0x00]);
+        let error = stream_legacy_bounded(&invalid[..], invalid.len() as u64, encoding, EOL_LF, |_| Ok(()))
+            .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         Ok(())
     }
 

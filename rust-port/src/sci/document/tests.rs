@@ -316,3 +316,45 @@ fn a_rust_lexer_styles_and_folds_through_idocument() {
     assert_ne!(doc.get_level(0) & FOLD_HEADER, 0);
     assert_eq!(doc.get_level(1) & 0xFFF, 0x401);
 }
+
+#[test]
+fn column_counts_long_plain_runs_across_the_gap() {
+    // The column walk one byte at a time, which the plain ASCII runs must agree with.
+    fn walk(doc: &Document, pos: Position) -> Position {
+        let mut column = 0;
+        let mut i = doc.line_start(doc.sci_line_from_position(pos));
+        while i < pos {
+            match doc.char_at(i) {
+                b'\t' => {
+                    column = (column / doc.tab_in_chars as Position + 1) * doc.tab_in_chars as Position;
+                    i += 1;
+                }
+                b'\n' | b'\r' => return column,
+                ch if ch < 0x80 => {
+                    column += 1;
+                    i += 1;
+                }
+                _ => {
+                    i = doc.next_position(i, 1);
+                    if i > pos {
+                        return column;
+                    }
+                    column += 1;
+                }
+            }
+        }
+        column
+    }
+    let mut doc = Document::new(document_option::DEFAULT);
+    doc.set_dbcs_code_page(CP_UTF8);
+    let text = format!("{}\t\u{1}é{}\r\n{}😀z\n", "x".repeat(5000), "y".repeat(3000), "w".repeat(700));
+    doc.insert_string(0, text.as_bytes()).unwrap();
+    // Leave the gap inside the long run.
+    doc.insert_string(2500, b"zz").unwrap();
+    assert!(doc.delete_chars(2500, 1));
+    for pos in (0..=doc.length()).step_by(7).chain([5001, 5002, 5003, 5004, 5005, 8006, 8007, 8008, 8709, 8710, 8711, doc.length()]) {
+        assert_eq!(doc.get_column(pos), walk(&doc, pos), "column at {pos}");
+    }
+    assert_eq!(doc.get_column(5001), 5001);
+    assert_eq!(doc.get_column(5002), 5008);
+}

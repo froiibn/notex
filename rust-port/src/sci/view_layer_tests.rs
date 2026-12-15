@@ -588,3 +588,51 @@ fn line_layout_cache_reuses_layouts_per_level() {
     llc.invalidate(ValidLevel::Invalid);
     assert_eq!(longer.lock().unwrap().validity, ValidLevel::Invalid);
 }
+
+#[test]
+fn break_finder_passes_over_long_runs_and_starts_at_the_style_break() {
+    let mut text = b"x".repeat(1000);
+    text.extend(b"ab cd ".repeat(100));
+    text.push(b'\t');
+    text.extend("é".repeat(50).as_bytes());
+    text.extend(b"tail\n");
+    let mut doc = Document::new(0);
+    doc.set_dbcs_code_page(65001);
+    doc.insert_string(0, &text).expect("insert");
+    let mut ll = layout_of(&doc, text.len() as i32 + 1);
+    ll.styles[1000..text.len()].fill(1);
+    ll.edge_column = 1500;
+    let mut reprs = SpecialRepresentations::default();
+    reprs.set_default_representations(doc.dbcs_code_page);
+    let vs = ViewStyle::new(256);
+    let last = text.len() - 1;
+    let segments = |x_start: XYPosition| {
+        let mut bf = BreakFinder::new(&ll, None, ForwardRange::new(0, last as crate::sci::Position), 0, x_start, BreakFor::Text, &doc, &reprs, &vs);
+        let mut segments = Vec::new();
+        while bf.more() {
+            let ts = bf.next();
+            segments.push((ts.start as usize, ts.length as usize, ts.representation.is_some()));
+        }
+        segments
+    };
+    let all = segments(0.0);
+    let mut next = 0;
+    for &(start, length, representation) in &all {
+        assert_eq!(start, next);
+        assert!(length > 0 && length < 300, "{start} {length}");
+        let styles = &ll.styles[start..start + length];
+        assert!(styles.iter().all(|&style| style == styles[0]), "{start} crosses a style");
+        assert_eq!(representation, text[start] == b'\t');
+        assert!(representation || !text[start..start + length].contains(&b'\t'));
+        next += length;
+    }
+    assert_eq!(next, last);
+    assert!(all.iter().filter(|segment| segment.0 < 1000).count() >= 10);
+    // The edge column and the style change end segments.
+    assert!(all.iter().any(|segment| segment.0 == 1500));
+    assert!(all.iter().any(|segment| segment.0 == 1000));
+    // Painting from inside the second style starts where that style starts.
+    let from_middle = segments(ll.get_position(1300) as XYPosition);
+    let at_style = all.iter().position(|segment| segment.0 == 1000).expect("a segment at the style");
+    assert_eq!(from_middle, all[at_style..]);
+}

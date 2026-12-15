@@ -1190,10 +1190,19 @@ impl<'a> BreakFinder<'a> {
             bf.next_break = ll.find_before(x_start, line_range.to_range());
         }
         // Now back to a style break
-        while (bf.next_break as Position > line_range.first())
-            && (byte(&ll.styles, bf.next_break as Position) == byte(&ll.styles, bf.next_break as Position - 1))
+        let first = line_range.first();
+        if let (Ok(start), Ok(from)) = (usize::try_from(first), usize::try_from(bf.next_break))
+            && start <= from
+            && from < ll.styles.len()
         {
-            bf.next_break -= 1;
+            // The same walk over the slice: back over the style of `from` in one search,
+            // which a very long line of one style needs on every paint.
+            let style = ll.styles[from];
+            bf.next_break = ll.styles[start..from].iter().rposition(|&other| other != style).map_or(start, |index| start + index + 1) as i32;
+        } else {
+            while (bf.next_break as Position > first) && (byte(&ll.styles, bf.next_break as Position) == byte(&ll.styles, bf.next_break as Position - 1)) {
+                bf.next_break -= 1;
+            }
         }
 
         if flag_set(break_for.0, BreakFor::Selection.0)
@@ -1250,6 +1259,27 @@ impl<'a> BreakFinder<'a> {
             let prev = self.next_break;
             let mut repr: Option<&'a Representation> = None;
             while self.next_break < last {
+                let end = (last as usize).min(ll.chars.len()).min(ll.styles.len());
+                if self.next_break > prev && (self.next_break as usize) < end {
+                    // Plain ASCII in the style of the character before it, away from the
+                    // selection and edge breaks, never ends a segment: pass over a run of it
+                    // at once, as the steps below would one character at a time.
+                    let from = self.next_break as usize;
+                    let sae_next = usize::try_from(self.sae_next).ok();
+                    let style = ll.styles[from - 1];
+                    let run = ll.chars[from..end]
+                        .iter()
+                        .zip(&ll.styles[from..end])
+                        .enumerate()
+                        .take_while(|&(offset, (&ch, &style_char))| {
+                            utf8_is_ascii(ch) && !self.preprs.may_contain(ch) && style_char == style && Some(from + offset) != sae_next
+                        })
+                        .count();
+                    if run != 0 {
+                        self.next_break += run as i32;
+                        continue;
+                    }
+                }
                 let mut char_width: i32 = 1;
                 let chars = byte_slice(&ll.chars, self.next_break as Position, (last - self.next_break) as Position);
                 let ch = chars.first().copied().unwrap_or(0);
