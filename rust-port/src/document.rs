@@ -322,6 +322,33 @@ pub(crate) fn probable_unmarked_utf8(
     }
 }
 
+/// The legacy encoding that `read_for_editor` would first try for an unmarked file with
+/// this prefix, when it is one that `stream_legacy` decodes a block at a time.
+pub(crate) fn streamable_legacy_encoding(
+    path: &Path,
+    prefix: &[u8],
+    detect_encoding: bool,
+) -> Option<Encoding> {
+    let encoding = suggested_encoding(Some(path), prefix, detect_encoding)?;
+    encoding
+        .code_page()
+        .and_then(codepages::decodes_in_blocks)
+        .map(|_| encoding)
+}
+
+/// Decodes an unmarked file in `encoding` a block at a time, giving `sink` the same text
+/// that `decode` gives for the whole file. The outer error is one of reading or of `sink`,
+/// the inner one that the file is not in the encoding.
+pub(crate) fn stream_legacy(
+    input: impl Read,
+    encoding: Encoding,
+    sink: impl FnMut(&str) -> io::Result<()>,
+) -> io::Result<io::Result<()>> {
+    let code_page = encoding.code_page().expect("legacy encoding");
+    let lead_bytes = codepages::decodes_in_blocks(code_page).expect("streamable code page");
+    codepages::decode_blocks(input, code_page, &lead_bytes, sink)
+}
+
 fn decode_auto_with_ascii(
     bytes: Vec<u8>,
     ascii: Encoding,

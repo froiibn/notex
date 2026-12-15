@@ -97,11 +97,12 @@ pub(super) fn decode(bytes: &[u8], code_page: u16) -> io::Result<String> {
         }
         _ => require_native_page(code_page)?,
     }
-    let text = decode_native(bytes, code_page)?;
+    let (text, units) = decode_native_units(bytes, code_page)?;
     // Some DBCS tables have several byte sequences for the same Unicode
     // character. A String cannot retain that distinction, so fail before save
-    // could silently rewrite a valid but noncanonical sequence.
-    if !encode_native(&text, code_page).is_ok_and(|encoded| encoded == bytes) {
+    // could silently rewrite a valid but noncanonical sequence. The UTF-16 of
+    // the text is `units`, so they are encoded without converting it again.
+    if !encode_units(&units, code_page).is_ok_and(|encoded| encoded == bytes) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("The file cannot be decoded as code page {code_page} without losing bytes"),
@@ -119,6 +120,31 @@ pub(super) fn read(mut input: impl Read, code_page: u16) -> io::Result<String> {
         input.read_to_end(&mut bytes)?;
         return decode(&bytes, code_page);
     };
+    let mut text = String::new();
+    decode_blocks(input, code_page, &lead_bytes, |block| {
+        text.push_str(block);
+        Ok(())
+    })??;
+    Ok(text)
+}
+
+/// Whether `decode_blocks` can decode the code page: one or two bytes a character, with
+/// the same result as decoding the whole input at once.
+pub(super) fn decodes_in_blocks(code_page: u16) -> Option<Vec<(u8, u8)>> {
+    (code_page != 65001).then(|| streaming_leads(code_page)).flatten()
+}
+
+/// Decodes `input` a block at a time and gives the text of each block to `sink`, which
+/// together is what `decode` gives for the whole input. The outer error is one of reading
+/// or of `sink`, the inner one that the input is not in the code page. After an invalid
+/// block the input is still read to its end, so a read error takes precedence, as it does
+/// for the whole-input decoder; `sink` then gets nothing more.
+pub(super) fn decode_blocks(
+    mut input: impl Read,
+    code_page: u16,
+    lead_bytes: &[(u8, u8)],
+    mut sink: impl FnMut(&str) -> io::Result<()>,
+) -> io::Result<io::Result<()>> {
     let decode_block = |bytes: &[u8]| {
         if code_page == 1252 {
             Ok(super::decode_windows1252(bytes))
@@ -128,7 +154,6 @@ pub(super) fn read(mut input: impl Read, code_page: u16) -> io::Result<String> {
     };
     let mut buffer = vec![0; BLOCK_BYTES];
     let mut carry = 0;
-    let mut text = String::new();
     let mut malformed = None;
     loop {
         let count = match input.read(&mut buffer[carry..]) {
@@ -140,14 +165,10 @@ pub(super) fn read(mut input: impl Read, code_page: u16) -> io::Result<String> {
         if malformed.is_some() {
             continue;
         }
-        let end = complete_prefix(&buffer[..count], &lead_bytes);
+        let end = complete_prefix(&buffer[..count], lead_bytes);
         match decode_block(&buffer[..end]) {
-            Ok(block) => text.push_str(&block),
-            Err(error) => {
-                // Retain the read-error precedence of the whole-file decoder.
-                malformed = Some(error);
-                text = String::new();
-            }
+            Ok(block) => sink(&block)?,
+            Err(error) => malformed = Some(error),
         }
         carry = count - end;
         if carry != 0 {
@@ -155,12 +176,15 @@ pub(super) fn read(mut input: impl Read, code_page: u16) -> io::Result<String> {
         }
     }
     if let Some(error) = malformed {
-        return Err(error);
+        return Ok(Err(error));
     }
     if carry != 0 {
-        text.push_str(&decode_block(&buffer[..carry])?);
+        match decode_block(&buffer[..carry]) {
+            Ok(block) => sink(&block)?,
+            Err(error) => return Ok(Err(error)),
+        }
     }
-    Ok(text)
+    Ok(Ok(()))
 }
 
 fn streaming_leads(code_page: u16) -> Option<Vec<(u8, u8)>> {
@@ -188,19 +212,16 @@ fn streaming_leads(code_page: u16) -> Option<Vec<(u8, u8)>> {
 }
 
 fn complete_prefix(bytes: &[u8], lead_bytes: &[(u8, u8)]) -> usize {
-    if !lead_bytes.is_empty() {
-        let mut offset = 0;
-        while let Some(&byte) = bytes.get(offset) {
-            let lead = lead_bytes
-                .iter()
-                .any(|&(first, last)| (first..=last).contains(&byte));
-            if lead && offset + 1 == bytes.len() {
-                return offset;
-            }
-            offset += 1 + usize::from(lead);
-        }
-    }
-    bytes.len()
+    let lead = |byte: &&u8| {
+        lead_bytes
+            .iter()
+            .any(|&(first, last)| (first..=last).contains(*byte))
+    };
+    // A byte that cannot lead a character ends one, whether it stands alone or trails a
+    // lead. Every character after the last such byte therefore takes two bytes, and the
+    // final byte is a lead without its trail when an odd number of bytes follow there.
+    let leads = bytes.iter().rev().take_while(lead).count();
+    bytes.len() - leads % 2
 }
 
 pub(super) fn write(output: &mut impl Write, mut text: &str, code_page: u16) -> io::Result<()> {
@@ -266,8 +287,13 @@ fn require_native_page(code_page: u16) -> io::Result<()> {
 }
 
 fn decode_native(bytes: &[u8], code_page: u16) -> io::Result<String> {
+    decode_native_units(bytes, code_page).map(|(text, _)| text)
+}
+
+/// The text and its UTF-16.
+fn decode_native_units(bytes: &[u8], code_page: u16) -> io::Result<(String, Vec<u16>)> {
     if bytes.is_empty() {
-        return Ok(String::new());
+        return Ok((String::new(), Vec::new()));
     }
     let input_length = native_length(bytes.len())?;
     let convert = |output, size| {
@@ -301,15 +327,23 @@ fn decode_native(bytes: &[u8], code_page: u16) -> io::Result<String> {
     if written == 0 {
         return Err(io::Error::last_os_error());
     }
-    String::from_utf16(&units[..written as usize])
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    units.truncate(written as usize);
+    let text = String::from_utf16(&units)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    Ok((text, units))
 }
 
 fn encode_native(text: &str, code_page: u16) -> io::Result<Vec<u8>> {
     if text.is_empty() {
         return Ok(Vec::new());
     }
-    let units: Vec<_> = text.encode_utf16().collect();
+    encode_units(&text.encode_utf16().collect::<Vec<_>>(), code_page)
+}
+
+fn encode_units(units: &[u16], code_page: u16) -> io::Result<Vec<u8>> {
+    if units.is_empty() {
+        return Ok(Vec::new());
+    }
     let input_length = native_length(units.len())?;
     let mut used_default = 0;
     let mut convert = |output, size| {
@@ -430,6 +464,88 @@ mod tests {
         }
         assert_eq!(read(&[0x81, 0x00, 0x80][..], 1252)?, "\u{81}\0€");
         assert_eq!(read(&[0xa8, 0x00][..], 28604)?, "Ẁ\0");
+        Ok(())
+    }
+
+    #[test]
+    fn complete_prefix_matches_a_walk_from_the_start() {
+        fn walk(bytes: &[u8], leads: &[(u8, u8)]) -> usize {
+            let mut offset = 0;
+            while let Some(&byte) = bytes.get(offset) {
+                let lead = leads.iter().any(|&(first, last)| (first..=last).contains(&byte));
+                if lead && offset + 1 == bytes.len() {
+                    return offset;
+                }
+                offset += 1 + usize::from(lead);
+            }
+            bytes.len()
+        }
+        // Korean and Japanese lead ranges, which their trail bytes overlap.
+        let pages: [&[(u8, u8)]; 3] = [&[(0x81, 0xfe)], &[(0x81, 0x9f), (0xe0, 0xfc)], &[]];
+        let mut seed = 0x2545_f491_u32;
+        for leads in pages {
+            for length in 0..64 {
+                for _ in 0..200 {
+                    let bytes: Vec<u8> = (0..length)
+                        .map(|_| {
+                            seed ^= seed << 13;
+                            seed ^= seed >> 17;
+                            seed ^= seed << 5;
+                            // Mostly bytes of the lead ranges, so that long runs of them occur.
+                            if seed.is_multiple_of(4) { (seed >> 8) as u8 & 0x7f } else { 0x81 + (seed >> 8) as u8 % 0x7e }
+                        })
+                        .collect();
+                    assert_eq!(complete_prefix(&bytes, leads), walk(&bytes, leads), "{bytes:02x?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn streamed_blocks_join_to_the_whole_text_and_stop_at_invalid_input() -> io::Result<()> {
+        assert!(decodes_in_blocks(65001).is_none());
+        for code_page in [949, 932] {
+            if require_native_page(code_page).is_err() {
+                continue;
+            }
+            let text = format!(
+                "{}日本\r\n{}",
+                "x".repeat(BLOCK_BYTES - 1),
+                "日本 log\n".repeat(BLOCK_BYTES / 4)
+            );
+            let bytes = encode_checked(&text, code_page)?;
+            let leads = decodes_in_blocks(code_page).expect("a code page of the menu");
+            let mut joined = String::new();
+            let mut blocks = 0;
+            decode_blocks(&bytes[..], code_page, &leads, |block| {
+                blocks += 1;
+                joined.push_str(block);
+                Ok(())
+            })??;
+            assert!(blocks > 2, "code page {code_page}");
+            assert_eq!(joined, decode(&bytes, code_page)?, "code page {code_page}");
+
+            // The sink's own error ends the stream as the outer error.
+            let error = decode_blocks(&bytes[..], code_page, &leads, |_| {
+                Err(io::ErrorKind::OutOfMemory.into())
+            })
+            .unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::OutOfMemory);
+        }
+        if require_native_page(932).is_ok() {
+            let mut bytes = vec![b'x'; BLOCK_BYTES * 2];
+            bytes.extend([0x82, b'\n']);
+            bytes.extend(vec![b'y'; BLOCK_BYTES]);
+            let leads = decodes_in_blocks(932).expect("Japanese is decoded in blocks");
+            let mut joined = String::new();
+            let invalid = decode_blocks(&bytes[..], 932, &leads, |block| {
+                joined.push_str(block);
+                Ok(())
+            })?
+            .unwrap_err();
+            assert_eq!(invalid.kind(), io::ErrorKind::InvalidData);
+            assert_eq!(joined, "x".repeat(BLOCK_BYTES * 2));
+        }
         Ok(())
     }
 

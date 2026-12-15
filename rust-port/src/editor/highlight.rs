@@ -325,6 +325,7 @@ impl Editor {
             c"Consolas".as_ptr() as isize,
         );
         self.send(SCI_STYLESETSIZE, STYLE_DEFAULT, 11);
+        self.check_monospaced();
         let default_style = theme.widget("default style");
         self.apply_syntax_style(
             STYLE_DEFAULT,

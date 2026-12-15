@@ -62,7 +62,17 @@ def verify(executable):
         utf16 = 'ABCD\n' * 900_000
         legacy.write_bytes(utf16.encode('utf-16le'))
         verify_file(executable, legacy, utf16.encode(), 2)
-    print('PASS styled 8+ MiB streaming, UTF-8 BOM, Unicode and NUL, shebang, UTF-16 fallback and undo')
+
+        # A detected legacy code page streams too: a Korean log written by a Windows program.
+        (profile / 'editor-settings.json').write_text('{"detect_encoding":true}', encoding='utf-8')
+        korean = root / 'korean.log'
+        line = '2026-12-16 09:00:00 [정보] 요청 처리 완료 사용자=홍길동\r\n'
+        text = line * 200_000 + '끝'
+        korean.write_bytes(text.encode('cp949'))
+        assert korean.stat().st_size > 8 * MIB
+        verify_file(executable, korean, text.encode(), 0)
+    print('PASS styled 8+ MiB streaming, UTF-8 BOM, Unicode and NUL, shebang, UTF-16 fallback, '
+          'Korean code page and undo')
 
 
 if __name__ == '__main__':

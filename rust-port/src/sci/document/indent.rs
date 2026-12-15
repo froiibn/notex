@@ -4,6 +4,7 @@
 // which this software may be distributed.
 
 use super::{Document, DocumentError, EndOfLine};
+use crate::sci::cell_buffer::SplitView;
 use crate::sci::character_type::is_space_or_tab;
 use crate::sci::uni_conversion::utf8_is_ascii;
 use crate::sci::{Line, Position, INVALID_POSITION};
@@ -163,7 +164,16 @@ impl Document {
         let length = self.length();
         let pos = pos.min(length);
         let mut i = self.cb.line_start(line);
+        let view = self.cb.all_view();
         while i < pos {
+            // Each plain ASCII character is one column: count a run of them at once, which
+            // keeps the caret column of a very long line cheap.
+            let run = plain_ascii_run(&view, i, pos);
+            if run != 0 {
+                column += run;
+                i += run;
+                continue;
+            }
             let ch = self.cb.char_at(i);
             if ch == b'\t' {
                 column = next_tab(column, self.tab_in_chars as Position);
@@ -303,4 +313,21 @@ impl Document {
     pub fn eol_string(&self) -> &'static [u8] {
         eol_for_mode(self.eol_mode)
     }
+}
+
+/// The number of characters from `start` before `end` that are ASCII but not a tab or a
+/// line end.
+fn plain_ascii_run(view: &SplitView<'_>, start: Position, end: Position) -> Position {
+    let plain = |byte: &&u8| utf8_is_ascii(**byte) && !matches!(**byte, b'\t' | b'\n' | b'\r');
+    let (Ok(start), Ok(end)) = (usize::try_from(start), usize::try_from(end)) else {
+        return 0;
+    };
+    let first = view.segment1.get(start..end.min(view.segment1.len())).unwrap_or_default();
+    let mut run = first.iter().take_while(plain).count();
+    if run == first.len() {
+        let from = (start + run).saturating_sub(view.segment1.len());
+        let to = end.saturating_sub(view.segment1.len()).min(view.segment2.len());
+        run += view.segment2.get(from..to).unwrap_or_default().iter().take_while(plain).count();
+    }
+    run as Position
 }

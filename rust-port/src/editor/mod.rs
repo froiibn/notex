@@ -29,6 +29,7 @@ const SCI_SETCODEPAGE: u32 = 2037;
 const SCI_STYLECLEARALL: u32 = 2050;
 const SCI_STYLESETSIZE: u32 = 2055;
 const SCI_STYLESETFONT: u32 = 2056;
+const SCI_STYLESETCHECKMONOSPACED: u32 = 2254;
 const SCI_GETCOLUMN: u32 = 2129;
 const SCI_GETLINEENDPOSITION: u32 = 2136;
 const SCI_GETREADONLY: u32 = 2140;
@@ -208,6 +209,7 @@ impl Editor {
             c"Consolas".as_ptr() as isize,
         );
         editor.send(SCI_STYLESETSIZE, STYLE_DEFAULT, 11);
+        editor.check_monospaced();
         editor.send(SCI_STYLECLEARALL, 0, 0);
         editor.send(SCI_SETMARGINS, 1, 0);
         editor.send(SCI_SETMARGINTYPEN, LINE_NUMBER_MARGIN, SC_MARGIN_NUMBER);
@@ -217,6 +219,14 @@ impl Editor {
 
     pub fn hwnd(&self) -> HWND {
         self.hwnd
+    }
+
+    /// Lets the engine measure printable ASCII arithmetically when the default font is
+    /// monospaced instead of asking the system for each run: what makes long lines and
+    /// wrapping large documents fast. Notepad++ sets it on both views for the same reason.
+    /// `SCI_STYLERESETDEFAULT` clears it and `SCI_STYLECLEARALL` copies it to every style.
+    fn check_monospaced(&self) {
+        self.send(SCI_STYLESETCHECKMONOSPACED, STYLE_DEFAULT, 1);
     }
 
     pub fn current_word(&self, max_bytes: usize) -> String {
@@ -658,6 +668,12 @@ impl Editor {
         }
         let (line, minimum_digits) = if self.constant_line_number_width.get() {
             (self.send(SCI_GETLINECOUNT, 0, 0), 4)
+        } else if self.send(SCI_GETWRAPMODE, 0, 0) != 0 {
+            // Wrapped text is laid out again whenever the margin narrows the text area. A
+            // width that followed the visible lines would re-wrap the whole document each
+            // time scrolling crossed a power of ten, and Ctrl+End in a large wrapped file
+            // would land where the last line no longer is. Follow the line count instead.
+            (self.send(SCI_GETLINECOUNT, 0, 0), 3)
         } else {
             let first = self.send(SCI_GETFIRSTVISIBLELINE, 0, 0).max(0);
             let visible = self.send(SCI_LINESONSCREEN, 0, 0).max(0);
@@ -715,5 +731,76 @@ impl Editor {
     fn send(&self, message: u32, wparam: usize, lparam: isize) -> isize {
         // Scintilla consumes pointer parameters synchronously on this GUI thread.
         unsafe { SendMessageW(self.hwnd, message, wparam, lparam) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::{
+        System::LibraryLoader::GetModuleHandleW,
+        UI::WindowsAndMessaging::{DestroyWindow, MoveWindow, WS_POPUP},
+    };
+
+    const SCI_SETTEXT: u32 = 2181;
+    const SCI_SETWRAPMODE: u32 = 2268;
+    const SCI_STYLEGETCHECKMONOSPACED: u32 = 2255;
+
+    fn with_editor(test: impl FnOnce(&Editor)) {
+        let instance = unsafe { GetModuleHandleW(ptr::null()) };
+        Editor::register_for_tests(instance).unwrap();
+        let parent = unsafe {
+            CreateWindowExW(
+                0,
+                windows_sys::w!("Static"),
+                ptr::null(),
+                WS_POPUP,
+                0,
+                0,
+                640,
+                480,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                instance,
+                ptr::null(),
+            )
+        };
+        assert!(!parent.is_null());
+        let editor = Editor::create(parent, instance).unwrap();
+        unsafe { MoveWindow(editor.hwnd(), 0, 0, 640, 480, 0) };
+        test(&editor);
+        unsafe { DestroyWindow(parent) };
+    }
+
+    #[test]
+    fn printable_ascii_of_a_monospaced_font_is_measured_without_the_system() {
+        with_editor(|editor| {
+            // Copied from the default style to every style by SCI_STYLECLEARALL.
+            for style in [STYLE_DEFAULT, 0, 1] {
+                assert_eq!(editor.send(SCI_STYLEGETCHECKMONOSPACED, style, 0), 1, "style {style}");
+            }
+        });
+    }
+
+    #[test]
+    fn wrapped_line_numbers_keep_their_width_while_scrolling() {
+        with_editor(|editor| {
+            let text = std::ffi::CString::new("line\n".repeat(200_000)).unwrap();
+            editor.send(SCI_SETTEXT, 0, text.as_ptr() as isize);
+            let width_at = |line: usize| {
+                editor.send(SCI_SETFIRSTVISIBLELINE, line, 0);
+                editor.refresh_line_number_margin();
+                editor.send(SCI_GETMARGINWIDTHN, LINE_NUMBER_MARGIN, 0)
+            };
+            // Unwrapped, the width follows the visible line numbers, as in Notepad++.
+            assert!(width_at(0) < width_at(199_000));
+            // Wrapped, a change of width would wrap the whole document again.
+            editor.send(SCI_SETWRAPMODE, 1, 0);
+            let wrapped = width_at(0);
+            assert_eq!(wrapped, width_at(199_000));
+            assert_eq!(wrapped, width_at(0));
+            editor.send(SCI_SETWRAPMODE, 0, 0);
+            assert!(width_at(0) < wrapped);
+        });
     }
 }
