@@ -139,6 +139,8 @@ try {
     # Start-Process is replaced, so no elevation is requested here.
     $InstallDirectory = Join-Path $root "It's all users\NoteX"
     $RequireSignature = $true
+    $DesktopShortcut = $true
+    $ShellIntegration = $true
     $TrustedPublisherSha256 = @(('A' * 64), ('B' * 64))
     $script:request = $null
     function Start-Process {
@@ -155,8 +157,9 @@ try {
     $preview = & $shellPath -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $probe 2>&1
     Assert-True ($LASTEXITCODE -eq 0 -and ($preview -join ' ').Contains('"' + $InstallDirectory + '"') -and
         $command.Contains("-TrustedPublisherSha256 '" + ('A' * 64) + "','" + ('B' * 64) + "'") -and
-        $command.Contains(' -RequireSignature')) 'The elevated request does not carry the same folder and options.'
-    'PASS the request for administrator rights carries the same archive, folder and signature options'
+        $command.Contains(' -RequireSignature') -and $command.Contains(' -DesktopShortcut') -and
+        $command.Contains(' -ShellIntegration')) 'The elevated request does not carry the same folder and options.'
+    'PASS the request for administrator rights carries the same archive, folder, task and signature options'
 } finally {
     $fixture.Dispose()
     try { $hive.DeleteSubKeyTree($registryPath, $false) } finally { $hive.Dispose() }

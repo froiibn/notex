@@ -12,10 +12,14 @@ use std::ptr::{null, null_mut, without_provenance};
 
 #[cfg(notex_signed_release)]
 mod signature;
+mod win32;
+mod wizard;
 
 const RT_RCDATA: *const u16 = without_provenance(10);
 const PORTABLE_ZIP: *const u16 = without_provenance(1000);
 const INSTALL_SCRIPT: *const u16 = without_provenance(1001);
+const LICENSE: *const u16 = without_provenance(1002);
+const VERSION: *const u16 = without_provenance(1003);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
@@ -23,12 +27,8 @@ const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 const FILE_SHARE_READ: u32 = 0x0001;
 const FILE_SHARE_WRITE: u32 = 0x0002;
 const MB_ICONERROR: u32 = 0x0010;
-const MB_ICONQUESTION: u32 = 0x0020;
 const MB_ICONINFORMATION: u32 = 0x0040;
-const MB_YESNO: u32 = 0x0004;
-const MB_DEFBUTTON2: u32 = 0x0100;
-const IDYES: i32 = 6;
-const USAGE: &str = "NoteX setup\n\nDouble-click to install or update for all users of this PC.\nAdministrator approval is required.\n\nOptions\n  --install-dir <path>\n  --silent\n  --uninstall\n  --help";
+const USAGE: &str = "NoteX setup\n\nDouble-click to install or update for all users of this PC.\nAdministrator approval is required.\n\nOptions\n  --install-dir <path>\n  --desktop-shortcut\n  --shell-integration\n  --silent\n  --uninstall\n  --help\n\nWith --silent, an update keeps the desktop shortcut and Explorer commands\nthat are installed; the two options add them.";
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -54,9 +54,76 @@ unsafe extern "system" {
 #[derive(Default)]
 struct Options {
     install_dir: Option<PathBuf>,
+    desktop_shortcut: bool,
+    shell_integration: bool,
     silent: bool,
     uninstall: bool,
     help: bool,
+}
+
+/// What one run of the installer script does.
+#[derive(Clone)]
+pub struct Plan {
+    pub uninstall: bool,
+    pub directory: Option<PathBuf>,
+    pub desktop_shortcut: bool,
+    pub shell_integration: bool,
+}
+
+/// The installation for all users that Windows lists under Installed apps.
+pub struct Installed {
+    pub directory: PathBuf,
+    pub version: String,
+    pub desktop_shortcut: bool,
+    pub shell_integration: bool,
+}
+
+impl Installed {
+    pub fn find() -> Option<Self> {
+        let key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\notex";
+        let directory = PathBuf::from(win32::machine_string(key, Some("InstallLocation"))?);
+        let version = win32::machine_string(key, Some("DisplayVersion")).unwrap_or_default();
+        let desktop_shortcut = win32::machine_string(key, Some("NotexDesktopShortcutHash")).is_some();
+        let command = format!("\"{}\" -- \"%1\"", directory.join("NoteX.exe").display());
+        let shell_integration = win32::machine_string(r"Software\Classes\*\shell\notex.Edit\command", None)
+            .is_some_and(|registered| registered.eq_ignore_ascii_case(&command));
+        Some(Self { directory, version, desktop_shortcut, shell_integration })
+    }
+}
+
+/// The version of NoteX this setup installs.
+pub fn setup_version() -> String {
+    resource(VERSION)
+        .map(|bytes| String::from_utf8_lossy(bytes).trim_matches(char::from(0)).trim().to_owned())
+        .unwrap_or_default()
+}
+
+/// The license text shown before installing, with Windows line ends.
+pub fn license_text() -> String {
+    let text = resource(LICENSE).map(String::from_utf8_lossy).unwrap_or_default();
+    text.replace("\r\n", "\n").replace('\n', "\r\n")
+}
+
+/// The size of the files in the embedded portable ZIP, from its central directory.
+pub fn payload_size() -> u64 {
+    let Ok(zip) = resource(PORTABLE_ZIP) else { return 0 };
+    let Some(end) = zip.len().checked_sub(22).and_then(|start| {
+        (0..=start).rev().take(65_557).find(|&at| zip[at..].starts_with(&[0x50, 0x4b, 0x05, 0x06]))
+    }) else {
+        return 0;
+    };
+    let word = |at: usize| zip.get(at..at + 2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize);
+    let long = |at: usize| zip.get(at..at + 4).map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let (count, mut at) = (word(end + 10), long(end + 16) as usize);
+    let mut total = 0u64;
+    for _ in 0..count {
+        if long(at) != 0x0201_4b50 {
+            break;
+        }
+        total += u64::from(long(at + 24));
+        at += 46 + word(at + 28) + word(at + 30) + word(at + 32);
+    }
+    total
 }
 
 impl Options {
@@ -79,6 +146,8 @@ impl Options {
                         })?;
                     options.install_dir = Some(std::path::absolute(path)?);
                 }
+                Some("--desktop-shortcut") => options.desktop_shortcut = true,
+                Some("--shell-integration") => options.shell_integration = true,
                 Some("--silent") => options.silent = true,
                 Some("--uninstall") => options.uninstall = true,
                 Some("--help" | "-h") => options.help = true,
@@ -227,7 +296,7 @@ fn system_directory() -> io::Result<PathBuf> {
     Ok(OsString::from_wide(&units[..size]).into())
 }
 
-fn invoke_installer(options: &Options) -> io::Result<Output> {
+pub fn invoke_installer(plan: &Plan) -> io::Result<Output> {
     let mut stage = Stage::create()?;
     let script = stage.write("Install-NoteX.ps1", resource(INSTALL_SCRIPT)?)?;
     let system = system_directory()?;
@@ -246,13 +315,19 @@ fn invoke_installer(options: &Options) -> io::Result<Output> {
             "-File",
         ])
         .arg(script);
-    if options.uninstall {
+    if plan.uninstall {
         child.arg("-Uninstall");
     } else {
         let portable = stage.write("portable.zip", resource(PORTABLE_ZIP)?)?;
         child.arg("-PortableArchive").arg(portable);
+        if plan.desktop_shortcut {
+            child.arg("-DesktopShortcut");
+        }
+        if plan.shell_integration {
+            child.arg("-ShellIntegration");
+        }
     }
-    if let Some(directory) = &options.install_dir {
+    if let Some(directory) = &plan.directory {
         child.arg("-InstallDirectory").arg(directory);
     }
     child.output()
@@ -305,47 +380,32 @@ fn run(options: &Options) -> io::Result<()> {
     #[cfg(notex_signed_release)]
     signature::verify_current_executable()?;
     if !options.silent {
-        // Matches the installer script's default. A 32-bit host reports the
-        // x86 folder in ProgramFiles.
-        let destination = options.install_dir.clone().or_else(|| {
-            std::env::var_os("ProgramW6432")
-                .or_else(|| std::env::var_os("ProgramFiles"))
-                .map(|root| Path::new(&root).join("NoteX"))
-        });
-        let action = if options.uninstall {
-            "Remove NoteX"
-        } else {
-            "Install or update NoteX"
-        };
-        let destination = destination.as_deref().map_or_else(
-            || String::from("the default program folder"),
-            |path| path.display().to_string(),
-        );
-        if message(
-            &format!("{action} for all users of this PC?\n\n{destination}"),
-            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
-        ) != IDYES
-        {
-            return Ok(());
-        }
+        return wizard::run(options.uninstall, options.install_dir.clone());
     }
-    let output = invoke_installer(options)?;
+    let installed = Installed::find();
+    let plan = Plan {
+        uninstall: options.uninstall,
+        directory: options.install_dir.clone(),
+        // An unattended update keeps what the installation has.
+        desktop_shortcut: options.desktop_shortcut || installed.as_ref().is_some_and(|i| i.desktop_shortcut),
+        shell_integration: options.shell_integration || installed.as_ref().is_some_and(|i| i.shell_integration),
+    };
+    let output = invoke_installer(&plan)?;
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
     if !output.status.success() {
-        let details = if stderr.trim().is_empty() {
-            stdout.trim()
-        } else {
-            stderr.trim()
-        };
-        let details: String = details.chars().take(6000).collect();
-        return Err(io::Error::other(format!(
-            "NoteX setup failed ({}).\n\n{details}",
-            output.status
-        )));
+        return Err(io::Error::other(failure_details(&output)));
     }
     report(stdout.trim(), options.silent, false);
     Ok(())
+}
+
+/// The message for a failed run of the installer script.
+pub fn failure_details(output: &Output) -> String {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let details = if stderr.trim().is_empty() { stdout.trim() } else { stderr.trim() };
+    let details: String = details.chars().take(6000).collect();
+    format!("NoteX setup failed ({}).\n\n{details}", output.status)
 }
 
 fn main() -> ExitCode {

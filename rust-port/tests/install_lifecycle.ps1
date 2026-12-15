@@ -198,6 +198,44 @@ try {
     Assert-True ($reinstalled.Id -ceq $current.Id -and $reinstalled.Files.'NoteX.exe' -ceq $current.Files.'NoteX.exe') 'Reinstall changed the installed generation.'
     'PASS fresh install, in-place update, same package reinstall, shortcut and manifest'
 
+    Assert-True ((Get-RegisteredValue 'UninstallString') -ceq ('"' + $binary + '" --uninstall')) 'Installed apps does not start the interactive uninstall.'
+    Assert-True ((Get-RegisteredValue 'QuietUninstallString') -clike '*powershell.exe" * -Uninstall -InstallDirectory "*') 'The quiet uninstall command is not the script.'
+    $desktopShortcutPath = Join-Path $root 'Desktop/NoteX.lnk'
+    Set-NotexDesktopShortcut $registry $reinstalled $true
+    $desktopFolder = (New-Object -ComObject Shell.Application).NameSpace([IO.Path]::GetDirectoryName($desktopShortcutPath))
+    $desktopLink = $desktopFolder.ParseName('NoteX.lnk').GetLink
+    Assert-True ($desktopLink.Path -eq $binary) 'The desktop shortcut does not target NoteX.'
+    Assert-True ((Get-RegisteredValue 'NotexDesktopShortcutHash') -ceq (Get-NotexHash $desktopShortcutPath)) 'The desktop shortcut is not recorded.'
+    Set-NotexDesktopShortcut $registry $reinstalled $false
+    Assert-True (!(Test-Path -LiteralPath $desktopShortcutPath) -and $null -eq (Get-RegisteredValue 'NotexDesktopShortcutHash')) 'Turning the desktop shortcut off left it behind.'
+    [IO.File]::WriteAllText($desktopShortcutPath, 'a shortcut the user made')
+    Set-NotexDesktopShortcut $registry $reinstalled $true
+    Assert-True ([IO.File]::ReadAllText($desktopShortcutPath) -ceq 'a shortcut the user made' -and
+        $null -eq (Get-RegisteredValue 'NotexDesktopShortcutHash')) 'Setup replaced or claimed a shortcut the user made.'
+    [IO.File]::Delete($desktopShortcutPath)
+    Set-NotexDesktopShortcut $registry $reinstalled $true
+
+    $shellPath = 'Software\notex-shell-test-' + [Guid]::NewGuid().ToString('N')
+    $shellRoot = $user.CreateSubKey($shellPath, $registryAccess, $volatile)
+    try {
+        Set-NotexShellIntegration $shellRoot $binary $true $volatile
+        $verb = $shellRoot.OpenSubKey('Software\Classes\*\shell\notex.Edit\command')
+        $open = $shellRoot.OpenSubKey('Software\Classes\Applications\notex.exe\shell\open\command')
+        $types = $shellRoot.OpenSubKey('Software\Classes\Applications\notex.exe\SupportedTypes')
+        try {
+            $command = '"' + $binary + '" -- "%1"'
+            Assert-True ($verb.GetValue('') -ceq $command -and $open.GetValue('') -ceq $command) 'Explorer commands do not start NoteX.'
+            Assert-True ($types.ValueCount -eq $shellTextTypes.Count) 'Open with does not list the text file types.'
+        } finally { $verb.Dispose(); $open.Dispose(); $types.Dispose() }
+        Set-NotexShellIntegration $shellRoot $binary $false
+        Assert-True ($shellRoot.SubKeyCount -eq 0 -or $null -eq $shellRoot.OpenSubKey('Software\Classes\Applications\notex.exe')) 'Turning Explorer commands off left them registered.'
+        Assert-True ($null -eq $shellRoot.OpenSubKey('Software\Classes\*\shell\notex.Edit')) 'Turning Explorer commands off left Edit with NoteX.'
+    } finally {
+        $shellRoot.Dispose()
+        $user.DeleteSubKeyTree($shellPath, $false)
+    }
+    'PASS interactive uninstall entry, optional desktop shortcut and Explorer commands'
+
     # Releases before the NoteX spelling wrote lowercase names. Put this
     # installation in that state, then update it with the current package.
     $legacyNames = @{ 'NoteX.exe' = 'notex.exe'; $uninstallerName = 'install-notex.ps1' }
@@ -279,7 +317,8 @@ try {
     Remove-NotexInstall $directory $registry $shortcut $registry
     Remove-NotexInstall $directory $registry $shortcut $registry
     Assert-True (!(Test-Path -LiteralPath $binary) -and !(Test-Path -LiteralPath $manifestPath) -and
-        !(Test-Path -LiteralPath $shortcut) -and $null -eq (Get-RegisteredValue 'DisplayName')) 'Owned NoteX executable, manifest, shortcut or registry entry remains.'
+        !(Test-Path -LiteralPath $shortcut) -and !(Test-Path -LiteralPath $desktopShortcutPath) -and
+        $null -eq (Get-RegisteredValue 'DisplayName')) 'Owned NoteX executable, manifest, shortcuts or registry entry remains.'
     Assert-True ($null -eq (Get-RegisteredValue '' $appCommand) -and $foreign -ceq (Get-RegisteredValue '' $verbCommand) -and
         'keep' -ceq (Get-RegisteredValue '.own' "$appKey\SupportedTypes")) 'Owned shell registration was retained or foreign registration changed.'
     Assert-True ([IO.File]::ReadAllText($document) -ceq 'the original document must survive' -and

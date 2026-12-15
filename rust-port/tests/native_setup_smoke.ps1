@@ -130,14 +130,17 @@ try {
         'PASS installed editor opens a private document and closes cleanly.'
     }
 
-    $registeredCommand = [regex]::Match($record.UninstallString, '^"([^"]+)" (.+)$')
+    if ($record.UninstallString -cne ('"' + $binary + '" --uninstall')) {
+        throw 'Windows Installed apps does not start the interactive uninstall.'
+    }
+    $registeredCommand = [regex]::Match($record.QuietUninstallString, '^"([^"]+)" (.+)$')
     $powerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $installedScript = Join-Path $target 'Install-NoteX.ps1'
     $expected = '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' + $installedScript +
         '" -Uninstall -InstallDirectory "' + $target + '"'
     if (!$registeredCommand.Success -or $registeredCommand.Groups[1].Value -cne $powerShell -or
         $registeredCommand.Groups[2].Value -cne $expected) {
-        throw 'Windows Installed apps does not register the expected uninstall command.'
+        throw 'Windows Installed apps does not register the expected quiet uninstall command.'
     }
     Assert-NotexSuccess (Invoke-NotexProgram $registeredCommand.Groups[1].Value @() $registeredCommand.Groups[2].Value) 'Registered uninstall'
     if ((Test-Path -LiteralPath $registration) -or (Test-Path -LiteralPath $shortcut) -or

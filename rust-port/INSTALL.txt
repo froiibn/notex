@@ -1,17 +1,22 @@
 NoteX setup for Windows
 
 Open the setup EXE to install or update NoteX for all users of this PC.
-Windows asks for administrator approval. The default location is
-%ProgramFiles%\NoteX. Windows Settings lists NoteX under Installed apps,
-where you can uninstall it. Each user's settings and plugins are kept in
-%LOCALAPPDATA%\notex and are not removed.
+Windows asks for administrator approval, and a setup wizard guides you
+through the license, the installation folder and two optional tasks: a
+desktop shortcut and the Explorer commands (Edit with NoteX and Open with).
+The default location is %ProgramFiles%\NoteX. Windows Settings lists NoteX
+under Installed apps, where you can uninstall it. Opening the setup EXE again
+offers to update or remove NoteX. Each user's settings and plugins are kept
+in %LOCALAPPDATA%\notex and are not removed.
 
 An earlier installation under %LOCALAPPDATA%\Programs\notex is moved to the
 new location when the same user runs setup.
 
 For unattended installation, run the setup EXE with --silent.
 Use --install-dir <path> to choose a different installation directory,
-and --uninstall to remove an installation at that path.
+--desktop-shortcut and --shell-integration for the optional tasks, and
+--uninstall to remove an installation at that path. An unattended update
+keeps the optional tasks the installation has.
 
 To use the setup ZIP, extract all three files to one folder and run
 this command from PowerShell in that folder.

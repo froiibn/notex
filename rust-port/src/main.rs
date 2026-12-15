@@ -101,6 +101,7 @@ mod editor_scrollbars;
 mod editor_settings;
 #[cfg(target_os = "windows")]
 mod elevated_save;
+mod uninstall;
 #[cfg(target_os = "windows")]
 mod eiffel_lexer;
 mod escript_lexer;
@@ -394,6 +395,9 @@ mod yaml_lexer;
 #[cfg(target_os = "windows")]
 fn main() {
     if let Some(code) = elevated_save::dispatch() {
+        std::process::exit(code as i32);
+    }
+    if let Some(code) = uninstall::dispatch() {
         std::process::exit(code as i32);
     }
     if let Err(error) = app::run() {

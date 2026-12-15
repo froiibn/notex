@@ -5,6 +5,10 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
     [switch] $Uninstall,
     [string] $InstallDirectory,
+    [Parameter(ParameterSetName = 'Install')]
+    [switch] $DesktopShortcut,
+    [Parameter(ParameterSetName = 'Install')]
+    [switch] $ShellIntegration,
     [switch] $RequireSignature,
     [string[]] $TrustedPublisherSha256 = @()
 )
@@ -45,7 +49,15 @@ $legacyOwnedFiles = @($legacyPackageFiles.Keys) + $uninstallerName
 $legacyProduct = 'notex'
 $legacyFileNames = @{ 'notex.exe' = 'NoteX.exe'; 'install-notex.ps1' = 'Install-NoteX.ps1' }
 $uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall'
+# The tests replace it with a temporary path after loading the functions.
+$desktopShortcutPath = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'NoteX.lnk'
 $utf8 = [Text.UTF8Encoding]::new($false)
+# The file types NoteX --register-shell lists under Open with.
+$shellTextTypes = @(
+    '.txt', '.log', '.md', '.csv', '.ini', '.cfg', '.properties', '.json', '.xml',
+    '.yaml', '.yml', '.toml', '.diff', '.patch', '.rs', '.c', '.cpp', '.h',
+    '.hpp', '.py', '.js', '.ts', '.html', '.css', '.bat', '.cmd', '.ps1'
+)
 # Replaced only in the production script copy, before that copy is signed.
 $notexEmbeddedSignatureRequired = $false # NOTEX_SIGNING_REQUIRED
 $notexEmbeddedPublisherSha256 = @() # NOTEX_SIGNING_PUBLISHERS
@@ -436,11 +448,7 @@ function Remove-NotexShellRegistration([Microsoft.Win32.RegistryKey] $Root, [str
                 $key.GetValueKind('') -ne [Microsoft.Win32.RegistryValueKind]::String) { continue }
             if ($entry -eq $open) {
                 Remove-NotexRegistryValue $Root $application 'FriendlyAppName' 'NoteX'
-                foreach ($extension in @(
-                    '.txt', '.log', '.md', '.csv', '.ini', '.cfg', '.properties', '.json', '.xml',
-                    '.yaml', '.yml', '.toml', '.diff', '.patch', '.rs', '.c', '.cpp', '.h',
-                    '.hpp', '.py', '.js', '.ts', '.html', '.css', '.bat', '.cmd', '.ps1'
-                )) {
+                foreach ($extension in $shellTextTypes) {
                     Remove-NotexRegistryValue $Root "$application\SupportedTypes" $extension ''
                 }
             } else {
@@ -467,6 +475,9 @@ function Get-NotexRegistryValues($Manifest) {
     $powerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $command = '"' + $powerShell + '" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' +
         $scriptPath + '" -Uninstall -InstallDirectory "' + $directory + '"'
+    # Installed apps in Windows Settings starts UninstallString. NoteX.exe asks
+    # first and shows the result; the quiet command is the same script as before.
+    $interactive = '"' + (Join-Path $directory 'NoteX.exe') + '" --uninstall'
     [ordered]@{
         NotexInstallId = $Manifest.Id
         InstallLocation = $directory
@@ -474,7 +485,7 @@ function Get-NotexRegistryValues($Manifest) {
         Publisher = 'SEIZIA'
         DisplayVersion = $Manifest.Version
         DisplayIcon = '"' + (Join-Path $directory 'NoteX.exe') + '",0'
-        UninstallString = $command
+        UninstallString = $interactive
         QuietUninstallString = $command
         NoModify = 1
         NoRepair = 1
@@ -531,6 +542,64 @@ function Register-NotexInstall(
             } finally { [IO.File]::Delete($stagedShortcut) }
         }
     } finally { $key.Dispose() }
+}
+
+# The desktop shortcut is optional. Like the Start Menu one it is recorded by the
+# hash of the shortcut this installer wrote, so a shortcut the user replaced or
+# changed is left alone, and removing the option deletes only the recorded one.
+function Set-NotexDesktopShortcut([Microsoft.Win32.RegistryKey] $Registry, $Manifest, [bool] $Wanted) {
+    $key = Open-NotexRegistry $Registry $Manifest
+    if ($null -eq $key) { return }
+    try {
+        $hash = $key.GetValue('NotexDesktopShortcutHash')
+        $current = Get-NotexHash $desktopShortcutPath
+        if (!$Wanted) {
+            if ($hash -and $current -ceq $hash) { [IO.File]::Delete($desktopShortcutPath) }
+            $key.DeleteValue('NotexDesktopShortcutHash', $false)
+            return
+        }
+        if ($null -ne $current) { return }
+        $parentDirectory = [IO.Path]::GetDirectoryName($desktopShortcutPath)
+        $null = [IO.Directory]::CreateDirectory($parentDirectory)
+        $staged = Join-Path $parentDirectory ('.notex-' + [Guid]::NewGuid().ToString('N') + '.lnk')
+        try {
+            New-NotexShortcut $staged (Join-Path $Manifest.Directory 'NoteX.exe')
+            $hash = Get-NotexHash $staged
+            [IO.File]::Move($staged, $desktopShortcutPath)
+            $key.SetValue('NotexDesktopShortcutHash', $hash)
+        } finally { [IO.File]::Delete($staged) }
+    } finally { $key.Dispose() }
+}
+
+# Edit with NoteX in the Explorer menu and NoteX in Open with, for every user of
+# the PC. These are the values NoteX --register-shell writes for one user, and
+# Remove-NotexShellRegistration removes either set.
+function Set-NotexShellIntegration(
+    [Microsoft.Win32.RegistryKey] $Root, [string] $Executable, [bool] $Wanted,
+    [Microsoft.Win32.RegistryOptions] $Options = [Microsoft.Win32.RegistryOptions]::None
+) {
+    if (!$Wanted) {
+        Remove-NotexShellRegistration $Root $Executable
+        return
+    }
+    $command = '"' + $Executable + '" -- "%1"'
+    $access = [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree
+    $application = $Root.CreateSubKey('Software\Classes\Applications\notex.exe', $access, $Options)
+    try {
+        $application.SetValue('FriendlyAppName', 'NoteX')
+        $open = $application.CreateSubKey('shell\open\command', $access, $Options)
+        try { $open.SetValue('', $command) } finally { $open.Dispose() }
+        $types = $application.CreateSubKey('SupportedTypes', $access, $Options)
+        try { foreach ($extension in $shellTextTypes) { $types.SetValue($extension, '') } }
+        finally { $types.Dispose() }
+    } finally { $application.Dispose() }
+    $verb = $Root.CreateSubKey('Software\Classes\*\shell\notex.Edit', $access, $Options)
+    try {
+        $verb.SetValue('', 'Edit with NoteX')
+        $verb.SetValue('Icon', '"' + $Executable + '",0')
+        $verbCommand = $verb.CreateSubKey('command', $access, $Options)
+        try { $verbCommand.SetValue('', $command) } finally { $verbCommand.Dispose() }
+    } finally { $verb.Dispose() }
 }
 
 function Install-NotexPackage(
@@ -679,6 +748,9 @@ function Remove-NotexRegistration([Microsoft.Win32.RegistryKey] $Registry, $Mani
         $hash = $key.GetValue('NotexShortcutHash')
         if ($hash -and (Get-NotexHash $Shortcut) -ceq $hash) { [IO.File]::Delete($Shortcut) }
         if ($hash -cmatch '^[A-F0-9]{64}$') { $key.DeleteValue('NotexShortcutHash', $false) }
+        $hash = $key.GetValue('NotexDesktopShortcutHash')
+        if ($hash -and (Get-NotexHash $desktopShortcutPath) -ceq $hash) { [IO.File]::Delete($desktopShortcutPath) }
+        if ($hash -cmatch '^[A-F0-9]{64}$') { $key.DeleteValue('NotexDesktopShortcutHash', $false) }
         foreach ($value in (Get-NotexRegistryValues $Manifest).GetEnumerator()) {
             if ($value.Key -cin @('NotexInstallId', 'InstallLocation')) { continue }
             # An installation written before the NoteX spelling holds the
@@ -827,7 +899,11 @@ function Start-NotexElevated {
     $literal = { param($Value) "'" + ([string]$Value -replace "'", "''") + "'" }
     $command = '& ' + (& $literal $setupScript)
     if ($Uninstall) { $command += ' -Uninstall' }
-    else { $command += ' -PortableArchive ' + (& $literal (Get-Item -LiteralPath $PortableArchive).FullName) }
+    else {
+        $command += ' -PortableArchive ' + (& $literal (Get-Item -LiteralPath $PortableArchive).FullName)
+        if ($DesktopShortcut) { $command += ' -DesktopShortcut' }
+        if ($ShellIntegration) { $command += ' -ShellIntegration' }
+    }
     $command += ' -InstallDirectory ' + (& $literal $InstallDirectory)
     if ($RequireSignature) { $command += ' -RequireSignature' }
     if ($TrustedPublisherSha256.Count -gt 0) {
@@ -894,6 +970,7 @@ try {
             if ($null -ne $previous) { Assert-NotexExecutableIdle (Join-Path $previous.Directory 'NoteX.exe') }
             if ($Uninstall) {
                 Remove-NotexInstall $InstallDirectory $registry $shortcut $user
+                Remove-NotexShellRegistration $machine (Join-Path $InstallDirectory 'NoteX.exe')
                 if ($null -ne $previous) {
                     if ($previous.Directory -eq $InstallDirectory) {
                         Remove-NotexRegistration $userRegistry $previous.Manifest $userShortcut
@@ -904,6 +981,8 @@ try {
                 "Removed owned NoteX files from $InstallDirectory"
             } else {
                 $manifest = Install-NotexPackage $PortableArchive $InstallDirectory $registry $shortcut -SignatureRequired:$RequireSignature -PublisherSha256 $TrustedPublisherSha256
+                Set-NotexDesktopShortcut $registry $manifest $DesktopShortcut.IsPresent
+                Set-NotexShellIntegration $machine (Join-Path $InstallDirectory 'NoteX.exe') $ShellIntegration.IsPresent
                 "Installed NoteX $($manifest.Version) at $InstallDirectory"
                 if ($null -ne $previous) {
                     # The new installation is complete either way.
