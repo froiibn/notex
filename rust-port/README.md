@@ -143,12 +143,21 @@ installation requirement. The x64 and ARM64 CI releases already use static CRT.
 Use `-- 'C:\path\to\file.txt'` at the end of the Cargo command to open one or
 more files at launch. Add `--release` before `--` for an optimized build.
 Run the Windows setup EXE to install or update NoteX for all users of the PC.
-It asks for administrator approval. The default destination is
+It asks for administrator approval, then opens a setup wizard in English or
+Korean (from the Windows display language): a welcome page, the license, the
+installation folder with the space it needs, optional tasks, a summary, progress
+and the result, with an option to start NoteX. The default destination is
 `%ProgramFiles%\NoteX`, registered under Windows Installed apps with a shortcut in
-the common Start Menu. Close running copies before updating or removing the
-application. Removal deletes the installed files and keeps each user's profile
-and plugins. For command-line setup, use `--silent` and optionally
-`--install-dir <path>`; run it from an elevated prompt to see its output.
+the common Start Menu. The optional tasks are a desktop shortcut for all users
+and the Explorer commands (Edit with NoteX and Open with, for all users). When
+NoteX is installed, the wizard updates it in its folder, keeps the chosen tasks,
+or removes it. Close running copies before updating or removing the
+application. Uninstall in Installed apps starts `NoteX.exe --uninstall`, which
+asks first and shows progress and the result. Removal deletes the installed
+files, shortcuts and Explorer commands and keeps each user's profile and plugins.
+For command-line setup, use `--silent` and optionally `--install-dir <path>`,
+`--desktop-shortcut` and `--shell-integration`; an unattended update keeps the
+tasks the installation has. Run it from an elevated prompt to see its output.
 The setup ZIP also includes the portable archive and PowerShell installer, which
 requests administrator rights itself when started without them. The portable ZIP
 needs no installation or administrator rights.

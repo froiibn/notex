@@ -85,6 +85,10 @@ try {
         Assert-NotexMachine ($editor.Open())
         $editorPath = Join-Path $work 'NoteX.exe'
         [IO.Compression.ZipFileExtensions]::ExtractToFile($editor, $editorPath)
+        # The wizard shows the license before installing.
+        $license = $portable.GetEntry('LICENSE')
+        if ($null -eq $license) { throw 'Archive is missing the NoteX license.' }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($license, (Join-Path $work 'LICENSE.txt'))
         if ($RequireSignature) { $null = Assert-NotexAuthenticode $editorPath $TrustedPublisherSha256 }
     } finally {
         $portable.Dispose()
