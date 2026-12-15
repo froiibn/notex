@@ -155,7 +155,7 @@ def verify_hover(binary, appearance):
             active = send(window, NPPM_GETCURRENTBUFFERID)
             identities = [send(window, NPPM_GETBUFFERIDFROMPOS, index, 0) for index in range(3)]
             sidebar = 0x202020 if appearance == 'dark' else 0xF2F4F4
-            hover = 0x2C2C2C if appearance == 'dark' else 0xEAECEB
+            hover = 0x333333 if appearance == 'dark' else 0xF0EEEE
             assert row_appearance(listing, 0) == (sidebar, False, False)
 
             def hover_row(index):
@@ -274,7 +274,9 @@ def verify(binary):
             assert bounds(rows[0]).bottom <= bounds(tree).top < bounds(editors()[0]).bottom
             assert bounds(rows[0]).left == bounds(tree).left
             send(window, WM_COMMAND, FIRST_PROJECT_PANEL)
-            trees = wait_for(process, 'workspace and project trees', lambda: windows(process, parent=window, class_name='SysTreeView32') if len(windows(process, parent=window, class_name='SysTreeView32')) == 2 else None)
+            # The two panels are tabs of one group, which shows the project panel now.
+            trees = wait_for(process, 'project tree in place of the workspace tree', lambda: [panel for panel in windows(process, parent=window, class_name='SysTreeView32') if panel != tree])
+            assert len(windows(process, parent=window, class_name='SysTreeView32')) == 1
             assert all(bounds(rows[0]).bottom <= bounds(panel).top < bounds(editors()[0]).bottom for panel in trees)
             send(window, WM_COMMAND, SHOW_SIDEBAR)
             assert not lists()

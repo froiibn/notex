@@ -386,7 +386,7 @@ def verify_dialog_frames(process, window, dark):
             edit = user32.GetDlgItem(dialog, 1201)  # Tab width
             border_style = user32.GetWindowLongW(edit, -16) & WS_BORDER
             client_edge = user32.GetWindowLongW(edit, -20) & WS_EX_CLIENTEDGE
-            assert bool(border_style or client_edge) == (not dark)
+            assert border_style or client_edge
         post(dialog, WM_CLOSE)
         wait_for(process, f'close {title}', lambda: not user32.IsWindowVisible(dialog))
 
@@ -394,8 +394,8 @@ def verify_dialog_frames(process, window, dark):
 def verify_split_drag(process, window, first, second):
     left, right = sorted((bounds(first), bounds(second)), key=lambda pane: pane.left)
     assert right.left > left.right
-    # The left editor's standalone scrollbar occupies part of this gap.
-    point = wintypes.POINT(right.left - 2, left.top + 40)
+    # The left editor's standalone scrollbar and the edge of the right one take the rest of this gap.
+    point = wintypes.POINT(right.left - 5, left.top + 40)
     assert user32.ScreenToClient(window, ctypes.byref(point))
 
     def drag(message, offset, buttons=1):

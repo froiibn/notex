@@ -156,7 +156,7 @@ def verify(executable):
             processes.append(process)
             main = wait_for(
                 process, "the editor window",
-                lambda: windows(process, title=f"{document.name} - NoteX"),
+                lambda: windows(process, title=f"{document} - NoteX"),
             )[0]
             return process, main
 
