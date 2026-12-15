@@ -64,7 +64,9 @@ MIB = 1024 * 1024
 
 def send(hwnd, message, wparam=0, lparam=0, timeout=600_000):
     value = ctypes.c_size_t()
-    if not user32.SendMessageTimeoutW(hwnd, message, wparam, lparam, 0x2, timeout, ctypes.byref(value)):
+    # A short poll gives up on a window Windows considers hung; a measured call waits for it.
+    flags = 0x2 if timeout < 1000 else 0
+    if not user32.SendMessageTimeoutW(hwnd, message, wparam, lparam, flags, timeout, ctypes.byref(value)):
         return None
     return ctypes.c_ssize_t(value.value).value
 
