@@ -492,7 +492,7 @@ mod tests {
                             seed ^= seed >> 17;
                             seed ^= seed << 5;
                             // Mostly bytes of the lead ranges, so that long runs of them occur.
-                            if seed % 4 == 0 { (seed >> 8) as u8 & 0x7f } else { 0x81 + (seed >> 8) as u8 % 0x7e }
+                            if seed.is_multiple_of(4) { (seed >> 8) as u8 & 0x7f } else { 0x81 + (seed >> 8) as u8 % 0x7e }
                         })
                         .collect();
                     assert_eq!(complete_prefix(&bytes, leads), walk(&bytes, leads), "{bytes:02x?}");
