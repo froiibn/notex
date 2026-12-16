@@ -15,13 +15,14 @@ use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, WPARAM};
+use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
 };
 use windows_sys::Win32::UI::Controls::{
-    BST_CHECKED, BST_UNCHECKED, CheckDlgButton, EM_SETSEL, IsDlgButtonChecked, TOOLTIPS_CLASSW,
-    TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW, TTTOOLINFOW,
+    BST_CHECKED, BST_UNCHECKED, CheckDlgButton, EM_SETSEL, IsDlgButtonChecked, NMHDR, TCIF_TEXT,
+    TCITEMW, TCM_GETCURSEL, TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE,
+    TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW, TTTOOLINFOW, WC_TABCONTROLW,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled, SetFocus};
 use windows_sys::Win32::UI::Shell::PathMatchSpecW;
@@ -88,6 +89,16 @@ const PROJECT_FIRST: u16 = 616;
 const DIRECTORY_LABEL: u16 = 619;
 const HIDDEN_DIRECTORIES: u16 = 620;
 const FIND_SAVED: u16 = 622;
+/// The tabs it shares with the Find dialog: Find, Replace, this one and Mark.
+const SEARCH_TABS: u16 = 625;
+const FILES_TAB: usize = 2;
+/// How far the fields sit below the tabs, in dialog units.
+const TABS_HEIGHT: i32 = 18;
+/// Sent to the owner when another tab is chosen: the owner takes the dialog's place and
+/// text with `hand_over` and opens the Find dialog on that page there.
+pub const SWITCH_TO_FIND: u16 = 2925;
+pub const SWITCH_TO_REPLACE: u16 = 2926;
+pub const SWITCH_TO_MARK: u16 = 2927;
 const TIMER: usize = 1;
 const MAX_RESULTS: usize = 5_000;
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
@@ -427,6 +438,33 @@ impl FindInFiles {
             null_mut()
         } else {
             self.dialog
+        }
+    }
+
+    /// Hides the dialog for the Find dialog and gives its origin and search text, if it is
+    /// shown and not searching.
+    pub fn hand_over(&self) -> Option<([i32; 2], String)> {
+        let dialog = self.dialog();
+        let state = search_window(dialog)?.state.try_borrow().ok()?;
+        let mut bounds = RECT::default();
+        if state.busy() || state.recorded || unsafe { GetWindowRect(dialog, &mut bounds) } == 0 {
+            return None;
+        }
+        let text = String::from_utf16_lossy(&read_text(dialog, TERM));
+        unsafe { ShowWindow(dialog, SW_HIDE) };
+        Some(([bounds.left, bounds.top], text))
+    }
+
+    /// Puts the dialog, just opened, where the Find dialog was and fills in its text.
+    pub fn take_over(&self, origin: [i32; 2], text: &str) {
+        let dialog = self.dialog();
+        if dialog.is_null() {
+            return;
+        }
+        crate::search::restore_dialog_origin(dialog, origin);
+        if !text.is_empty() {
+            set_text(dialog, TERM, text);
+            send(item(dialog, TERM), EM_SETSEL, 0, -1);
         }
     }
 
@@ -2586,7 +2624,7 @@ impl Filters {
 
 fn create_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = crate::dialog_layout::Template::modeless("Find in Files", [414, 152], false).finish();
+    let template = crate::dialog_layout::Template::modeless("Find in Files", [crate::search::grid::WIDTH, 152 + TABS_HEIGHT as u16], false).finish();
     let dialog = unsafe {
         CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(dialog_proc), 0)
     };
@@ -2595,6 +2633,7 @@ fn create_dialog(owner: HWND) -> io::Result<HWND> {
     }
     let create = || -> io::Result<_> {
         create_controls(dialog, instance)?;
+        insert_tabs(dialog)?;
         for id in [FILTERS, DIRECTORY] {
             crate::search::attach_edit_word_erase(item(dialog, id))?;
         }
@@ -2699,44 +2738,90 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
     let button = w!("BUTTON");
     let input = WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32;
     let check = WS_TABSTOP | BS_AUTOCHECKBOX as u32;
-    // Fields on the left, the action column on the right. The project panel
+    // The tabs on top, then the columns of the Find dialog (`search::grid`): fields on the
+    // left, options under them and the action column on the right. The project panel
     // choices take the directory row when searching projects.
-    let controls = [
-        (0, label, w!("Find what:"), 0, [8, 10, 56, 10]),
-        (TERM, edit, w!(""), input, [66, 8, 248, 14]),
-        (0, label, w!("Replace with:"), 0, [8, 28, 56, 10]),
-        (REPLACEMENT, edit, w!(""), input, [66, 26, 248, 14]),
-        (0, label, w!("Filters:"), 0, [8, 46, 56, 10]),
-        (FILTERS, combo, w!(""), history_input, [66, 44, 248, 86]),
-        (DIRECTORY_LABEL, label, w!("Directory:"), 0, [8, 64, 56, 10]),
-        (DIRECTORY, combo, w!(""), history_input, [66, 62, 196, 86]),
-        (BROWSE, button, w!("..."), WS_TABSTOP, [266, 62, 22, 14]),
-        (USE_ACTIVE_DIRECTORY, button, w!("<<"), WS_TABSTOP, [292, 62, 22, 14]),
-        (PROJECT_FIRST, button, w!("Project Panel 1"), check, [8, 63, 96, 12]),
-        (PROJECT_FIRST + 1, button, w!("Project Panel 2"), check, [110, 63, 96, 12]),
-        (PROJECT_FIRST + 2, button, w!("Project Panel 3"), check, [212, 63, 96, 12]),
-        (RECURSIVE, button, w!("Include &subfolders"), check, [8, 82, 104, 12]),
-        (MATCH_CASE, button, w!("Match &case"), check, [116, 82, 80, 12]),
-        (REGEX, button, w!("Regular e&xpression"), check, [200, 82, 114, 12]),
-        (WHOLE_WORD, button, w!("Whole word"), check, [8, 96, 104, 12]),
-        (EXTENDED, button, w!("Extended"), check, [116, 96, 80, 12]),
-        (DOT_MATCHES_NEWLINE, button, w!(". matches newline"), check, [200, 96, 114, 12]),
-        (HIDDEN_DIRECTORIES, button, w!("Hidden folders"), check, [322, 96, 84, 12]),
-        (IDOK as u16, button, w!("&Find All"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [322, 8, 84, 14]),
-        (REPLACE, button, w!("&Replace in Files"), WS_TABSTOP, [322, 26, 84, 14]),
-        (STOP, button, w!("&Stop"), WS_TABSTOP, [322, 44, 84, 14]),
-        (IDCANCEL as u16, button, w!("Close"), WS_TABSTOP, [322, 62, 84, 14]),
-        (FIND_SAVED, button, w!("Search and replace in sa&ved file contents only"), check, [8, 110, 306, 12]),
-        (STATUS, label, w!(""), 0, [8, 126, 398, 18]),
+    use crate::search::grid::{ACTION, FIELD, LABEL, LEFT_WIDTH, OPTIONS, OPTION_WIDTH, WIDTH};
+    let [action, action_width] = ACTION;
+    let [field, field_width] = FIELD;
+    let [first, second, third] = OPTIONS;
+    let full = i32::from(WIDTH) - 16;
+    let small = 22;
+    let use_active = field + field_width - small;
+    let browse = use_active - 4 - small;
+    let mut controls = [
+        (SEARCH_TABS, WC_TABCONTROLW, w!(""), WS_TABSTOP | WS_GROUP, [8, 6, full, 16]),
+        (0, label, w!("Find what:"), 0, [LABEL[0], 10, LABEL[1], 10]),
+        (TERM, edit, w!(""), input, [field, 8, field_width, 14]),
+        (0, label, w!("Replace with:"), 0, [LABEL[0], 28, LABEL[1], 10]),
+        (REPLACEMENT, edit, w!(""), input, [field, 26, field_width, 14]),
+        (0, label, w!("Filters:"), 0, [LABEL[0], 46, LABEL[1], 10]),
+        (FILTERS, combo, w!(""), history_input, [field, 44, field_width, 86]),
+        (DIRECTORY_LABEL, label, w!("Directory:"), 0, [LABEL[0], 64, LABEL[1], 10]),
+        (DIRECTORY, combo, w!(""), history_input, [field, 62, browse - 4 - field, 86]),
+        (BROWSE, button, w!("..."), WS_TABSTOP, [browse, 62, small, 14]),
+        (USE_ACTIVE_DIRECTORY, button, w!("<<"), WS_TABSTOP, [use_active, 62, small, 14]),
+        (PROJECT_FIRST, button, w!("Project Panel 1"), check, [first, 63, OPTION_WIDTH, 12]),
+        (PROJECT_FIRST + 1, button, w!("Project Panel 2"), check, [second, 63, OPTION_WIDTH, 12]),
+        (PROJECT_FIRST + 2, button, w!("Project Panel 3"), check, [third, 63, OPTION_WIDTH, 12]),
+        (RECURSIVE, button, w!("Include &subfolders"), check, [first, 82, OPTION_WIDTH, 12]),
+        (MATCH_CASE, button, w!("Match &case"), check, [second, 82, OPTION_WIDTH, 12]),
+        (REGEX, button, w!("Regular e&xpression"), check, [third, 82, OPTION_WIDTH, 12]),
+        (WHOLE_WORD, button, w!("Whole word"), check, [first, 96, OPTION_WIDTH, 12]),
+        (EXTENDED, button, w!("Extended"), check, [second, 96, OPTION_WIDTH, 12]),
+        (DOT_MATCHES_NEWLINE, button, w!(". matches newline"), check, [third, 96, OPTION_WIDTH, 12]),
+        (HIDDEN_DIRECTORIES, button, w!("Hidden folders"), check, [action, 96, action_width, 12]),
+        (IDOK as u16, button, w!("&Find All"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [action, 8, action_width, 14]),
+        (REPLACE, button, w!("&Replace in Files"), WS_TABSTOP, [action, 26, action_width, 14]),
+        (STOP, button, w!("&Stop"), WS_TABSTOP, [action, 44, action_width, 14]),
+        (IDCANCEL as u16, button, w!("Close"), WS_TABSTOP, [action, 62, action_width, 14]),
+        (FIND_SAVED, button, w!("Search and replace in sa&ved file contents only"), check, [first, 110, LEFT_WIDTH, 12]),
+        (STATUS, label, w!(""), 0, [8, 126, full, 18]),
     ];
+    for (_, _, _, _, rect) in &mut controls[1..] {
+        rect[1] += TABS_HEIGHT;
+    }
     crate::dialog_layout::add_controls(dialog, instance, &controls)
+}
+
+fn insert_tabs(dialog: HWND) -> io::Result<()> {
+    let tabs = item(dialog, SEARCH_TABS);
+    for (index, title) in [w!("Find"), w!("Replace"), w!("Find in Files"), w!("Mark")]
+        .into_iter()
+        .enumerate()
+    {
+        let item = TCITEMW { mask: TCIF_TEXT, pszText: title.cast_mut(), ..Default::default() };
+        if send(tabs, TCM_INSERTITEMW, index, &raw const item as isize) < 0 {
+            return Err(io::Error::other("Could not create the search tabs."));
+        }
+    }
+    send(tabs, TCM_SETCURSEL, FILES_TAB, 0);
+    Ok(())
+}
+
+/// The command for the owner when a tab other than this dialog's is chosen. Not while a
+/// search runs: the dialog stays, with its own tab chosen again.
+fn chosen_tab(dialog: HWND, searching: bool) -> Option<u16> {
+    let tabs = item(dialog, SEARCH_TABS);
+    let command = match send(tabs, TCM_GETCURSEL, 0, 0) {
+        0 => SWITCH_TO_FIND,
+        1 => SWITCH_TO_REPLACE,
+        3 => SWITCH_TO_MARK,
+        _ => return None,
+    };
+    send(tabs, TCM_SETCURSEL, FILES_TAB, 0);
+    if searching {
+        set_text(dialog, STATUS, "Stop the search before switching tabs.");
+        return None;
+    }
+    Some(command)
 }
 
 unsafe extern "system" fn dialog_proc(
     dialog: HWND,
     message: u32,
     wparam: WPARAM,
-    _lparam: LPARAM,
+    lparam: LPARAM,
 ) -> isize {
     if message == WM_NCDESTROY {
         let state = unsafe { GetWindowLongPtrW(dialog, GWLP_USERDATA) } as *mut SearchWindow;
@@ -2760,6 +2845,16 @@ unsafe extern "system" fn dialog_proc(
     let Ok(mut state) = (unsafe { &*state }).try_borrow_mut() else {
         return 0;
     };
+    if message == WM_NOTIFY
+        && let Some(notification) = unsafe { (lparam as *const NMHDR).as_ref() }
+        && notification.idFrom == usize::from(SEARCH_TABS)
+        && notification.code == TCN_SELCHANGE
+    {
+        if let Some(command) = chosen_tab(dialog, state.busy() || state.recorded) {
+            unsafe { PostMessageW(GetWindow(dialog, GW_OWNER), WM_COMMAND, command.into(), 0) };
+        }
+        return 1;
+    }
     let command = wparam as u16;
     if message == WM_CLOSE || (message == WM_COMMAND && command == IDCANCEL as u16) {
         if state.pending.take().is_some() {
@@ -2884,6 +2979,12 @@ fn update_scope(dialog: HWND, available: Option<[bool; 3]>, selected: [bool; 3])
                 w!("&Replace in Files")
             },
         );
+        let tab = TCITEMW {
+            mask: TCIF_TEXT,
+            pszText: if projects { w!("Find in Projects") } else { w!("Find in Files") }.cast_mut(),
+            ..Default::default()
+        };
+        SendMessageW(item(dialog, SEARCH_TABS), TCM_SETITEMW, FILES_TAB, &raw const tab as isize);
         for id in [
             DIRECTORY_LABEL,
             DIRECTORY,

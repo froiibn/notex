@@ -104,7 +104,7 @@ fn rail_separator_survives_button_states_overflow_resize_and_hide() {
         let header = Header::new(
             owner,
             instance,
-            [316, 407, 409, 411, 408, 311],
+            [310, 407, 409, 411, 408],
             [100, 101],
             false,
         )

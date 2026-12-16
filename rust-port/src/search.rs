@@ -107,6 +107,11 @@ const COUNT: u16 = 318;
 const FIND_DIRECTION: u16 = 319;
 const FIND_OPPOSITE_DIRECTION: u16 = 323;
 const REFRESH_SELECTION_SCOPE: u16 = 2923;
+/// Sent to the owner when the Find in Files tab is chosen: the owner takes the dialog's
+/// place and text with `hand_over` and opens Find in Files there.
+pub const SWITCH_TO_FILES: u16 = 2924;
+/// The tab that is the Find in Files dialog, between Replace and Mark as in the original.
+const FILES_TAB: usize = 2;
 const DELETE_FIND_HISTORY: u16 = 351;
 const DELETE_REPLACE_HISTORY: u16 = 352;
 const HISTORY_SUBCLASS: usize = 1;
@@ -128,15 +133,41 @@ const IN_SELECTION: u16 = 510;
 const DOT_MATCHES_NEWLINE: u16 = 511;
 const SEARCH_TABS: u16 = 512;
 const TOGGLE_COMPACT: u16 = 1640;
+/// The columns the Find dialog and Find in Files share, in dialog units, so that choosing
+/// a tab of the other dialog changes neither the width nor where anything lines up:
+/// labels, fields, three option columns under the fields, and the action column.
+pub(crate) mod grid {
+    pub const WIDTH: u16 = 414;
+    pub const LABEL: [i32; 2] = [8, 56];
+    pub const FIELD: [i32; 2] = [66, 208];
+    /// Options in three columns, or two when the second takes the third's room too.
+    pub const OPTIONS: [i32; 3] = [8, 98, 188];
+    pub const OPTION_WIDTH: i32 = 86;
+    pub const OPTION_WIDE: i32 = FIELD[0] + FIELD[1] - OPTIONS[1];
+    pub const ACTION: [i32; 2] = [282, 124];
+    /// Everything left of the action column.
+    pub const LEFT_WIDTH: i32 = FIELD[0] + FIELD[1] - LABEL[0];
+    // The standard margin of 8 around everything and the gap of 8 before the action column;
+    // labels, then the gap of 2 the earlier layout had, then fields; options stay above
+    // the end of the fields.
+    const _: () = assert!(ACTION[0] + ACTION[1] + 8 == WIDTH as i32);
+    const _: () = assert!(FIELD[0] + FIELD[1] + 8 == ACTION[0]);
+    const _: () = assert!(LABEL[0] + LABEL[1] + 2 == FIELD[0]);
+    const _: () = assert!(OPTIONS[2] + OPTION_WIDTH <= FIELD[0] + FIELD[1]);
+    const _: () = assert!(OPTIONS[1] + OPTION_WIDTH <= OPTIONS[2] - 4);
+}
+use grid::{ACTION, FIELD, LABEL, OPTIONS, OPTION_WIDE, OPTION_WIDTH};
+
 // Find/Replace/Mark layout in dialog units. Page controls are placed relative
 // to `SEARCH_PAGE_TOP`; the action column uses a pitch of 18.
 const SEARCH_PAGE_TOP: i32 = 26;
 const SEARCH_DIALOG_HEIGHT: u16 = 158;
 const SEARCH_COMPACT_HEIGHT: i32 = 84;
 const SEARCH_COMPACT_FEEDBACK_TOP: i32 = 38;
-const COUNT_RECT: [i32; 4] = [218, 36, 124, 14];
-const FEEDBACK_RECT: [i32; 4] = [8, 114, 202, 10];
-const REPLACE_ONE_RECT: [i32; 4] = [218, 36, 86, 14];
+const COUNT_RECT: [i32; 4] = [ACTION[0], 36, ACTION[1], 14];
+const FEEDBACK_RECT: [i32; 4] = [LABEL[0], 114, grid::LEFT_WIDTH, 10];
+/// Replace leaves room for Stop beside it.
+const REPLACE_ONE_RECT: [i32; 4] = [ACTION[0], 36, ACTION[1] - 38, 14];
 const REPLACE_LABEL: u16 = 513;
 const LIVE_HIGHLIGHT: u16 = 514;
 const PREVIEW_TIMER: usize = 1;
@@ -455,6 +486,32 @@ impl Search {
             self.dialog
         } else {
             null_mut()
+        }
+    }
+
+    /// Hides the dialog for Find in Files and gives its origin and search text, if it is
+    /// shown.
+    pub fn hand_over(&mut self) -> Option<([i32; 2], String)> {
+        let dialog = self.dialog();
+        let mut bounds = RECT::default();
+        if dialog.is_null() || unsafe { GetWindowRect(dialog, &mut bounds) } == 0 {
+            return None;
+        }
+        let text = field(dialog, FIND_FIELD).unwrap_or_default();
+        hide_dialog(dialog);
+        Some(([bounds.left, bounds.top], text))
+    }
+
+    /// Puts the dialog, just opened, where Find in Files was and fills in its text.
+    pub fn take_over(&mut self, origin: [i32; 2], text: &str) {
+        if self.dialog().is_null() {
+            return;
+        }
+        restore_dialog_origin(self.dialog, origin);
+        if !text.is_empty() {
+            set_text(self.dialog, FIND_FIELD, text);
+            send(control(self.dialog, FIND_FIELD), CB_SETEDITSEL, 0, 0xffff_0000u32 as isize);
+            self.schedule_preview();
         }
     }
 
@@ -2241,7 +2298,7 @@ struct DialogTemplate {
 
 fn create_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = crate::dialog_layout::Template::modeless("Find and Replace", [350, SEARCH_DIALOG_HEIGHT], false).finish();
+    let template = crate::dialog_layout::Template::modeless("Find and Replace", [grid::WIDTH, SEARCH_DIALOG_HEIGHT], false).finish();
     let dialog = unsafe {
         CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(dialog_proc), 0)
     };
@@ -2451,7 +2508,7 @@ fn bounded_edit_text(edit: HWND) -> Option<Vec<u16>> {
 
 fn insert_pages(dialog: HWND) -> io::Result<()> {
     let tabs = control(dialog, SEARCH_TABS);
-    for (index, title) in [w!("Find"), w!("Replace"), w!("Mark")]
+    for (index, title) in [w!("Find"), w!("Replace"), w!("Find in Files"), w!("Mark")]
         .into_iter()
         .enumerate()
     {
@@ -2474,18 +2531,18 @@ fn control(dialog: HWND, id: u16) -> HWND {
 fn page(dialog: HWND) -> Page {
     match send(control(dialog, SEARCH_TABS), TCM_GETCURSEL, 0, 0) {
         1 => Page::Replace,
-        2 => Page::Mark,
+        3 => Page::Mark,
         _ => Page::Find,
     }
 }
 
 fn set_page(dialog: HWND, page: Page) {
-    send(
-        control(dialog, SEARCH_TABS),
-        TCM_SETCURSEL,
-        page as usize,
-        0,
-    );
+    let tab = match page {
+        Page::Find => 0,
+        Page::Replace => 1,
+        Page::Mark => 3,
+    };
+    send(control(dialog, SEARCH_TABS), TCM_SETCURSEL, tab, 0);
     update_page(dialog, page);
 }
 
@@ -2619,7 +2676,9 @@ fn set_compact_dialog(dialog: HWND, compact: bool) {
     }
 }
 
-fn restore_dialog_origin(dialog: HWND, [left, top]: [i32; 2]) {
+/// Moves a dialog to `left` and `top`, or to the middle of the nearest work area when it
+/// would be out of reach there.
+pub(crate) fn restore_dialog_origin(dialog: HWND, [left, top]: [i32; 2]) {
     let mut current = RECT::default();
     if unsafe { GetWindowRect(dialog, &mut current) } == 0 {
         return;
@@ -2693,39 +2752,43 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
     let radio = WS_TABSTOP | BS_AUTORADIOBUTTON as u32;
     // Pages share one set of rows; controls of other pages are hidden, so
     // several of them occupy the same slot of the action column.
+    let [action, action_width] = ACTION;
+    let [field, field_width] = FIELD;
+    let [first, second, third] = OPTIONS;
+    let compact_toggle = i32::from(grid::WIDTH) - 8 - 14;
     let mut controls = [
-        (SEARCH_TABS, WC_TABCONTROLW, w!(""), WS_TABSTOP | WS_GROUP, [8, 6, 316, 16]),
-        (TOGGLE_COMPACT, button, w!("˄"), push, [328, 7, 14, 14]),
-        (0, label, w!("Find what:"), 0, [8, 2, 54, 10]),
-        (FIND_FIELD, combo, w!(""), input, [64, 0, 146, 90]),
-        (REPLACE_LABEL, label, w!("Replace with:"), 0, [8, 20, 54, 10]),
-        (REPLACE_FIELD, combo, w!(""), input, [64, 18, 146, 90]),
-        (MATCH_CASE, button, w!("Match &case"), check, [8, 38, 98, 12]),
-        (WHOLE_WORD, button, w!("&Whole word"), check, [108, 38, 102, 12]),
-        (WRAP, button, w!("Wra&p around"), check, [8, 52, 98, 12]),
-        (BACKWARD, button, w!("&Backward direction"), check, [108, 52, 102, 12]),
-        (NORMAL, button, w!("N&ormal"), radio | WS_GROUP, [8, 68, 52, 12]),
-        (EXTENDED, button, w!("E&xtended"), radio, [62, 68, 58, 12]),
-        (REGEX, button, w!("Regular &expression"), radio, [122, 68, 88, 12]),
-        (IN_SELECTION, button, w!("&In selection"), check | WS_GROUP, [8, 82, 98, 12]),
-        (DOT_MATCHES_NEWLINE, button, w!(". matches new&line"), check, [108, 82, 102, 12]),
-        (BOOKMARK_LINE, button, w!("Bookmar&k line"), check, [8, 98, 98, 12]),
-        (PURGE_MARKS, button, w!("&Purge for each search"), check, [108, 98, 102, 12]),
+        (SEARCH_TABS, WC_TABCONTROLW, w!(""), WS_TABSTOP | WS_GROUP, [8, 6, compact_toggle - 4 - 8, 16]),
+        (TOGGLE_COMPACT, button, w!("˄"), push, [compact_toggle, 7, 14, 14]),
+        (0, label, w!("Find what:"), 0, [LABEL[0], 2, LABEL[1], 10]),
+        (FIND_FIELD, combo, w!(""), input, [field, 0, field_width, 90]),
+        (REPLACE_LABEL, label, w!("Replace with:"), 0, [LABEL[0], 20, LABEL[1], 10]),
+        (REPLACE_FIELD, combo, w!(""), input, [field, 18, field_width, 90]),
+        (MATCH_CASE, button, w!("Match &case"), check, [first, 38, OPTION_WIDTH, 12]),
+        (WHOLE_WORD, button, w!("&Whole word"), check, [second, 38, OPTION_WIDE, 12]),
+        (WRAP, button, w!("Wra&p around"), check, [first, 52, OPTION_WIDTH, 12]),
+        (BACKWARD, button, w!("&Backward direction"), check, [second, 52, OPTION_WIDE, 12]),
+        (NORMAL, button, w!("N&ormal"), radio | WS_GROUP, [first, 68, OPTION_WIDTH, 12]),
+        (EXTENDED, button, w!("E&xtended"), radio, [second, 68, OPTION_WIDTH, 12]),
+        (REGEX, button, w!("Regular &expression"), radio, [third, 68, OPTION_WIDTH, 12]),
+        (IN_SELECTION, button, w!("&In selection"), check | WS_GROUP, [first, 82, OPTION_WIDTH, 12]),
+        (DOT_MATCHES_NEWLINE, button, w!(". matches new&line"), check, [second, 82, OPTION_WIDE, 12]),
+        (BOOKMARK_LINE, button, w!("Bookmar&k line"), check, [first, 98, OPTION_WIDTH, 12]),
+        (PURGE_MARKS, button, w!("&Purge for each search"), check, [second, 98, OPTION_WIDE, 12]),
         (FEEDBACK, label, w!(""), 0, FEEDBACK_RECT),
-        (LIVE_HIGHLIGHT, button, w!("&Highlight matches"), check, [8, 98, 202, 12]),
-        (IDOK as u16, button, w!("Find &Next"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [218, 0, 124, 14]),
-        (FIND_PREVIOUS, button, w!("Find Pre&vious"), push, [218, 18, 124, 14]),
+        (LIVE_HIGHLIGHT, button, w!("&Highlight matches"), check, [first, 98, grid::LEFT_WIDTH, 12]),
+        (IDOK as u16, button, w!("Find &Next"), WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [action, 0, action_width, 14]),
+        (FIND_PREVIOUS, button, w!("Find Pre&vious"), push, [action, 18, action_width, 14]),
         (REPLACE_ONE, button, w!("&Replace"), push, REPLACE_ONE_RECT),
-        (REPLACE_AND_STOP, button, w!("Stop"), check, [308, 37, 34, 12]),
-        (REPLACE_ALL, button, w!("Replace &All"), push, [218, 54, 124, 14]),
-        (REPLACE_ALL_OPEN, button, w!("Replace All in Open &Documents"), push, [218, 72, 124, 14]),
+        (REPLACE_AND_STOP, button, w!("Stop"), check, [action + action_width - 34, 37, 34, 12]),
+        (REPLACE_ALL, button, w!("Replace &All"), push, [action, 54, action_width, 14]),
+        (REPLACE_ALL_OPEN, button, w!("Replace All in Open &Documents"), push, [action, 72, action_width, 14]),
         (COUNT, button, w!("Coun&t"), push, COUNT_RECT),
-        (FIND_ALL_CURRENT, button, w!("Find All in Current &Document"), push, [218, 54, 124, 14]),
-        (FIND_ALL_OPEN, button, w!("Find All in &Open Documents"), push, [218, 72, 124, 14]),
-        (MARK_ALL, button, w!("&Mark All"), push, [218, 0, 124, 14]),
-        (CLEAR_MARKS, button, w!("Clear &All Marks"), push, [218, 18, 124, 14]),
-        (COPY_MARKS_BUTTON, button, w!("Copy Marked Te&xt"), push, [218, 36, 124, 14]),
-        (IDCANCEL as u16, button, w!("Close"), push, [218, 110, 124, 14]),
+        (FIND_ALL_CURRENT, button, w!("Find All in Current &Document"), push, [action, 54, action_width, 14]),
+        (FIND_ALL_OPEN, button, w!("Find All in &Open Documents"), push, [action, 72, action_width, 14]),
+        (MARK_ALL, button, w!("&Mark All"), push, [action, 0, action_width, 14]),
+        (CLEAR_MARKS, button, w!("Clear &All Marks"), push, [action, 18, action_width, 14]),
+        (COPY_MARKS_BUTTON, button, w!("Copy Marked Te&xt"), push, [action, 36, action_width, 14]),
+        (IDCANCEL as u16, button, w!("Close"), push, [action, 110, action_width, 14]),
     ];
     for (_, _, _, _, rect) in &mut controls[2..] {
         rect[1] += SEARCH_PAGE_TOP;
@@ -2764,12 +2827,7 @@ unsafe extern "system" fn dialog_proc(
         return 0;
     }
     if message == WM_CLOSE || message == WM_COMMAND && command == IDCANCEL as u16 {
-        save_dialog_origin(dialog);
-        unsafe {
-            KillTimer(dialog, PREVIEW_TIMER);
-            ShowWindow(dialog, SW_HIDE);
-        }
-        post_preview(dialog);
+        hide_dialog(dialog);
         return 1;
     }
     if message == WM_TIMER && wparam == PREVIEW_TIMER {
@@ -2782,6 +2840,12 @@ unsafe extern "system" fn dialog_proc(
         && notification.idFrom == usize::from(SEARCH_TABS)
         && notification.code == TCN_SELCHANGE
     {
+        if send(control(dialog, SEARCH_TABS), TCM_GETCURSEL, 0, 0) == FILES_TAB as isize {
+            unsafe {
+                PostMessageW(GetWindow(dialog, GW_OWNER), WM_COMMAND, SWITCH_TO_FILES.into(), 0)
+            };
+            return 1;
+        }
         update_page(dialog, page(dialog));
         update_preview_later(dialog, true);
         return 1;
@@ -2845,6 +2909,16 @@ fn update_preview_later(dialog: HWND, clear_if_disabled: bool) {
         unsafe { KillTimer(dialog, PREVIEW_TIMER) };
         post_preview(dialog);
     }
+}
+
+/// Closing: the dialog only hides, and keeps its place for the next time.
+fn hide_dialog(dialog: HWND) {
+    save_dialog_origin(dialog);
+    unsafe {
+        KillTimer(dialog, PREVIEW_TIMER);
+        ShowWindow(dialog, SW_HIDE);
+    }
+    post_preview(dialog);
 }
 
 fn post_preview(dialog: HWND) {
