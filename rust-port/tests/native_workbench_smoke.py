@@ -166,7 +166,7 @@ def verify_title_menus(process, window, lists):
 
 
 def verify_sidebar_actions(process, window):
-    replace = button_for(process, window, 'Find and Replace')
+    replace = button_for(process, window, 'Find')
     compare = button_for(process, window, 'Compare Files')
     split = button_for(process, window, 'Show document in both editors')
     macros = button_for(process, window, 'Macros')
@@ -182,6 +182,8 @@ def verify_sidebar_actions(process, window):
     post(replace, BM_CLICK)
     dialog, = wait_for(process, 'Find and Replace opens from the sidebar', lambda:
                        windows(process, class_name='#32770', title='Find and Replace'))
+    assert not windows(process, parent=window, class_name='Button', title='Find and Replace')
+    assert not windows(process, parent=window, class_name='Button', title='Search in files')
     post(dialog, WM_CLOSE)
     wait_for(process, 'close Find and Replace', lambda: not user32.IsWindowVisible(dialog))
 

@@ -79,8 +79,11 @@ verification. The command writes only local project release artifacts.
 NoteX targets 64-bit Windows. Local builds and tests use x64. ARM64 remains
 in the release matrix pending native validation.
 
-The left activity bar opens the Explorer, Find in Files, Folder as Workspace,
-Function List, Find and Replace, Compare Files, Macros, and Manage. The
+The left activity bar opens the Explorer, Find, Folder as Workspace,
+Function List, Compare Files, Macros, and Manage. Find opens one dialog
+whose tabs are Find, Replace, Find in Files and Mark; choosing Find in Files
+or going back opens the other dialog in the same place with the same search
+text. The
 Markdown Preview button appears when the active document is a `.md` file.
 Compare Files and Macros open their existing command menus. **More Sidebar
 Actions** gives access to icons that do not fit in a short window. Open
@@ -324,7 +327,8 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   document while the dialog is open. **Find Character in Range** supports byte
   ranges and Unicode code point ranges. Bookmarks can be navigated with `F2`
   and `Shift+F2`, and persist with the session.
-- `Ctrl+F` and `Ctrl+H` open Find and Replace. Search supports normal text,
+- `Ctrl+F` and `Ctrl+H` open Find and Replace, `Ctrl+Shift+F` Find in Files;
+  the two dialogs share one row of tabs. Search supports normal text,
   extended escapes, Boost regular expressions, match counts, and searches
   and replacements confined to a selection. Find All searches the current
   document or all open documents. The Find and Replace fields keep separate

@@ -172,7 +172,7 @@ pub struct Header {
     overflow: HWND,
     overflow_start: Cell<Option<usize>>,
     file_actions: [HWND; 3],
-    rail_buttons: [RailButton; 9],
+    rail_buttons: [RailButton; 8],
     rail_overflow: HWND,
     rail_visible: Cell<usize>,
     manage: HWND,
@@ -263,12 +263,12 @@ impl Header {
     pub fn new(
         owner: HWND,
         instance: HINSTANCE,
-        ids: [u16; 6],
+        ids: [u16; 5],
         [new_file, open_file]: [u16; 2],
         korean: bool,
     ) -> io::Result<Self> {
         let band = surface(owner, instance, COMMAND_BAND)?;
-        let [search, split, explorer, workspace, outline, replace] = ids;
+        let [search, split, explorer, workspace, outline] = ids;
         let tips = Tooltips::new(owner, instance);
         let create_button = |id, label, kind| {
             let window = button(owner, instance, id, label, kind)?;
@@ -320,18 +320,15 @@ impl Header {
             ],
             rail_buttons: [
                 rail(explorer, w!("Open Editors"), "lucide-files")?,
-                rail(search, w!("Search in files"), "lucide-search")?,
+                // One entry for every search: the dialog's tabs reach Replace, Find
+                // in Files and Mark. Not "Search", the name of the menu.
+                rail(
+                    search,
+                    if korean { w!("찾기") } else { w!("Find") },
+                    "lucide-search",
+                )?,
                 rail(workspace, w!("Folder as Workspace"), "lucide-folder-tree")?,
                 rail(outline, w!("Function List"), "lucide-square-function")?,
-                rail(
-                    replace,
-                    if korean {
-                        w!("찾기 및 바꾸기")
-                    } else {
-                        w!("Find and Replace")
-                    },
-                    "lucide-replace",
-                )?,
                 rail(
                     RAIL_COMPARE,
                     if korean {

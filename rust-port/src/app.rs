@@ -828,12 +828,11 @@ impl App {
             window,
             instance,
             [
-                FIND_IN_FILES,
+                FIND,
                 CLONE_TO_OTHER_VIEW,
                 TOGGLE_TAB_BARS,
                 TOGGLE_WORKSPACE,
                 TOGGLE_FUNCTION_LIST,
-                REPLACE,
             ],
             [NEW, OPEN],
             locale.id == "korean",
@@ -8421,7 +8420,11 @@ impl App {
                 self.change_recent(|recent| recent.set_limit(limit));
                 Ok(())
             }
-            FIND_IN_FILES => {
+            FIND_IN_FILES | search::SWITCH_TO_FILES => {
+                // From the Find dialog's tab, Find in Files opens in its place.
+                let handed = (command == search::SWITCH_TO_FILES)
+                    .then(|| self.search.hand_over())
+                    .flatten();
                 let directory = self
                     .tab()
                     .path
@@ -8430,6 +8433,27 @@ impl App {
                     .map(Path::to_owned);
                 if let Err(error) = self.find_files.open(self.window, directory.as_deref()) {
                     show_error(self.window, "Could not open Find in Files", &error);
+                } else if let Some((origin, text)) = handed {
+                    self.find_files.take_over(origin, &text);
+                }
+                return;
+            }
+            search_files::SWITCH_TO_FIND
+            | search_files::SWITCH_TO_REPLACE
+            | search_files::SWITCH_TO_MARK => {
+                // From a tab of Find in Files, the Find dialog opens in its place.
+                let Some((origin, text)) = self.find_files.hand_over() else {
+                    return;
+                };
+                let page = match command {
+                    search_files::SWITCH_TO_FIND => FIND,
+                    search_files::SWITCH_TO_REPLACE => REPLACE,
+                    _ => search::MARK,
+                };
+                let editor = self.active_editor().hwnd();
+                match self.search.command(page, self.window, editor) {
+                    Ok(_) => self.search.take_over(origin, &text),
+                    Err(error) => show_error(self.window, "Search could not complete", &error),
                 }
                 return;
             }
