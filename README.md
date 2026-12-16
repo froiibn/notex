@@ -3,7 +3,7 @@
 <img src="rust-port/assets/notex-icon-graffiti.png" width="128" alt="NoteX icon">
 
 NoteX is a Windows text and code editor built in Rust, derived from the
-Notepad++ source tree. Version **0.1.18** is a preview release for **Windows x64**.
+Notepad++ source tree. Version **0.1.18** is a release for **Windows x64**.
 ARM64 remains in the build matrix; physical ARM64 validation is pending.
 32-bit Windows is not supported.
 
@@ -57,7 +57,7 @@ requires an authorized Azure CLI login; no signing credentials are distributed.
 CI builds are unsigned and are separate from the signed release assets.
 
 For local build, validation, Seizia signing, packaging and GitHub publication in
-one command, run `./scripts/deploy.ps1 -NotesFile ./release-notes.md -Prerelease`
+one command, run `./scripts/deploy.ps1 -NotesFile ./release-notes.md`
 from an x64 MSVC developer PowerShell after committing and pushing a new version.
 This does not depend on GitHub CI. Existing tags/releases are never overwritten.
 See the [local deployment prerequisites and failure recovery](rust-port/SIGNING.md).
