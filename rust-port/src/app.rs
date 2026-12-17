@@ -4750,6 +4750,9 @@ impl App {
                 eprintln!("Could not update recent file menu placement: {error}");
             }
             crate::dark_mode::style_menu(GetSubMenu(self.window_view.menu(),0),&self.app_theme);
+            // Unless Recent Files is a submenu, the popup is detached from the File menu
+            // (the sidebar's Recent Files button still opens it) and needs its own colours.
+            crate::dark_mode::style_menu(menu,&self.app_theme);
             DrawMenuBar(self.window);
         }
     }
@@ -4796,7 +4799,7 @@ impl App {
                 let label = wide(label);
                 let target = folder.map_or(menu, |folder| {
                     *folders.entry(folder).or_insert_with(|| {
-                        let popup = CreatePopupMenu();
+                        let popup = crate::dark_mode::create_popup_menu();
                         if popup.is_null() {
                             return menu;
                         }
@@ -10614,6 +10617,7 @@ impl App {
         divider::set_appearance(self.window, &self.app_theme);
         self.app_theme.apply_main_window(self.window);
         crate::dark_mode::style_menu(self.window_view.menu(),&self.app_theme);
+        crate::dark_mode::style_menu(self.recent_menu,&self.app_theme);
         self.header.appearance(&self.app_theme);
         self.redraw_tab_colors();
         let sidebar_scroll = crate::native_scrollbars::Style::new(palette.sidebar, palette);

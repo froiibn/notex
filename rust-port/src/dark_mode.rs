@@ -720,6 +720,18 @@ unsafe extern "system" fn dialog_proc(
         let palette = component_palette();
         let dc = wparam as HDC;
         match message {
+            // A STATIC used as a panel container (Document Map, Character Panel)
+            // paints its whole client with the brush its parent gives for static
+            // text, which is the light system colour around the panel's title row.
+            WM_PAINT if is_static_container(window) => {
+                let mut paint = PAINTSTRUCT::default();
+                let dc = unsafe { BeginPaint(window, &mut paint) };
+                if !dc.is_null() {
+                    crate::workbench::fill(dc, paint.rcPaint, palette.surface);
+                }
+                unsafe { EndPaint(window, &paint) };
+                return 0;
+            }
             WM_ERASEBKGND if !dc.is_null() => {
                 let mut rect = RECT::default();
                 unsafe { GetClientRect(window, &mut rect) };
@@ -764,6 +776,14 @@ unsafe extern "system" fn dialog_proc(
         }
     }
     unsafe { DefSubclassProc(window, message, wparam, lparam) }
+}
+
+/// An empty text STATIC holds other controls and draws nothing of its own.
+fn is_static_container(window: HWND) -> bool {
+    class_name(window).eq_ignore_ascii_case("static")
+        // SS_TYPEMASK and SS_LEFT
+        && unsafe { GetWindowLongW(window, GWL_STYLE) } as u32 & 0x1f == 0
+        && unsafe { GetWindowTextLengthW(window) } == 0
 }
 
 unsafe extern "system" fn control_frame_proc(

@@ -41,7 +41,8 @@ use windows_sys::Win32::Graphics::Gdi::{
     BitBlt, DeleteObject, MapWindowPoints, RedrawWindow, StretchBlt, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT, HFONT,
     RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, SRCCOPY, SYS_COLOR_INDEX,
 };
-use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, MEASUREITEMSTRUCT, ODA_DRAWENTIRE, ODA_SELECT, ODS_SELECTED, WC_LISTBOXW};
+use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows_sys::Win32::UI::Controls::{SetWindowTheme, DRAWITEMSTRUCT, MEASUREITEMSTRUCT, ODA_DRAWENTIRE, ODA_SELECT, ODS_SELECTED, WC_LISTBOXW};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallWindowProcW, CreateWindowExW, DefWindowProcW, GetParent, GetWindowLongPtrW, GetWindowRect, LoadCursorW, RegisterClassExW,
@@ -172,6 +173,11 @@ impl Graphics {
 
 fn colour_element(colour: Option<ColourRGBA>, index: SYS_COLOR_INDEX) -> ColourRGBA {
     colour.map_or_else(|| colour_from_sys(index), |colour| colour.opaque())
+}
+
+/// Whether a list background is dark enough to need a dark frame and scroll bar.
+fn dark_background(colour: ColourRGBA) -> bool {
+    u32::from(colour.get_red()) * 299 + u32::from(colour.get_green()) * 587 + u32::from(colour.get_blue()) * 114 < 128_000
 }
 
 struct State {
@@ -610,6 +616,19 @@ impl State {
         call_window_proc(self.prev_wnd_proc.get(), hwnd, message, wparam, lparam)
     }
 
+    /// Windows draws the resizing frame and the list's scroll bar in light colours
+    /// unless asked for dark ones, which showed a white band above a dark list.
+    fn follow_dark_background(&self, hwnd: HWND) {
+        if !dark_background(colour_element(self.options.get().back, COLOR_WINDOW)) {
+            return;
+        }
+        let dark: i32 = 1;
+        unsafe {
+            DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE as u32, (&raw const dark).cast(), size_of::<i32>() as u32);
+            SetWindowTheme(self.lb.get(), w!("DarkMode_Explorer"), ptr::null());
+        }
+    }
+
     fn on_create(&self, hwnd: HWND) {
         // Note that LBS_NOINTEGRALHEIGHT is specified to fix cosmetic issue when resizing the list
         // but has useful side effect of speeding up list population significantly
@@ -919,6 +938,7 @@ impl ListBox for ListBoxX {
             )
         };
         state.window.assign(wid);
+        state.follow_dark_background(wid);
 
         state.dpi.set(dpi_for_window(hwnd_parent));
         if technology != Technology::Default {

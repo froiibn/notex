@@ -87,6 +87,13 @@ const SCE_P_IDENTIFIER: usize = 11;
 const SCE_LUA_IDENTIFIER: usize = 11;
 const SCE_GD_IDENTIFIER: usize = 11;
 
+const SC_ELEMENT_LIST: usize = 0;
+const SC_ELEMENT_LIST_BACK: usize = 1;
+const SC_ELEMENT_LIST_SELECTED: usize = 2;
+const SC_ELEMENT_LIST_SELECTED_BACK: usize = 3;
+const SCI_CALLTIPSETBACK: u32 = 2205;
+const SCI_CALLTIPSETFORE: u32 = 2206;
+const SCI_CALLTIPSETFOREHLT: u32 = 2207;
 const SC_ELEMENT_SELECTION_BACK: usize = 11;
 const SC_ELEMENT_SELECTION_ADDITIONAL_BACK: usize = 13;
 const SC_ELEMENT_SELECTION_INACTIVE_BACK: usize = 17;
@@ -767,6 +774,20 @@ impl Editor {
                 self.send(SCI_RESETELEMENTCOLOUR, element, 0);
             }
         }
+        let popups = PopupColours::from_default(
+            default_style.and_then(|style| style.foreground).unwrap_or(0),
+            default_style.and_then(|style| style.background).unwrap_or(0xff_ff_ff),
+        );
+        let list = [SC_ELEMENT_LIST, SC_ELEMENT_LIST_BACK, SC_ELEMENT_LIST_SELECTED, SC_ELEMENT_LIST_SELECTED_BACK];
+        for (index, element) in list.into_iter().enumerate() {
+            match popups.list {
+                Some(colours) => self.send(SCI_SETELEMENTCOLOUR, element, (0xff_00_00_00 | colours[index]) as isize),
+                None => self.send(SCI_RESETELEMENTCOLOUR, element, 0),
+            };
+        }
+        for (message, colour) in [SCI_CALLTIPSETBACK, SCI_CALLTIPSETFORE, SCI_CALLTIPSETFOREHLT].into_iter().zip(popups.call_tip) {
+            self.send(message, colour as usize, 0);
+        }
         for (message, color) in [
             (SCI_SETFOLDMARGINCOLOUR, background("fold margin")),
             (SCI_SETFOLDMARGINHICOLOUR, foreground("fold margin")),
@@ -918,6 +939,43 @@ impl Editor {
     }
 }
 
+/// Colours of the autocompletion list and call tips, taken from the theme's default
+/// style as the original's `drawAutocompleteColoursFromTheme` does, so a dark theme
+/// does not show them in white. A white background keeps the system list colours and
+/// Scintilla's call tip colours. Any other background gets a list and call tip 20 darker
+/// than the text area, whose selected item uses the text area's own colours.
+#[derive(Debug, PartialEq)]
+struct PopupColours {
+    /// Text, background, selected text and selected background; `None` resets them.
+    list: Option<[u32; 4]>,
+    /// Background, text and highlighted text.
+    call_tip: [u32; 3],
+}
+
+impl PopupColours {
+    fn from_default(foreground: u32, background: u32) -> Self {
+        let foreground = foreground & 0xff_ff_ff;
+        let background = background & 0xff_ff_ff;
+        if background == 0xff_ff_ff {
+            return Self { list: None, call_tip: [background, 0x80_80_80, 0x80_00_00] };
+        }
+        let shift = |colour: u32, up: bool| {
+            [0, 8, 16].iter().fold(0, |result, shift| {
+                let channel = (colour >> shift & 0xff) as u8;
+                let channel = if up { channel.saturating_add(20) } else { channel.saturating_sub(20) };
+                result | u32::from(channel) << shift
+            })
+        };
+        // A black text area would get a black list, so it is lifted instead.
+        let darker_background = if background == 0 { 0x14_14_14 } else { shift(background, false) };
+        let darker_text = shift(foreground, false);
+        Self {
+            list: Some([darker_text, darker_background, foreground, background]),
+            call_tip: [darker_background, darker_text, shift(foreground, true)],
+        }
+    }
+}
+
 fn is_dark(color: u32) -> bool {
     let (red, green, blue) = (color & 0xff, color >> 8 & 0xff, color >> 16 & 0xff);
     red * 299 + green * 587 + blue * 114 < 128_000
@@ -994,3 +1052,7 @@ fn theme_language_id(name: &str) -> Option<&'static str> {
         name => language_by_id(name).map(|language| language.name),
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/highlight_popup_colours_tests.rs"]
+mod popup_colours_tests;
