@@ -8428,16 +8428,21 @@ impl App {
                 let handed = (command == search::SWITCH_TO_FILES)
                     .then(|| self.search.hand_over())
                     .flatten();
+                search::hand_over_origin(handed.as_ref().map(|(origin, _)| *origin));
                 let directory = self
                     .tab()
                     .path
                     .as_deref()
                     .and_then(Path::parent)
                     .map(Path::to_owned);
-                if let Err(error) = self.find_files.open(self.window, directory.as_deref()) {
+                let opened = self.find_files.open(self.window, directory.as_deref());
+                search::hand_over_origin(None);
+                if let Err(error) = opened {
                     show_error(self.window, "Could not open Find in Files", &error);
-                } else if let Some((origin, text)) = handed {
-                    self.find_files.take_over(origin, &text);
+                } else if let Some((_, text)) = handed {
+                    // Shown in place before the Find dialog goes, so it never blinks.
+                    self.find_files.take_over(&text);
+                    self.search.finish_hand_over();
                 }
                 return;
             }
@@ -8454,8 +8459,14 @@ impl App {
                     _ => search::MARK,
                 };
                 let editor = self.active_editor().hwnd();
-                match self.search.command(page, self.window, editor) {
-                    Ok(_) => self.search.take_over(origin, &text),
+                search::hand_over_origin(Some(origin));
+                let shown = self.search.command(page, self.window, editor);
+                search::hand_over_origin(None);
+                match shown {
+                    Ok(_) => {
+                        self.search.take_over(&text);
+                        self.find_files.finish_hand_over();
+                    }
                     Err(error) => show_error(self.window, "Search could not complete", &error),
                 }
                 return;
@@ -10591,8 +10602,10 @@ impl App {
             self.find_files.results_dialog(),
         ];
         search::result_theme::install(
+            // The theme the editor shows, so the results list has the editor's colours
+            // (without a user theme, the workbench theme rather than the bundled one).
             Theme::finder_colors(
-                self.theme.as_ref(),
+                self.editor_colors(),
                 self.editor_settings.style_overrides,
                 self.app_theme.dark(),
                 self.app_theme.high_contrast(),
@@ -10601,6 +10614,8 @@ impl App {
         );
         let style = search::result_theme::scrollbar_style(workbench::Palette::new(&self.app_theme));
         for panel in panels {
+            // A panel is a child window, which the skin's refresh of dialogs passes over.
+            crate::dark_mode::style_content_surface(panel);
             crate::native_scrollbars::apply_tree(panel, style);
             crate::tooltips::apply_buttons(panel, workbench::Palette::new(&self.app_theme));
         }

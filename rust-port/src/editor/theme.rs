@@ -180,6 +180,14 @@ impl Theme {
                 widget.foreground = Some(rgb(foreground));
                 widget.background = Some(rgb(background));
             }
+            // The current result row is the editor's current line.
+            if let Some(current) = theme
+                .lexers
+                .get_mut("searchresult")
+                .and_then(|styles| styles.iter_mut().find(|style| style.id == 6))
+            {
+                current.background = Some(rgb(line));
+            }
             let default = theme
                 .widgets
                 .get_mut("default style")

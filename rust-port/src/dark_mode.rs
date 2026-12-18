@@ -551,6 +551,27 @@ pub fn style_surface(window: HWND) {
     }
 }
 
+/// Gives a bordered control the skin does not take over, such as an owner-drawn list, a
+/// one-pixel border in the palette's border colour. A dialog turns `WS_BORDER` into a
+/// two-pixel client edge whose inner light line nothing would repaint, so it goes back
+/// to a plain border first.
+pub fn frame_control(window: HWND) {
+    if window.is_null() {
+        return;
+    }
+    unsafe {
+        let extended = GetWindowLongW(window, GWL_EXSTYLE) as u32;
+        if extended & WS_EX_CLIENTEDGE != 0 {
+            SetWindowLongW(window, GWL_EXSTYLE, (extended & !WS_EX_CLIENTEDGE) as i32);
+            let style = GetWindowLongW(window, GWL_STYLE) as u32;
+            SetWindowLongW(window, GWL_STYLE, (style | WS_BORDER) as i32);
+            SetWindowPos(window, null_mut(), 0, 0, 0, 0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        SetWindowSubclass(window, Some(control_frame_proc), DIALOG_SUBCLASS, 0);
+    }
+}
+
 /// Search results and validation fields supply semantic content colors.
 /// Ordinary dialogs and system message boxes must use the shared palette.
 pub fn style_content_surface(window: HWND) {

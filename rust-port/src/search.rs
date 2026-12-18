@@ -145,6 +145,9 @@ pub(crate) mod grid {
     pub const OPTION_WIDTH: i32 = 86;
     pub const OPTION_WIDE: i32 = FIELD[0] + FIELD[1] - OPTIONS[1];
     pub const ACTION: [i32; 2] = [282, 124];
+    /// Both dialogs are this tall too, so going from one to the other only changes
+    /// what is inside (the Find dialog's compact size aside).
+    pub const HEIGHT: u16 = 170;
     /// Everything left of the action column.
     pub const LEFT_WIDTH: i32 = FIELD[0] + FIELD[1] - LABEL[0];
     // The standard margin of 8 around everything and the gap of 8 before the action column;
@@ -161,7 +164,9 @@ use grid::{ACTION, FIELD, LABEL, OPTIONS, OPTION_WIDE, OPTION_WIDTH};
 // Find/Replace/Mark layout in dialog units. Page controls are placed relative
 // to `SEARCH_PAGE_TOP`; the action column uses a pitch of 18.
 const SEARCH_PAGE_TOP: i32 = 26;
-const SEARCH_DIALOG_HEIGHT: u16 = 158;
+const SEARCH_DIALOG_HEIGHT: u16 = grid::HEIGHT;
+/// Close sits on the bottom margin, in page coordinates.
+const CLOSE_TOP: i32 = SEARCH_DIALOG_HEIGHT as i32 - 8 - 14 - SEARCH_PAGE_TOP;
 const SEARCH_COMPACT_HEIGHT: i32 = 84;
 const SEARCH_COMPACT_FEEDBACK_TOP: i32 = 38;
 const COUNT_RECT: [i32; 4] = [ACTION[0], 36, ACTION[1], 14];
@@ -489,8 +494,9 @@ impl Search {
         }
     }
 
-    /// Hides the dialog for Find in Files and gives its origin and search text, if it is
-    /// shown.
+    /// Gives the origin and search text of the dialog, if it is shown, for Find in Files
+    /// to open in its place. The dialog stays until `finish_hand_over`, so that there is
+    /// no moment without a search window.
     pub fn hand_over(&mut self) -> Option<([i32; 2], String)> {
         let dialog = self.dialog();
         let mut bounds = RECT::default();
@@ -498,16 +504,22 @@ impl Search {
             return None;
         }
         let text = field(dialog, FIND_FIELD).unwrap_or_default();
-        hide_dialog(dialog);
         Some(([bounds.left, bounds.top], text))
     }
 
-    /// Puts the dialog, just opened, where Find in Files was and fills in its text.
-    pub fn take_over(&mut self, origin: [i32; 2], text: &str) {
+    /// Hides the dialog once Find in Files is shown in its place.
+    pub fn finish_hand_over(&mut self) {
+        let dialog = self.dialog();
+        if !dialog.is_null() {
+            hide_dialog(dialog);
+        }
+    }
+
+    /// Fills in the text of the dialog, just opened where Find in Files was.
+    pub fn take_over(&mut self, text: &str) {
         if self.dialog().is_null() {
             return;
         }
-        restore_dialog_origin(self.dialog, origin);
         if !text.is_empty() {
             set_text(self.dialog, FIND_FIELD, text);
             send(control(self.dialog, FIND_FIELD), CB_SETEDITSEL, 0, 0xffff_0000u32 as isize);
@@ -1015,6 +1027,7 @@ impl Search {
         } else {
             FIND_FIELD
         };
+        place_handed_over(self.dialog);
         unsafe {
             ShowWindow(self.dialog, SW_SHOW);
             SetForegroundWindow(self.dialog);
@@ -2305,6 +2318,7 @@ fn create_dialog(owner: HWND) -> io::Result<HWND> {
     if dialog.is_null() {
         return Err(io::Error::last_os_error());
     }
+    disable_transitions(dialog);
     if let Err(error) = create_controls(dialog, instance) {
         unsafe { DestroyWindow(dialog) };
         return Err(error);
@@ -2676,6 +2690,37 @@ fn set_compact_dialog(dialog: HWND, compact: bool) {
     }
 }
 
+thread_local! {
+    /// Where the next search dialog to be shown goes, when it takes over from the other.
+    static HANDED_OVER_ORIGIN: std::cell::Cell<Option<[i32; 2]>> = const { std::cell::Cell::new(None) };
+}
+
+/// Makes the next search dialog to be shown open at `origin`, the place of the one it
+/// replaces. `None` forgets a place that was not used.
+pub(crate) fn hand_over_origin(origin: Option<[i32; 2]>) {
+    HANDED_OVER_ORIGIN.with(|cell| cell.set(origin));
+}
+
+/// Called just before a search dialog is shown: moves it while it is still hidden.
+pub(crate) fn place_handed_over(dialog: HWND) {
+    if let Some(origin) = HANDED_OVER_ORIGIN.with(std::cell::Cell::take) {
+        restore_dialog_origin(dialog, origin);
+    }
+}
+
+/// The two search dialogs act as one window, so neither fades in or out when they swap.
+pub(crate) fn disable_transitions(dialog: HWND) {
+    let disabled: i32 = 1;
+    unsafe {
+        windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+            dialog,
+            windows_sys::Win32::Graphics::Dwm::DWMWA_TRANSITIONS_FORCEDISABLED as u32,
+            (&raw const disabled).cast(),
+            size_of::<i32>() as u32,
+        );
+    }
+}
+
 /// Moves a dialog to `left` and `top`, or to the middle of the nearest work area when it
 /// would be out of reach there.
 pub(crate) fn restore_dialog_origin(dialog: HWND, [left, top]: [i32; 2]) {
@@ -2788,7 +2833,7 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
         (MARK_ALL, button, w!("&Mark All"), push, [action, 0, action_width, 14]),
         (CLEAR_MARKS, button, w!("Clear &All Marks"), push, [action, 18, action_width, 14]),
         (COPY_MARKS_BUTTON, button, w!("Copy Marked Te&xt"), push, [action, 36, action_width, 14]),
-        (IDCANCEL as u16, button, w!("Close"), push, [action, 110, action_width, 14]),
+        (IDCANCEL as u16, button, w!("Close"), push, [action, CLOSE_TOP, action_width, 14]),
     ];
     for (_, _, _, _, rect) in &mut controls[2..] {
         rect[1] += SEARCH_PAGE_TOP;

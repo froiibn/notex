@@ -393,6 +393,7 @@ impl FindInFiles {
             set_text(self.dialog, FILTERS, filters);
         }
         self.scope(None);
+        crate::search::place_handed_over(self.dialog);
         unsafe {
             ShowWindow(self.dialog, SW_SHOW);
             SetForegroundWindow(self.dialog);
@@ -441,8 +442,8 @@ impl FindInFiles {
         }
     }
 
-    /// Hides the dialog for the Find dialog and gives its origin and search text, if it is
-    /// shown and not searching.
+    /// Gives the origin and search text of the dialog, if it is shown and not searching,
+    /// for the Find dialog to open in its place. It stays until `finish_hand_over`.
     pub fn hand_over(&self) -> Option<([i32; 2], String)> {
         let dialog = self.dialog();
         let state = search_window(dialog)?.state.try_borrow().ok()?;
@@ -451,17 +452,23 @@ impl FindInFiles {
             return None;
         }
         let text = String::from_utf16_lossy(&read_text(dialog, TERM));
-        unsafe { ShowWindow(dialog, SW_HIDE) };
         Some(([bounds.left, bounds.top], text))
     }
 
-    /// Puts the dialog, just opened, where the Find dialog was and fills in its text.
-    pub fn take_over(&self, origin: [i32; 2], text: &str) {
+    /// Hides the dialog once the Find dialog is shown in its place.
+    pub fn finish_hand_over(&self) {
+        let dialog = self.dialog();
+        if !dialog.is_null() {
+            unsafe { ShowWindow(dialog, SW_HIDE) };
+        }
+    }
+
+    /// Fills in the text of the dialog, just opened where the Find dialog was.
+    pub fn take_over(&self, text: &str) {
         let dialog = self.dialog();
         if dialog.is_null() {
             return;
         }
-        crate::search::restore_dialog_origin(dialog, origin);
         if !text.is_empty() {
             set_text(dialog, TERM, text);
             send(item(dialog, TERM), EM_SETSEL, 0, -1);
@@ -2624,13 +2631,15 @@ impl Filters {
 
 fn create_dialog(owner: HWND) -> io::Result<HWND> {
     let instance = unsafe { GetWindowLongPtrW(owner, GWLP_HINSTANCE) } as HINSTANCE;
-    let template = crate::dialog_layout::Template::modeless("Find in Files", [crate::search::grid::WIDTH, 152 + TABS_HEIGHT as u16], false).finish();
+    const _: () = assert!(152 + TABS_HEIGHT as u16 == crate::search::grid::HEIGHT);
+    let template = crate::dialog_layout::Template::modeless("Find in Files", [crate::search::grid::WIDTH, crate::search::grid::HEIGHT], false).finish();
     let dialog = unsafe {
         CreateDialogIndirectParamW(instance, template.as_ptr().cast(), owner, Some(dialog_proc), 0)
     };
     if dialog.is_null() {
         return Err(io::Error::last_os_error());
     }
+    crate::search::disable_transitions(dialog);
     let create = || -> io::Result<_> {
         create_controls(dialog, instance)?;
         insert_tabs(dialog)?;
