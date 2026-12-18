@@ -27,11 +27,8 @@ pub(super) const GROUP_CONTROL: DialogControl = (
     GROUP,
     w!("COMBOBOX"),
     w!(""),
-    WS_TABSTOP
-        | WS_VSCROLL
-        | CBS_DROPDOWNLIST as u32
-        | CBS_HASSTRINGS as u32
-        | CBS_OWNERDRAWFIXED as u32,
+    // Not owner drawn, so the shared skin draws it like every other combo box.
+    WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32 | CBS_HASSTRINGS as u32,
     [7, 7, 145, 110],
 );
 

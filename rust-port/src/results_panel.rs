@@ -2,7 +2,7 @@ use std::{cell::Cell, io, ptr::null};
 
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::HDC;
-use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, MEASUREITEMSTRUCT, ODT_COMBOBOX};
+use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, MEASUREITEMSTRUCT};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetFocus, IsWindowEnabled, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::w;
@@ -78,6 +78,9 @@ pub(crate) struct Panel {
     font_dpi: Cell<u32>,
     reflow_key: Cell<(i32, u32, bool)>,
     order: Cell<u64>,
+    /// The palette the controls were skinned with. A panel is a child window, which the
+    /// skin's refresh of top-level dialogs does not reach, so it restyles on layout.
+    skin_key: Cell<(u32, u32)>,
 }
 
 impl Panel {
@@ -160,27 +163,34 @@ impl Panel {
                 WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
                 [329, 194, 66, 15],
             ),
+            // A close icon at the top right, as on the other panels; the text stays
+            // its name, tooltip and Alt+H.
             (
                 IDCANCEL as u16,
                 w!("BUTTON"),
                 w!("&Hide"),
-                WS_TABSTOP | BS_PUSHBUTTON as u32,
-                [405, 194, 66, 15],
+                WS_TABSTOP | BS_PUSHBUTTON as u32 | BS_ICON as u32,
+                [455, 7, 16, 13],
             ),
         ];
         if let Err(error) = add_controls(window, instance, &widgets) {
             unsafe { DestroyWindow(window) };
             return Err(error);
         }
+        crate::svg_icons::close_button(item(window, IDCANCEL as u16));
         unsafe { SetWindowTextW(window, w!("Search Results")) };
         send(window, DM_SETDEFID, IDOK as usize, 0);
         folding::initialize(window);
         let list = item(window, controls.list);
+        // Owner drawn, so the skin leaves it alone; its border still takes the palette.
+        crate::dark_mode::frame_control(list);
         result_wrap::attach_clicks(list);
         result_wrap::schedule(list, groups_ui::wrap_enabled());
         let palette = crate::divider::appearance(owner);
         crate::tooltips::apply_buttons(window, palette);
         crate::native_scrollbars::apply(list, super::result_theme::scrollbar_style(palette));
+        // The skin was installed in WM_INITDIALOG, before these controls existed.
+        crate::dark_mode::style_content_surface(window);
         Ok(Self {
             window,
             controls,
@@ -189,6 +199,7 @@ impl Panel {
             font_dpi: Cell::new(0),
             reflow_key: Cell::new((0, 0, false)),
             order: Cell::new(0),
+            skin_key: Cell::new((palette.surface, palette.text)),
         })
     }
 
@@ -313,6 +324,11 @@ impl Panel {
         };
         let controls = self.controls;
         let palette = crate::divider::appearance(unsafe { GetParent(self.window) });
+        let skin = (palette.surface, palette.text);
+        if self.skin_key.replace(skin) != skin {
+            crate::dark_mode::style_content_surface(self.window);
+            crate::tooltips::apply_buttons(self.window, palette);
+        }
         crate::native_scrollbars::apply(
             item(self.window, controls.list),
             super::result_theme::scrollbar_style(palette),
@@ -331,10 +347,6 @@ impl Panel {
             ] {
                 metrics.apply_font(item(self.window, id));
             }
-            let combo = item(self.window, groups_ui::GROUP);
-            let height = metrics.scale(17).max(1) as LPARAM;
-            send(combo, CB_SETITEMHEIGHT, usize::MAX, height);
-            send(combo, CB_SETITEMHEIGHT, 0, height);
         }
         self.layout_controls(bounds, metrics);
         results_dock::place(self.window, bounds);
@@ -357,10 +369,11 @@ impl Panel {
         let scale = |value| metrics.scale(value);
         let width = bounds.right - bounds.left;
         let height = bounds.bottom - bounds.top;
-        let pad = scale(5);
+        // The spacing unit of 4 and the panels' close button of 20 (UI_DESIGN.md).
+        let pad = scale(4);
         let row = scale(23);
         let inner = (width - 2 * pad).max(0);
-        let close_width = scale(58).min(inner);
+        let close_width = scale(20).min(inner);
         let close_x = width - pad - close_width;
         let header_width = (close_x - 2 * pad).max(0);
         let group = item(self.window, groups_ui::GROUP);
@@ -378,14 +391,16 @@ impl Panel {
                 if has_groups { SW_HIDE } else { SW_SHOWNA },
             );
         }
+        // The status reads as its own text, two units from the title or the combo box.
         move_control(
             self.controls.status,
-            pad + title_width,
+            pad + title_width + 2 * pad,
             pad,
-            header_width - title_width,
+            (header_width - title_width - 2 * pad).max(0),
             row,
         );
-        move_control(IDCANCEL as u16, close_x, pad, close_width, row);
+        let close_top = pad + (row - close_width).max(0) / 2;
+        move_control(IDCANCEL as u16, close_x, close_top, close_width, close_width.min(row));
         let list_top = row + 2 * pad;
         let buttons_top = height - row - pad;
         move_control(
@@ -468,46 +483,26 @@ unsafe extern "system" fn dialog_proc(
     if message == WM_DESTROY {
         result_wrap::cleanup(list);
     }
-    if matches!(
-        message,
-        WM_CTLCOLORDLG | WM_CTLCOLORLISTBOX | WM_CTLCOLORSTATIC
-    ) && let Some(theme) = result_theme::custom()
+    // Only the list shows the theme's search result colours; the panel around it, its
+    // title, status, buttons and combo box are drawn by the shared skin like other panels.
+    if message == WM_CTLCOLORLISTBOX
+        && lparam as HWND == list
+        && wparam != 0
+        && let Some(theme) = result_theme::custom()
     {
-        let child = lparam as HWND;
-        let paint = match message {
-            WM_CTLCOLORDLG => Some(theme.body),
-            WM_CTLCOLORLISTBOX if child == list => Some(theme.body),
-            WM_CTLCOLORSTATIC if child == item(dialog, TITLE) => Some(theme.search),
-            WM_CTLCOLORSTATIC if child == item(dialog, controls.status) => Some(theme.body),
-            _ => None,
-        };
-        if let Some(paint) = paint
-            && wparam != 0
-        {
-            return result_theme::control_color(wparam as HDC, paint) as isize;
-        }
+        return result_theme::control_color(wparam as HDC, theme.body) as isize;
     }
     if matches!(message, WM_DRAWITEM | WM_MEASUREITEM)
-        && [controls.list, groups_ui::GROUP].contains(&command)
+        && command == controls.list
         && lparam != 0
         && unsafe { InSendMessageEx(std::ptr::null_mut()) } == ISMEX_NOSEND
     {
         let handled = if message == WM_DRAWITEM {
             let info = unsafe { &*(lparam as *const DRAWITEMSTRUCT) };
-            if command == groups_ui::GROUP {
-                info.hwndItem == item(dialog, groups_ui::GROUP) && result_theme::group(info)
-            } else {
-                info.hwndItem == list && result_wrap::draw(info, groups_ui::wrap_enabled())
-            }
+            info.hwndItem == list && result_wrap::draw(info, groups_ui::wrap_enabled())
         } else {
             let info = unsafe { &mut *(lparam as *mut MEASUREITEMSTRUCT) };
-            if command == groups_ui::GROUP && info.CtlType == ODT_COMBOBOX {
-                info.itemHeight =
-                    crate::dpi::scale(17, crate::dpi::window_dpi(dialog)).max(1) as u32;
-                true
-            } else {
-                result_wrap::measure(dialog, info)
-            }
+            result_wrap::measure(dialog, info)
         };
         if handled {
             unsafe { SetWindowLongPtrW(dialog, DWLP_MSGRESULT as i32, 1) };

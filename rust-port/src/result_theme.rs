@@ -2,13 +2,8 @@ use std::sync::Mutex;
 
 use windows_sys::Win32::Foundation::{COLORREF, HWND, RECT};
 use windows_sys::Win32::Graphics::Gdi::*;
-use windows_sys::Win32::UI::Controls::{
-    DRAWITEMSTRUCT, ODS_COMBOBOXEDIT, ODS_DISABLED, ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED,
-    ODT_COMBOBOX,
-};
-use windows_sys::Win32::UI::WindowsAndMessaging::*;
+use windows_sys::Win32::UI::Controls::{ODS_DISABLED, ODS_SELECTED};
 
-use super::send;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Pair {
@@ -112,59 +107,4 @@ pub(super) fn control_color(dc: HDC, pair: Pair) -> HBRUSH {
         SetBkColor(dc, pair.background);
     }
     brush(dc, pair.background)
-}
-
-pub(super) fn group(info: &DRAWITEMSTRUCT) -> bool {
-    if info.CtlType != ODT_COMBOBOX || info.hDC.is_null() || info.hwndItem.is_null() {
-        return false;
-    }
-    let colors = custom().unwrap_or_else(system);
-    let dc = info.hDC;
-    let list = info.hwndItem;
-    let mut paint = if info.itemState & ODS_SELECTED != 0 && info.itemState & ODS_COMBOBOXEDIT == 0
-    {
-        colors.selection
-    } else {
-        colors.search
-    };
-    if info.itemState & ODS_DISABLED != 0 {
-        paint.text = unsafe { GetSysColor(COLOR_GRAYTEXT) };
-    }
-    let saved = unsafe { SaveDC(dc) };
-    if saved == 0 {
-        return false;
-    }
-    fill(dc, &info.rcItem, paint.background);
-    if info.itemID != u32::MAX {
-        let index = info.itemID as usize;
-        let length = send(list, CB_GETLBTEXTLEN, index, 0);
-        if (0..=1024).contains(&length) {
-            let mut text = vec![0; length as usize + 1];
-            let copied = send(list, CB_GETLBTEXT, index, text.as_mut_ptr() as isize);
-            if copied >= 0 {
-                let mut bounds = info.rcItem;
-                bounds.left += crate::dpi::scale(3, crate::dpi::window_dpi(list));
-                let font = send(list, WM_GETFONT, 0, 0);
-                unsafe {
-                    if font != 0 {
-                        SelectObject(dc, font as _);
-                    }
-                    SetTextColor(dc, paint.text);
-                    SetBkMode(dc, TRANSPARENT as i32);
-                    DrawTextW(
-                        dc,
-                        text.as_mut_ptr(),
-                        copied as i32,
-                        &mut bounds,
-                        DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX,
-                    );
-                }
-            }
-        }
-    }
-    if info.itemState & ODS_FOCUS != 0 && info.itemState & ODS_NOFOCUSRECT == 0 {
-        unsafe { DrawFocusRect(dc, &info.rcItem) };
-    }
-    unsafe { RestoreDC(dc, saved) };
-    true
 }
