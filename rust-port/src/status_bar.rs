@@ -13,7 +13,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 pub const DOCUMENT_TYPE: usize = 0;
 pub const DOCUMENT_SIZE: usize = 1;
 pub const CARET_POSITION: usize = 2;
-pub const PARTS: usize = 6;
+/// Word wrap on or off, which a click toggles. After the original's six parts, so
+/// those keep their indexes.
+pub const WORD_WRAP: usize = 6;
+pub const PARTS: usize = 7;
 
 pub struct StatusBar {
     hwnd: HWND,
@@ -64,7 +67,7 @@ impl StatusBar {
         if self.width.replace(width) == width {
             return;
         }
-        let edges = [14, 35, 55, 64, 79, 100];
+        let edges = [14, 33, 51, 60, 73, 88, 100];
         let mut parts = edges.map(|edge| (i64::from(width) * edge / 100) as i32);
         parts[PARTS - 1] = -1;
         unsafe {

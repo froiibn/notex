@@ -408,9 +408,10 @@ impl Editor {
             view.first_line.min(last.saturating_add(wraps - 1))
         };
         if !wrapped {
-            if let Some(width) = view.scroll_width {
-                self.send(SCI_SETSCROLLWIDTH, width.clamp(1, i32::MAX as usize), 0);
-            }
+            // A document without a saved width starts narrow and widens to its lines,
+            // as the original's default position does, rather than keeping the last one's.
+            let width = view.scroll_width.unwrap_or(1);
+            self.send(SCI_SETSCROLLWIDTH, width.clamp(1, i32::MAX as usize), 0);
             self.send(SCI_SETXOFFSET, view.x_offset.min(i32::MAX as usize), 0);
         }
         self.send(SCI_SETFIRSTVISIBLELINE, first_visible, 0);
