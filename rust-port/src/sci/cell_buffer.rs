@@ -1041,9 +1041,10 @@ impl CellBuffer {
         // A negative size is a request for more than the address space in the
         // original, which fails while allocating.
         let new_size = usize::try_from(new_size).map_err(|_| RuntimeError("CellBuffer::Allocate: invalid size."))?;
-        self.text.substance.re_allocate(new_size);
+        let out_of_memory = |_| RuntimeError("CellBuffer::Allocate: out of memory.");
+        self.text.substance.try_re_allocate(new_size).map_err(out_of_memory)?;
         if self.text.has_styles {
-            self.text.style.re_allocate(new_size);
+            self.text.style.try_re_allocate(new_size).map_err(out_of_memory)?;
         }
         Ok(())
     }

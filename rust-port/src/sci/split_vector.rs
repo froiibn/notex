@@ -102,6 +102,16 @@ impl<T: Default> SplitVector<T> {
         }
     }
 
+    /// `re_allocate` that reports a failed allocation instead of ending the process, as the
+    /// original's `std::bad_alloc` reaches the application as `SC_STATUS_BADALLOC`.
+    pub fn try_re_allocate(&mut self, new_size: usize) -> Result<(), std::collections::TryReserveError> {
+        if new_size > self.body.len() {
+            self.body.try_reserve_exact(new_size - self.body.len())?;
+            self.re_allocate(new_size);
+        }
+        Ok(())
+    }
+
     fn physical(&self, position: isize) -> usize {
         if position < self.part1_length { position as usize } else { (self.gap_length + position) as usize }
     }

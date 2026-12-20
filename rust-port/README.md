@@ -463,6 +463,11 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   follow new content at the end.
   **Preferences → Large Files** controls the threshold and live editing
   options for large documents. The threshold uses the original file size.
+  Files of 8 MiB or more are read on a background thread, both when opened
+  and when a session is restored, so the window keeps answering; a progress
+  dialog with Cancel appears when reading takes longer than a moment. Such a
+  file is held in memory once, and a file that does not fit is reported
+  instead of ending the app.
 - **Settings → Shortcut Mapper** changes or clears shortcuts managed by the
   app's Windows accelerator table. Changes take effect immediately.
   Supported `InternalCommands` and `PluginCommands` entries in a profile's

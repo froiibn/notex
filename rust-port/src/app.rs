@@ -69,6 +69,7 @@ use crate::editor_settings::{self, Settings};
 use crate::external_reload::{self, Action as ReloadAction};
 use crate::file_backup;
 use crate::file_dialog_settings::{Purpose as FileDialogPurpose, Selection as FileSelection};
+use crate::file_load;
 use crate::file_ops::{self, OpenWith};
 use crate::find_char::{self, FindChar};
 use crate::folding;
@@ -4637,27 +4638,45 @@ impl App {
     }
 
     fn load_new_file(&mut self, path: PathBuf) -> io::Result<()> {
-        if let Some(loaded) = large_utf8_loader::open(
-            &path,
-            self.editor_settings.large_files,
-            self.editor_settings.new_document,
-            self.editor_settings.detect_encoding,
-        )? {
-            return self.open_loaded_path(
+        match self.read_file_contents(&path, None)? {
+            None => Ok(()),
+            Some(FileContents::Prepared(loaded)) => self.open_loaded_path(
                 path,
                 &loaded.language_sample,
                 loaded.encoding,
                 Some(loaded.stamp),
                 Some(loaded.document),
-            );
+            ),
+            Some(FileContents::Text(text, encoding, stamp)) => {
+                self.open_loaded_path(path, &text, encoding, stamp, None)
+            }
         }
-        let (text, encoding, stamp) = read_tab_file(
-            &path,
-            None,
+    }
+
+    /// Reads a file for a tab: a long one on another thread, with a dialog when it takes a
+    /// while, so that the window keeps answering. None when the user stopped it.
+    fn read_file_contents(
+        &self,
+        path: &Path,
+        known: Option<ReopenEncoding>,
+    ) -> io::Result<Option<FileContents>> {
+        let (policy, defaults, detect) = (
+            self.editor_settings.large_files,
             self.editor_settings.new_document,
             self.editor_settings.detect_encoding,
-        )?;
-        self.open_loaded_path(path, &text, encoding, stamp, None)
+        );
+        let long = std::fs::metadata(path)
+            .is_ok_and(|metadata| metadata.len() >= large_utf8_loader::BACKGROUND_BYTES);
+        if !long {
+            let progress = large_utf8_loader::Progress::default();
+            return read_contents(path, known, policy, defaults, detect, &progress).map(Some);
+        }
+        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+        let path = path.to_path_buf();
+        file_load::run(self.window, &name, move |progress| {
+            read_contents(&path, known, policy, defaults, detect, progress)
+        })?
+        .transpose()
     }
 
     fn open_loaded_path(
@@ -7163,6 +7182,7 @@ impl App {
             let raw_recovery = entry.raw_recovery.take();
             let pending_save = entry.recovery.is_some() || raw_recovery.is_some();
             let mut unavailable_bookmarks = None;
+            let mut prepared = None;
             let (text, encoding, stamp) = if raw_recovery.is_some() {
                 (String::new(), entry.encoding, entry.stamp)
             } else {
@@ -7183,13 +7203,16 @@ impl App {
                                     })
                                     .map(|_| ReopenEncoding::Exact(entry.encoding))
                             });
-                        match read_tab_file(
-                            path,
-                            known_encoding,
-                            self.editor_settings.new_document,
-                            self.editor_settings.detect_encoding,
-                        ) {
-                            Ok(data) => data,
+                        match self.read_file_contents(path, known_encoding) {
+                            Ok(Some(FileContents::Prepared(loaded))) => {
+                                prepared = Some(loaded.document);
+                                (loaded.language_sample, loaded.encoding, Some(loaded.stamp))
+                            }
+                            Ok(Some(FileContents::Text(text, encoding, stamp))) => {
+                                (text, encoding, stamp)
+                            }
+                            // Stopped by the user: the file stays closed.
+                            Ok(None) => continue,
                             Err(error)
                                 if self.recovery_settings.keep_unavailable
                                     && session_xml::document_unavailable(&error)
@@ -7237,7 +7260,7 @@ impl App {
                 &text,
                 entry.pane,
                 first,
-                None,
+                prepared,
                 opening_file,
             )?;
             if let Some(view) = entry.other_view {
@@ -11305,9 +11328,36 @@ impl search_files::ReplaceHost for App {
     }
 }
 
+#[derive(Clone, Copy)]
 enum ReopenEncoding {
     Exact(Encoding),
     Remembered(Encoding),
+}
+
+/// A file read for a tab: a document already filled, or its text.
+enum FileContents {
+    Prepared(large_utf8_loader::Loaded),
+    Text(String, Encoding, Option<FileStamp>),
+}
+
+/// A long file goes into a document as it is read, which holds it once in memory; the
+/// whole-file reader holds it as bytes, as text and in the editor before it is done.
+fn read_contents(
+    path: &Path,
+    known: Option<ReopenEncoding>,
+    policy: editor_settings::LargeFiles,
+    defaults: editor_settings::NewDocument,
+    detect_encoding: bool,
+    progress: &large_utf8_loader::Progress,
+) -> io::Result<FileContents> {
+    let expected = known.map(|(ReopenEncoding::Exact(encoding) | ReopenEncoding::Remembered(encoding))| encoding);
+    if let Some(loaded) =
+        large_utf8_loader::open(path, policy, defaults, detect_encoding, expected, progress)?
+    {
+        return Ok(FileContents::Prepared(loaded));
+    }
+    let (text, encoding, stamp) = read_tab_file(path, known, defaults, detect_encoding)?;
+    Ok(FileContents::Text(text, encoding, stamp))
 }
 
 fn read_tab_file(
