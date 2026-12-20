@@ -311,6 +311,10 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   own divider, so the Function List can stay open in the right dock.
 - **View** supports full screen (`F11`), Post-It (`F12`), distraction-free
   mode, synchronized scrolling and zoom, and character visibility controls.
+  **View → Word Wrap** shows long lines within the width of the view; the last
+  part of the status bar shows **Wrap** or **No Wrap**, and a click on it switches.
+  Without wrapping, long lines scroll sideways with the bar below the editor, a
+  tilt wheel or `Shift` with the wheel.
   Fold commands and gutter clicks maintain an independent fold state in each
   view, including two views of the same document.
   **Settings → Editor Display** controls the line number and bookmark margins

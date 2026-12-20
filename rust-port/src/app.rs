@@ -26,7 +26,7 @@ use windows_sys::Win32::UI::Controls::{
     CDDS_ITEMPREPAINT, CDDS_PREPAINT, CDIS_SELECTED, CDRF_DODEFAULT, CDRF_NEWFONT,
     CDRF_NOTIFYITEMDRAW, DRAWITEMSTRUCT, ICC_LISTVIEW_CLASSES, ICC_TAB_CLASSES,
     ICC_TREEVIEW_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx, LVIS_SELECTED,
-    LVM_INSERTITEMW, LVM_SETITEMW, LVN_ITEMCHANGED, NM_CUSTOMDRAW, NM_DBLCLK, NM_RCLICK, NM_RETURN,
+    LVM_INSERTITEMW, LVM_SETITEMW, LVN_ITEMCHANGED, NM_CLICK, NM_CUSTOMDRAW, NM_DBLCLK, NM_RCLICK, NM_RETURN,
     NMHDR, NMITEMACTIVATE, NMLISTVIEW, NMLVCUSTOMDRAW, NMMOUSE, NMTBCUSTOMDRAW, NMTREEVIEWW,
     NMTVKEYDOWN, TVE_EXPAND, TVN_ITEMEXPANDEDW, TVN_ITEMEXPANDINGW, TVN_KEYDOWN,
 };
@@ -2256,6 +2256,15 @@ impl App {
             eol.to_owned(),
             encoding.to_owned(),
             format!("{typing}{monitoring}{disk}{recovery}"),
+            if self
+                .character_display
+                .enabled(view_settings::WORD_WRAP, editor.hwnd())
+            {
+                "Wrap"
+            } else {
+                "No Wrap"
+            }
+            .to_owned(),
         ]);
         self.refresh_toolbar();
     }
@@ -4151,6 +4160,14 @@ impl App {
     }
 
     fn control_notification(&mut self, notification: &NMHDR, lparam: LPARAM) -> bool {
+        // One click toggles word wrap: the part shows a state, like a switch.
+        if notification.hwndFrom == self.status.hwnd()
+            && notification.code == NM_CLICK
+            && unsafe { &*(lparam as *const NMMOUSE) }.dwItemSpec == status_bar::WORD_WRAP
+        {
+            self.command(view_settings::WORD_WRAP);
+            return false;
+        }
         if notification.hwndFrom == self.status.hwnd() && notification.code == NM_DBLCLK {
             let event = unsafe { &*(lparam as *const NMMOUSE) };
             match event.dwItemSpec {
@@ -9489,7 +9506,8 @@ impl App {
                 1 => self.window_view.menu() as isize,
                 _ => 0,
             },
-            NPPM_SETSTATUSBAR if pointer_access() && wparam < status_bar::PARTS => {
+            // A plugin writes the original's six parts, not the word wrap switch.
+            NPPM_SETSTATUSBAR if pointer_access() && wparam < status_bar::WORD_WRAP => {
                 let text = lparam as *const u16;
                 if text.is_null() || !text.is_aligned() {
                     return Some(0);

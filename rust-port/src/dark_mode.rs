@@ -1024,11 +1024,13 @@ fn paint_status(window: HWND, dc: HDC, palette: crate::workbench::Palette) {
             if control(window, SB_GETRECT, part, &raw mut bounds as isize) == 0 {
                 continue;
             }
-            if part == crate::status_bar::DOCUMENT_TYPE {
+            // The parts that act on a click read as links.
+            let link = matches!(part, crate::status_bar::DOCUMENT_TYPE | crate::status_bar::WORD_WRAP);
+            if link {
                 unsafe { SetTextColor(dc, palette.accent) };
             }
             paint_status_part(window, dc, part, bounds);
-            if part == crate::status_bar::DOCUMENT_TYPE {
+            if link {
                 unsafe { SetTextColor(dc, palette.muted) };
             }
         }
