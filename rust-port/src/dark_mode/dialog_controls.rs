@@ -26,6 +26,7 @@ const COMBO_LIST: usize = 6;
 const CHECK: usize = 7;
 const LIST: usize = 8;
 const HEADER: usize = 9;
+const PROGRESS: usize = 10;
 const HOT: *const u16 = windows_sys::w!("notex.Component.Hover");
 
 pub(super) fn install(window: HWND, class: &str, theme: &Theme) {
@@ -37,6 +38,8 @@ pub(super) fn install(window: HWND, class: &str, theme: &Theme) {
         }
         "systabcontrol32" if style as u32 & TCS_OWNERDRAWFIXED == 0 => TABS,
         "sysheader32" => HEADER,
+        // A marquee keeps its native animation.
+        "msctls_progress32" if style as u32 & PBS_MARQUEE == 0 => PROGRESS,
         "listbox" if style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE) == 0 => {
             theme_edit_frame(window, style as u32, !theme.high_contrast());
             LIST
@@ -139,6 +142,7 @@ pub(super) unsafe extern "system" fn paint_proc(
                 COMBO_LIST | LIST => combo_list(window, dc, bounds, palette, font, dpi),
                 CHECK => check(window, dc, bounds, palette, font, dpi),
                 HEADER => header(window, dc, bounds, palette, font, dpi),
+                PROGRESS => progress(window, dc, bounds, palette, dpi),
                 _ => {}
             }
             unsafe { RestoreDC(dc, saved) };
@@ -150,6 +154,10 @@ pub(super) unsafe extern "system" fn paint_proc(
     }
     if custom && message == WM_ERASEBKGND {
         return 1;
+    }
+    // The themed bar animates its light sweep on a timer, drawing over the painted one.
+    if custom && kind == PROGRESS && message == WM_TIMER {
+        return 0;
     }
     let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
     if custom && kind == COMBO {
@@ -165,6 +173,11 @@ pub(super) unsafe extern "system" fn paint_proc(
             || kind == COMBO && matches!(message, CB_SETCURSEL | CB_SHOWDROPDOWN | WM_KEYDOWN)
             || matches!(kind, RADIO | PUSH | CHECK)
                 && matches!(message, BM_SETCHECK | BM_SETSTATE | BM_SETSTYLE)
+            || kind == PROGRESS
+                && matches!(
+                    message,
+                    PBM_SETPOS | PBM_DELTAPOS | PBM_STEPIT | PBM_SETRANGE | PBM_SETRANGE32 | PBM_SETSTATE
+                )
             || matches!(kind, COMBO_LIST | LIST)
                 && matches!(
                     message,
@@ -750,6 +763,21 @@ fn header(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dp
 
 fn title(window: HWND, text: &mut [u16]) -> usize {
     unsafe { GetWindowTextW(window, text.as_mut_ptr(), text.len() as i32) as usize }
+}
+
+/// A progress bar: an input track with the done share in the accent color.
+fn progress(window: HWND, dc: HDC, bounds: RECT, palette: Palette, dpi: u32) {
+    workbench::fill(dc, bounds, palette.surface);
+    let radius = crate::dpi::scale(crate::ui_design::CONTROL_RADIUS, dpi);
+    workbench::rounded(dc, bounds, radius, palette.control, crate::ui_design::input_border(palette));
+    let low = send(window, PBM_GETRANGE, 1, 0) as i64;
+    let span = (send(window, PBM_GETRANGE, 0, 0) as i64 - low).max(1);
+    let done = (send(window, PBM_GETPOS, 0, 0) as i64 - low).clamp(0, span);
+    let width = (i64::from(bounds.right - bounds.left) * done / span) as i32;
+    if width > 0 {
+        let (left, right) = if rtl(window) { (bounds.right - width, bounds.right) } else { (bounds.left, bounds.left + width) };
+        workbench::rounded(dc, RECT { left, right, ..bounds }, radius, palette.accent, palette.accent);
+    }
 }
 
 fn rtl(window: HWND) -> bool {

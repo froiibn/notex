@@ -1,6 +1,7 @@
 use std::fs::File;
 use std::io::{self, Read, Seek};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::{
     document::{self, Encoding, utf16_reader},
@@ -11,6 +12,8 @@ use crate::{
 
 const BUFFER_BYTES: usize = 128 * 1024;
 const MIN_STREAM_BYTES: u64 = 8 * 1024 * 1024;
+/// A file at least this long is read on another thread, so that the window keeps answering.
+pub(crate) const BACKGROUND_BYTES: u64 = MIN_STREAM_BYTES;
 // Includes the complete language directive after the maximum leading space.
 const LANGUAGE_SAMPLE_BYTES: usize = 128 * 1024 + 48;
 const UTF8_BOM: &[u8; 3] = b"\xef\xbb\xbf";
@@ -24,14 +27,14 @@ impl Loader {
     fn new(capacity: isize, unstyled: bool) -> io::Result<Self> {
         DocumentLoader::new(capacity, unstyled)
             .map(Self)
-            .ok_or_else(|| io::Error::other("Scintilla could not allocate the large document"))
+            .ok_or_else(|| io::Error::other("There is not enough memory to open the file"))
     }
 
     fn append(&mut self, bytes: &[u8]) -> io::Result<()> {
         const STATUS_BAD_ALLOC: i32 = 2;
         self.0.append(bytes).map_err(|status| {
             io::Error::other(if status == STATUS_BAD_ALLOC {
-                "Scintilla could not allocate the large document"
+                "There is not enough memory to open the file"
             } else {
                 "Scintilla could not append to the large document"
             })
@@ -42,6 +45,21 @@ impl Loader {
         self.0
             .finish(eol)
             .ok_or_else(|| io::Error::other("Scintilla could not complete the large document"))
+    }
+}
+
+/// What a load on another thread shows of itself, and how it is told to stop.
+#[derive(Default)]
+pub(crate) struct Progress {
+    /// The UTF-8 bytes in the document so far, and about how many it will have.
+    pub done: AtomicU64,
+    pub total: AtomicU64,
+    pub cancel: AtomicBool,
+}
+
+impl Progress {
+    pub(crate) fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
     }
 }
 
@@ -57,6 +75,8 @@ pub(crate) fn open(
     policy: LargeFiles,
     defaults: NewDocument,
     detect_encoding: bool,
+    expected: Option<Encoding>,
+    progress: &Progress,
 ) -> io::Result<Option<Loaded>> {
     let mut file = File::open(path)?;
     let stamp = FileStamp::from_metadata(&file.metadata()?);
@@ -92,16 +112,28 @@ pub(crate) fn open(
         }
     };
 
-    let expected = stamp.length().saturating_sub(bom_length);
-    let capacity = growth.map_or(expected, |(utf8, raw)| {
-        (expected.saturating_mul(utf8) / raw.max(1)).max(expected) + expected / 64
+    let mut ascii_ansi_candidate = bom.is_none() && !preserve_utf8 && defaults.open_ascii_as_ansi;
+    // A file reopened in the encoding it had: anything else is for the whole-file reader.
+    if let Some(expected) = expected
+        && expected != encoding
+        && !(ascii_ansi_candidate && expected == document::editor_ansi_encoding())
+    {
+        return Ok(None);
+    }
+    let raw_length = stamp.length().saturating_sub(bom_length);
+    let capacity = growth.map_or(raw_length, |(utf8, raw)| {
+        (raw_length.saturating_mul(utf8) / raw.max(1)).max(raw_length) + raw_length / 64
     });
+    progress.total.store(capacity, Ordering::Relaxed);
     let capacity = isize::try_from(capacity)
         .map_err(|_| io::Error::other("The large document exceeds the editor's address space"))?;
     let mut loader = Loader::new(capacity, unstyled)?;
     let mut language_sample = String::new();
-    let mut ascii_ansi_candidate = bom.is_none() && !preserve_utf8 && defaults.open_ascii_as_ansi;
     let mut append = |bytes: &[u8]| {
+        if progress.cancelled() {
+            return Err(io::Error::other("The file was not opened"));
+        }
+        progress.done.fetch_add(bytes.len() as u64, Ordering::Relaxed);
         if ascii_ansi_candidate && (!bytes.is_ascii() || bytes.contains(&0)) {
             ascii_ansi_candidate = false;
         }
@@ -116,16 +148,16 @@ pub(crate) fn open(
     let default_eol = defaults.newline as u8;
     let result = match encoding {
         Encoding::Utf8 | Encoding::Utf8Bom => {
-            stream_bounded(&file, expected, default_eol, &mut append)
+            stream_bounded(&file, raw_length, default_eol, &mut append)
         }
         Encoding::Utf16Le | Encoding::Utf16Be => stream_utf16_bounded(
             &file,
-            expected,
+            raw_length,
             encoding == Encoding::Utf16Le,
             default_eol,
             &mut append,
         ),
-        legacy => stream_legacy_bounded(&file, expected, legacy, default_eol, &mut append),
+        legacy => stream_legacy_bounded(&file, raw_length, legacy, default_eol, &mut append),
     };
     if !document::read_path_matches(path, &file, stamp, false)? {
         return Err(file_changed());
@@ -141,6 +173,9 @@ pub(crate) fn open(
     } else {
         encoding
     };
+    if expected.is_some_and(|expected| expected != encoding) {
+        return Ok(None);
+    }
     Ok(Some(Loaded {
         document: loader.finish(eol)?,
         encoding,
@@ -562,5 +597,58 @@ mod tests {
         assert_eq!(error.to_string(), file_changed().to_string());
         assert_eq!(input.0, expected + 1);
         assert_eq!(appended, BUFFER_BYTES * 2);
+    }
+
+    /// A UTF-8 log long enough for the loader, removed when dropped.
+    struct LongLog(std::path::PathBuf);
+
+    impl LongLog {
+        fn new(name: &str) -> io::Result<Self> {
+            let path = std::env::temp_dir().join(format!("notex-{name}-{}.log", std::process::id()));
+            let line = "2026-12-20 10:15:42 [INFO] 처리 완료 order=12345678 status=OK\r\n";
+            let count = MIN_STREAM_BYTES as usize / line.len() + 1;
+            std::fs::write(&path, line.repeat(count))?;
+            Ok(Self(path))
+        }
+    }
+
+    impl Drop for LongLog {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn load(path: &Path, expected: Option<Encoding>, progress: &Progress) -> io::Result<Option<Loaded>> {
+        open(path, LargeFiles::default(), NewDocument::default(), true, expected, progress)
+    }
+
+    #[test]
+    fn reports_its_progress_and_reopens_only_in_the_expected_encoding() -> io::Result<()> {
+        let log = LongLog::new("progress")?;
+        let length = std::fs::metadata(&log.0)?.len();
+        let progress = Progress::default();
+        let loaded = load(&log.0, None, &progress)?.expect("a long UTF-8 log streams");
+        assert_eq!(loaded.encoding, Encoding::Utf8);
+        assert_eq!(progress.done.load(Ordering::Relaxed), length);
+        assert_eq!(progress.total.load(Ordering::Relaxed), length);
+
+        let progress = Progress::default();
+        assert!(load(&log.0, Some(Encoding::Utf8), &progress)?.is_some());
+        // Another encoding is left to the whole-file reader before anything is read.
+        let progress = Progress::default();
+        assert!(load(&log.0, Some(Encoding::Utf16Le), &progress)?.is_none());
+        assert_eq!(progress.done.load(Ordering::Relaxed), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn stops_when_cancelled() -> io::Result<()> {
+        let log = LongLog::new("cancel")?;
+        let progress = Progress::default();
+        progress.cancel.store(true, Ordering::Relaxed);
+        assert!(load(&log.0, None, &progress).is_err());
+        assert!(progress.cancelled());
+        assert_eq!(progress.done.load(Ordering::Relaxed), 0);
+        Ok(())
     }
 }
