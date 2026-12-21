@@ -59,6 +59,8 @@ pub enum FileIcon {
     Text,
     Data,
     Code,
+    /// A password-protected document, whatever its type.
+    Protected,
 }
 
 impl FileIcon {
@@ -84,6 +86,7 @@ impl FileIcon {
             Self::Text => ("file-text", if dark { 0x00d9bd83 } else { 0x00a0682e }),
             Self::Data => ("file-data", if dark { 0x00acccdf } else { 0x00576f8f }),
             Self::Code => ("udl-dlg", if dark { 0x00ddb988 } else { 0x00aa673f }),
+            Self::Protected => ("lucide-lock", if dark { 0x0070c4e6 } else { 0x00006aa8 }),
         }
     }
 }
@@ -193,11 +196,13 @@ pub fn draw(
         ..item.rcItem
     };
     let (file_icon, file_color) = file.style(dark);
+    // The lock stays visible when the document changes; the accent colour marks the change.
+    let small = modified && !matches!(file, FileIcon::Protected);
     svg_icons::draw(
         item.hDC,
-        if modified { if alternate_icons {file_icon} else {"modified"} } else { file_icon },
+        if small && !alternate_icons { "modified" } else { file_icon },
         icon_bounds,
-        scale(if modified { 11 } else { 16 }),
+        scale(if small { 11 } else { 16 }),
         if high_contrast {
             text
         } else if modified || (selected && focused) {

@@ -43,6 +43,8 @@ use windows_sys::core::w;
 use crate::app_info;
 use crate::auto_indent::{self, Mode as IndentMode};
 use crate::change_history;
+use crate::encrypted_file;
+use crate::password_prompt;
 use crate::character_panel::{self, CharacterPanel};
 use crate::cli::Startup;
 use crate::clipboard_formats;
@@ -134,6 +136,8 @@ const URL_TIMER: usize = 5;
 const END_SESSION_TIMER: usize = 6;
 const WM_STARTUP_RELAY: u32 = WM_APP + 1;
 const WM_SWITCH_DOCUMENT: u32 = WM_APP + 3;
+/// Asks for the password of the active tab if it is locked, after the switch to it is done.
+const WM_UNLOCK_ACTIVE: u32 = WM_APP + 5;
 static PRIMARY_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static STARTUP_ACCEPTING: AtomicBool = AtomicBool::new(false);
 static STARTUP_REQUESTS: Mutex<Vec<StartupRequest>> = Mutex::new(Vec::new());
@@ -256,6 +260,9 @@ const SAVE_SESSION: u16 = 129;
 const PRINT_SELECTION: u16 = 130;
 const OPEN_FOLDER_WORKSPACE: u16 = 131;
 const CONTAINING_FOLDER_WORKSPACE: u16 = 132;
+const SET_PASSWORD: u16 = 133;
+const REMOVE_PASSWORD: u16 = 134;
+const UNLOCK_DOCUMENT: u16 = 135;
 const RECENT_OPEN_ALL: u16 = 42040;
 const RECENT_CLEAR: u16 = 42041;
 const RECENT_PATH_START: u16 = 9000;
@@ -455,6 +462,8 @@ struct App {
     session_disabled: bool,
     recovery_settings: recovery_settings::Settings,
     session_changed: bool,
+    /// The locked tab whose password was asked for when it was last shown.
+    unlock_prompted: Option<usize>,
     session_error: bool,
     session_restore_failed: bool,
     search: Search,
@@ -552,6 +561,19 @@ struct Tab {
     monitoring: bool,
     observed_stamp: Option<Option<FileStamp>>,
     unavailable_bookmarks: Option<Vec<usize>>,
+    /// The key of a password-protected document, which every save encrypts with.
+    protection: Option<encrypted_file::Key>,
+    /// A protected document restored from the session and not yet opened with its password.
+    locked: Option<Locked>,
+    /// The name of this protected document's encrypted recovery copy in the profile.
+    recovery_name: Option<String>,
+}
+
+/// What a locked tab needs to open: its encrypted recovery copy, if it had unsaved changes.
+#[derive(Clone)]
+struct Locked {
+    recovery: Option<String>,
+    bookmarks: Vec<usize>,
 }
 
 struct TabContent {
@@ -573,11 +595,14 @@ struct TabContent {
     read_only: bool,
     rtl: bool,
     unavailable_bookmarks: Option<Vec<usize>>,
+    protection: Option<encrypted_file::Key>,
+    locked: Option<Locked>,
 }
 
 impl Tab {
     fn effective_read_only(&self) -> bool {
         self.unavailable_bookmarks.is_some()
+            || self.locked.is_some()
             || self.read_only
             || self.monitoring
             || is_read_only_file(self.path.as_deref())
@@ -608,6 +633,12 @@ impl Tab {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 "Reopen the original file to continue",
+            ));
+        }
+        if self.locked.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "Enter the password of the document to open it first",
             ));
         }
         Ok(())
@@ -909,6 +940,9 @@ impl App {
             monitoring: false,
             observed_stamp: None,
             unavailable_bookmarks: None,
+            protection: None,
+            locked: None,
+            recovery_name: None,
         };
         if let Err(error) = tab_item(
             primary.tabs,
@@ -1000,6 +1034,7 @@ impl App {
             session_disabled: false,
             recovery_settings: recovery_settings::Settings::default(),
             session_changed: false,
+            unlock_prompted: None,
             session_error: false,
             session_restore_failed: false,
             search: Search::default(),
@@ -2184,7 +2219,8 @@ impl App {
                     }
                     None => format!("{prefix}{name}"),
                 };
-                self.header.file(pane as usize, &label);
+                let protected = tab.protection.is_some() || tab.locked.is_some();
+                self.header.file(pane as usize, &label, protected);
             }
         }
         let editor = self.active_editor();
@@ -2414,6 +2450,11 @@ impl App {
         }
         self.refresh(true);
         self.session_changed = true;
+        if self.tab().locked.is_none() {
+            self.unlock_prompted = None;
+        } else if self.unlock_prompted != Some(self.tab().id) {
+            unsafe { PostMessageW(self.window, WM_UNLOCK_ACTIVE, 0, 0) };
+        }
         self.plugin_events
             .borrow_mut()
             .push(PluginEvent::window(NPPN_BUFFERACTIVATED, self.tab().id));
@@ -3058,6 +3099,7 @@ impl App {
             (SAVE, w!("Save"), true),
             (SAVE_AS, w!("Save As..."), true),
             (RENAME_FILE, w!("Rename..."), true),
+            (SET_PASSWORD, w!("Set or Change Password..."), true),
             (RELOAD, w!("Reload from Disk"), has_path),
             (
                 OPEN_CONTAINING_FOLDER,
@@ -4037,6 +4079,9 @@ impl App {
             monitoring: false,
             observed_stamp: None,
             unavailable_bookmarks: content.unavailable_bookmarks,
+            recovery_name: content.locked.as_ref().and_then(|locked| locked.recovery.clone()),
+            protection: content.protection,
+            locked: content.locked,
         };
 
         if large_file && policy.deactivate_word_wrap {
@@ -4640,15 +4685,16 @@ impl App {
     fn load_new_file(&mut self, path: PathBuf) -> io::Result<()> {
         match self.read_file_contents(&path, None)? {
             None => Ok(()),
-            Some(FileContents::Prepared(loaded)) => self.open_loaded_path(
+            Some((FileContents::Prepared(loaded), protection)) => self.open_loaded_path(
                 path,
                 &loaded.language_sample,
                 loaded.encoding,
                 Some(loaded.stamp),
                 Some(loaded.document),
+                protection,
             ),
-            Some(FileContents::Text(text, encoding, stamp)) => {
-                self.open_loaded_path(path, &text, encoding, stamp, None)
+            Some((FileContents::Text(text, encoding, stamp), protection)) => {
+                self.open_loaded_path(path, &text, encoding, stamp, None, protection)
             }
         }
     }
@@ -4656,6 +4702,22 @@ impl App {
     /// Reads a file for a tab: a long one on another thread, with a dialog when it takes a
     /// while, so that the window keeps answering. None when the user stopped it.
     fn read_file_contents(
+        &self,
+        path: &Path,
+        known: Option<ReopenEncoding>,
+    ) -> io::Result<Option<(FileContents, Option<encrypted_file::Key>)>> {
+        // A file that cannot be read here fails below with its usual message.
+        if let Ok(Some(header)) = encrypted_file::header_of(path) {
+            let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+            return Ok(self
+                .read_protected(path, &name, header, None, known)?
+                .map(|(contents, key)| (contents, Some(key))));
+        }
+        self.read_plain_contents(path, known)
+            .map(|contents| contents.map(|contents| (contents, None)))
+    }
+
+    fn read_plain_contents(
         &self,
         path: &Path,
         known: Option<ReopenEncoding>,
@@ -4679,6 +4741,55 @@ impl App {
         .transpose()
     }
 
+    /// Reads the protected file at `path`, which starts with `header`. `key` opens it when
+    /// it was made with it; otherwise the password is asked for until it is right. Always
+    /// on another thread: deriving the key alone takes a moment. None when the user stopped.
+    fn read_protected(
+        &self,
+        path: &Path,
+        name: &str,
+        header: encrypted_file::Header,
+        key: Option<&encrypted_file::Key>,
+        known: Option<ReopenEncoding>,
+    ) -> io::Result<Option<(FileContents, encrypted_file::Key)>> {
+        let (policy, defaults, detect) = (
+            self.editor_settings.large_files,
+            self.editor_settings.new_document,
+            self.editor_settings.detect_encoding,
+        );
+        let mut key = key.filter(|key| key.fits(&header)).cloned();
+        let mut message = None;
+        loop {
+            let password = match key {
+                Some(_) => None,
+                None => match password_prompt::ask(self.window, name, message)? {
+                    Some(password) => Some(password),
+                    None => return Ok(None),
+                },
+            };
+            let given = key.take();
+            let source = path.to_path_buf();
+            let result = file_load::run(self.window, name, move |progress| {
+                let key = match (given, password) {
+                    (Some(key), _) => key,
+                    (None, Some(password)) => {
+                        encrypted_file::Key::for_header(password.as_str(), &header)?
+                    }
+                    (None, None) => unreachable!("a key or a password"),
+                };
+                read_protected_contents(&source, &key, known, policy, defaults, detect, progress)
+                    .map(|contents| (contents, key))
+            })?;
+            match result {
+                None => return Ok(None),
+                Some(Err(error)) if encrypted_file::is_wrong_password(&error) => {
+                    message = Some("The password is not correct. Try again.");
+                }
+                Some(result) => return result.map(Some),
+            }
+        }
+    }
+
     fn open_loaded_path(
         &mut self,
         path: PathBuf,
@@ -4686,6 +4797,7 @@ impl App {
         encoding: Encoding,
         stamp: Option<FileStamp>,
         prepared: Option<OwnedDocument>,
+        protection: Option<encrypted_file::Key>,
     ) -> io::Result<()> {
         self.add_tab_with_document(
             TabContent {
@@ -4707,6 +4819,8 @@ impl App {
                 read_only: false,
                 rtl: false,
                 unavailable_bookmarks: None,
+                protection,
+                locked: None,
             },
             text,
             self.active_pane,
@@ -4882,6 +4996,9 @@ impl App {
         alert: bool,
         to_end: bool,
     ) -> io::Result<bool> {
+        if self.tabs[index].locked.is_some() {
+            return self.unlock_tab(index);
+        }
         let Some(path) = self.tabs[index].path.clone() else {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -4912,20 +5029,226 @@ impl App {
                 "File is still unavailable",
             ));
         }
+        let requested = encoding.map(ReopenEncoding::Exact).or_else(|| {
+            self.tabs[index].encoding_provenance.reopen.map(ReopenEncoding::Remembered)
+        });
+        // A protected file opens with the key the tab has, or asks for its password when
+        // it was protected again with another one. One that is no longer protected is not.
+        let header = encrypted_file::header_of(&path).ok().flatten();
+        let contents = if let Some(header) = header {
+            let key = self.tabs[index].protection.clone();
+            let name = self.tabs[index].display_name();
+            let Some((contents, key)) =
+                self.read_protected(&path, &name, header, key.as_ref(), requested)?
+            else {
+                return Ok(false);
+            };
+            self.tabs[index].protection = Some(key);
+            contents
+        } else {
+            let (text, actual, stamp) = read_tab_file(
+                &path,
+                requested,
+                self.editor_settings.new_document,
+                self.editor_settings.detect_encoding,
+            )?;
+            self.tabs[index].protection = None;
+            FileContents::Text(text, actual, stamp)
+        };
         let provenance = &mut self.tabs[index].encoding_provenance;
-        let requested = encoding
-            .map(ReopenEncoding::Exact)
-            .or_else(|| provenance.reopen.map(ReopenEncoding::Remembered));
-        let (text, actual, stamp) = read_tab_file(
-            &path,
-            requested,
-            self.editor_settings.new_document,
-            self.editor_settings.detect_encoding,
-        )?;
         provenance.reopen = encoding.or(provenance.reopen);
         provenance.pending_conversion = false;
-        self.replace_tab_contents(index, &text, actual, stamp, false, to_end && !unavailable);
+        match contents {
+            FileContents::Text(text, actual, stamp) => {
+                self.replace_tab_contents(index, &text, actual, stamp, false, to_end && !unavailable);
+            }
+            FileContents::Prepared(loaded) => {
+                let stamp = Some(loaded.stamp);
+                self.replace_tab_document(index, loaded, stamp, false);
+            }
+        }
         Ok(true)
+    }
+
+    /// `replace_tab_contents` with a document filled on another thread.
+    fn replace_tab_document(
+        &mut self,
+        index: usize,
+        loaded: large_utf8_loader::Loaded,
+        stamp: Option<FileStamp>,
+        pending_save: bool,
+    ) {
+        for pane in Pane::ALL {
+            if self.selected_index(pane) == Some(index) {
+                self.save_view(pane);
+            }
+        }
+        let document = DocumentRef::from_loader(loaded.document);
+        let previous = std::mem::replace(&mut self.tabs[index].document, document);
+        self.worker.attach_document(document);
+        self.worker.release_document(previous);
+        change_history::reset_document(&self.worker);
+        let policy = self.editor_settings.large_files;
+        let size = stamp.map_or(self.worker.len() as u64, FileStamp::length);
+        let tab = &mut self.tabs[index];
+        tab.encoding = loaded.encoding;
+        tab.raw_mode = None;
+        tab.plugin_mode = None;
+        tab.language_hint = (!policy.at_threshold(size))
+            .then(|| Editor::content_language_hint(&loaded.language_sample, loaded.encoding))
+            .flatten();
+        tab.large_file = policy.restricted(size);
+        tab.stamp = stamp;
+        tab.observed_stamp = None;
+        tab.pending_save = pending_save;
+        self.worker.set_read_only(tab.effective_read_only());
+        for pane in Pane::ALL {
+            if self.selected_index(pane) == Some(index) {
+                self.display(index, pane);
+            }
+        }
+        self.update_tab_label(index, pending_save);
+        if index == self.active {
+            self.refresh(true);
+        }
+        self.session_changed = true;
+    }
+
+    /// Opens a locked tab with its password: its encrypted recovery copy when it had
+    /// unsaved changes, else its file. False when the user stopped.
+    fn unlock_tab(&mut self, index: usize) -> io::Result<bool> {
+        let Some(locked) = self.tabs[index].locked.clone() else {
+            return Ok(true);
+        };
+        let tab = &self.tabs[index];
+        let recovery = locked.recovery.as_deref().and_then(session::protected_recovery_path);
+        let pending = recovery.is_some();
+        let source = recovery.or_else(|| tab.path.clone()).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "The document is no longer available")
+        })?;
+        let known = if pending {
+            Some(ReopenEncoding::Exact(tab.encoding))
+        } else {
+            tab.encoding_provenance.reopen.map(ReopenEncoding::Remembered).or_else(|| {
+                tab.stamp
+                    .filter(|stamp| {
+                        !tab.encoding_provenance.pending_conversion
+                            && FileStamp::read(&source).ok().flatten() == Some(*stamp)
+                    })
+                    .map(|_| ReopenEncoding::Exact(tab.encoding))
+            })
+        };
+        let Some(header) = encrypted_file::header_of(&source)? else {
+            if pending {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "The saved changes of the document are damaged",
+                ));
+            }
+            // The file is no longer protected: it opens like any other.
+            self.tabs[index].locked = None;
+            let opened = self.reload_tab(index, None, false, false)?;
+            navigation::restore_bookmarks(self.worker.hwnd(), &locked.bookmarks);
+            return Ok(opened);
+        };
+        let name = self.tabs[index].display_name();
+        let Some((contents, key)) = self.read_protected(&source, &name, header, None, known)? else {
+            return Ok(false);
+        };
+        let saved_stamp = self.tabs[index].stamp;
+        let tab = &mut self.tabs[index];
+        tab.locked = None;
+        tab.protection = Some(key);
+        if pending {
+            tab.recovery_name = locked.recovery.clone();
+        }
+        match contents {
+            FileContents::Text(text, encoding, stamp) => {
+                let stamp = if pending { saved_stamp } else { stamp };
+                self.replace_tab_contents(index, &text, encoding, stamp, pending, false);
+            }
+            FileContents::Prepared(loaded) => {
+                let stamp = if pending { saved_stamp } else { Some(loaded.stamp) };
+                self.replace_tab_document(index, loaded, stamp, pending);
+            }
+        }
+        self.worker.attach_document(self.tabs[index].document);
+        navigation::restore_bookmarks(self.worker.hwnd(), &locked.bookmarks);
+        Ok(true)
+    }
+
+    /// Asks for the password of the active tab once each time a locked tab is shown.
+    fn unlock_shown_tab(&mut self) {
+        let id = self.tab().id;
+        if self.tab().locked.is_none() || self.unlock_prompted == Some(id) {
+            return;
+        }
+        self.unlock_prompted = Some(id);
+        if let Err(error) = self.unlock_tab(self.active) {
+            show_error(self.window, "Could not open the document", &error);
+        }
+    }
+
+    /// Sets or changes the password of the active document. A document with a file is
+    /// saved encrypted at once; an untitled one is kept encrypted until it is saved.
+    fn set_password(&mut self) -> io::Result<()> {
+        if self.tab().locked.is_some() {
+            return self.unlock_tab(self.active).map(drop);
+        }
+        self.tab().require_available()?;
+        let name = self.tab().display_name();
+        let Some(password) = password_prompt::choose(self.window, &name)? else {
+            return Ok(());
+        };
+        let key = encrypted_file::Key::new(password.as_str())?;
+        drop(password);
+        self.change_protection(Some(key))
+    }
+
+    fn remove_password(&mut self) -> io::Result<()> {
+        self.tab().require_available()?;
+        let name = self.tab().display_name();
+        if self.tab().protection.is_none() {
+            let message = wide(format!("{name} has no password."));
+            unsafe {
+                crate::confirmation::message_box(self.window, message.as_ptr(), APP_NAME_W, MB_OK | MB_ICONINFORMATION)
+            };
+            return Ok(());
+        }
+        let prompt = wide(format!(
+            "Remove the password of {name}?\n\nIt is saved as an ordinary file that any program can read."
+        ));
+        if unsafe {
+            crate::confirmation::message_box(
+                self.window,
+                prompt.as_ptr(),
+                w!("Remove Password"),
+                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            )
+        } != IDYES
+        {
+            return Ok(());
+        }
+        self.change_protection(None)
+    }
+
+    fn change_protection(&mut self, key: Option<encrypted_file::Key>) -> io::Result<()> {
+        let index = self.active;
+        let previous = std::mem::replace(&mut self.tabs[index].protection, key);
+        if self.tabs[index].path.is_some() {
+            let pending = std::mem::replace(&mut self.tabs[index].pending_save, true);
+            let saved = self.save_in(self.window, false);
+            if !matches!(saved, Ok(true)) {
+                let tab = &mut self.tabs[index];
+                tab.protection = previous;
+                tab.pending_save = pending;
+                return saved.map(drop);
+            }
+        }
+        self.update_tab_label(index, self.tabs[index].modified);
+        self.refresh(true);
+        self.session_changed = true;
+        Ok(())
     }
 
     fn replace_tab_contents(
@@ -6013,10 +6336,13 @@ impl App {
             .then(|| document::SaveTarget::capture(&path)).transpose()?;
         let approval = approval.or(fallback_approval.as_ref());
         let target_lock = approval.map(|approval| approval.lock(&path)).transpose()?;
+        // The first protected save keeps no plain copy of the file it replaces.
+        let first_protection = tab.protection.is_some() && !encrypted_file::is_protected(&path);
         if protect_external
             && !path_changed
             && !as_copy
             && !tab.large_file
+            && !first_protection
             && let Err(error) = file_backup::backup_previous(
                 &path,
                 self.recovery_settings.backup_mode,
@@ -6049,7 +6375,34 @@ impl App {
         let raw_file_bytes = tab
             .raw_mode
             .is_some_and(|mode| mode != PluginEncoding::Utf8 || tab.encoding.code_page().is_none());
-        let text = if raw_file_bytes {
+        let text = if let Some(key) = tab.protection.clone() {
+            // Encrypted as it is written: the plain text never reaches the disk.
+            let encoding = tab.encoding;
+            let (text, bytes) = if raw_file_bytes {
+                (None, Some(self.worker.bytes()))
+            } else {
+                let text = self
+                    .worker
+                    .text()
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+                (Some(text), None)
+            };
+            let write = |writer: &mut dyn io::Write| -> io::Result<()> {
+                let mut sealed = encrypted_file::Writer::new(writer, &key)?;
+                match (&text, &bytes) {
+                    (Some(text), _) => document::write_document(&mut sealed, text, encoding)?,
+                    (None, Some(bytes)) => io::Write::write_all(&mut sealed, bytes)?,
+                    (None, None) => unreachable!("text or bytes"),
+                }
+                sealed.finish().map(drop)
+            };
+            if let Err(error) = document::save_with_writer(&path, approval, write)
+                && !crate::elevated_save::retry_with_writer(owner, &path, approval.unwrap(), error, write)?
+            {
+                return Ok(false);
+            }
+            text
+        } else if raw_file_bytes {
             let bytes = self.worker.bytes();
             if let Err(error) = document::save_bytes(&path, &bytes, approval)
                 && !crate::elevated_save::retry(owner, &path, &bytes, approval.unwrap(), error)?
@@ -6169,6 +6522,8 @@ impl App {
                 read_only: false,
                 rtl: false,
                 unavailable_bookmarks: None,
+                protection: None,
+                locked: None,
             },
             "",
             self.active_pane,
@@ -6587,7 +6942,8 @@ impl App {
             .tabs
             .iter()
             .enumerate()
-            .filter_map(|(index, tab)| tab.modified.then_some(index))
+            // A locked tab keeps its encrypted changes until its password is entered.
+            .filter_map(|(index, tab)| (tab.modified && tab.locked.is_none()).then_some(index))
             .collect();
         if dirty.is_empty() {
             return Ok((false, true));
@@ -6653,6 +7009,24 @@ impl App {
             while let Some(index) = dirty.next() {
                 self.activate(index);
                 if !self.active_editor().is_modified() && !self.tab().pending_save {
+                    continue;
+                }
+                if self.tab().locked.is_some() {
+                    let prompt = wide(format!(
+                        "{} has unsaved changes that open only with its password.\n\nClose it without them?",
+                        self.tab().display_name()
+                    ));
+                    if unsafe {
+                        crate::confirmation::message_box(
+                            owner,
+                            prompt.as_ptr(),
+                            APP_NAME_W,
+                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+                        )
+                    } != IDYES
+                    {
+                        return false;
+                    }
                     continue;
                 }
                 if save_all {
@@ -7180,10 +7554,33 @@ impl App {
                 continue;
             }
             let raw_recovery = entry.raw_recovery.take();
-            let pending_save = entry.recovery.is_some() || raw_recovery.is_some();
+            // A protected document waits for its password: it opens when it is shown.
+            let protected = entry.protected.take();
+            let locked = if protected.is_some()
+                || (entry.recovery.is_none()
+                    && raw_recovery.is_none()
+                    && path.as_deref().is_some_and(encrypted_file::is_protected))
+            {
+                let recovery = protected.and_then(|protected| protected.recovery).filter(|name| {
+                    session::protected_recovery_path(name).is_some_and(|path| path.is_file())
+                });
+                if path.is_none() && recovery.is_none() {
+                    continue;
+                }
+                Some(Locked { recovery, bookmarks: std::mem::take(&mut entry.bookmarks) })
+            } else {
+                None
+            };
+            if locked.is_some() {
+                entry.recovery = None;
+            }
+            let protection = None;
+            let pending_save = entry.recovery.is_some()
+                || raw_recovery.is_some()
+                || locked.as_ref().is_some_and(|locked| locked.recovery.is_some());
             let mut unavailable_bookmarks = None;
             let mut prepared = None;
-            let (text, encoding, stamp) = if raw_recovery.is_some() {
+            let (text, encoding, stamp) = if raw_recovery.is_some() || locked.is_some() {
                 (String::new(), entry.encoding, entry.stamp)
             } else {
                 match (entry.recovery, &path) {
@@ -7203,7 +7600,7 @@ impl App {
                                     })
                                     .map(|_| ReopenEncoding::Exact(entry.encoding))
                             });
-                        match self.read_file_contents(path, known_encoding) {
+                        match self.read_plain_contents(path, known_encoding) {
                             Ok(Some(FileContents::Prepared(loaded))) => {
                                 prepared = Some(loaded.document);
                                 (loaded.language_sample, loaded.encoding, Some(loaded.stamp))
@@ -7233,7 +7630,7 @@ impl App {
                 }
             };
             entry.encoding_provenance.pending_conversion &= pending_save || path.is_none();
-            let opening_file = path.is_some() && unavailable_bookmarks.is_none();
+            let opening_file = path.is_some() && unavailable_bookmarks.is_none() && locked.is_none();
             self.add_tab_with_document(
                 TabContent {
                     untitled_name: entry
@@ -7256,6 +7653,8 @@ impl App {
                     read_only: entry.read_only,
                     rtl: entry.rtl,
                     unavailable_bookmarks,
+                    protection,
+                    locked,
                 },
                 &text,
                 entry.pane,
@@ -7368,12 +7767,18 @@ impl App {
             .expect("session is enabled")
             .write(&snapshot)?;
         self.session_changed = false;
+        remove_unused_protected_recovery(&snapshot);
         Ok(())
     }
 
     fn capture_snapshot(&mut self, recover_edits: bool) -> io::Result<Snapshot> {
         for pane in Pane::ALL {
             self.save_view(pane);
+        }
+        for tab in &mut self.tabs {
+            if tab.protection.is_some() && tab.recovery_name.is_none() {
+                tab.recovery_name = Some(new_protected_recovery_name()?);
+            }
         }
         let mut active = 0;
         let mut selected = [None; 2];
@@ -7398,7 +7803,8 @@ impl App {
                 omitted_startup = Some(index);
                 continue;
             }
-            let (recovery, raw_recovery) = if recover_edits && tab.modified {
+            let protected = tab.protection.is_some() || tab.locked.is_some();
+            let (recovery, raw_recovery) = if recover_edits && tab.modified && !protected {
                 let size = self.worker.len() as u64;
                 let serialized_size = if tab.raw_mode.is_some() {
                     size.saturating_mul(4)
@@ -7429,7 +7835,30 @@ impl App {
             } else {
                 (None, None)
             };
-            if tab.path.is_none() && recovery.is_none() && raw_recovery.is_none() && tab.modified {
+            // Unsaved changes of a protected document go to an encrypted copy, and an
+            // untitled one has nothing else to keep it.
+            let protected = if let Some(locked) = &tab.locked {
+                Some(session::Protected { recovery: locked.recovery.clone() })
+            } else if let Some(key) = &tab.protection {
+                let keep = recover_edits && (tab.modified || tab.path.is_none());
+                let recovery = if keep {
+                    let name = tab.recovery_name.clone().expect("protected tabs have a recovery name");
+                    write_protected_recovery(&self.worker, tab.encoding, key, &name)?;
+                    Some(name)
+                } else {
+                    None
+                };
+                Some(session::Protected { recovery })
+            } else {
+                None
+            };
+            let kept_protected = protected.as_ref().is_some_and(|protected| protected.recovery.is_some());
+            if tab.path.is_none()
+                && recovery.is_none()
+                && raw_recovery.is_none()
+                && !kept_protected
+                && (tab.modified || protected.is_some())
+            {
                 continue;
             }
             if index == self.active {
@@ -7482,7 +7911,9 @@ impl App {
                 bookmarks: tab
                     .unavailable_bookmarks
                     .clone()
+                    .or_else(|| tab.locked.as_ref().map(|locked| locked.bookmarks.clone()))
                     .unwrap_or_else(|| navigation::bookmarks(self.worker.hwnd())),
+                protected,
                 folded_lines: Pane::ALL.map(|pane| {
                     if views[pane as usize].is_some() {
                         tab.folded_lines[pane as usize].clone()
@@ -8546,6 +8977,12 @@ impl App {
                 }
             }),
             SAVE_COPY_AS => self.save_copy_as(),
+            SET_PASSWORD => self.set_password(),
+            REMOVE_PASSWORD => self.remove_password(),
+            UNLOCK_DOCUMENT => {
+                self.unlock_prompted = Some(self.tab().id);
+                self.unlock_tab(self.active).map(drop)
+            }
             LOAD_SESSION => self.load_named_session(),
             SAVE_SESSION => self.save_named_session(),
             PAGE_SETUP => self.printing.page_setup(self.window),
@@ -9817,7 +10254,7 @@ impl App {
         } else if let Some(path) = path
             && let Some((text, encoding, stamp)) = location.read_disk_match(&path)
         {
-            self.open_loaded_path(path, &text, encoding, Some(stamp), None)?;
+            self.open_loaded_path(path, &text, encoding, Some(stamp), None, None)?;
         } else {
             self.find_files.report_stale_result(location.is_refined());
             return Ok(());
@@ -10054,6 +10491,7 @@ impl App {
             &text,
             snapshot.source.encoding,
             Some(snapshot.source.stamp),
+            None,
             None,
         )?;
         Ok(true)
@@ -11182,7 +11620,7 @@ impl search_files::ReplaceHost for App {
     fn open_search_paths(&self) -> Vec<(PathBuf, usize)> {
         self.tabs
             .iter()
-            .filter(|tab| tab.unavailable_bookmarks.is_none())
+            .filter(|tab| tab.unavailable_bookmarks.is_none() && tab.locked.is_none())
             .filter_map(|tab| Some((tab.path.clone()?, tab.id)))
             .collect()
     }
@@ -11195,7 +11633,7 @@ impl search_files::ReplaceHost for App {
         let Some(tab) = self
             .tabs
             .iter()
-            .find(|tab| tab.id == buffer && tab.unavailable_bookmarks.is_none())
+            .find(|tab| tab.id == buffer && tab.unavailable_bookmarks.is_none() && tab.locked.is_none())
         else {
             return Ok(None);
         };
@@ -11366,20 +11804,122 @@ fn read_tab_file(
     defaults: editor_settings::NewDocument,
     detect_encoding: bool,
 ) -> io::Result<(String, Encoding, Option<FileStamp>)> {
-    let (text, encoding, stamp) = document::read_stable(path, |file| match encoding {
-        Some(ReopenEncoding::Exact(encoding)) => Ok((document::read_as(file, encoding)?, encoding)),
+    let (text, encoding, stamp) = document::read_stable(path, |file| {
+        decode_tab(file, path, encoding, defaults, detect_encoding)
+    })?;
+    Ok((text, encoding, Some(stamp)))
+}
+
+fn decode_tab(
+    reader: impl io::Read,
+    path: &Path,
+    encoding: Option<ReopenEncoding>,
+    defaults: editor_settings::NewDocument,
+    detect_encoding: bool,
+) -> io::Result<(String, Encoding)> {
+    match encoding {
+        Some(ReopenEncoding::Exact(encoding)) => Ok((document::read_as(reader, encoding)?, encoding)),
         Some(ReopenEncoding::Remembered(encoding)) => {
-            document::read_with_reopen_encoding(file, encoding)
+            document::read_with_reopen_encoding(reader, encoding)
         }
         None => document::read_for_editor(
-            file,
+            reader,
             path,
             defaults.open_ascii_as_ansi,
             defaults.encoding,
             detect_encoding,
         ),
-    })?;
-    Ok((text, encoding, Some(stamp)))
+    }
+}
+
+/// `read_contents` for a protected file and the key that opens it.
+fn read_protected_contents(
+    path: &Path,
+    key: &encrypted_file::Key,
+    known: Option<ReopenEncoding>,
+    policy: editor_settings::LargeFiles,
+    defaults: editor_settings::NewDocument,
+    detect_encoding: bool,
+    progress: &large_utf8_loader::Progress,
+) -> io::Result<FileContents> {
+    let expected = known.map(|(ReopenEncoding::Exact(encoding) | ReopenEncoding::Remembered(encoding))| encoding);
+    let mut reader = encrypted_file::open_file(path, key)?;
+    let stamp = FileStamp::from_metadata(&reader.get_ref().metadata()?);
+    if let Some(loaded) = large_utf8_loader::open_protected(
+        path, &mut reader, policy, defaults, detect_encoding, expected, progress,
+    )? {
+        return Ok(FileContents::Prepared(loaded));
+    }
+    io::Seek::rewind(&mut reader)?;
+    let (text, encoding) = decode_tab(&mut reader, path, known, defaults, detect_encoding)?;
+    if !document::read_path_matches(path, reader.get_ref(), stamp, false)? {
+        return Err(io::Error::other(
+            "The file changed while it was being read. Open it again.",
+        ));
+    }
+    Ok(FileContents::Text(text, encoding, Some(stamp)))
+}
+
+/// A new name for the encrypted recovery copy of a protected document.
+fn new_protected_recovery_name() -> io::Result<String> {
+    let mut bytes = [0u8; 16];
+    let status = unsafe {
+        windows_sys::Win32::Security::Cryptography::BCryptGenRandom(
+            null_mut(),
+            bytes.as_mut_ptr(),
+            16,
+            windows_sys::Win32::Security::Cryptography::BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+    if status < 0 {
+        return Err(io::Error::other("Could not name a recovery copy"));
+    }
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>() + ".ntx")
+}
+
+/// Writes the text of the document attached to `worker` to the encrypted recovery copy
+/// `name`, encoded as the document is saved.
+fn write_protected_recovery(
+    worker: &Editor,
+    encoding: Encoding,
+    key: &encrypted_file::Key,
+    name: &str,
+) -> io::Result<()> {
+    let path = session::protected_recovery_path(name)
+        .ok_or_else(|| io::Error::other("The profile folder is not available"))?;
+    std::fs::create_dir_all(path.parent().expect("recovery copies are in a folder"))?;
+    let text = worker
+        .text()
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    document::save_with_writer(&path, None, |writer| {
+        let mut sealed = encrypted_file::Writer::new(writer, key)?;
+        document::write_document(&mut sealed, &text, encoding)?;
+        sealed.finish().map(drop)
+    })
+}
+
+/// Deletes the encrypted recovery copies that the session no longer names.
+fn remove_unused_protected_recovery(snapshot: &Snapshot) {
+    let Some(directory) = session::protected_recovery_directory() else {
+        return;
+    };
+    let named: std::collections::HashSet<&str> = snapshot
+        .tabs
+        .iter()
+        .filter_map(|entry| entry.protected.as_ref()?.recovery.as_deref())
+        .collect();
+    let Ok(entries) = std::fs::read_dir(&directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if let Some(name) = name.to_str()
+            && session::protected_recovery_path(name).is_some()
+            && !named.contains(name)
+        {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 fn is_read_only_file(path: Option<&Path>) -> bool {
@@ -11656,7 +12196,11 @@ fn tab_item(
             color: tab.tab_color,
             pinned: tab.pinned,
             modified: tab.modified,
-            file: tab_colors::FileIcon::for_path(tab.path.as_deref()),
+            file: if tab.protection.is_some() || tab.locked.is_some() {
+                tab_colors::FileIcon::Protected
+            } else {
+                tab_colors::FileIcon::for_path(tab.path.as_deref())
+            },
         },
     )
 }
@@ -13038,6 +13582,7 @@ unsafe extern "system" fn window_proc(
                         app.command(wparam as u16);
                     }
                 }
+                WM_UNLOCK_ACTIVE if !app.closing => app.unlock_shown_tab(),
                 WM_SWITCH_DOCUMENT if !app.closing => {
                     app.activate_switcher_target(document_switcher::Target {
                         pane: wparam,
@@ -13473,6 +14018,16 @@ fn build_menu(
         (SAVE_AS, w!("Save &As...\tCtrl+Shift+S")),
         (SAVE_COPY_AS, w!("Save a Cop&y As...")),
         (SAVE_ALL, w!("Sa&ve All")),
+    ] {
+        file.append(MF_STRING, id.into(), name)?;
+    }
+    let password = Menu::new(crate::dark_mode::create_popup_menu())?;
+    password.append(MF_STRING, SET_PASSWORD.into(), w!("&Set or Change Password..."))?;
+    password.append(MF_STRING, REMOVE_PASSWORD.into(), w!("&Remove Password"))?;
+    password.append(MF_STRING, UNLOCK_DOCUMENT.into(), w!("&Enter Password..."))?;
+    file.append(MF_POPUP, password.0 as usize, w!("Pass&word Protection"))?;
+    password.transfer();
+    for (id, name) in [
         (RENAME_FILE, w!("&Rename...")),
         (CLOSE_TAB, w!("&Close\tCtrl+W")),
         (CLOSE_ALL, w!("Clos&e All")),

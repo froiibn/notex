@@ -269,6 +269,25 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   As to open the new copy in a tab.
   **View → Tab Color** assigns one of five colors to the document in both
   views and the Document List. JSON and XML sessions preserve the color.
+- **File → Password Protection → Set or Change Password** encrypts a
+  document. A file keeps its name and is saved encrypted at once, and every
+  later save encrypts it again; other programs see only unreadable bytes.
+  Opening it in NoteX asks for the password. The password is not stored: a
+  key is derived from it with PBKDF2-HMAC-SHA256 (600,000 rounds, random
+  salt), and the file is AES-256-GCM in 1 MiB blocks, so a changed, cut or
+  reordered file does not open. A forgotten password cannot be recovered.
+  Protected documents show a lock in the document list and the file header.
+  **Remove Password** saves the file plainly again. An untitled document can
+  be protected too. Unsaved changes of protected documents are kept for
+  session recovery only as encrypted copies in the profile's
+  `protected-recovery` folder, never in the session file; after a restart the
+  tab stays locked until its password is entered (**Enter Password**, or by
+  showing the tab). Find in Files skips protected files on disk and searches
+  only the open, unlocked ones; Replace in Files leaves them unchanged. The
+  first protected save makes no backup of the plain file it replaces, but
+  copies made earlier (backups, other disks or cloud history) are not
+  removed. While a document is open its text is in memory, and printing or
+  copying it gives plain text.
 - **Load Session** accepts NoteX JSON and legacy session XML. Save with an
   `.xml` extension to export XML. XML exports can keep unsaved edits in
   sidecar backups for NoteX to recover on import.

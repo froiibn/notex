@@ -179,6 +179,7 @@ pub unsafe fn save_request(message: u32, lparam: LPARAM) -> Option<SaveRequest> 
                     rtl: false,
                     bookmarks: Vec::new(),
                     folded_lines: [Vec::new(), Vec::new()],
+                    protected: None,
                 });
             }
         }

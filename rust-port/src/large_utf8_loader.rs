@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::{
     document::{self, Encoding, utf16_reader},
+    encrypted_file,
     editing_engine::{DocumentLoader, OwnedDocument},
     editor_settings::{LargeFiles, NewDocument},
     session::FileStamp,
@@ -80,8 +81,62 @@ pub(crate) fn open(
 ) -> io::Result<Option<Loaded>> {
     let mut file = File::open(path)?;
     let stamp = FileStamp::from_metadata(&file.metadata()?);
-    let unstyled = policy.restricted(stamp.length());
-    if !unstyled && stamp.length() < MIN_STREAM_BYTES {
+    let options = Options { policy, defaults, detect_encoding, expected };
+    let loaded = load(path, &mut file, stamp.length(), options, progress)?;
+    if !document::read_path_matches(path, &file, stamp, false)? {
+        return Err(file_changed());
+    }
+    Ok(loaded.map(|(document, encoding, language_sample)| Loaded {
+        document,
+        encoding,
+        stamp,
+        language_sample,
+    }))
+}
+
+/// `open` for a password-protected file, which `reader` decrypts.
+pub(crate) fn open_protected(
+    path: &Path,
+    reader: &mut encrypted_file::Reader<File>,
+    policy: LargeFiles,
+    defaults: NewDocument,
+    detect_encoding: bool,
+    expected: Option<Encoding>,
+    progress: &Progress,
+) -> io::Result<Option<Loaded>> {
+    let stamp = FileStamp::from_metadata(&reader.get_ref().metadata()?);
+    let options = Options { policy, defaults, detect_encoding, expected };
+    let length = reader.len();
+    let loaded = load(path, &mut *reader, length, options, progress)?;
+    if !document::read_path_matches(path, reader.get_ref(), stamp, false)? {
+        return Err(file_changed());
+    }
+    Ok(loaded.map(|(document, encoding, language_sample)| Loaded {
+        document,
+        encoding,
+        stamp,
+        language_sample,
+    }))
+}
+
+#[derive(Clone, Copy)]
+struct Options {
+    policy: LargeFiles,
+    defaults: NewDocument,
+    detect_encoding: bool,
+    expected: Option<Encoding>,
+}
+
+/// Fills a document from `file`, which holds `length` bytes of the file at `path`.
+fn load(
+    path: &Path,
+    mut file: impl Read + Seek,
+    length: u64,
+    Options { policy, defaults, detect_encoding, expected }: Options,
+    progress: &Progress,
+) -> io::Result<Option<(OwnedDocument, Encoding, String)>> {
+    let unstyled = policy.restricted(length);
+    if !unstyled && length < MIN_STREAM_BYTES {
         return Ok(None);
     }
     let bom = read_bom(&mut file)?;
@@ -92,7 +147,7 @@ pub(crate) fn open(
     } else {
         file.rewind()?;
         let mut prefix =
-            vec![0; stamp.length().min(document::ENCODING_SAMPLE_BYTES as u64) as usize];
+            vec![0; length.min(document::ENCODING_SAMPLE_BYTES as u64) as usize];
         file.read_exact(&mut prefix)?;
         file.rewind()?;
         // A legacy code page that the whole-file reader would try first, such as the
@@ -104,7 +159,7 @@ pub(crate) fn open(
             (encoding, 0, true)
         } else {
             let Some(preserve_utf8) =
-                document::probable_unmarked_utf8(path, &prefix, stamp.length(), detect_encoding)
+                document::probable_unmarked_utf8(path, &prefix, length, detect_encoding)
             else {
                 return Ok(None);
             };
@@ -120,7 +175,7 @@ pub(crate) fn open(
     {
         return Ok(None);
     }
-    let raw_length = stamp.length().saturating_sub(bom_length);
+    let raw_length = length.saturating_sub(bom_length);
     let capacity = growth.map_or(raw_length, |(utf8, raw)| {
         (raw_length.saturating_mul(utf8) / raw.max(1)).max(raw_length) + raw_length / 64
     });
@@ -137,7 +192,7 @@ pub(crate) fn open(
         if ascii_ansi_candidate && (!bytes.is_ascii() || bytes.contains(&0)) {
             ascii_ansi_candidate = false;
         }
-        if !policy.at_threshold(stamp.length()) && language_sample.len() < LANGUAGE_SAMPLE_BYTES {
+        if !policy.at_threshold(length) && language_sample.len() < LANGUAGE_SAMPLE_BYTES {
             let block = std::str::from_utf8(bytes).expect("loader supplies complete UTF-8 blocks");
             let remaining = LANGUAGE_SAMPLE_BYTES - language_sample.len();
             let end = block.floor_char_boundary(remaining.min(block.len()));
@@ -148,20 +203,17 @@ pub(crate) fn open(
     let default_eol = defaults.newline as u8;
     let result = match encoding {
         Encoding::Utf8 | Encoding::Utf8Bom => {
-            stream_bounded(&file, raw_length, default_eol, &mut append)
+            stream_bounded(&mut file, raw_length, default_eol, &mut append)
         }
         Encoding::Utf16Le | Encoding::Utf16Be => stream_utf16_bounded(
-            &file,
+            &mut file,
             raw_length,
             encoding == Encoding::Utf16Le,
             default_eol,
             &mut append,
         ),
-        legacy => stream_legacy_bounded(&file, raw_length, legacy, default_eol, &mut append),
+        legacy => stream_legacy_bounded(&mut file, raw_length, legacy, default_eol, &mut append),
     };
-    if !document::read_path_matches(path, &file, stamp, false)? {
-        return Err(file_changed());
-    }
     let eol = match result {
         Err(error) if bom.is_none() && error.kind() == io::ErrorKind::InvalidData => {
             return Ok(None);
@@ -176,12 +228,7 @@ pub(crate) fn open(
     if expected.is_some_and(|expected| expected != encoding) {
         return Ok(None);
     }
-    Ok(Some(Loaded {
-        document: loader.finish(eol)?,
-        encoding,
-        stamp,
-        language_sample,
-    }))
+    Ok(Some((loader.finish(eol)?, encoding, language_sample)))
 }
 
 /// The length of the UTF-8 that `prefix` decodes to, and the length of `prefix`.
@@ -638,6 +685,29 @@ mod tests {
         let progress = Progress::default();
         assert!(load(&log.0, Some(Encoding::Utf16Le), &progress)?.is_none());
         assert_eq!(progress.done.load(Ordering::Relaxed), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn streams_a_protected_file_like_the_plain_one() -> io::Result<()> {
+        let log = LongLog::new("protected")?;
+        let plain = std::fs::read(&log.0)?;
+        let key = encrypted_file::Key::new("password")?;
+        let mut writer = encrypted_file::Writer::new(Vec::new(), &key)?;
+        std::io::Write::write_all(&mut writer, &plain)?;
+        let sealed = LongLog(log.0.with_extension("sealed.log"));
+        std::fs::write(&sealed.0, writer.finish()?)?;
+
+        let mut reader = encrypted_file::open_file(&sealed.0, &key)?;
+        assert_eq!(reader.len(), plain.len() as u64);
+        let progress = Progress::default();
+        let loaded = open_protected(
+            &sealed.0, &mut reader, LargeFiles::default(), NewDocument::default(), true, None, &progress,
+        )?
+        .expect("a long protected UTF-8 log streams");
+        assert_eq!(loaded.encoding, Encoding::Utf8);
+        assert_eq!(progress.done.load(Ordering::Relaxed), plain.len() as u64);
+        assert!(loaded.language_sample.starts_with("2026-12-20 10:15:42"));
         Ok(())
     }
 

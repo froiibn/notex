@@ -61,6 +61,30 @@ pub struct Entry {
     pub bookmarks: Vec<usize>,
     #[serde(default)]
     pub folded_lines: [Vec<usize>; 2],
+    /// A password-protected document. It never has `recovery` or `raw_recovery`: its
+    /// unsaved text is an encrypted copy in the profile's `protected-recovery` folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protected: Option<Protected>,
+}
+
+#[derive(Clone, Default, serde::Deserialize, serde::Serialize)]
+pub struct Protected {
+    /// The file name of the encrypted copy of unsaved changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<String>,
+}
+
+/// The profile folder of the encrypted copies of protected documents' unsaved changes.
+pub(crate) fn protected_recovery_directory() -> Option<std::path::PathBuf> {
+    Some(crate::identity::profile_dir()?.join("protected-recovery"))
+}
+
+/// The path of a recovery copy named in a session, if the name is one NoteX gives.
+pub(crate) fn protected_recovery_path(name: &str) -> Option<std::path::PathBuf> {
+    let valid = name.len() == 36
+        && name.ends_with(".ntx")
+        && name[..32].bytes().all(|byte| byte.is_ascii_hexdigit());
+    valid.then(|| protected_recovery_directory().map(|directory| directory.join(name))).flatten()
 }
 
 #[derive(Clone, Copy, Default, serde::Deserialize, serde::Serialize)]

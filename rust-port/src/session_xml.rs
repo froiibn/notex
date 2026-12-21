@@ -1241,6 +1241,7 @@ fn build_snapshot(source: LegacySession, directory: &Path) -> io::Result<Snapsho
                     user_language,
                     bookmarks: file.bookmarks,
                     folded_lines,
+                    protected: None,
                     read_only: file.read_only,
                     rtl: file.rtl,
                     pinned: file.pinned,
@@ -2137,6 +2138,7 @@ mod tests {
             rtl: false,
             bookmarks: Vec::new(),
             folded_lines: Default::default(),
+            protected: None,
         }
     }
 
