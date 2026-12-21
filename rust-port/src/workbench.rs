@@ -1496,6 +1496,14 @@ unsafe extern "system" fn surface_proc(
             return unsafe { DefSubclassProc(window, message, wparam, lparam) };
         }
         WM_GETFONT => return unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) },
+        // The static control paints new text at once, on the system's light control
+        // color, before this procedure paints the surface: switching documents made the
+        // file header flash. Only keep the text and let WM_PAINT draw it.
+        WM_SETTEXT => {
+            let result = unsafe { DefWindowProcW(window, message, wparam, lparam) };
+            unsafe { InvalidateRect(window, null(), 0) };
+            return result;
+        }
         WM_PAINT | WM_PRINTCLIENT => {
             let mut paint = PAINTSTRUCT::default();
             let dc = if message == WM_PAINT {
@@ -1577,7 +1585,7 @@ fn paint_surface(window: HWND, dc: HDC, kind: usize) {
             if kind == COMPARISON_HEADER {
                 "lucide-git-compare-arrows"
             } else if !unsafe { GetPropW(window, FILE_PROTECTED) }.is_null() {
-                "lucide-lock"
+                "lock"
             } else {
                 "file"
             },

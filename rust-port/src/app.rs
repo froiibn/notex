@@ -2250,12 +2250,14 @@ impl App {
             2 => "LF",
             _ => "CRLF",
         };
-        let recovery = if self.session_restore_failed {
-            " | Session recovery paused"
-        } else if self.session_error {
-            " | Recovery snapshot failed"
-        } else {
-            ""
+        // Notes that follow the document size; a warning starts with `status_bar::WARNING`.
+        let mut notes = String::new();
+        let mut note = |text: &str, warning: bool| {
+            notes.push(status_bar::NOTE);
+            if warning {
+                notes.push(status_bar::WARNING);
+            }
+            notes.push_str(text);
         };
         let typing = if editor.is_read_only() {
             "Read only"
@@ -2264,20 +2266,23 @@ impl App {
         } else {
             "INS"
         };
-        let disk = if self.tab().unavailable_bookmarks.is_some() {
-            " | File unavailable"
+        if self.tab().unavailable_bookmarks.is_some() {
+            note("File unavailable", true);
         } else {
             match self.tab().observed_stamp {
-                Some(None) => " | File missing",
-                Some(Some(_)) => " | File changed on disk",
-                None => "",
+                Some(None) => note("File missing", true),
+                Some(Some(_)) => note("File changed on disk", true),
+                None => {}
             }
-        };
-        let monitoring = if self.tab().monitoring {
-            " | Monitoring"
-        } else {
-            ""
-        };
+        }
+        if self.tab().monitoring {
+            note("Monitoring", false);
+        }
+        if self.session_restore_failed {
+            note("Session recovery paused", true);
+        } else if self.session_error {
+            note("Recovery snapshot failed", true);
+        }
         let language = self.user_language_at(self.active).map_or_else(
             || {
                 self.external_lexer_at(self.active).map_or_else(
@@ -2297,17 +2302,34 @@ impl App {
         let compare_status = self
             .compare
             .status(self.active_pane as usize, line.saturating_sub(1));
+        let size = if compare_status.is_empty() {
+            let count = |value: u64, one: &str, many: &str| {
+                format!("{} {}", status_bar::grouped(value), if value == 1 { one } else { many })
+            };
+            format!(
+                "{} · {}",
+                count(lines.max(0) as u64, "line", "lines"),
+                count(editor.len() as u64, "byte", "bytes")
+            )
+        } else {
+            compare_status
+        };
+        let caret = match selected_text(editor.hwnd()) {
+            Selected::None => format!("Ln {line}, Col {column}"),
+            Selected::Characters(count) => {
+                format!("Ln {line}, Col {column} ({} selected)", status_bar::grouped(count))
+            }
+            Selected::Bytes(count) => {
+                format!("Ln {line}, Col {column} ({} bytes selected)", status_bar::grouped(count))
+            }
+        };
         self.status.update([
             language.to_owned(),
-            if compare_status.is_empty() {
-                format!("{} bytes, {lines} lines", editor.len())
-            } else {
-                compare_status
-            },
-            format!("Ln {line}, Col {column}"),
+            format!("{size}{notes}"),
+            caret,
             eol.to_owned(),
             encoding.to_owned(),
-            format!("{typing}{monitoring}{disk}{recovery}"),
+            typing.to_owned(),
             if self
                 .character_display
                 .enabled(view_settings::WORD_WRAP, editor.hwnd())
@@ -13848,6 +13870,41 @@ unsafe extern "system" fn window_proc(
         }
     }
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
+}
+
+enum Selected {
+    None,
+    Characters(u64),
+    /// A selection too long to count its characters on every caret move.
+    Bytes(u64),
+}
+
+/// How much text the selections of `editor` hold, rectangular and multiple ones included.
+fn selected_text(editor: HWND) -> Selected {
+    const SCI_GETSELECTIONS: u32 = 2570;
+    const SCI_GETSELECTIONNSTART: u32 = 2585;
+    const SCI_GETSELECTIONNEND: u32 = 2587;
+    const SCI_COUNTCHARACTERS: u32 = 2633;
+    /// Counting characters reads every byte; above this many, the bytes are shown.
+    const COUNTED: u64 = 1 << 20;
+    let send = |message, wparam: usize, lparam: isize| unsafe { SendMessageW(editor, message, wparam, lparam) };
+    let ranges: Vec<(isize, isize)> = (0..send(SCI_GETSELECTIONS, 0, 0).clamp(0, 10_000) as usize)
+        .map(|index| (send(SCI_GETSELECTIONNSTART, index, 0), send(SCI_GETSELECTIONNEND, index, 0)))
+        .filter(|(start, end)| end > start)
+        .collect();
+    let bytes: u64 = ranges.iter().map(|(start, end)| (end - start) as u64).sum();
+    if bytes == 0 {
+        Selected::None
+    } else if bytes > COUNTED {
+        Selected::Bytes(bytes)
+    } else {
+        Selected::Characters(
+            ranges
+                .iter()
+                .map(|&(start, end)| send(SCI_COUNTCHARACTERS, start as usize, end).max(0) as u64)
+                .sum(),
+        )
+    }
 }
 
 fn mouse_point(lparam: LPARAM) -> POINT {
