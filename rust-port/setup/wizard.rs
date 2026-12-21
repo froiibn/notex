@@ -1011,7 +1011,7 @@ impl Wizard {
 
 /// Starts NoteX as the signed-in user rather than with the administrator rights
 /// of setup: Explorer opens the program it is given in its own session.
-fn launch(executable: &Path) {
+pub fn launch(executable: &Path) {
     let mut windows = [0u16; 260];
     let length = unsafe { GetWindowsDirectoryW(windows.as_mut_ptr(), windows.len() as u32) } as usize;
     if length == 0 || length >= windows.len() {

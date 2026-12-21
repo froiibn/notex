@@ -3274,7 +3274,7 @@
         "controls": [
           "IDC_COMBO_AUTOUPDATE"
         ],
-        "label": "Auto-updater mode (requires configured official server)",
+        "label": "Automatic updates",
         "target": "extra",
         "path": "/update_mode",
         "kind": "choice",

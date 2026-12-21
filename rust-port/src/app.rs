@@ -45,6 +45,7 @@ use crate::auto_indent::{self, Mode as IndentMode};
 use crate::change_history;
 use crate::encrypted_file;
 use crate::password_prompt;
+use crate::updater;
 use crate::character_panel::{self, CharacterPanel};
 use crate::cli::Startup;
 use crate::clipboard_formats;
@@ -134,10 +135,15 @@ const FILE_CHANGE_TIMER: usize = 3;
 const STARTUP_RELAY_TIMER: usize = 4;
 const URL_TIMER: usize = 5;
 const END_SESSION_TIMER: usize = 6;
+/// Offers a found update once no dialog is open.
+const UPDATE_TIMER: usize = 7;
 const WM_STARTUP_RELAY: u32 = WM_APP + 1;
 const WM_SWITCH_DOCUMENT: u32 = WM_APP + 3;
 /// Asks for the password of the active tab if it is locked, after the switch to it is done.
 const WM_UNLOCK_ACTIVE: u32 = WM_APP + 5;
+/// The automatic check found a newer release, which `UPDATE_FOUND` holds.
+const WM_UPDATE_FOUND: u32 = WM_APP + 6;
+static UPDATE_FOUND: Mutex<Option<updater::Release>> = Mutex::new(None);
 static PRIMARY_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static STARTUP_ACCEPTING: AtomicBool = AtomicBool::new(false);
 static STARTUP_REQUESTS: Mutex<Vec<StartupRequest>> = Mutex::new(Vec::new());
@@ -464,6 +470,12 @@ struct App {
     session_changed: bool,
     /// The locked tab whose password was asked for when it was last shown.
     unlock_prompted: Option<usize>,
+    /// Whether the automatic update check of this run has started.
+    update_check_started: bool,
+    /// A newer release found by the automatic check, offered when NoteX closes.
+    pending_update: Option<updater::Release>,
+    /// Setup waits for this process to end to install an update.
+    update_waiting: bool,
     session_error: bool,
     session_restore_failed: bool,
     search: Search,
@@ -1035,6 +1047,9 @@ impl App {
             recovery_settings: recovery_settings::Settings::default(),
             session_changed: false,
             unlock_prompted: None,
+            update_check_started: false,
+            pending_update: None,
+            update_waiting: false,
             session_error: false,
             session_restore_failed: false,
             search: Search::default(),
@@ -5628,6 +5643,125 @@ impl App {
         self.startup_relay_ready = true;
         if std::mem::take(&mut self.close_after_startup_relay) {
             unsafe { PostMessageW(self.window, WM_COMMAND, EXIT.into(), 0) };
+        } else if !std::mem::replace(&mut self.update_check_started, true) {
+            self.start_update_check();
+        }
+    }
+
+    /// Asks GitHub for a newer release on another thread, once a day, when this copy was
+    /// installed by setup and the automatic updates are on.
+    fn start_update_check(&self) {
+        if updater::mode() == updater::Mode::Off || !updater::installed() || !updater::due() {
+            return;
+        }
+        let window = self.window as usize;
+        let _ = std::thread::Builder::new().name("update check".into()).spawn(move || {
+            let Ok(release) = updater::latest(&Default::default()) else {
+                return;
+            };
+            updater::record_check();
+            if release.version > updater::Version::current() && release.setup.is_some() {
+                if let Ok(mut found) = UPDATE_FOUND.lock() {
+                    *found = Some(release);
+                }
+                unsafe { PostMessageW(window as HWND, WM_UPDATE_FOUND, 0, 0) };
+            }
+        });
+    }
+
+    fn update_found(&mut self) {
+        let Some(release) = UPDATE_FOUND.lock().ok().and_then(|mut found| found.take()) else {
+            return;
+        };
+        match updater::mode() {
+            updater::Mode::AtStartup => self.offer_update(release, true),
+            updater::Mode::AtExit => self.pending_update = Some(release),
+            updater::Mode::Off => {}
+        }
+    }
+
+    /// Help > Update NoteX: checks now, whatever the automatic setting.
+    fn check_for_updates(&mut self) {
+        let release = match file_load::run_described(self.window, "Checking for updates", |progress| {
+            updater::latest(progress)
+        }) {
+            Ok(Some(Ok(release))) => release,
+            Ok(None) => return,
+            Ok(Some(Err(error))) | Err(error) => {
+                show_error(self.window, "Could not check for updates", &error);
+                return;
+            }
+        };
+        updater::record_check();
+        let current = updater::Version::current();
+        if release.version <= current {
+            let text = wide(format!("NoteX {current} is the latest version."));
+            unsafe {
+                crate::confirmation::message_box(self.window, text.as_ptr(), w!("Update NoteX"), MB_OK | MB_ICONINFORMATION)
+            };
+        } else if updater::installed() && release.setup.is_some() {
+            self.offer_update(release, true);
+        } else {
+            // A portable or development copy is replaced by hand.
+            let text = wide(format!(
+                "NoteX {} is available. You have {current}.\n\nOpen its download page?",
+                release.version
+            ));
+            if unsafe {
+                crate::confirmation::message_box(self.window, text.as_ptr(), w!("Update NoteX"), MB_YESNO | MB_ICONINFORMATION)
+            } == IDYES
+                && let Err(error) = crate::url_links::open_url(self.window, &release.page)
+            {
+                show_error(self.window, "Could not open the download page", &error);
+            }
+        }
+    }
+
+    /// Offers `release` and installs it when the user agrees: downloads and checks its setup,
+    /// then starts it. With `restart`, NoteX then closes and setup starts it again; otherwise
+    /// NoteX is closing already.
+    fn offer_update(&mut self, release: updater::Release, restart: bool) {
+        let Some(asset) = release.setup.clone() else {
+            return;
+        };
+        let current = updater::Version::current();
+        let question = wide(if restart {
+            format!(
+                "NoteX {} is available. You have {current}.\n\nUpdate now? NoteX closes, Windows asks \
+                 for administrator approval, and NoteX starts again with your documents.",
+                release.version
+            )
+        } else {
+            format!(
+                "NoteX {} is available. You have {current}.\n\nUpdate it as NoteX closes? Windows asks \
+                 for administrator approval.",
+                release.version
+            )
+        });
+        if unsafe {
+            crate::confirmation::message_box(self.window, question.as_ptr(), w!("Update NoteX"), MB_YESNO | MB_ICONINFORMATION)
+        } != IDYES
+        {
+            return;
+        }
+        let text = format!("Downloading NoteX {}", release.version);
+        let setup = match file_load::run_described(self.window, &text, move |progress| {
+            updater::download(&asset, progress)
+        }) {
+            Ok(Some(Ok(setup))) => setup,
+            Ok(None) => return,
+            Ok(Some(Err(error))) | Err(error) => {
+                show_error(self.window, "Could not download the update", &error);
+                return;
+            }
+        };
+        match updater::start_setup(self.window, &setup, restart) {
+            Ok(true) if restart => {
+                self.update_waiting = true;
+                unsafe { PostMessageW(self.window, WM_COMMAND, EXIT.into(), 0) };
+            }
+            Ok(_) => {}
+            Err(error) => show_error(self.window, "Could not start the update", &error),
         }
     }
 
@@ -8671,6 +8805,10 @@ impl App {
             style_configurator::COMMAND => self.configure_styles(),
             app_info::ABOUT => {
                 app_info::about(self.window);
+                Ok(())
+            }
+            updater::COMMAND => {
+                self.check_for_updates();
                 Ok(())
             }
             app_info::ARGUMENTS => app_info::arguments(self.window),
@@ -12026,7 +12164,7 @@ fn legacy_command(command: LPARAM) -> Option<u16> {
         42051 => character_panel::CHARACTER_PANEL,
         42052 => clipboard_history::TOGGLE,
         46001 => style_configurator::COMMAND,
-        47000 | 47010 | 47012 => command as u16,
+        47000 | 47006 | 47010 | 47012 => command as u16,
         48011 => preferences::COMMAND,
         48015 => plugin_admin::COMMAND,
         48009 => shortcut_mapper::SHORTCUT_MAPPER,
@@ -13583,6 +13721,13 @@ unsafe extern "system" fn window_proc(
                     }
                 }
                 WM_UNLOCK_ACTIVE if !app.closing => app.unlock_shown_tab(),
+                WM_UPDATE_FOUND if !app.closing => app.update_found(),
+                WM_TIMER if wparam == UPDATE_TIMER => {
+                    unsafe { KillTimer(window, UPDATE_TIMER) };
+                    if !app.closing {
+                        app.update_found();
+                    }
+                }
                 WM_SWITCH_DOCUMENT if !app.closing => {
                     app.activate_switcher_target(document_switcher::Target {
                         pane: wparam,
@@ -13693,6 +13838,11 @@ unsafe extern "system" fn window_proc(
             unsafe { DragFinish(wparam as HDROP) };
             return 0;
         }
+        if message == WM_UPDATE_FOUND {
+            // A dialog is open: offer the update after it.
+            unsafe { SetTimer(window, UPDATE_TIMER, 1000, None) };
+            return 0;
+        }
         if matches!(message, WM_CLOSE | WM_COMMAND | WM_NOTIFY | WM_TIMER) {
             return 0;
         }
@@ -13739,6 +13889,9 @@ fn close_window(window: HWND, state: &RefCell<App>) -> LRESULT {
             }
             return 0;
         }
+        if let Some(release) = app.pending_update.take() {
+            app.offer_update(release, false);
+        }
         app.shutdown_pending = true;
         Rc::clone(&app.plugins)
     };
@@ -13759,6 +13912,16 @@ fn close_window(window: HWND, state: &RefCell<App>) -> LRESULT {
         app.restart_for_plugins = false;
         if PRIMARY_WINDOW.load(Ordering::Relaxed) == window {
             STARTUP_ACCEPTING.store(true, Ordering::Relaxed);
+        }
+        if std::mem::take(&mut app.update_waiting) {
+            unsafe {
+                crate::confirmation::message_box(
+                    window,
+                    w!("NoteX stayed open, so the update is not installed."),
+                    w!("Update NoteX"),
+                    MB_OK | MB_ICONINFORMATION,
+                )
+            };
         }
     } else if unsafe { IsWindow(window) } != 0 {
         finish_shutdown(window, state, &plugins);
@@ -15215,6 +15378,7 @@ fn install_help_menu(menu: HMENU, locale: &Locale) -> io::Result<()> {
     for (command, fallback) in [
         (app_info::ARGUMENTS, "Command Line Arguments…"),
         (app_info::DEBUG, "Debug Info…"),
+        (updater::COMMAND, "Update NoteX"),
         (app_info::ABOUT, "About NoteX"),
     ] {
         let label = wide(locale.command_label(command).unwrap_or(fallback));

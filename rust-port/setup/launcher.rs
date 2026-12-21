@@ -28,7 +28,11 @@ const FILE_SHARE_READ: u32 = 0x0001;
 const FILE_SHARE_WRITE: u32 = 0x0002;
 const MB_ICONERROR: u32 = 0x0010;
 const MB_ICONINFORMATION: u32 = 0x0040;
-const USAGE: &str = "NoteX setup\n\nDouble-click to install or update for all users of this PC.\nAdministrator approval is required.\n\nOptions\n  --install-dir <path>\n  --desktop-shortcut\n  --shell-integration\n  --silent\n  --uninstall\n  --help\n\nWith --silent, an update keeps the desktop shortcut and Explorer commands\nthat are installed; the two options add them.";
+const USAGE: &str = "NoteX setup\n\nDouble-click to install or update for all users of this PC.\nAdministrator approval is required.\n\nOptions\n  --install-dir <path>\n  --desktop-shortcut\n  --shell-integration\n  --silent\n  --uninstall\n  --update <process id> [--launch]\n  --help\n\nWith --silent, an update keeps the desktop shortcut and Explorer commands\nthat are installed; the two options add them. --update is how NoteX updates\nitself: setup waits for that NoteX process to end, updates without the wizard,\nshows only errors and, with --launch, starts NoteX again.";
+/// How long --update waits for NoteX to close. NoteX that stays open keeps its version.
+const UPDATE_WAIT_MS: u32 = 120_000;
+const SYNCHRONIZE: u32 = 0x0010_0000;
+const WAIT_OBJECT_0: u32 = 0;
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -39,6 +43,9 @@ unsafe extern "system" {
     fn SizeofResource(module: *mut c_void, resource: *mut c_void) -> u32;
     fn GetSystemDirectoryW(buffer: *mut u16, size: u32) -> u32;
     fn AttachConsole(process_id: u32) -> i32;
+    fn OpenProcess(access: u32, inherit: i32, process_id: u32) -> *mut c_void;
+    fn WaitForSingleObject(handle: *mut c_void, milliseconds: u32) -> u32;
+    fn CloseHandle(handle: *mut c_void) -> i32;
 }
 
 #[link(name = "user32")]
@@ -59,6 +66,9 @@ struct Options {
     silent: bool,
     uninstall: bool,
     help: bool,
+    /// The NoteX process that started this update and must end first.
+    update: Option<u32>,
+    launch: bool,
 }
 
 /// What one run of the installer script does.
@@ -151,6 +161,18 @@ impl Options {
                 Some("--silent") => options.silent = true,
                 Some("--uninstall") => options.uninstall = true,
                 Some("--help" | "-h") => options.help = true,
+                Some("--update") if options.update.is_none() => {
+                    let process = args
+                        .next()
+                        .and_then(|id| id.to_str())
+                        .and_then(|id| id.parse::<u32>().ok())
+                        .filter(|&id| id != 0)
+                        .ok_or_else(|| {
+                            io::Error::new(io::ErrorKind::InvalidInput, "--update requires a process ID")
+                        })?;
+                    options.update = Some(process);
+                }
+                Some("--launch") => options.launch = true,
                 _ => {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidInput,
@@ -159,8 +181,58 @@ impl Options {
                 }
             }
         }
+        if options.launch && options.update.is_none() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "--launch requires --update"));
+        }
+        if options.update.is_some() && (options.uninstall || options.silent) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "--update cannot be combined with --uninstall or --silent",
+            ));
+        }
         Ok(options)
     }
+}
+
+/// Waits for the NoteX process that asked for the update to end. False when it stayed open.
+fn wait_for_process(process: u32) -> bool {
+    let handle = unsafe { OpenProcess(SYNCHRONIZE, 0, process) };
+    if handle.is_null() {
+        // It has ended already.
+        return true;
+    }
+    let ended = unsafe { WaitForSingleObject(handle, UPDATE_WAIT_MS) } == WAIT_OBJECT_0;
+    unsafe { CloseHandle(handle) };
+    ended
+}
+
+/// The update NoteX asked for: install without the wizard once NoteX has closed, report
+/// only errors (in a message box, as nobody watches a console) and start NoteX again.
+fn update(options: &Options, process: u32) -> io::Result<()> {
+    if !wait_for_process(process) {
+        // The user kept NoteX open; NoteX says so itself.
+        return Ok(());
+    }
+    let installed = Installed::find();
+    let plan = Plan {
+        uninstall: false,
+        directory: options.install_dir.clone().or_else(|| installed.as_ref().map(|i| i.directory.clone())),
+        desktop_shortcut: options.desktop_shortcut || installed.as_ref().is_some_and(|i| i.desktop_shortcut),
+        shell_integration: options.shell_integration || installed.as_ref().is_some_and(|i| i.shell_integration),
+    };
+    let result = invoke_installer(&plan).and_then(|output| {
+        if output.status.success() { Ok(()) } else { Err(io::Error::other(failure_details(&output))) }
+    });
+    if let Err(error) = &result {
+        report(&error.to_string(), false, true);
+    }
+    // Start NoteX again, updated or not, so that its documents come back.
+    if options.launch
+        && let Some(installed) = Installed::find()
+    {
+        wizard::launch(&installed.directory.join("NoteX.exe"));
+    }
+    result.or(Ok(()))
 }
 
 struct Stage {
@@ -379,6 +451,9 @@ fn run(options: &Options) -> io::Result<()> {
     }
     #[cfg(notex_signed_release)]
     signature::verify_current_executable()?;
+    if let Some(process) = options.update {
+        return update(options, process);
+    }
     if !options.silent {
         return wizard::run(options.uninstall, options.install_dir.clone());
     }
@@ -417,5 +492,45 @@ fn main() -> ExitCode {
             report(&error.to_string(), silent, true);
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(args: &[&str]) -> io::Result<Options> {
+        Options::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn reads_the_update_that_notex_asks_for() {
+        let options = parse(&["--update", "4242", "--launch"]).unwrap();
+        assert_eq!(options.update, Some(4242));
+        assert!(options.launch && !options.silent && !options.uninstall);
+        assert_eq!(parse(&["--update", "7"]).unwrap().update, Some(7));
+        for wrong in [
+            &["--update"][..],
+            &["--update", "0"],
+            &["--update", "x"],
+            &["--update", "--launch"],
+            &["--launch"],
+            &["--update", "1", "--uninstall"],
+            &["--update", "1", "--silent"],
+            &["--update", "1", "--update", "2"],
+        ] {
+            assert!(parse(wrong).is_err(), "{wrong:?}");
+        }
+    }
+
+    #[test]
+    fn an_ended_process_is_not_waited_for() {
+        // Process IDs are multiples of four, so this one does not exist.
+        assert!(wait_for_process(u32::MAX - 2));
+        let child = Command::new("cmd").args(["/c", "exit"]).spawn().unwrap();
+        let id = child.id();
+        let mut child = child;
+        child.wait().unwrap();
+        assert!(wait_for_process(id));
     }
 }

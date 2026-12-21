@@ -53,6 +53,15 @@ pub(crate) fn run<T: 'static>(
     name: &str,
     work: impl FnOnce(&Progress) -> T + Send + 'static,
 ) -> io::Result<Option<T>> {
+    run_described(owner, &format!("Opening {name}"), work)
+}
+
+/// `run` for other work than opening a file: `text` says what is being done.
+pub(crate) fn run_described<T: 'static>(
+    owner: HWND,
+    text: &str,
+    work: impl FnOnce(&Progress) -> T + Send + 'static,
+) -> io::Result<Option<T>> {
     let progress = Arc::new(Progress::default());
     let (sender, receiver) = mpsc::channel();
     let dialog = Arc::new(AtomicPtr::<core::ffi::c_void>::new(null_mut()));
@@ -72,7 +81,7 @@ pub(crate) fn run<T: 'static>(
         Err(mpsc::RecvTimeoutError::Disconnected) => return Err(stopped()),
         Err(mpsc::RecvTimeoutError::Timeout) => {
             let mut waiting = Waiting { receiver, progress: Arc::clone(&progress), dialog, result: None };
-            show(owner, name, &mut waiting);
+            show(owner, text, &mut waiting);
             match waiting.result.take() {
                 Some(result) => result,
                 None => waiting.receiver.recv().map_err(|_| stopped())?.0,
@@ -82,7 +91,7 @@ pub(crate) fn run<T: 'static>(
     Ok((!progress.cancelled()).then_some(result))
 }
 
-fn show<T>(owner: HWND, name: &str, waiting: &mut Waiting<T>) {
+fn show<T>(owner: HWND, text: &str, waiting: &mut Waiting<T>) {
     const SIZE: [u16; 2] = [220, 62];
     let (margin, width) = (dialog_layout::MARGIN, SIZE[0] - 2 * dialog_layout::MARGIN);
     let bar_top = margin + dialog_layout::LABEL_HEIGHT + dialog_layout::GAP;
@@ -93,7 +102,7 @@ fn show<T>(owner: HWND, name: &str, waiting: &mut Waiting<T>) {
             dialog_layout::STATIC,
             dialog_layout::VISIBLE | END_ELLIPSIS,
             [margin, margin, width, dialog_layout::LABEL_HEIGHT],
-            &format!("Opening {name}"),
+            text,
         )
         .named(BAR, "msctls_progress32", dialog_layout::VISIBLE, [margin, bar_top, width, 10], "")
         .commands(SIZE, &[(IDCANCEL as u16, "Cancel")]);

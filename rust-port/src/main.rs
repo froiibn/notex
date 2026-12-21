@@ -117,6 +117,8 @@ mod encrypted_file;
 #[cfg(target_os = "windows")]
 mod password_prompt;
 #[cfg(target_os = "windows")]
+mod updater;
+#[cfg(target_os = "windows")]
 mod file_ops;
 #[cfg(target_os = "windows")]
 mod file_rename;
