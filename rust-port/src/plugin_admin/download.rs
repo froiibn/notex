@@ -154,6 +154,11 @@ pub(crate) fn preview_image<'a>(url: &str, cancel: &'a AtomicBool) -> io::Result
     Response::get_with_agent(url, true, cancel, w!("notex Markdown Preview"))
 }
 
+/// A release feed or setup download of the updater. Redirects stay on HTTPS.
+pub(crate) fn update_request<'a>(url: &str, cancel: &'a AtomicBool) -> io::Result<impl Read + 'a> {
+    Response::get_with_agent(url, true, cancel, w!("NoteX Updater"))
+}
+
 impl Read for Response<'_> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         check_cancel(self.cancel)?;

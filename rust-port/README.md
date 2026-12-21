@@ -161,6 +161,18 @@ files, shortcuts and Explorer commands and keeps each user's profile and plugins
 For command-line setup, use `--silent` and optionally `--install-dir <path>`,
 `--desktop-shortcut` and `--shell-integration`; an unattended update keeps the
 tasks the installation has. Run it from an elevated prompt to see its output.
+
+An installed NoteX updates itself. Once a day it asks GitHub for the latest
+release; when there is a newer one, it offers to update. NoteX then downloads
+that release's setup EXE into the profile's `updates` folder and runs it only
+when its SHA-256 matches the digest GitHub publishes for the file and it carries
+a valid Seizia signature. Windows asks for administrator approval; NoteX closes,
+setup (`--update <process id> --launch`) waits for it, updates the installation
+without the wizard and starts NoteX again with the restored session. If NoteX
+stays open, nothing is installed. **Help → Update NoteX** checks at once.
+**Preferences → Automatic updates** offers the update at startup (the default),
+when NoteX closes, or never. A portable copy is not updated automatically;
+**Update NoteX** offers its download page.
 The setup ZIP also includes the portable archive and PowerShell installer, which
 requests administrator rights itself when started without them. The portable ZIP
 needs no installation or administrator rights.

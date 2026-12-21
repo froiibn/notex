@@ -34,7 +34,7 @@ use crate::plugins::{Plugins, open_plain_path, pe_machine};
 
 mod catalog;
 mod download;
-pub(crate) use download::preview_image;
+pub(crate) use download::{preview_image, update_request};
 mod package;
 mod sidecars;
 
