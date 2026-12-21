@@ -2543,6 +2543,13 @@ fn read_file(
             "File exceeds the search size limit.",
         ));
     }
+    // Neither searched nor replaced: its text is only in a tab that has its password.
+    if bytes.starts_with(crate::encrypted_file::MAGIC) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "File is password protected.",
+        ));
+    }
     if progress.cancelled.load(Ordering::Relaxed) {
         return Ok(None);
     }

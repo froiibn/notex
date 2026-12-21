@@ -113,6 +113,10 @@ mod file_dialog_settings;
 #[cfg(target_os = "windows")]
 mod file_load;
 #[cfg(target_os = "windows")]
+mod encrypted_file;
+#[cfg(target_os = "windows")]
+mod password_prompt;
+#[cfg(target_os = "windows")]
 mod file_ops;
 #[cfg(target_os = "windows")]
 mod file_rename;

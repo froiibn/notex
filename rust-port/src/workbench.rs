@@ -232,6 +232,8 @@ const COLOR: *const u16 = w!("notex.ChromeColor");
 const TEXT: *const u16 = w!("notex.ChromeText");
 const BORDER: *const u16 = w!("notex.ChromeBorder");
 const FILE_ACTION_INSET: *const u16 = w!("notex.FileActionInset");
+/// Set on a file header whose document is password-protected: it shows a lock.
+const FILE_PROTECTED: *const u16 = w!("notex.FileProtected");
 const ACTIVE: *const u16 = w!("notex.ActivitySelected");
 const BUTTON_SUBCLASS: usize = 1;
 
@@ -866,7 +868,13 @@ impl Header {
         }
     }
 
-    pub fn file(&self, pane: usize, text: &str) {
+    pub fn file(&self, pane: usize, text: &str, protected: bool) {
+        unsafe {
+            if !GetPropW(self.paths[pane], FILE_PROTECTED).is_null() != protected {
+                SetPropW(self.paths[pane], FILE_PROTECTED, usize::from(protected) as _);
+                InvalidateRect(self.paths[pane], null(), 0);
+            }
+        }
         let text: Vec<_> = text.encode_utf16().chain([0]).collect();
         let mut previous = [0u16; 512];
         let old_length = unsafe {
@@ -1506,7 +1514,7 @@ unsafe extern "system" fn surface_proc(
             return 0;
         }
         WM_NCDESTROY => unsafe {
-            for property in [COLOR, TEXT, BORDER, FILE_ACTION_INSET] {
+            for property in [COLOR, TEXT, BORDER, FILE_ACTION_INSET, FILE_PROTECTED] {
                 RemovePropW(window, property);
             }
             RemoveWindowSubclass(window, Some(surface_proc), kind);
@@ -1568,6 +1576,8 @@ fn paint_surface(window: HWND, dc: HDC, kind: usize) {
             dc,
             if kind == COMPARISON_HEADER {
                 "lucide-git-compare-arrows"
+            } else if !unsafe { GetPropW(window, FILE_PROTECTED) }.is_null() {
+                "lucide-lock"
             } else {
                 "file"
             },
