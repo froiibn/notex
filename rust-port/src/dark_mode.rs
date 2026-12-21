@@ -45,6 +45,8 @@ use windows_sys::{
 };
 
 const MAIN_BACKGROUND: *const u16 = w!("notex.MainBackground");
+/// The status bar part under the mouse, plus one; none when absent.
+const STATUS_HOVER: *const u16 = w!("notex.StatusHover");
 const DIALOG_SUBCLASS: usize = 0x4e_44;
 const CONTENT_COLORS: *const u16 = w!("notex.Component.ContentColors");
 static DIALOG_DARK: AtomicBool = AtomicBool::new(false);
@@ -974,16 +976,46 @@ unsafe extern "system" fn status_proc(
             let mut paint = PAINTSTRUCT::default();
             let dc = unsafe { BeginPaint(window, &mut paint) };
             if !dc.is_null() {
-                paint_status(window, dc, palette);
+                paint_status(window, dc, palette, data & 2 != 0);
             }
             unsafe { EndPaint(window, &paint) };
             return 0;
         }
         WM_PRINTCLIENT if wparam != 0 => {
-            paint_status(window, wparam as HDC, palette);
+            paint_status(window, wparam as HDC, palette, data & 2 != 0);
             return 0;
         }
+        WM_MOUSEMOVE | WM_MOUSELEAVE => {
+            let part = if message == WM_MOUSEMOVE {
+                let point = windows_sys::Win32::Foundation::POINT { x: i32::from(lparam as i16), y: i32::from((lparam >> 16) as i16) };
+                crate::status_bar::INTERACTIVE.into_iter().find(|&part| {
+                    let mut bounds = RECT::default();
+                    control(window, SB_GETRECT, part, &raw mut bounds as isize) != 0
+                        && unsafe { PtInRect(&bounds, point) } != 0
+                })
+            } else {
+                None
+            };
+            let value = part.map_or(0, |part| part + 1);
+            if unsafe { GetPropW(window, STATUS_HOVER) } as usize != value {
+                unsafe {
+                    SetPropW(window, STATUS_HOVER, value as _);
+                    InvalidateRect(window, null(), 0);
+                }
+            }
+            if message == WM_MOUSEMOVE {
+                use windows_sys::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+                let mut track = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: window,
+                    dwHoverTime: 0,
+                };
+                unsafe { TrackMouseEvent(&mut track) };
+            }
+        }
         WM_NCDESTROY => unsafe {
+            RemovePropW(window, STATUS_HOVER);
             RemoveWindowSubclass(window, Some(status_proc), subclass);
         },
         _ => {}
@@ -991,7 +1023,7 @@ unsafe extern "system" fn status_proc(
     unsafe { DefSubclassProc(window, message, wparam, lparam) }
 }
 
-fn paint_status(window: HWND, dc: HDC, palette: crate::workbench::Palette) {
+fn paint_status(window: HWND, dc: HDC, palette: crate::workbench::Palette, high_contrast: bool) {
     let mut client = RECT::default();
     let saved = unsafe { SaveDC(dc) };
     if saved == 0 {
@@ -1017,28 +1049,48 @@ fn paint_status(window: HWND, dc: HDC, palette: crate::workbench::Palette) {
     }
     let parts = control(window, SB_GETPARTS, 0, 0).max(0) as usize;
     if control(window, SB_ISSIMPLE, 0, 0) != 0 {
-        paint_status_part(window, dc, 255, client);
+        paint_status_part(window, dc, 255, client, None, palette, high_contrast);
     } else {
+        let hover = (unsafe { GetPropW(window, STATUS_HOVER) } as usize).checked_sub(1);
         for part in 0..parts.min(255) {
             let mut bounds = RECT::default();
             if control(window, SB_GETRECT, part, &raw mut bounds as isize) == 0 {
                 continue;
             }
-            // The parts that act on a click read as links.
-            let link = matches!(part, crate::status_bar::DOCUMENT_TYPE | crate::status_bar::WORD_WRAP);
-            if link {
-                unsafe { SetTextColor(dc, palette.accent) };
-            }
-            paint_status_part(window, dc, part, bounds);
-            if link {
-                unsafe { SetTextColor(dc, palette.muted) };
-            }
+            bounds.top = client.top + 1;
+            bounds.bottom = client.bottom;
+            paint_status_part(window, dc, part, bounds, hover, palette, high_contrast);
         }
     }
     unsafe { RestoreDC(dc, saved) };
 }
 
-fn paint_status_part(window: HWND, dc: HDC, part: usize, mut bounds: RECT) {
+/// The warning color of status notes: amber that keeps contrast on the status bar.
+/// In high contrast, the system text color.
+fn status_warning(palette: crate::workbench::Palette, high_contrast: bool) -> COLORREF {
+    let frame = palette.frame;
+    let luminance = ((frame & 255) * 299 + (frame >> 8 & 255) * 587 + (frame >> 16 & 255) * 114) / 1000;
+    if high_contrast {
+        palette.text
+    } else if luminance < 128 {
+        0x007bc0e5
+    } else {
+        0x00006aa8
+    }
+}
+
+/// Paints one part: its text in the muted color and, under the mouse, a rounded hover
+/// background as wide as the text. The size part draws its notes after the size, with a
+/// warning sign and color for warnings.
+fn paint_status_part(
+    window: HWND,
+    dc: HDC,
+    part: usize,
+    bounds: RECT,
+    hover: Option<usize>,
+    palette: crate::workbench::Palette,
+    high_contrast: bool,
+) {
     let info = control(window, SB_GETTEXTLENGTHW, part, 0) as u32;
     let format = info >> 16;
     let length = (info & 0xffff) as usize;
@@ -1047,22 +1099,62 @@ fn paint_status_part(window: HWND, dc: HDC, part: usize, mut bounds: RECT) {
     }
     let mut text = vec![0u16; length + 1];
     control(window, SB_GETTEXTW, part, text.as_mut_ptr() as isize);
+    let text = String::from_utf16_lossy(&text[..length]);
     let rtl = if format & SBT_RTLREADING != 0 {
         DT_RTLREADING
     } else {
         0
     };
-    let padding = crate::dpi::scale(8, crate::dpi::window_dpi(window));
-    bounds.left += padding;
-    bounds.right -= padding;
-    unsafe {
-        DrawTextW(
-            dc,
-            text.as_ptr(),
-            length as i32,
-            &mut bounds,
-            DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX | rtl,
-        );
+    let dpi = crate::dpi::window_dpi(window);
+    let padding = crate::dpi::scale(crate::status_bar::PADDING, dpi);
+    let mut segments = text.split(crate::status_bar::NOTE);
+    let main = segments.next().unwrap_or("");
+    if hover == Some(part) && !main.is_empty() {
+        let inset = crate::dpi::scale(3, dpi);
+        let width = crate::status_bar::text_width(dc, main) + 2 * padding;
+        let background = RECT {
+            left: bounds.left + inset,
+            top: bounds.top + inset,
+            right: (bounds.left + width - inset).min(bounds.right - inset),
+            bottom: bounds.bottom - inset,
+        };
+        crate::workbench::rounded(dc, background, crate::dpi::scale(4, dpi), palette.hover, palette.hover);
+    }
+    let draw = |text: &str, left: i32, color: COLORREF| -> i32 {
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        let mut area = RECT { left, right: bounds.right - padding, ..bounds };
+        if area.right <= area.left || wide.is_empty() {
+            return left;
+        }
+        unsafe {
+            SetTextColor(dc, color);
+            DrawTextW(
+                dc,
+                wide.as_ptr(),
+                wide.len() as i32,
+                &mut area,
+                DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX | rtl,
+            );
+        }
+        left + crate::status_bar::text_width(dc, text)
+    };
+    let mut left = draw(main, bounds.left + padding, palette.muted);
+    for note in segments.filter(|note| !note.is_empty()) {
+        left += 2 * padding;
+        let (note, color) = match note.strip_prefix(crate::status_bar::WARNING) {
+            Some(warning) => {
+                let color = status_warning(palette, high_contrast);
+                let size = crate::dpi::scale(14, dpi);
+                if left + size < bounds.right - padding {
+                    let icon = RECT { left, right: left + size, ..bounds };
+                    crate::svg_icons::draw(dc, "warning", icon, size, color);
+                }
+                left += size + crate::dpi::scale(5, dpi);
+                (warning, color)
+            }
+            None => (note, palette.muted),
+        };
+        left = draw(note, left, color);
     }
 }
 

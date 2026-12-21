@@ -86,7 +86,7 @@ impl FileIcon {
             Self::Text => ("file-text", if dark { 0x00d9bd83 } else { 0x00a0682e }),
             Self::Data => ("file-data", if dark { 0x00acccdf } else { 0x00576f8f }),
             Self::Code => ("udl-dlg", if dark { 0x00ddb988 } else { 0x00aa673f }),
-            Self::Protected => ("lucide-lock", if dark { 0x0070c4e6 } else { 0x00006aa8 }),
+            Self::Protected => ("lock", if dark { 0x0070c4e6 } else { 0x00006aa8 }),
         }
     }
 }
@@ -229,9 +229,9 @@ pub fn draw(
         svg_icons::draw(
             item.hDC,
             if pinned {
-                "lucide-pin-filled"
+                "pin-filled"
             } else {
-                "lucide-pin"
+                "pin"
             },
             bounds,
             scale(13),
