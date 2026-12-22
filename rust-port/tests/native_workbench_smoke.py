@@ -36,6 +36,8 @@ WS_EX_CLIENTEDGE = 0x00000200
 TTM_GETTOOLCOUNT = 1037
 RDW_INVALIDATE = 0x0001
 RDW_ERASE = 0x0004
+RDW_ALLCHILDREN = 0x0080
+RDW_UPDATENOW = 0x0100
 
 
 class MonitorInfo(ctypes.Structure):
@@ -67,6 +69,19 @@ user32.EnumThreadWindows.argtypes = [wintypes.DWORD, window_callback, wintypes.L
 get_pixel = ctypes.WinDLL('gdi32').GetPixel
 get_pixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
 get_pixel.restype = wintypes.DWORD
+gdi = ctypes.WinDLL('gdi32')
+gdi.CreateCompatibleDC.argtypes = [wintypes.HDC]
+gdi.CreateCompatibleDC.restype = wintypes.HDC
+gdi.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+gdi.CreateCompatibleBitmap.restype = wintypes.HBITMAP
+gdi.SelectObject.argtypes = [wintypes.HDC, wintypes.HANDLE]
+gdi.SelectObject.restype = wintypes.HANDLE
+gdi.BitBlt.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                       wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD]
+gdi.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p,
+                          ctypes.c_void_p, wintypes.UINT]
+gdi.DeleteObject.argtypes = [wintypes.HANDLE]
+gdi.DeleteDC.argtypes = [wintypes.HDC]
 dwm_get_attribute = ctypes.WinDLL('dwmapi').DwmGetWindowAttribute
 dwm_get_attribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
 dwm_get_attribute.restype = wintypes.LONG
@@ -254,6 +269,71 @@ def verify_sidebar_actions(process, window):
     finally:
         assert user32.SetWindowPos(window, None, 0, 0, width, height, size_flags)
     wait_for(process, 'icons return after restoring window height', lambda: user32.IsWindowVisible(macros))
+
+
+def control_pixels(control):
+    client = wintypes.RECT()
+    assert user32.GetClientRect(control, ctypes.byref(client))
+    width, height = client.right, client.bottom
+    if not width or not height:
+        return b''
+    dc = user32.GetDC(control)
+    assert dc
+    memory = gdi.CreateCompatibleDC(dc)
+    bitmap = gdi.CreateCompatibleBitmap(dc, width, height)
+    previous = gdi.SelectObject(memory, bitmap)
+    try:
+        assert gdi.BitBlt(memory, 0, 0, width, height, dc, 0, 0, 0xCC0020)
+        gdi.SelectObject(memory, previous)
+        header = (ctypes.c_uint32 * 10)(40, width, (-height) & 0xFFFFFFFF, 1 | (32 << 16))
+        pixels = ctypes.create_string_buffer(width * height * 4)
+        assert gdi.GetDIBits(memory, bitmap, 0, height, pixels, header, 0) == height
+        return pixels.raw
+    finally:
+        gdi.DeleteObject(bitmap)
+        gdi.DeleteDC(memory)
+        user32.ReleaseDC(control, dc)
+
+
+def verify_external_resize(process, window):
+    """A synchronous SetWindowPos from this process must leave no control with old pixels."""
+    def snapshot():
+        # The caret blinks in the editor, which does not depend on its parent for drawing.
+        editors = windows(process, parent=window, class_name='Scintilla')
+        return {control: control_pixels(control) for control in windows(process, parent=window)
+                if control not in editors}
+
+    def settled():
+        def unchanged():
+            before = snapshot()
+            sleep(0.15)
+            return before if before == snapshot() else None
+        return wait_for(process, 'painting to finish', unchanged)
+
+    def name(control):
+        text = ctypes.create_unicode_buffer(80)
+        user32.GetClassNameW(control, text, len(text))
+        class_name = text.value
+        user32.GetWindowTextW(control, text, len(text))
+        return f'{class_name} {text.value!r}'
+
+    frame = bounds(window)
+    original = frame.right - frame.left, frame.bottom - frame.top
+    size_flags = 0x0016  # SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
+    previous = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+    assert previous
+    try:
+        for width, height in ((820, 900), (1500, 900), (1100, 500), (1100, 900)):
+            assert user32.SetWindowPos(window, None, 0, 0, width, height, size_flags)
+            shown = settled()
+            assert user32.RedrawWindow(window, None, None,
+                                       RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW)
+            redrawn = settled()
+            stale = [name(control) for control in redrawn if shown.get(control) != redrawn[control]]
+            assert not stale, f'old pixels after a resize to {width}x{height}: {stale}'
+    finally:
+        user32.SetThreadDpiAwarenessContext(previous)
+        assert user32.SetWindowPos(window, None, 0, 0, *original, size_flags)
 
 
 def fits_work_area(window):
@@ -485,6 +565,8 @@ def verify(executable, dark):
             verify_title_menus(process, window, lists)
             verify_sidebar_actions(process, window)
             print(f'PASS {appearance} sidebar actions and overflow')
+            verify_external_resize(process, window)
+            print(f'PASS {appearance} no old pixels after a resize by another process')
             verify_dialog_frames(process, window, dark)
             post(window, WM_COMMAND, QUICK_SWITCH)
 

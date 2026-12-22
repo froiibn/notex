@@ -1397,6 +1397,12 @@ pub(crate) fn move_child(window: HWND, x: i32, y: i32, width: i32, height: i32) 
 pub(crate) fn paint_resize(owner: HWND) {
     // Continuous mouse input can defer WM_PAINT. Paint the accumulated dirty
     // regions after layout, without erasing or invalidating the entire tree.
+    // While a message sent by another process is handled, WM_DRAWITEM and custom draw
+    // are refused, and painting now would validate those controls without drawing them.
+    // Their dirty regions then wait for the message loop.
+    if unsafe { InSendMessageEx(null()) } != ISMEX_NOSEND {
+        return;
+    }
     unsafe { RedrawWindow(owner, null(), null_mut(), RDW_UPDATENOW | RDW_ALLCHILDREN) };
 }
 
