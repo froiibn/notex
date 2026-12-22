@@ -50,6 +50,7 @@ use crate::search::{
     MacroSearch,
 };
 use crate::session::FileStamp;
+use crate::ui_text::{tr, tr_w};
 use crate::unicode_search;
 use crate::word_boundary;
 
@@ -1867,7 +1868,7 @@ impl Scan {
 
     fn report(&self, dialog: HWND, reason: &str, matches: usize) {
         let skipped = self.reader.skipped();
-        let mut text = if self.replacement.is_some() {
+        let mut text = tr(&if self.replacement.is_some() {
             format!(
                 "{reason} · {} replaced in {} files · {} checked · {} skipped",
                 self.replaced,
@@ -1880,13 +1881,14 @@ impl Scan {
                 "{reason} · {matches} matches · {} files searched · {skipped} skipped",
                 self.files
             )
-        };
+        })
+        .into_owned();
         let stale = self.reader.progress.stale.load(Ordering::Relaxed);
         if stale != 0 {
-            text.push_str(&format!(
+            text.push_str(&tr(&format!(
                 " · {stale} stale or unavailable source{}",
                 if stale == 1 { "" } else { "s" }
-            ));
+            )));
         }
         set_text(dialog, STATUS, text);
     }
@@ -2737,7 +2739,7 @@ fn active_directory_tooltip(dialog: HWND, instance: HINSTANCE) {
             uFlags: TTF_IDISHWND | TTF_SUBCLASS,
             hwnd: dialog,
             uId: item(dialog, USE_ACTIVE_DIRECTORY) as usize,
-            lpszText: w!("Fill directory field based on active document").cast_mut(),
+            lpszText: tr_w(w!("Fill directory field based on active document")).cast_mut(),
             ..Default::default()
         };
         if send(tooltip, TTM_ADDTOOLW, 0, (&raw const tool) as isize) == 0 {
@@ -2806,7 +2808,7 @@ fn insert_tabs(dialog: HWND) -> io::Result<()> {
         .into_iter()
         .enumerate()
     {
-        let item = TCITEMW { mask: TCIF_TEXT, pszText: title.cast_mut(), ..Default::default() };
+        let item = TCITEMW { mask: TCIF_TEXT, pszText: tr_w(title).cast_mut(), ..Default::default() };
         if send(tabs, TCM_INSERTITEMW, index, &raw const item as isize) < 0 {
             return Err(io::Error::other("Could not create the search tabs."));
         }
@@ -2980,24 +2982,24 @@ fn update_scope(dialog: HWND, available: Option<[bool; 3]>, selected: [bool; 3])
     unsafe {
         SetWindowTextW(
             dialog,
-            if projects {
+            tr_w(if projects {
                 w!("Find in Projects")
             } else {
                 w!("Find in Files")
-            },
+            }),
         );
         SetDlgItemTextW(
             dialog,
             REPLACE.into(),
-            if projects {
+            tr_w(if projects {
                 w!("&Replace in Projects")
             } else {
                 w!("&Replace in Files")
-            },
+            }),
         );
         let tab = TCITEMW {
             mask: TCIF_TEXT,
-            pszText: if projects { w!("Find in Projects") } else { w!("Find in Files") }.cast_mut(),
+            pszText: tr_w(if projects { w!("Find in Projects") } else { w!("Find in Files") }).cast_mut(),
             ..Default::default()
         };
         SendMessageW(item(dialog, SEARCH_TABS), TCM_SETITEMW, FILES_TAB, &raw const tab as isize);
@@ -3047,7 +3049,7 @@ fn confirm_replace(
                 (true, true) => "including hidden subfolders",
             };
             (
-                format!("{} ({recursive})", folder.directory.display()),
+                format!("{} ({})", folder.directory.display(), tr(recursive)),
                 w!("Replace in Files"),
             )
         }
@@ -3056,14 +3058,15 @@ fn confirm_replace(
                 .into_iter()
                 .enumerate()
                 .filter(|(_, bit)| search.options.has(*bit))
-                .map(|(index, _)| format!("Project Panel {}", index + 1))
+                .map(|(index, _)| tr(&format!("Project Panel {}", index + 1)).into_owned())
                 .collect::<Vec<_>>()
                 .join(", ");
             (
-                format!(
+                tr(&format!(
                     "{panels} ({} workspace entries before filtering)",
                     paths.len()
-                ),
+                ))
+                .into_owned(),
                 w!("Replace in Projects"),
             )
         }
@@ -3167,7 +3170,10 @@ fn set_path_history(
 }
 
 fn set_text(dialog: HWND, id: u16, text: impl AsRef<OsStr>) {
-    let text = wide(text);
+    let text = match text.as_ref().to_str() {
+        Some(status) if id == STATUS => wide(tr(status).as_ref()),
+        _ => wide(text),
+    };
     unsafe {
         SetDlgItemTextW(dialog, id.into(), text.as_ptr());
         if id == STATUS

@@ -5,6 +5,7 @@ import ctypes
 from ctypes import wintypes
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import sleep
 
 from native_app_smoke import NPPMSG, NPPM_GETCURRENTBUFFERID, SCI_GETDOCPOINTER, SCI_GETLENGTH, WM_CHAR, WM_CLOSE, WM_COMMAND, editor_bytes, post, send, user32, wait_for, window_callback, windows
 from native_document_sidebar_smoke import LVM_GETITEMCOUNT, bounds, close_app, open_app, row_bounds, row_point
@@ -111,6 +112,46 @@ def title_separator_fits(process, window):
         user32.SetThreadDpiAwarenessContext(previous)
 
 
+def verify_menu_hover(process, window, headings, popups):
+    """An open menu follows the pointer to the other headings."""
+    previous = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+    assert previous
+    pointer = wintypes.POINT()
+    assert user32.GetCursorPos(ctypes.byref(pointer))
+    place = lambda order: user32.SetWindowPos(window, wintypes.HWND(order), 0, 0, 0, 0, 0x0013)
+
+    def rest_on(heading):
+        area = bounds(heading)
+        assert user32.SetCursorPos((area.left + area.right) // 2, (area.top + area.bottom) // 2)
+
+    def below(heading):
+        shown = popups()
+        return len(shown) == 1 and abs(bounds(shown[0]).left - bounds(heading).left) < 8 and shown
+
+    try:
+        assert place(-1)  # topmost: the pointer has to reach this window
+        rest_on(headings[2])
+        sleep(0.2)
+        assert not popups(), 'a closed menu opened without a click'
+        post(headings[0], BM_CLICK)
+        wait_for(process, 'File menu opens', lambda: below(headings[0]))
+        sleep(0.3)
+        assert below(headings[0]), 'a resting pointer moved the menu'
+        for heading in (*headings[1:], headings[0]):
+            rest_on(heading)
+            menu, = wait_for(process, 'the open menu follows the pointer', lambda: below(heading))
+        area = bounds(menu)
+        assert user32.SetCursorPos((area.left + area.right) // 2, area.top + 40)
+        sleep(0.2)
+        assert below(headings[0]), 'a pointer inside the menu moved it'
+        post(menu, WM_KEYDOWN, 0x1B)
+        wait_for(process, 'Escape closes the menu that followed the pointer', lambda: not popups())
+    finally:
+        place(-2)
+        user32.SetCursorPos(pointer.x, pointer.y)
+        user32.SetThreadDpiAwarenessContext(previous)
+
+
 def verify_title_menus(process, window, lists):
     toggle = button_for(process, window, 'Hide Tabs')
     headings = [button_for(process, window, title) for title in ('File', 'Edit', 'Search', 'View')]
@@ -147,6 +188,7 @@ def verify_title_menus(process, window, lists):
     menu, = wait_for(process, 'File menu from the title bar', popups)
     post(menu, WM_KEYDOWN, 0x1B)
     wait_for(process, 'close the File menu', lambda: not popups())
+    verify_menu_hover(process, window, headings, popups)
 
     frame = bounds(window)
     width, height = frame.right - frame.left, frame.bottom - frame.top

@@ -5,6 +5,24 @@ use windows_sys::core::w;
 
 pub const APP_NAME: &str = "NoteX";
 pub const APP_NAME_W: *const u16 = w!("NoteX");
+/// The addresses the About dialog shows and opens.
+pub const PUBLISHER_URL: &str = "https://www.seizia.com";
+pub const REPOSITORY_URL: &str = "https://github.com/froiibn/notex";
+pub const RELEASE_NOTES_URL: &str = concat!("https://github.com/froiibn/notex/releases/tag/notex-v", env!("CARGO_PKG_VERSION"));
+pub const ISSUES_URL: &str = "https://github.com/froiibn/notex/issues";
+pub const LICENSE_URL: &str = "https://github.com/froiibn/notex/blob/main/LICENSE";
+/// The version and the day it is released. Set both when the version changes.
+const RELEASE: (&str, &str) = ("0.1.26", "2026-12-22");
+pub const RELEASE_DATE: &str = RELEASE.1;
+const _: () = {
+    let (dated, version) = (RELEASE.0.as_bytes(), env!("CARGO_PKG_VERSION").as_bytes());
+    assert!(dated.len() == version.len(), "set the release date of this version in identity.rs");
+    let mut index = 0;
+    while index < version.len() {
+        assert!(dated[index] == version[index], "set the release date of this version in identity.rs");
+        index += 1;
+    }
+};
 pub const WINDOW_CLASS: *const u16 = w!("notex");
 /// The per-user data folder keeps its original spelling so existing profiles,
 /// installer checks and path comparisons are unaffected by the display name.

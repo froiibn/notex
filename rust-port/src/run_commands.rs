@@ -223,7 +223,7 @@ impl RunCommands {
                     _ => unreachable!(),
                 };
                 if let Err(error) = result {
-                    set_text(self.dialog, FEEDBACK, &error.to_string());
+                    set_text(self.dialog, FEEDBACK, &crate::ui_text::tr(&error.to_string()));
                 }
             }
             FIRST_NAMED..END_NAMED => {
@@ -290,7 +290,7 @@ impl RunCommands {
         self.require_origin(self.draft_origin.as_ref())?;
         let id = self.save_named(name, command, self.draft_origin.clone())?;
         self.update_saved(Some(id));
-        set_text(self.dialog, FEEDBACK, "Saved command.");
+        set_text(self.dialog, FEEDBACK, &crate::ui_text::tr("Saved command."));
         Ok(())
     }
 
@@ -308,7 +308,7 @@ impl RunCommands {
             Ok(((), commands))
         })?;
         self.update_saved(None);
-        set_text(self.dialog, FEEDBACK, "Removed saved command.");
+        set_text(self.dialog, FEEDBACK, &crate::ui_text::tr("Removed saved command."));
         Ok(())
     }
 
@@ -615,9 +615,10 @@ fn review_legacy_shortcuts(owner: HWND) -> io::Result<()> {
         review.push('\n');
         for character in entry.chars() {
             if review.len() > 6144 {
-                review.push_str(
-                    "\nAdditional content omitted. Inspect the complete source before approving.",
-                );
+                review.push('\n');
+                review.push_str(&crate::ui_text::tr(
+                    "Additional content omitted. Inspect the complete source before approving.",
+                ));
                 break 'entries;
             }
             if character.is_control()
@@ -1061,13 +1062,13 @@ unsafe extern "system" fn run_proc(dialog: HWND, message: u32, wparam: usize, _:
             Ok(true) => RESET_DRAFT_ORIGIN,
             Ok(false) => return 1,
             Err(error) => {
-                set_text(dialog, FEEDBACK, &error.to_string());
+                set_text(dialog, FEEDBACK, &crate::ui_text::tr(&error.to_string()));
                 return 1;
             }
         },
         VARIABLES_BUTTON => {
             if let Err(error) = show_variables(dialog) {
-                set_text(dialog, FEEDBACK, &error.to_string());
+                set_text(dialog, FEEDBACK, &crate::ui_text::tr(&error.to_string()));
             }
             return 1;
         }
@@ -1086,12 +1087,13 @@ unsafe extern "system" fn run_proc(dialog: HWND, message: u32, wparam: usize, _:
 
 fn browse_program(dialog: HWND) -> io::Result<bool> {
     let mut path = vec![0; MAX_COMMAND_UNITS + 1];
+    let filter = crate::ui_text::file_filter(
+        "Programs (*.exe;*.com;*.cmd;*.bat)\0*.exe;*.com;*.cmd;*.bat\0All files (*.*)\0*.*\0",
+    );
     let mut settings = OPENFILENAMEW {
         lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
         hwndOwner: dialog,
-        lpstrFilter: w!(
-            "Programs (*.exe;*.com;*.cmd;*.bat)\0*.exe;*.com;*.cmd;*.bat\0All files (*.*)\0*.*\0"
-        ),
+        lpstrFilter: filter.as_ptr(),
         lpstrFile: path.as_mut_ptr(),
         nMaxFile: path.len() as u32,
         Flags: OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST,
@@ -1156,6 +1158,7 @@ fn show_variable_menu(dialog: HWND, menu: HMENU) -> io::Result<()> {
     if unsafe { GetWindowRect(control(dialog, VARIABLES_BUTTON), &mut rectangle) } == 0 {
         return Err(io::Error::last_os_error());
     }
+    crate::ui_text::translate_menu(menu);
     let selected = unsafe {
         TrackPopupMenu(
             menu,
@@ -1281,7 +1284,7 @@ unsafe extern "system" fn name_proc(
             state.value.replace(Some(name.to_owned()));
             unsafe { EndDialog(dialog, IDOK as isize) };
         } else {
-            set_text(dialog, NAME_FEEDBACK, "Enter a name for the command.");
+            set_text(dialog, NAME_FEEDBACK, &crate::ui_text::tr("Enter a name for the command."));
         }
         return 1;
     }

@@ -18,7 +18,7 @@ use windows_sys::{
     core::w,
 };
 
-use crate::{editor::Editor, workbench::rgb};
+use crate::{editor::Editor, ui_text::tr, workbench::rgb};
 use alignment::Alignment;
 use details::Details;
 
@@ -205,7 +205,7 @@ impl Compare {
 
     pub fn status(&self, side: usize, row: usize) -> String {
         if self.first.is_some() {
-            return "Compare: select second file".to_owned();
+            return tr("Compare: select second file").into_owned();
         }
         let Some(session) = &self.session else {
             return String::new();
@@ -226,12 +226,12 @@ impl Compare {
                     } else {
                         (other, row)
                     };
-                    return format!("Moved {} → {}", old + 1, new + 1);
+                    return tr(&format!("Moved {} → {}", old + 1, new + 1)).into_owned();
                 }
                 format!("{}/{}", result.current + 1, result.hunks.len())
             }
         };
-        format!("{name}: {state}")
+        format!("{name}: {}", tr(&state))
     }
 
     pub fn navigate(&mut self, next: bool, editors: [&Editor; 2]) -> bool {

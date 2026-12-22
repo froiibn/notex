@@ -64,7 +64,7 @@ pub fn show_summary(owner: HWND, editor: &Editor, path: Option<&Path>) -> io::Re
          ({selected_bytes} bytes) in {selected_ranges} ranges",
         document.len()
     );
-    let text: Vec<u16> = summary.encode_utf16().chain([0]).collect();
+    let text: Vec<u16> = crate::ui_text::tr_lines(&summary).encode_utf16().chain([0]).collect();
     unsafe { crate::confirmation::message_box(owner, text.as_ptr(), w!("Summary"), MB_OK) };
     Ok(())
 }

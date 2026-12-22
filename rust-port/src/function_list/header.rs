@@ -1,3 +1,4 @@
+use crate::ui_text::tr_w;
 use std::{
     io,
     ptr::{null, null_mut},
@@ -90,7 +91,7 @@ impl Header {
                 CreateWindowExW(
                     0,
                     class,
-                    label,
+                    tr_w(label),
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPSIBLINGS | style as u32,
                     0,
                     0,
@@ -129,7 +130,7 @@ impl Header {
             (reload, w!("Reload function list")),
             (options, w!("Function list options")),
         ] {
-            tooltip.add_button(button, title);
+            tooltip.add_button(button, tr_w(title));
         }
         Ok(Self {
             window,
@@ -173,7 +174,7 @@ impl Header {
         } else {
             w!("Find")
         };
-        send(self.filter, EM_SETCUEBANNER, 0, hint as isize);
+        send(self.filter, EM_SETCUEBANNER, 0, tr_w(hint) as isize);
         let edit = RECT {
             left,
             top,

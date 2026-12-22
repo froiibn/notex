@@ -130,7 +130,7 @@ impl DocumentList {
             .into_iter()
             .enumerate()
         {
-            let mut title = wide(name);
+            let mut title = wide(crate::ui_text::tr(name).as_ref());
             let mut column = LVCOLUMNW {
                 mask: LVCF_TEXT | LVCF_WIDTH,
                 pszText: title.as_mut_ptr(),
@@ -148,7 +148,7 @@ impl DocumentList {
             (Pane::Primary, "Primary View"),
             (Pane::Secondary, "Secondary View"),
         ] {
-            let mut name = wide(label);
+            let mut name = wide(crate::ui_text::tr(label).as_ref());
             let group = LVGROUP {
                 cbSize: size_of::<LVGROUP>() as u32,
                 mask: LVGF_GROUPID | LVGF_STATE | LVGF_HEADER,

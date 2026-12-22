@@ -1,4 +1,6 @@
 //! Typed category/property controls. All values remain in the parent draft.
+use crate::ui_text::tr;
+use std::borrow::Cow;
 use std::{cell::RefCell, io, path::PathBuf, ptr::null};
 use serde_json::Value;
 use windows_sys::{core::w,Win32::{Foundation::HWND,System::LibraryLoader::GetModuleHandleW,UI::WindowsAndMessaging::*}};
@@ -74,12 +76,12 @@ pub fn show(owner:HWND,draft:Draft,languages:&[(i16,&str)],locale:&'static Local
 }
 
 fn common(locale:&Locale)->(&'static str,&'static str,&'static str,&'static str){match locale.id{
-    "korean"=>("확인","취소","편집…","도움말"),"arabic"=>("موافق","إلغاء","تحرير…","مساعدة"),_=>("OK","Cancel","Edit…","Help"),
+    "korean"=>("확인","취소","편집…","도움말"),_=>("OK","Cancel","Edit…","Help"),
 }}
-fn label<'a>(locale:&Locale,page:&catalog::Page,field:&'a Field)->&'a str{
-    if field.kind=="style_configurator"{return match locale.id{"korean"=>"환경 설정을 적용하고 스타일 설정 열기…","arabic"=>"تطبيق التفضيلات وفتح إعداد الأنماط…",_=>&field.label};}
+fn label<'a>(locale:&Locale,page:&catalog::Page,field:&'a Field)->Cow<'a,str>{
+    if field.kind=="style_configurator"{return match locale.id{"korean"=>"환경설정을 적용하고 스타일 설정 열기…",_=>&field.label}.into();}
     let translated=locale.dialog_label(&format!("Preference/{}",page.tag),field.id,"");
-    if translated.is_empty(){&field.label}else{translated}
+    if translated.is_empty(){tr(&field.label)}else{translated.into()}
 }
 fn title<'a>(locale:&Locale,page:&'a catalog::Page)->&'a str{
     let translated=locale.dialog_label(&format!("Preference/{}",page.tag),0,"");
@@ -97,11 +99,15 @@ fn list_label(caption:&str)->String{
     plain
 }
 fn property_row(caption:&str,value:&str)->String{format!("{}\t{}",list_label(caption),value)}
+/// A value with a fixed set of names is shown translated; a text of the user is not.
+fn shown(field:&Field,value:String)->String{
+    if field.kind=="bool"||!field.choices.is_empty(){tr(&value).into_owned()}else{value}
+}
 fn refresh(window:HWND,dialog:&Dialog){
     super::send(window,VALUES,LB_RESETCONTENT,0,0);
     for field in &catalog::pages()[dialog.category].fields{
-        let display=match field.target.as_str(){"special"|"help"=>String::from("…"),_=>dialog.draft.get(field).map(|v|field.display(&v)).unwrap_or_else(|e|e.to_string())};
-        let text=super::wide(&property_row(label(dialog.locale,&catalog::pages()[dialog.category],field),&display));
+        let display=match field.target.as_str(){"special"|"help"=>String::from("…"),_=>dialog.draft.get(field).map(|v|shown(field,field.display(&v))).unwrap_or_else(|e|e.to_string())};
+        let text=super::wide(&property_row(&label(dialog.locale,&catalog::pages()[dialog.category],field),&display));
         super::send(window,VALUES,LB_ADDSTRING,0,text.as_ptr()as isize);
     }
     super::send(window,VALUES,LB_SETCURSEL,0,0);
@@ -116,7 +122,7 @@ fn text(owner:HWND,locale:&Locale,caption:&str,prompt:&str,initial:&str,limit:us
 }
 
 fn edit(window:HWND,dialog:&mut Dialog,field:&Field)->io::Result<()>{
-    let page=&catalog::pages()[dialog.category];let heading=title(dialog.locale,page);let prompt=label(dialog.locale,page,field);
+    let page=&catalog::pages()[dialog.category];let heading=title(dialog.locale,page);let prompt=&*label(dialog.locale,page,field);
     match field.kind.as_str(){
         "help"=>{let message=match field.path.as_str(){
             "/updates"=>"Automatic update checks require an official release server. No server is configured. Signed manual updates remain available.",
@@ -140,10 +146,10 @@ fn edit(window:HWND,dialog:&mut Dialog,field:&Field)->io::Result<()>{
     }
     let initial=dialog.draft.get(field)?;
     let next=if field.kind=="bool"{
-        let names=match dialog.locale.id{"korean"=>["끄기","켜기"],"arabic"=>["إيقاف","تشغيل"],_=>["Off","On"]}.map(String::from);
+        let names=match dialog.locale.id{"korean"=>["끄기","켜기"],_=>["Off","On"]}.map(String::from);
         choose(window,dialog.locale,heading,prompt,&names,usize::from(initial.as_bool().unwrap_or_default()^field.invert))?.map(|i|Value::Bool((i!=0)^field.invert))
     }else if !field.choices.is_empty(){
-        let names=field.choices.iter().map(|c|c.label.clone()).collect::<Vec<_>>();choose(window,dialog.locale,heading,prompt,&names,field.choices.iter().position(|c|c.value==initial).unwrap_or(0))?.map(|i|field.choices[i].value.clone())
+        let names=field.choices.iter().map(|c|tr(&c.label).into_owned()).collect::<Vec<_>>();choose(window,dialog.locale,heading,prompt,&names,field.choices.iter().position(|c|c.value==initial).unwrap_or(0))?.map(|i|field.choices[i].value.clone())
     }else{
         text(window,dialog.locale,heading,prompt,&field.display(&initial),field.max.max(1)as usize)?.map(|s|field.parse(&s)).transpose()?
     };
@@ -154,12 +160,12 @@ fn indentation(window:HWND,dialog:&mut Dialog)->io::Result<()>{
     let languages=Editor::supported_languages().collect::<Vec<_>>();let names=languages.iter().map(|(_,n)|(*n).to_owned()).collect::<Vec<_>>();
     let Some(index)=choose(window,dialog.locale,"Indentation","Language",&names,0)?else{return Ok(())};let id=languages[index].0;
     let current=dialog.draft.extra.indentation.get(id).copied();
-    let Some(mode)=choose(window,dialog.locale,"Indentation","Use global defaults for this language",&["Use default".into(),"Custom settings".into()],usize::from(current.is_some()))?else{return Ok(())};
+    let Some(mode)=choose(window,dialog.locale,"Indentation","Use global defaults for this language",&["Use default","Custom settings"].map(|name|tr(name).into_owned()),usize::from(current.is_some()))?else{return Ok(())};
     if mode==0{dialog.draft.extra.indentation.remove(id);dialog.draft.extra.indentation_default.insert(id.into());return Ok(());}
     let current=current.unwrap_or(extra::Indentation{width:dialog.draft.editor.tab_width,spaces:dialog.draft.editor.insert_spaces,backspace:dialog.draft.editor.backspace_unindent});
     let Some(width)=text(window,dialog.locale,"Indentation","Tab width (1–32)",&current.width.to_string(),2)?else{return Ok(())};
     let width=width.parse::<u8>().ok().filter(|n|(1..=32).contains(n)).ok_or_else(||catalog::invalid("Tab width must be between 1 and 32."))?;
-    let Some(spaces)=choose(window,dialog.locale,"Indentation","Indentation characters",&["Tab".into(),"Spaces".into()],usize::from(current.spaces))?else{return Ok(())};
+    let Some(spaces)=choose(window,dialog.locale,"Indentation","Indentation characters",&["Tab","Spaces"].map(|name|tr(name).into_owned()),usize::from(current.spaces))?else{return Ok(())};
     let Some(backspace)=choose(window,dialog.locale,"Indentation","Backspace unindents",&["Off".into(),"On".into()],usize::from(current.backspace))?else{return Ok(())};
     dialog.draft.extra.indentation_default.remove(id);
     dialog.draft.extra.indentation.insert(id.into(),extra::Indentation{width,spaces:spaces!=0,backspace:backspace!=0});Ok(())

@@ -231,7 +231,7 @@ unsafe extern "system" fn procedure(
 
 fn initialize(window: HWND, state: &State) -> bool {
     unsafe {
-        SetWindowTextW(window, w!("Go to open file"));
+        SetWindowTextW(window, crate::ui_text::tr_w(w!("Go to open file")));
     }
     let s = |v| state.metrics.scale(v);
     let mut area = RECT::default();
@@ -260,7 +260,7 @@ fn initialize(window: HWND, state: &State) -> bool {
         CreateWindowExW(
             0,
             class,
-            title,
+            crate::ui_text::tr_w(title),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | style,
             x,
             s(y),
@@ -316,7 +316,7 @@ fn initialize(window: HWND, state: &State) -> bool {
     }
     send(edit, WM_SETTEXT, 0, w!("") as isize);
     send(edit, EM_SETLIMITTEXT, 512, 0);
-    send(edit, 0x1501, 1, w!("Filter open files") as isize);
+    send(edit, 0x1501, 1, crate::ui_text::tr_w(w!("Filter open files")) as isize);
     send(list, LB_SETITEMHEIGHT, 0, s(38) as isize);
     for child in [edit, list] {
         if unsafe { SetWindowSubclass(child, Some(keys), 1, window as usize) } == 0 {
@@ -450,7 +450,7 @@ fn paint_dialog(window: HWND, dc: HDC, state: &State) {
         ShowWindow(listing, if empty { SW_HIDE } else { SW_SHOWNA });
     }
     if empty {
-        let text = "No matching open files".encode_utf16().collect::<Vec<_>>();
+        let text = crate::ui_text::tr("No matching open files").encode_utf16().collect::<Vec<_>>();
         let font = send(unsafe { GetDlgItem(window, EDIT) }, WM_GETFONT, 0, 0) as HFONT;
         workbench::label(
             dc,

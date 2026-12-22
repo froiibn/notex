@@ -1,3 +1,4 @@
+use crate::ui_text::tr;
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
@@ -136,30 +137,31 @@ pub(super) fn refine<'a>(
         })?;
         searched += 1;
     }
-    let mut status = format!(
+    let mut status = tr(&format!(
         "{} {} in {searched} {} searched.",
         rows.len(),
         plural(rows.len(), "match", "matches"),
         plural(searched, "document", "documents")
-    );
+    ))
+    .into_owned();
     if truncated.get() {
-        status.push_str(" Additional matches were omitted.");
+        status.push_str(&tr(" Additional matches were omitted."));
     }
     if limited.get() {
-        status.push_str(" Saved-source scan limit reached.");
+        status.push_str(&tr(" Saved-source scan limit reached."));
     }
     if stale != 0 {
-        status.push_str(&format!(
+        status.push_str(&tr(&format!(
             " Skipped {stale} stale {}.",
             plural(stale, "result", "results")
-        ));
+        )));
     }
     let unavailable = by_document.len();
     if !truncated.get() && unavailable != 0 {
-        status.push_str(&format!(
+        status.push_str(&tr(&format!(
             " Skipped {unavailable} unavailable source {}.",
             plural(unavailable, "document", "documents")
-        ));
+        )));
     }
     Ok((rows, status))
 }

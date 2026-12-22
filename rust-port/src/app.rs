@@ -84,7 +84,9 @@ use crate::instance::{self, Instance, StartupRequest};
 use crate::editing_engine::OwnedDocument;
 use crate::large_utf8_loader;
 use crate::localization::{self, Locale};
+use crate::ui_text::{tr, tr_w, translate_menu};
 use crate::macros;
+use crate::panel_widths::PreviewDrop;
 use crate::markdown_preview::{self, Preview as MarkdownPreview};
 use crate::matching_pairs;
 use crate::navigation;
@@ -128,7 +130,10 @@ use crate::{tab_colors, tab_drag};
 
 const STATUS_HEIGHT: i32 = 27;
 const DOCUMENT_SIDEBAR_WIDTH: i32 = 216;
-const SPLITTER_WIDTH: i32 = 5;
+const SPLITTER_WIDTH: i32 = workbench::DIVIDER_WIDTH;
+const SCI_GETCURRENTPOS: u32 = 2008;
+const SCI_GETANCHOR: u32 = 2009;
+const SCI_SCROLLCARET: u32 = 2169;
 const SESSION_TIMER: usize = 1;
 const FUNCTION_LIST_TIMER: usize = 2;
 const FILE_CHANGE_TIMER: usize = 3;
@@ -512,6 +517,10 @@ struct App {
     column_editor: ColumnEditor,
     function_list: FunctionList,
     markdown_preview: MarkdownPreview,
+    /// The preview takes the whole document area, chosen while this tab was shown.
+    preview_full: Option<usize>,
+    /// Tab, caret, anchor and split state seen last while the source was hidden.
+    preview_source: Cell<Option<(usize, [isize; 2], bool)>>,
     compare: Compare,
     comparison_view: Option<ComparisonView>,
     show_function_list: bool,
@@ -905,7 +914,6 @@ impl App {
                 TOGGLE_FUNCTION_LIST,
             ],
             [NEW, OPEN],
-            locale.id == "korean",
         )?;
         let function_list = FunctionList::create(window, instance)?;
         let workspace = Workspace::create(window, instance)?;
@@ -915,7 +923,7 @@ impl App {
         let character_panel = CharacterPanel::create(window, instance)?;
         let mut incremental_search = IncrementalSearch::create(window, instance)?;
         let window_view = WindowView::new(window, instance)?;
-        header.add_tooltip(window_view.restore_button(), w!("Restore window"));
+        header.add_tooltip(window_view.restore_button(), tr_w(w!("Restore window")));
         let mut character_display = CharacterDisplay::default();
         character_display.initialize(
             [primary.editor.hwnd(), secondary.editor.hwnd()],
@@ -1086,6 +1094,8 @@ impl App {
             column_editor: ColumnEditor::default(),
             function_list,
             markdown_preview: MarkdownPreview::default(),
+            preview_full: None,
+            preview_source: Cell::new(None),
             compare: Compare::default(),
             comparison_view: None,
             show_function_list: false,
@@ -1127,6 +1137,8 @@ impl App {
             })?;
         self.builtin_restore_pending.set(panels.had_restored_visibility());
         self.builtin_legacy.set(values);
+        // The font of the window was given out before these tabs existed.
+        for tab in panels.tabs() { self.metrics.apply_font(tab); }
         self.builtin_panels = Some(panels);
         self.sync_builtin_panels()
     }
@@ -1158,6 +1170,7 @@ impl App {
             self.markdown_preview.appearance(workbench::Palette::new(&self.app_theme));
         } else if !next[3] && self.markdown_preview.enabled() {
             self.markdown_preview.close();
+            self.preview_full = None;
             markdown_preview::cancel_refresh(self.window);
             unsafe { KillTimer(self.window, markdown_preview::IMAGE_TIMER); }
         }
@@ -1197,7 +1210,7 @@ impl App {
             let (rect,visible)=bounds(panel);self.projects.layout_panel(index,rect,self.metrics.dpi(),visible);
         }
         let (rect,visible)=bounds(BuiltinPanel::Markdown);
-        if self.markdown_preview.layout(rect,self.metrics.dpi(),visible) { self.schedule_markdown_preview(); }
+        if self.markdown_preview.layout(rect,self.metrics.dpi(),visible,self.preview_full()) { self.schedule_markdown_preview(); }
     }
 
     fn layout(&self) {
@@ -1325,6 +1338,7 @@ impl App {
                         (2, _) => (sidebar_height / 2, sidebar_height, w!("Secondary Editors")),
                         _ => (0, sidebar_height, w!("Open Editors")),
                     };
+                    let title = tr_w(title);
                     children.position(
                         controls.tabs,
                         rect.left,
@@ -1356,13 +1370,15 @@ impl App {
                     comparison_title.as_deref(),
                 );
                 let markdown_visible = self.builtin_panels.as_ref().is_some_and(|panels| panels.has_tabs(BuiltinRegion::Preview));
+                let full_preview = self.preview_full();
                 let (editor_rect, markdown_splitter) = self.reserve_side_panel(
                     document_area,
                     crate::panel_widths::Edge::Markdown,
-                    markdown_visible,
+                    markdown_visible && !full_preview,
                     450,
                     right_splitter.is_some(),
                 );
+                self.check_view_command(markdown_preview::FULL_COMMAND, full_preview);
                 let panel_left = right_splitter.map_or(rect.right, |bounds| bounds.right);
                 let bottom = (rect.bottom-status_height).max(rect.top);
                 let right_group = self.builtin_panels.as_ref().and_then(|panels| panels.layout_group(BuiltinRegion::Right,
@@ -1373,7 +1389,7 @@ impl App {
                     bottom: (rect.bottom - status_height).max(rect.top),
                     ..rect
                 };
-                let split = (!distracted && self.panes.iter().all(|pane| pane.selected.is_some()))
+                let split = (!distracted && !full_preview && self.panes.iter().all(|pane| pane.selected.is_some()))
                     .then(|| {
                         self.split_direction.layout(
                             area,
@@ -1388,8 +1404,10 @@ impl App {
                 for pane in Pane::ALL {
                     let controls = self.controls(pane);
                     let visible =
-                        controls.selected.is_some() && (!distracted || pane == self.active_pane);
-                    editor_visible[pane as usize] = visible;
+                        controls.selected.is_some() && (!(distracted || full_preview) || pane == self.active_pane);
+                    // The path of the document stays above a preview that hides its source.
+                    let source_visible = visible && !full_preview;
+                    editor_visible[pane as usize] = source_visible;
                     let pane_rect = split.map_or(area, |split| split.panes[pane as usize]);
                     let file_actions =
                         visible && pane_rect.right == area.right && pane_rect.top == area.top;
@@ -1421,7 +1439,7 @@ impl App {
                         &mut children,
                         pane_rect,
                         self.metrics.dpi(),
-                        visible,
+                        source_visible,
                     );
                     let inset = if self.hide_tab_bars { 0 } else {
                         self.metrics.scale(i32::from(preferences::extra::with_current(|s| s.border_width)))
@@ -1447,7 +1465,7 @@ impl App {
                         pane_rect.top + padding,
                         pane_rect.right - pane_rect.left,
                         pane_rect.bottom - pane_rect.top - padding,
-                        visible,
+                        source_visible,
                         false,
                     );
                 }
@@ -1459,9 +1477,13 @@ impl App {
                         ..gap
                     }),
                 ]);
+                let preview_left = if full_preview { document_area.left } else {
+                    markdown_splitter.map_or(document_area.right,|gap|gap.right) };
                 let preview_group = self.builtin_panels.as_ref().and_then(|panels| panels.layout_group(BuiltinRegion::Preview,
-                    RECT { left:markdown_splitter.map_or(document_area.right,|gap|gap.right), top:markdown_top,
-                        right:document_area.right,bottom },self.metrics.dpi(),!distracted));
+                    RECT { left:preview_left, top:markdown_top, right:document_area.right,bottom },self.metrics.dpi(),!distracted));
+                self.header.layout_preview_expand(&mut children,
+                    RECT { left:preview_left, top:markdown_top, right:document_area.right,bottom },
+                    markdown_splitter, self.metrics.dpi(), !distracted && self.preview_expandable());
                 self.layout_builtin_contents([left_group,right_group,preview_group]);
                 let status_top = (client.bottom - status_height).max(client.top);
                 children.position(
@@ -1556,13 +1578,12 @@ impl App {
             .filter(|drag| drag.edge == edge)
             .and_then(|drag| drag.width)
             .or(self.side_panel_widths.get(edge));
-        let width = (available
-            / if half_width || requested.is_some() {
-                2
-            } else {
-                3
-            })
-        .min(self.metrics.scale(requested.unwrap_or(preferred)));
+        let limit = match requested {
+            Some(_) => edge.limit(available, self.metrics.dpi()),
+            None if half_width => available / 2,
+            None => available / 3,
+        };
+        let width = limit.min(self.metrics.scale(requested.unwrap_or(preferred)));
         let [left, right] = match edge {
             Edge::Left => {
                 let left = rect.left + width;
@@ -1621,7 +1642,7 @@ impl App {
         let physical = self
             .metrics
             .scale(width)
-            .min((drag.bounds.right - start).max(0) / 2);
+            .min(drag.edge.limit((drag.bounds.right - start).max(0), self.metrics.dpi()));
         let target = if left {
             start + physical
         } else {
@@ -1648,11 +1669,23 @@ impl App {
         Some(self.split_direction.drag_ratio(layout, point))
     }
 
+    /// What releasing the preview's divider at `point` does. Other dividers only resize.
+    fn preview_drop(&self, drag: crate::panel_widths::Drag, point: POINT) -> PreviewDrop {
+        if drag.edge != crate::panel_widths::Edge::Markdown || point.x == drag.origin || !self.preview_expandable() {
+            return PreviewDrop::Beside;
+        }
+        let left = self.side_panel_splitters.get()[0].map_or(drag.bounds.left, |gap| gap.right);
+        crate::panel_widths::preview_drop(left, drag.bounds.right, point.x, self.metrics.dpi())
+    }
+
     fn resize_divider(&mut self, point: POINT) -> bool {
         if let Some(mut drag) = self.side_panel_drag {
-            let width = self.side_panel_target(drag, point);
-            if drag.width != width {
+            let expanded = self.preview_drop(drag, point) == PreviewDrop::Expanded;
+            // The width from before the source is hidden is the one to come back to.
+            let width = if expanded { drag.width } else { self.side_panel_target(drag, point) };
+            if drag.width != width || drag.expanded != expanded {
                 drag.width = width;
+                drag.expanded = expanded;
                 self.side_panel_drag = Some(drag);
                 self.layout();
                 return true;
@@ -1676,6 +1709,14 @@ impl App {
         if unsafe { GetCapture() } == self.window {
             unsafe { ReleaseCapture() };
         }
+        match panel.map(|drag| self.preview_drop(drag, point)) {
+            Some(PreviewDrop::Expanded) => {
+                self.set_preview_full(true);
+                return Ok(());
+            }
+            Some(PreviewDrop::Closed) => return self.toggle_markdown_preview(),
+            _ => {}
+        }
         if let Some(drag) = panel
             && let Some(width) = drag.width
         {
@@ -1696,7 +1737,7 @@ impl App {
     fn cancel_divider_drag(&mut self) -> bool {
         let panel = self.side_panel_drag.take();
         let split = self.splitter_drag.take();
-        if panel.is_some_and(|drag| drag.width.is_some())
+        if panel.is_some_and(|drag| drag.width.is_some() || drag.expanded)
             || split.is_some_and(|drag| drag.ratio != self.split_ratio)
         {
             self.layout();
@@ -1736,6 +1777,7 @@ impl App {
         let menu = Menu::new(crate::dark_mode::create_popup_menu())?;
         menu.append(MF_STRING, 2, w!("Rotate to Right"))?;
         menu.append(MF_STRING, 1, w!("Rotate to Left"))?;
+        translate_menu(menu.0);
         let command = unsafe {
             TrackPopupMenu(
                 menu.0,
@@ -1998,7 +2040,7 @@ impl App {
                     id: tab.id,
                     name,
                     folder,
-                    language: language.to_owned(),
+                    language: tr(language).into_owned(),
                     length: self.worker.len(),
                     modified_at: tab.stamp.map(FileStamp::last_write),
                     modified: tab.modified,
@@ -2283,14 +2325,14 @@ impl App {
             if warning {
                 notes.push(status_bar::WARNING);
             }
-            notes.push_str(text);
+            notes.push_str(&tr(text));
         };
         let typing = if editor.is_read_only() {
-            "Read only"
+            tr("Read only")
         } else if unsafe { SendMessageW(editor.hwnd(), 2187, 0, 0) } != 0 {
-            "OVR"
+            tr("OVR")
         } else {
-            "INS"
+            tr("INS")
         };
         if self.tab().unavailable_bookmarks.is_some() {
             note("File unavailable", true);
@@ -2309,6 +2351,7 @@ impl App {
         } else if self.session_error {
             note("Recovery snapshot failed", true);
         }
+        let plain_text = tr("Plain Text");
         let language = self.user_language_at(self.active).map_or_else(
             || {
                 self.external_lexer_at(self.active).map_or_else(
@@ -2317,7 +2360,7 @@ impl App {
                             .and_then(|id| {
                                 Editor::supported_languages().find(|(key, _)| *key == id)
                             })
-                            .map_or("Plain Text", |(_, label)| label)
+                            .map_or_else(|| plain_text.as_ref(), |(key, label)| if key == "normal" { plain_text.as_ref() } else { label })
                     },
                     ExternalLexer::description,
                 )
@@ -2351,20 +2394,20 @@ impl App {
         };
         self.status.update([
             language.to_owned(),
-            format!("{size}{notes}"),
-            caret,
+            format!("{}{notes}", tr(&size)),
+            tr(&caret).into_owned(),
             eol.to_owned(),
             encoding.to_owned(),
-            typing.to_owned(),
-            if self
+            typing.into_owned(),
+            tr(if self
                 .character_display
                 .enabled(view_settings::WORD_WRAP, editor.hwnd())
             {
                 "Wrap"
             } else {
                 "No Wrap"
-            }
-            .to_owned(),
+            })
+            .into_owned(),
         ]);
         self.refresh_toolbar();
     }
@@ -2548,9 +2591,84 @@ impl App {
             && self.can_preview_markdown()
     }
 
+    /// The preview is in front beside a document it can replace.
+    fn preview_expandable(&self) -> bool {
+        self.comparison_view.is_none()
+            && self.builtin_panels.as_ref()
+                .is_some_and(|panels| panels.selected(BuiltinRegion::Preview) == Some(BuiltinPanel::Markdown))
+    }
+
+    /// Whether the preview hides the source of the active document. An untitled document
+    /// can always be previewed, so there the choice only counts for the tab it was made in.
+    fn preview_full(&self) -> bool {
+        (self.side_panel_drag.is_some_and(|drag| drag.expanded)
+            || self.preview_full.is_some_and(|id| self.tab().path.is_some() || id == self.tab().id))
+            && self.preview_expandable()
+    }
+
+    fn set_preview_full(&mut self, full: bool) {
+        self.preview_full = full.then(|| self.tab().id);
+        self.preview_source.set(None);
+        self.layout();
+        let focus = if self.preview_full() { self.markdown_preview.hwnd() } else { self.active_editor().hwnd() };
+        markdown_preview::focus(focus, self.markdown_preview.hwnd());
+    }
+
+    fn toggle_full_preview(&mut self) -> io::Result<()> {
+        if self.preview_full() {
+            self.set_preview_full(false);
+            return Ok(());
+        }
+        if !self.can_preview_markdown() || self.comparison_view.is_some() || self.window_view.distraction_free() {
+            return Ok(());
+        }
+        if !self.markdown_preview.enabled() {
+            self.toggle_markdown_preview()?;
+        }
+        if let Some(panels) = &self.builtin_panels {
+            panels.show_beside_document(BuiltinPanel::Markdown)?;
+        }
+        self.set_preview_full(true);
+        Ok(())
+    }
+
+    /// Runs between messages while the preview hides the source. The keyboard belongs to
+    /// the preview then, and a command that moved the caret, changed the text or split the
+    /// view brings the source back, so that nothing is edited out of sight. Returns the
+    /// window to focus; the caller sets it once the application is not borrowed.
+    fn follow_hidden_source(&mut self) -> Option<HWND> {
+        if self.preview_full.is_none() || self.side_panel_drag.is_some() || !self.preview_full() {
+            self.preview_source.set(None);
+            return None;
+        }
+        let editor = self.active_editor().hwnd();
+        let caret = [SCI_GETCURRENTPOS, SCI_GETANCHOR].map(|message| unsafe { SendMessageW(editor, message, 0, 0) });
+        let split = self.panes.iter().all(|pane| pane.selected.is_some());
+        let edited = markdown_preview::take_source_edit();
+        let focused = unsafe { GetFocus() };
+        let source_focused = focused == self.window || self.editor_handles().contains(&focused);
+        let previous = self.preview_source.replace(Some((self.tab().id, caret, split)));
+        let revealed = previous.is_some_and(|(tab, old_caret, old_split)| {
+            tab == self.tab().id && (edited || caret != old_caret) || split && !old_split
+        });
+        if !revealed {
+            return source_focused.then(|| self.markdown_preview.hwnd());
+        }
+        self.preview_full = None;
+        self.preview_source.set(None);
+        self.layout();
+        unsafe { SendMessageW(editor, SCI_SCROLLCARET, 0, 0) };
+        (source_focused || focused.is_null() || focused == self.markdown_preview.hwnd()).then_some(editor)
+    }
+
     fn toggle_markdown_preview(&mut self) -> io::Result<()> {
         if self.markdown_preview.enabled() {
+            let focused = unsafe { GetFocus() } == self.markdown_preview.hwnd();
             self.markdown_preview.close();
+            self.preview_full = None;
+            if focused {
+                unsafe { SetFocus(self.window) };
+            }
             markdown_preview::cancel_refresh(self.window);
             unsafe { KillTimer(self.window, markdown_preview::IMAGE_TIMER) };
         } else if self.can_preview_markdown() {
@@ -3007,6 +3125,7 @@ impl App {
         if unsafe { GetCursorPos(&mut cursor) } == 0 {
             return Err(io::Error::last_os_error());
         }
+        translate_menu(menu.0);
         let command = unsafe {
             TrackPopupMenu(
                 menu.0,
@@ -3083,6 +3202,33 @@ impl App {
         Ok(())
     }
 
+    /// Shows the menu of a title bar heading, then that of every heading the pointer
+    /// moves to while a menu is open.
+    fn show_title_menus(&self, mut command: u16) -> io::Result<()> {
+        // A click leaves the keyboard on the heading, whose frame would stay on it while
+        // the menu of another one is open.
+        if workbench::is_title_menu(unsafe { GetDlgCtrlID(GetFocus()) } as u16) {
+            unsafe { SetFocus(self.active_editor().hwnd()) };
+        }
+        loop {
+            let mut result = Ok(());
+            self.header.set_title_menu_open(command, true);
+            let next = crate::menu_hover::track(self.window, command, || {
+                if command == workbench::MENU_OVERFLOW {
+                    result = self.show_workbench_menu(command);
+                } else {
+                    self.show_title_menu(command);
+                }
+            });
+            self.header.set_title_menu_open(command, false);
+            result?;
+            match next {
+                Some(next) => command = next,
+                None => return Ok(()),
+            }
+        }
+    }
+
     fn show_title_menu(&self, command: u16) {
         let index = usize::from(command - workbench::FIRST_TITLE_MENU);
         let Some(anchor) = self.header.title_menu_anchor(index) else {
@@ -3132,6 +3278,7 @@ impl App {
 
     fn track_workbench_menu_at(&self, menu: HMENU, x: i32, y: i32, above: bool) {
         unsafe {
+            translate_menu(menu);
             let command = TrackPopupMenuEx(
                 menu,
                 TPM_RETURNCMD
@@ -3185,6 +3332,7 @@ impl App {
         let colors = tab_color_menu(self.ui_locale, Some(self.tab().tab_color))?;
         menu.append(MF_POPUP, colors.0 as usize, w!("Tab Color"))?;
         colors.transfer();
+        translate_menu(menu.0);
         let command = unsafe {
             TrackPopupMenu(
                 menu.0,
@@ -3385,6 +3533,7 @@ impl App {
         } else {
             TPM_LEFTALIGN
         };
+        translate_menu(menu.0);
         let chosen = unsafe {
             TrackPopupMenu(
                 menu.0,
@@ -4287,6 +4436,7 @@ impl App {
                     if !menu.is_null() {
                         let mut cursor = POINT::default();
                         if unsafe { GetCursorPos(&mut cursor) } != 0 {
+                            translate_menu(menu);
                             let command = unsafe {
                                 TrackPopupMenu(
                                     menu,
@@ -5059,6 +5209,8 @@ impl App {
         alert: bool,
         to_end: bool,
     ) -> io::Result<bool> {
+        // A changed file updates the preview; only the user's own edits bring the source back.
+        self.preview_source.set(None);
         if self.tabs[index].locked.is_some() {
             return self.unlock_tab(index);
         }
@@ -8341,6 +8493,14 @@ impl App {
 
     fn command(&mut self, command: u16) {
         let editor = self.active_editor().hwnd();
+        // These work on the source, even when they find nothing or the caret stays.
+        if matches!(
+            command,
+            FIND | REPLACE | FIND_NEXT | FIND_PREVIOUS | search::MARK | incremental_search::TOGGLE | navigation::GO_TO_LINE
+        ) && self.preview_full()
+        {
+            self.set_preview_full(false);
+        }
         let clipboard_message = match command {
             CUT => Some(WM_CUT),
             COPY => Some(WM_COPY),
@@ -8762,19 +8922,17 @@ impl App {
             }
         }
         let result = match command {
-            workbench::MENU | workbench::MENU_OVERFLOW | workbench::PREFERENCES => {
+            workbench::MENU | workbench::PREFERENCES => {
                 self.show_workbench_menu(command)
             }
             workbench::RAIL_COMPARE | workbench::RAIL_MACROS | workbench::RAIL_OVERFLOW => {
                 self.show_rail_menu(command)
             }
-            workbench::FIRST_TITLE_MENU..=workbench::LAST_TITLE_MENU => {
-                self.show_title_menu(command);
-                Ok(())
-            }
+            command if workbench::is_title_menu(command) => self.show_title_menus(command),
             workbench::RECENT_FILES => {
                 let anchor = self.header.recent_anchor();
                 unsafe {
+                    translate_menu(self.recent_menu);
                     let selected = TrackPopupMenuEx(
                         self.recent_menu,
                         TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
@@ -8851,10 +9009,9 @@ impl App {
                 Ok(())
             }
             style_configurator::COMMAND => self.configure_styles(),
-            app_info::ABOUT => {
-                app_info::about(self.window);
-                Ok(())
-            }
+            app_info::ABOUT => app_info::about(self.window).map(|license| {
+                if let Some(path) = license { self.open_paths([path]); }
+            }),
             updater::COMMAND => {
                 self.check_for_updates();
                 Ok(())
@@ -9340,6 +9497,7 @@ impl App {
                 self.compare_documents(*algorithm)
             }
             markdown_preview::COMMAND => self.toggle_markdown_preview(),
+            markdown_preview::FULL_COMMAND => self.toggle_full_preview(),
             workbench::FILE_PREVIEW | workbench::RAIL_PREVIEW => {
                 self.toggle_markdown_preview().map(|()| {
                     unsafe { SetFocus(self.active_editor().hwnd()) };
@@ -9419,6 +9577,12 @@ impl App {
                     return;
                 };
                 self.set_language_selection(self.active, Some(language.to_owned()), None);
+                Ok(())
+            }
+            SELECT_ALL if self.markdown_preview.enabled()
+                && unsafe { GetFocus() } == self.markdown_preview.hwnd() =>
+            {
+                self.markdown_preview.select_all();
                 Ok(())
             }
             SELECT_ALL => {
@@ -11668,11 +11832,7 @@ impl App {
         let names: Vec<_> = available
             .iter()
             .map(|locale| {
-                if locale.id == "english_customizable" {
-                    "English (Customizable)".to_owned()
-                } else {
-                    locale.name.to_owned()
-                }
+                locale.name.to_owned()
             })
             .collect();
         let preferred = localization::load().unwrap_or(self.ui_locale);
@@ -12594,6 +12754,7 @@ fn run_window(
             })
         });
     let locale = selection.locale;
+    crate::ui_text::use_korean(locale.id == "korean");
     let editor_settings = Settings::load().unwrap_or_else(|error| {
         show_error(window, "Could not load editor settings", &error);
         Settings::default()
@@ -12697,6 +12858,7 @@ fn run_window(
         ctrl(b'O', OPEN),
         shortcut(b'O'.into(), FCONTROL | FSHIFT, QUICK_SWITCH),
         shortcut(b'V'.into(), FCONTROL | FSHIFT, markdown_preview::COMMAND),
+        shortcut(b'V'.into(), FCONTROL | FALT, markdown_preview::FULL_COMMAND),
         ctrl(b'S', SAVE),
         ctrl(b'P', PRINT),
         shortcut(b'S'.into(), FCONTROL | FSHIFT, SAVE_AS),
@@ -13092,6 +13254,13 @@ fn shortcut(key: u16, modifiers: u8, command: u16) -> ACCEL {
 fn message_loop(window: HWND, app: &RefCell<App>) -> io::Result<()> {
     let mut message = MSG::default();
     loop {
+        let (focus, preview) = {
+            let mut app = app.borrow_mut();
+            (app.follow_hidden_source(), app.markdown_preview.hwnd())
+        };
+        if let Some(focus) = focus {
+            markdown_preview::focus(focus, preview);
+        }
         match unsafe { GetMessageW(&mut message, null_mut(), 0, 0) } {
             -1 => return Err(io::Error::last_os_error()),
             0 => return Ok(()),
@@ -13126,6 +13295,10 @@ fn message_loop(window: HWND, app: &RefCell<App>) -> io::Result<()> {
                         if repaint {
                             workbench::paint_resize(window);
                         }
+                        continue;
+                    }
+                    if message.hwnd == app.markdown_preview.hwnd() && app.preview_full() {
+                        app.set_preview_full(false);
                         continue;
                     }
                 }
@@ -13264,6 +13437,7 @@ unsafe extern "system" fn window_proc(
         if header.code == SCN_MODIFIED {
             let event = unsafe { &*(lparam as *const ScNotification) };
             if event.modification_type & 3 != 0 {
+                markdown_preview::note_source_edit();
                 markdown_preview::queue_refresh(window);
                 compare::text_edited(window);
             }
@@ -13350,6 +13524,7 @@ unsafe extern "system" fn window_proc(
                     }
                 });
                 if let Some((menu, point)) = popup {
+                    translate_menu(menu.0);
                     let command = unsafe {
                         TrackPopupMenuEx(
                             menu.0,
@@ -13708,6 +13883,7 @@ unsafe extern "system" fn window_proc(
                                 bounds,
                                 gap,
                                 width: None,
+                                expanded: false,
                             });
                         }
                     }
@@ -14725,6 +14901,10 @@ fn build_menu(
             markdown_preview::COMMAND,
             w!("Markdown Preview\tCtrl+Shift+V"),
         ),
+        (
+            markdown_preview::FULL_COMMAND,
+            w!("Show Only the Preview\tCtrl+Alt+V"),
+        ),
         (function_list::FOCUS_COMMAND, w!("Focus Function List")),
         (document_info::SUMMARY, w!("Document Summary...")),
         (document_list::DOCUMENT_LIST, w!("&Document List")),
@@ -14769,7 +14949,7 @@ fn build_menu(
         projects_menu.append(
             MF_STRING,
             usize::from(projects::FIRST_PANEL) + index,
-            wide(format!("Project Panel {}", index + 1)).as_ptr(),
+            wide(tr(&format!("Project Panel {}", index + 1)).as_ref()).as_ptr(),
         )?;
     }
     view.append(
@@ -15409,6 +15589,7 @@ fn build_menu(
         localization::apply_commands(bar.0, locale, |id| legacy_command(id as LPARAM))?;
         localization::set_direction(bar.0, locale.rtl)?;
     }
+    translate_menu(bar.0);
     Ok((bar, user_language_menu, recent_menu, run_menu, window_menu))
 }
 
@@ -15470,15 +15651,12 @@ fn install_help_menu(menu: HMENU, locale: &Locale) -> io::Result<()> {
     let name = wide(
         locale
             .main_label("help")
-            .unwrap_or(if locale.id == "korean" {
-                "도움말(&H)"
-            } else {
-                "&Help"
-            }),
+            .unwrap_or("&Help"),
     );
     if unsafe { AppendMenuW(menu, MF_POPUP, help.0 as usize, name.as_ptr()) } == 0 {
         return Err(io::Error::last_os_error());
     }
+    translate_menu(menu);
     help.transfer();
     if locale.rtl {
         localization::set_direction(menu, true)?;
@@ -15506,15 +15684,16 @@ pub(crate) fn file_dialog_with_title(
         .and_then(Path::parent)
         .filter(|path| !path.as_os_str().is_empty())
         .map(|path| wide(path.as_os_str()));
+    let filter = crate::ui_text::file_filter("All files (*.*)\0*.*\0");
     let mut dialog = OPENFILENAMEW {
         lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
         hwndOwner: owner,
-        lpstrFilter: w!("All files (*.*)\0*.*\0"),
+        lpstrFilter: filter.as_ptr(),
         nFilterIndex: 1,
         lpstrFile: filename.as_mut_ptr(),
         nMaxFile: filename.len() as u32,
         lpstrInitialDir: initial_dir.as_ref().map_or(null(), |path| path.as_ptr()),
-        lpstrTitle: title,
+        lpstrTitle: tr_w(title),
         Flags: OFN_EXPLORER
             | OFN_NOCHANGEDIR
             | OFN_PATHMUSTEXIST
@@ -15584,6 +15763,49 @@ fn wide(value: impl AsRef<OsStr>) -> Vec<u16> {
 }
 
 pub fn show_error(owner: HWND, context: &str, error: &io::Error) {
-    let text = wide(format!("{context}.\n\n{error}"));
+    let error = error.to_string();
+    let text = wide(format!("{}.\n\n{}", tr(context), tr(&error)));
     unsafe { crate::confirmation::message_box(owner, text.as_ptr(), APP_NAME_W, MB_OK | MB_ICONERROR) };
+}
+
+#[cfg(test)]
+mod menu_language_tests {
+    use super::*;
+
+    fn labels(menu: HMENU, path: &str, found: &mut Vec<String>) {
+        for position in 0..unsafe { GetMenuItemCount(menu) } {
+            let mut text = [0u16; 512];
+            let length = unsafe { GetMenuStringW(menu, position as u32, text.as_mut_ptr(), 512, MF_BYPOSITION) };
+            let text = String::from_utf16_lossy(&text[..length.max(0) as usize]);
+            let submenu = unsafe { GetSubMenu(menu, position) };
+            if !text.is_empty() {
+                found.push(format!("{path}{text}"));
+            }
+            if !submenu.is_null() {
+                labels(submenu, &format!("{path}{text} > "), found);
+            }
+        }
+    }
+
+    #[test]
+    fn the_korean_menu_is_in_korean() {
+        crate::ui_text::use_korean(true);
+        let locale = localization::find("korean").unwrap();
+        let settings = Settings::default().language_menu;
+        let (bar, ..) = build_menu(locale, settings).unwrap();
+        install_help_menu(bar.0, locale).unwrap();
+        crate::ui_text::use_korean(false);
+        let mut found = Vec::new();
+        labels(bar.0, "", &mut found);
+        // Names of encodings, languages, themes, hashes and browsers are the same in Korean.
+        // "CMD" is a program name as well.
+        let named = [" > CMD", "인코딩(&N) > ", "언어(&L) > ", "편집기 테마(&E) > ", "브라우저로 현재 파일 보기 > "];
+        let english: Vec<_> = found
+            .iter()
+            .filter(|label| !label.rsplit(" > ").next().unwrap().contains(|ch| ('가'..='힣').contains(&ch)))
+            .filter(|label| !named.iter().any(|menu| label.contains(menu)))
+            .filter(|label| !label.ends_with(|ch: char| ch.is_ascii_digit()))
+            .collect();
+        assert!(english.is_empty(), "{english:#?}");
+    }
 }

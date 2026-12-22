@@ -106,7 +106,6 @@ fn rail_separator_survives_button_states_overflow_resize_and_hide() {
             instance,
             [310, 407, 409, 411, 408],
             [100, 101],
-            false,
         )
         .unwrap();
         let dc = CreateCompatibleDC(null_mut());

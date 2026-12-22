@@ -100,7 +100,7 @@ impl BuiltinPanels {
         }
         let mut tabs: [HWND; 3] = [null_mut(); 3];
         for region in Region::ALL {
-            let title = wide(region.title());
+            let title = wide(&crate::ui_text::tr(region.title()));
             let tab = unsafe {
                 CreateWindowExW(
                     0,
@@ -164,6 +164,14 @@ impl BuiltinPanels {
     }
     pub fn set_open(&self, panel: Panel, open: bool) -> io::Result<bool> {
         self.0.apply(|layout| Ok(layout.set_open(panel, open)))
+    }
+    /// Brings the Markdown preview to the front beside the document, where it can take
+    /// the document area.
+    pub fn show_beside_document(&self, panel: Panel) -> io::Result<bool> {
+        self.0.apply(|layout| {
+            let moved = layout.region(panel) != Region::Preview && layout.move_panel(panel, Region::Preview, None)?;
+            Ok(layout.select(panel) || moved)
+        })
     }
     pub fn set_available(&self, panel: Panel, available: bool) {
         let mut values = self.0.available.get();
@@ -337,7 +345,7 @@ impl State {
             let panels = self.open_tabs(region);
             let selected = self.layout.borrow().active(region, &self.available.get());
             for (index, panel) in panels.iter().enumerate() {
-                let mut text = wide(panel.title());
+                let mut text = wide(&crate::ui_text::tr(panel.title()));
                 let item = TCITEMW {
                     mask: TCIF_TEXT | TCIF_PARAM,
                     pszText: text.as_mut_ptr(),
@@ -430,9 +438,10 @@ impl State {
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
         }
         for region in Region::ALL {
-            let label = wide(&format!("Move to {}", region.title()));
+            let label = wide(&crate::ui_text::tr(&format!("Move to {}", region.title())));
             unsafe { AppendMenuW(menu, MF_STRING, 10 + region.index(), label.as_ptr()) };
         }
+        crate::ui_text::translate_menu(menu);
         let choice = unsafe {
             TrackPopupMenu(
                 menu,

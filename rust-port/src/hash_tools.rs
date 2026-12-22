@@ -284,18 +284,18 @@ unsafe extern "system" fn dialog_proc(
         if options & 0x10 != 0 {
             crate::app::show_error(window, "Could not compute the file digest", &error);
         } else {
-            set_text(window, TEXT_RESULT, &error.to_string());
+            set_text(window, TEXT_RESULT, &crate::ui_text::tr(&error.to_string()));
         }
     }
     1
 }
 
 fn initialize(window: HWND, algorithm: Algorithm, files: bool) {
-    let title = wide(format!(
+    let title = wide(crate::ui_text::tr(&format!(
         "{} from {}",
         algorithm.name,
         if files { "Files" } else { "Text" }
-    ));
+    )));
     unsafe { SetWindowTextW(window, title.as_ptr()) };
     let edit = WS_BORDER | WS_VSCROLL | ES_MULTILINE as u32 | ES_AUTOVSCROLL as u32 | WS_TABSTOP;
     let (input, result, copy) = if files {

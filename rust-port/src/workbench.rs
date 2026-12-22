@@ -17,6 +17,7 @@ use windows_sys::{
     core::w,
 };
 
+use crate::ui_text::tr_w;
 use crate::{dark_mode::Theme, dpi, svg_icons, tooltips::Tooltips};
 
 #[cfg(test)]
@@ -39,6 +40,11 @@ pub const RAIL_OVERFLOW: u16 = 44188;
 pub const COMPARE_CLOSE: u16 = 44189;
 pub const FIRST_TITLE_MENU: u16 = 44300;
 pub const LAST_TITLE_MENU: u16 = FIRST_TITLE_MENU + 31;
+
+/// A heading of the title bar, or the button that holds the ones that do not fit.
+pub fn is_title_menu(command: u16) -> bool {
+    command == MENU_OVERFLOW || (FIRST_TITLE_MENU..=LAST_TITLE_MENU).contains(&command)
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Palette {
@@ -180,6 +186,10 @@ pub struct Header {
     preview: HWND,
     preview_available: Cell<bool>,
     preview_labels: [*const u16; 2],
+    /// On the divider of the preview: gives it the whole document area and back.
+    preview_expand: HWND,
+    expand_labels: [*const u16; 2],
+    expand_size: Cell<i32>,
     comparison: HWND,
     comparison_close: HWND,
     paths: [HWND; 2],
@@ -222,6 +232,8 @@ impl MenuHeading {
     }
 }
 
+/// Space between two parts of the window that can be dragged.
+pub const DIVIDER_WIDTH: i32 = 5;
 const COMMAND_BAND: usize = 1;
 const FILE_HEADER: usize = 2;
 const ACTIVITY_RAIL: usize = 3;
@@ -243,6 +255,7 @@ enum ButtonKind {
     MenuHeading,
     MenuOverflow,
     Preview,
+    PreviewExpand,
     TabClose,
     FileAction(usize),
     Rail(&'static str),
@@ -267,17 +280,18 @@ impl Header {
         instance: HINSTANCE,
         ids: [u16; 5],
         [new_file, open_file]: [u16; 2],
-        korean: bool,
     ) -> io::Result<Self> {
         let band = surface(owner, instance, COMMAND_BAND)?;
         let [search, split, explorer, workspace, outline] = ids;
         let tips = Tooltips::new(owner, instance);
         let create_button = |id, label, kind| {
+            let label = tr_w(label);
             let window = button(owner, instance, id, label, kind)?;
             tips.add_button(window, label);
             Ok::<_, io::Error>(window)
         };
         let rail = |command, label, icon| {
+            let label = tr_w(label);
             let window = create_button(command, label, ButtonKind::Rail(icon))?;
             Ok::<_, io::Error>(RailButton {
                 window,
@@ -285,16 +299,9 @@ impl Header {
                 label,
             })
         };
-        let tab_labels = if korean {
-            [w!("탭 숨기기"), w!("탭 표시")]
-        } else {
-            [w!("Hide Tabs"), w!("Show Tabs")]
-        };
-        let preview_labels = if korean {
-            [w!("Markdown 미리보기 열기"), w!("Markdown 미리보기 닫기")]
-        } else {
-            [w!("Open Markdown Preview"), w!("Close Markdown Preview")]
-        };
+        let tab_labels = [w!("Hide Tabs"), w!("Show Tabs")].map(tr_w);
+        let preview_labels = [w!("Open Markdown Preview"), w!("Close Markdown Preview")].map(tr_w);
+        let expand_labels = [w!("Show Only the Preview"), w!("Show Source and Preview")].map(tr_w);
         let header = Self {
             tips,
             zoomed: Cell::new(false),
@@ -307,11 +314,7 @@ impl Header {
             menu_headings: Vec::new(),
             overflow: create_button(
                 MENU_OVERFLOW,
-                if korean {
-                    w!("메뉴 더 보기")
-                } else {
-                    w!("More Menus")
-                },
+                w!("More Menus"),
                 ButtonKind::MenuOverflow,
             )?,
             overflow_start: Cell::new(None),
@@ -326,55 +329,35 @@ impl Header {
                 // in Files and Mark. Not "Search", the name of the menu.
                 rail(
                     search,
-                    if korean { w!("찾기") } else { w!("Find") },
+                    w!("Find"),
                     "lucide-search",
                 )?,
                 rail(workspace, w!("Folder as Workspace"), "lucide-folder-tree")?,
                 rail(outline, w!("Function List"), "lucide-square-function")?,
                 rail(
                     RAIL_COMPARE,
-                    if korean {
-                        w!("파일 비교")
-                    } else {
-                        w!("Compare Files")
-                    },
+                    w!("Compare Files"),
                     "lucide-git-compare-arrows",
                 )?,
                 rail(
                     split,
-                    if korean {
-                        w!("양쪽 편집기에 문서 표시")
-                    } else {
-                        w!("Show document in both editors")
-                    },
+                    w!("Show document in both editors"),
                     "lucide-columns-2",
                 )?,
                 rail(
                     RAIL_PREVIEW,
-                    if korean {
-                        w!("Markdown 미리보기")
-                    } else {
-                        w!("Markdown Preview")
-                    },
+                    w!("Markdown Preview"),
                     "lucide-book-open-text",
                 )?,
                 rail(
                     RAIL_MACROS,
-                    if korean {
-                        w!("매크로")
-                    } else {
-                        w!("Macros")
-                    },
+                    w!("Macros"),
                     "lucide-workflow",
                 )?,
             ],
             rail_overflow: create_button(
                 RAIL_OVERFLOW,
-                if korean {
-                    w!("사이드바 기능 더 보기")
-                } else {
-                    w!("More Sidebar Actions")
-                },
+                w!("More Sidebar Actions"),
                 ButtonKind::Rail("lucide-ellipsis-vertical"),
             )?,
             rail_visible: Cell::new(0),
@@ -391,14 +374,17 @@ impl Header {
             preview: create_button(FILE_PREVIEW, preview_labels[0], ButtonKind::Preview)?,
             preview_available: Cell::new(false),
             preview_labels,
+            preview_expand: create_button(
+                crate::markdown_preview::FULL_COMMAND,
+                expand_labels[0],
+                ButtonKind::PreviewExpand,
+            )?,
+            expand_labels,
+            expand_size: Cell::new(0),
             comparison: surface(owner, instance, COMPARISON_HEADER)?,
             comparison_close: create_button(
                 COMPARE_CLOSE,
-                if korean {
-                    w!("비교 닫기")
-                } else {
-                    w!("Close comparison")
-                },
+                w!("Close comparison"),
                 ButtonKind::TabClose,
             )?,
             paths: [
@@ -406,7 +392,7 @@ impl Header {
                 surface(owner, instance, FILE_HEADER)?,
             ],
         };
-        tips.set_button_label(header.caption[1], w!("Maximize window"));
+        tips.set_button_label(header.caption[1], tr_w(w!("Maximize window")));
         Ok(header)
     }
 
@@ -470,6 +456,7 @@ impl Header {
             self.toggle_tabs,
             self.overflow,
             self.preview,
+            self.preview_expand,
             self.comparison,
             self.comparison_close,
             self.rail_overflow,
@@ -511,6 +498,7 @@ impl Header {
             self.toggle_tabs,
             self.overflow,
             self.preview,
+            self.preview_expand,
             self.comparison_close,
             self.rail_overflow,
             self.manage,
@@ -547,11 +535,11 @@ impl Header {
         if self.zoomed.replace(maximized) != maximized {
             self.tips.set_button_label(
                 self.caption[1],
-                if maximized {
+                tr_w(if maximized {
                     w!("Restore window")
                 } else {
                     w!("Maximize window")
-                },
+                }),
             );
         }
         let scale = |n| dpi::scale(n, dpi);
@@ -802,6 +790,21 @@ impl Header {
         .then_some(rect)
     }
 
+    /// Marks the heading whose menu is open.
+    pub fn set_title_menu_open(&self, command: u16, open: bool) {
+        let window = if command == MENU_OVERFLOW {
+            Some(self.overflow)
+        } else {
+            let index = usize::from(command - FIRST_TITLE_MENU);
+            self.menu_headings.iter().find(|heading| heading.index == index).map(|heading| heading.window)
+        };
+        if let Some(window) = window {
+            set_active(window, open);
+            // The menu loop paints only when it is idle.
+            unsafe { UpdateWindow(window) };
+        }
+    }
+
     pub fn overflow_menu(&self) -> Option<(usize, RECT)> {
         let start = self.overflow_start.get()?;
         let mut rect = RECT::default();
@@ -891,6 +894,36 @@ impl Header {
             SetWindowTextW(self.paths[pane], text.as_ptr());
             InvalidateRect(self.paths[pane], null(), 0);
         }
+    }
+
+    /// Centers the button on the line of `divider`, or puts it at the left edge of `area`
+    /// when the preview is alone.
+    pub fn layout_preview_expand(&self, children: &mut ChildLayout, area: RECT, divider: Option<RECT>, dpi: u32, visible: bool) {
+        let full = divider.is_none();
+        // An odd size has a middle pixel for the line.
+        let size = dpi::scale(20, dpi) | 1;
+        let left = divider.map_or(area.left, |gap| crate::divider::line(gap, false).left - size / 2);
+        let height = area.bottom - area.top;
+        let visible = visible && height >= 4 * size && area.right - area.left >= 4 * size;
+        if !unsafe { GetPropW(self.preview_expand, ACTIVE) }.is_null() != full {
+            set_active(self.preview_expand, full);
+            let label = self.expand_labels[usize::from(full)];
+            unsafe { SetWindowTextW(self.preview_expand, label) };
+            self.tips.set_button_label(self.preview_expand, label);
+        }
+        if self.expand_size.replace(size) != size {
+            // What is around the circle, such as the source's scroll bar, stays visible.
+            unsafe { SetWindowRgn(self.preview_expand, CreateEllipticRgn(0, 0, size + 1, size + 1), 1) };
+        }
+        children.position(
+            self.preview_expand,
+            left,
+            area.top + height / 3 - size / 2,
+            size,
+            size,
+            visible,
+            true,
+        );
     }
 
     pub fn set_file_preview_available(&self, available: bool) -> bool {
@@ -1070,6 +1103,10 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
         return false;
     };
     let (kind, (palette, high_contrast)) = unsafe { ((*state).kind, (*state).paint.get()) };
+    if matches!(kind, ButtonKind::PreviewExpand) {
+        draw_preview_expand(item, palette, high_contrast);
+        return true;
+    }
     let file_action = matches!(kind, ButtonKind::FileAction(_));
     let menu_heading = matches!(kind, ButtonKind::MenuHeading);
     let rail = matches!(kind, ButtonKind::Rail(_));
@@ -1080,6 +1117,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
         ButtonKind::MenuOverflow => "lucide-ellipsis",
         ButtonKind::MenuHeading => unreachable!(),
         ButtonKind::Preview => "preview-eye",
+        ButtonKind::PreviewExpand => unreachable!(),
         ButtonKind::TabClose => "lucide-x",
         ButtonKind::FileAction(index) => [
             "lucide-square-pen",
@@ -1101,11 +1139,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
     let scale = |n| dpi::scale(n, dpi);
     let bounds = item.rcItem;
     let dc = item.hDC;
-    let hot = item.itemState
-        & (windows_sys::Win32::UI::Controls::ODS_HOTLIGHT
-            | windows_sys::Win32::UI::Controls::ODS_SELECTED)
-        != 0
-        || !unsafe { GetPropW(item.hwndItem, w!("notex.ButtonHot")) }.is_null();
+    let hot = is_hot(item);
     let focused = item.itemState & windows_sys::Win32::UI::Controls::ODS_FOCUS != 0;
     let base = if matches!(kind, ButtonKind::Preview | ButtonKind::TabClose) {
         palette.surface
@@ -1202,7 +1236,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
                     ..body
                 }
             },
-            if menu_heading && !hot && !focused {
+            if menu_heading && !hot && !focused && !selected {
                 palette.muted
             } else {
                 action_text
@@ -1216,6 +1250,38 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
         }
     }
     true
+}
+
+fn is_hot(item: &DRAWITEMSTRUCT) -> bool {
+    item.itemState
+        & (windows_sys::Win32::UI::Controls::ODS_HOTLIGHT
+            | windows_sys::Win32::UI::Controls::ODS_SELECTED)
+        != 0
+        || !unsafe { GetPropW(item.hwndItem, w!("notex.ButtonHot")) }.is_null()
+}
+
+fn draw_preview_expand(item: &DRAWITEMSTRUCT, palette: Palette, high_contrast: bool) {
+    let (dc, bounds, dpi) = (item.hDC, item.rcItem, dpi::window_dpi(item.hwndItem));
+    let full = !unsafe { GetPropW(item.hwndItem, ACTIVE) }.is_null();
+    let hot = is_hot(item) || item.itemState & windows_sys::Win32::UI::Controls::ODS_FOCUS != 0;
+    fill(dc, bounds, palette.surface);
+    let size = bounds.right - bounds.left;
+    let icon = match (high_contrast, hot) {
+        (true, true) => unsafe { GetSysColor(COLOR_HIGHLIGHTTEXT) },
+        (_, true) => palette.text,
+        _ => palette.muted,
+    };
+    // The outline has the color of the divider in every state.
+    svg_icons::draw(dc, "disc", bounds, size, palette.border);
+    svg_icons::draw(
+        dc,
+        "disc-inside",
+        bounds,
+        size,
+        if hot { palette.hover } else { palette.surface },
+    );
+    let name = if full { "lucide-chevrons-right" } else { "lucide-chevrons-left" };
+    svg_icons::draw(dc, name, bounds, dpi::scale(14, dpi), icon);
 }
 
 struct Placement {
@@ -1564,7 +1630,7 @@ fn paint_surface(window: HWND, dc: HDC, kind: usize) {
         label(
             dc,
             font,
-            w!("EXPLORER").slice_to_nul(),
+            tr_w(w!("EXPLORER")).slice_to_nul(),
             RECT {
                 left: scale(15),
                 right: bounds.right - scale(8),
@@ -1618,7 +1684,7 @@ trait WideLiteral {
 
 impl WideLiteral for *const u16 {
     fn slice_to_nul(self) -> &'static [u16] {
-        // Only called for statically allocated, NUL-terminated w! literals.
+        // Only called for statically allocated, NUL-terminated w! literals and their translations.
         unsafe {
             let mut len = 0;
             while *self.add(len) != 0 {

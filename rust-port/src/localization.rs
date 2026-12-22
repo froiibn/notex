@@ -3,6 +3,7 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::Path;
 
+use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetMenuItemCount, GetMenuItemInfoW, HMENU, MENUITEMINFOW, MFT_BITMAP, MFT_OWNERDRAW,
     MFT_RIGHTORDER, MFT_SEPARATOR, MIIM_FTYPE, MIIM_ID, MIIM_STRING, MIIM_SUBMENU,
@@ -95,6 +96,33 @@ pub fn english() -> &'static Locale {
     find("english").expect("the menu catalog always includes English")
 }
 
+/// The language of a profile that has not chosen one: Korean on a Korean Windows,
+/// otherwise English. `NOTEX_UI_LANGUAGE` replaces it, for tests that read the interface.
+pub fn system() -> &'static Locale {
+    if cfg!(test) {
+        return english();
+    }
+    std::env::var("NOTEX_UI_LANGUAGE")
+        .ok()
+        .and_then(|id| find(&id))
+        .unwrap_or_else(|| for_windows(unsafe { GetUserDefaultUILanguage() }))
+}
+
+fn for_windows(language: u16) -> &'static Locale {
+    const PRIMARY_LANGUAGE: u16 = 0x3ff;
+    const LANG_KOREAN: u16 = 0x12;
+    if language & PRIMARY_LANGUAGE == LANG_KOREAN {
+        find("korean").unwrap_or_else(english)
+    } else {
+        english()
+    }
+}
+
+/// The language this process shows.
+pub fn active() -> &'static Locale {
+    if crate::ui_text::korean() { find("korean").unwrap_or_else(english) } else { english() }
+}
+
 pub struct Selection {
     pub locale: &'static Locale,
     pub native_filename: Option<String>,
@@ -112,7 +140,7 @@ impl Selection {
 impl Default for Selection {
     fn default() -> Self {
         Self {
-            locale: english(),
+            locale: system(),
             native_filename: None,
         }
     }
@@ -155,12 +183,8 @@ fn load_preference(directory: &Path) -> io::Result<Option<&'static Locale>> {
         ));
     }
     let id: String = serde_json::from_slice(&bytes)?;
-    find(&id).map(Some).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("Menu language {id:?} is unavailable"),
-        )
-    })
+    // Up to 0.1.26 other languages could be chosen; such a profile follows Windows now.
+    Ok(find(&id))
 }
 
 fn legacy_selection(directory: &Path) -> io::Result<Option<Selection>> {
@@ -314,6 +338,14 @@ fn set_item(menu: HMENU, position: u32, item: &MENUITEMINFOW) -> io::Result<()> 
 #[cfg(test)]
 mod dialog_tests {
     use super::*;
+    #[test]
+    fn a_new_profile_follows_windows_in_korean_and_english() {
+        assert_eq!(locales().iter().map(|locale| locale.id).collect::<Vec<_>>(), ["english", "korean"]);
+        assert_eq!(for_windows(0x0412).id, "korean");
+        for other in [0x0409, 0x0411, 0x040c, 0x0401] {
+            assert_eq!(for_windows(other).id, "english");
+        }
+    }
     #[test]
     fn dialog_paths_keep_same_resource_ids_independent() {
         let korean = find("korean").unwrap();

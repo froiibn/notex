@@ -167,13 +167,13 @@ impl Manager<'_> {
                 CONTENT,
                 &self.entries[index].field(group)?.replace('\n', "\r\n"),
             );
-            set_text(window, HINT, group.hint());
+            set_text(window, HINT, &crate::ui_text::tr(group.hint()));
         } else {
             set_text(window, CONTENT, "");
             set_text(
                 window,
                 HINT,
-                "Create a language or import a compatible user-defined language XML file.",
+                &crate::ui_text::tr("Create a language or import a compatible user-defined language XML file."),
             );
         }
         Ok(())
@@ -260,10 +260,10 @@ impl Manager<'_> {
                 if self.flush(window)? {
                     self.populate(window)?;
                 }
-                let mut name = String::from("New language");
+                let mut name = crate::ui_text::tr("New language").into_owned();
                 let mut counter = 2;
                 while self.entries.iter().any(|item| item.name == name) {
-                    name = format!("New language {counter}");
+                    name = crate::ui_text::tr(&format!("New language {counter}")).into_owned();
                     counter += 1;
                 }
                 self.entries.push(Definition::create(&name));
@@ -435,7 +435,7 @@ unsafe extern "system" fn dialog_proc(
         send(window, EXTENSIONS, EM_SETLIMITTEXT, 32_768, 0);
         send(window, CONTENT, EM_SETLIMITTEXT, MAX_BYTES, 0);
         for field in &state.fields {
-            let label = wide(&field.label());
+            let label = wide(&crate::ui_text::tr(&field.label()));
             send(window, FIELD, CB_ADDSTRING, 0, label.as_ptr() as isize);
         }
         if let Err(error) = state.populate(window).and_then(|()| state.preview(window)) {
@@ -486,10 +486,11 @@ fn xml_file_dialog(owner: HWND, save: bool) -> io::Result<Option<PathBuf>> {
     } else {
         OFN_FILEMUSTEXIST
     };
+    let filter = crate::ui_text::file_filter("UDL XML files (*.xml)\0*.xml\0All files (*.*)\0*.*\0");
     let mut settings = OPENFILENAMEW {
         lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
         hwndOwner: owner,
-        lpstrFilter: w!("UDL XML files (*.xml)\0*.xml\0All files (*.*)\0*.*\0"),
+        lpstrFilter: filter.as_ptr(),
         nFilterIndex: 1,
         lpstrFile: filename.as_mut_ptr(),
         nMaxFile: filename.len() as u32,

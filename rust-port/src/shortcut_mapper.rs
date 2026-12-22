@@ -1057,7 +1057,7 @@ impl Dialog<'_> {
             .into_iter()
             .enumerate()
         {
-            let mut label = wide(label);
+            let mut label = wide(&crate::ui_text::tr(label));
             let column = LVCOLUMNW {
                 mask: LVCF_TEXT | LVCF_WIDTH,
                 cx: width,
@@ -1215,7 +1215,7 @@ fn control_text(window: HWND) -> String {
 }
 
 fn status(window: HWND, text: &str) {
-    let text = wide(text);
+    let text = wide(&crate::ui_text::tr(text));
     unsafe { SetWindowTextW(child(window, STATUS), text.as_ptr()) };
 }
 

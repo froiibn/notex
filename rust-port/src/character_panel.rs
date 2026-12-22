@@ -149,7 +149,7 @@ impl Page {
     fn columns(self, byte: u8) -> [String; 6] {
         let character = match byte {
             0..=31 => CONTROL_NAMES[usize::from(byte)].to_owned(),
-            32 => "Space".into(),
+            32 => crate::ui_text::tr("Space").into_owned(),
             127 => "DEL".into(),
             _ => self.decode(byte).unwrap_or_default(),
         };
@@ -323,7 +323,7 @@ impl State {
             let column = LVCOLUMNW {
                 mask: LVCF_TEXT | LVCF_WIDTH,
                 cx: width,
-                pszText: label.cast_mut(),
+                pszText: crate::ui_text::tr_w(label).cast_mut(),
                 ..Default::default()
             };
             if send(list, LVM_INSERTCOLUMNW, index, &raw const column as isize) < 0 {

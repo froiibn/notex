@@ -285,7 +285,6 @@ def localized(executable, root, locale):
         assert text(control(window, 2)) == expected[2]
         for identity, original in [(1112, 2204), (1113, 2205), (1114, 2218), (1138, 2208), (1139, 2209), (1133, 2214)]:
             assert text(control(window, identity)) == sub[original]
-        assert bool(user32.GetWindowLongPtrW(window, -20) & 0x400000) == (locale == "arabic")
         close_dialog(process, window)
 
 
@@ -294,8 +293,7 @@ def verify(executable, report=None):
         root = Path(directory)
         functional(executable, root)
         localized(executable, root, "korean")
-        localized(executable, root, "arabic")
-    evidence = {"schema": 1, "status": "passed", "checks": ["default extensions/keywords readonly and description", "installed fonts and both-pane live preview", "dialog transparency/opacity", "Cancel and failed selection-save rollback preserve text/Undo/XML", "user themes and saved keywords/extensions restart", "Go Preferences and Global override help", "Korean resource labels and Arabic RTL"]}
+    evidence = {"schema": 1, "status": "passed", "checks": ["default extensions/keywords readonly and description", "installed fonts and both-pane live preview", "dialog transparency/opacity", "Cancel and failed selection-save rollback preserve text/Undo/XML", "user themes and saved keywords/extensions restart", "Go Preferences and Global override help", "Korean resource labels"]}
     if report:
         report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text(json.dumps(evidence, indent=2), encoding="utf-8")

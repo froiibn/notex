@@ -27,6 +27,8 @@ pub fn generate(directory: &Path) {
         .map(|entry| entry.expect("read menu language entry").path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "xml"))
         .collect();
+    // The interface is in Korean and English only.
+    files.retain(|path| path.file_stem().is_some_and(|id| id == "english" || id == "korean"));
     files.sort_unstable();
     let mut catalogs = BTreeMap::new();
     for path in files {
@@ -54,6 +56,7 @@ pub fn generate(directory: &Path) {
 
     let mut generated = String::from("static CATALOG: &[Locale] = &[\n");
     for (id, catalog) in catalogs {
+        let korean = id == "korean";
         writeln!(
             generated,
             "    Locale {{ id: {id:?}, name: {:?}, source_filename: {:?}, rtl: {}, untitled_prefix: {:?},",
@@ -69,6 +72,8 @@ pub fn generate(directory: &Path) {
         }
         generated.push_str("        commands: &[\n");
         for (id, label) in catalog.commands {
+            // The original calls Mark a bookmark (책갈피), which is another feature.
+            let label = if id == 43054 && korean { "표시(&M)..." } else { &label };
             writeln!(generated, "            ({id}, {label:?}),").unwrap();
         }
         generated.push_str("        ],\n        preferences: &[\n");

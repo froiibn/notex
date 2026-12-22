@@ -407,7 +407,7 @@ fn initialize(window: HWND, dialog: &Dialog<'_>) -> io::Result<()> {
         .zip(column_units)
         .enumerate()
     {
-        let mut text = wide(title);
+        let mut text = wide(crate::ui_text::tr(title).as_ref());
         let mut column = LVCOLUMNW {
             mask: LVCF_TEXT | LVCF_WIDTH,
             pszText: text.as_mut_ptr(),
@@ -585,6 +585,7 @@ fn copy_menu(window: HWND, dialog: &Dialog<'_>, position: LPARAM) -> io::Result<
             (x, y) = (bounds.left, bounds.top);
         }
         dialog.busy.set(true);
+        crate::ui_text::translate_menu(menu);
         let command = unsafe {
             TrackPopupMenu(
                 menu,
@@ -719,11 +720,8 @@ fn render(window: HWND, dialog: &Dialog<'_>, selected: &HashSet<usize>) -> io::R
 
 fn render_rows(window: HWND, list: HWND, view: &View, selected: &HashSet<usize>) -> io::Result<()> {
     let snapshot = &view.snapshot;
-    let title = wide(format!(
-        "Windows - Total documents: {}",
-        snapshot.rows.len()
-    ));
-    let status = wide(snapshot.pane_label);
+    let title = wide(crate::ui_text::tr(&format!("Windows - Total documents: {}", snapshot.rows.len())).as_ref());
+    let status = wide(crate::ui_text::tr(snapshot.pane_label).as_ref());
     unsafe {
         SetWindowTextW(window, title.as_ptr());
         SetWindowTextW(item(window, STATUS), status.as_ptr());

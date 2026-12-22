@@ -12,6 +12,7 @@ with another GUI smoke test.
 
 import argparse
 import ctypes
+import os
 import json
 import subprocess
 from ctypes import wintypes
@@ -20,6 +21,9 @@ from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
 from PIL import Image
+
+# The checks read English texts, also on a Korean Windows.
+os.environ.setdefault('NOTEX_UI_LANGUAGE', 'english')
 
 user32 = ctypes.WinDLL('user32', use_last_error=True)
 gdi32 = ctypes.WinDLL('gdi32', use_last_error=True)
@@ -348,7 +352,7 @@ if __name__ == '__main__':
     parser.add_argument('executable', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--only', default='', help='comma-separated dialog names to capture')
-    parser.add_argument('--locale', default='', help='menu language id, such as korean or arabic')
+    parser.add_argument('--locale', default='', help='menu language id: english or korean')
     parser.add_argument('--appearance', default='', choices=('', 'light', 'dark', 'follow_windows'))
     arguments = parser.parse_args()
     run(arguments.executable.resolve(), arguments.output.resolve(), tuple(filter(None, arguments.only.split(','))),

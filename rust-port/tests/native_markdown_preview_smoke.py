@@ -16,9 +16,16 @@ from native_document_sidebar_smoke import WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSE
 PREVIEW = 44183
 FUNCTION_LIST = 408
 SCI_GOTOPOS = 2025
+SCI_GETCURRENTPOS = 2008
+WM_KEYDOWN = 0x0100
+VK_ESCAPE = 0x1B
 WM_GETTEXT = 0x000D
 OPEN_PREVIEW = 'Open Markdown Preview'
 CLOSE_PREVIEW = 'Close Markdown Preview'
+FULL_PREVIEW = 44190
+SHOW_PREVIEW = 'Show Only the Preview'
+SHOW_BOTH = 'Show Source and Preview'
+FIND_NEXT = 43002
 
 
 class BitmapHeader(ctypes.Structure):
@@ -129,12 +136,18 @@ def verify_docked_preview(process, window, editor, preview, path, button, profil
     drag_left_edge(preview, 'preview resizes before the mouse is released')
     assert bounds(outline).left == outline_left
     widths_path = profile / 'panel-widths.json'
-    wait_for(process, 'preview width is saved', widths_path.is_file)
-    markdown_width = json.loads(widths_path.read_text(encoding='utf-8'))['markdown']
+
+    def saved_widths():
+        try:
+            return json.loads(widths_path.read_text(encoding='utf-8'))
+        except (FileNotFoundError, PermissionError):  # not there yet, or being replaced
+            return {'right': None, 'markdown': None}
+
+    markdown_width = wait_for(process, 'preview width is saved', lambda: saved_widths()['markdown'])
     drag_left_edge(outline, 'Function List resizes before the mouse is released')
     outline_left = bounds(outline).left
     wait_for(process, 'both panel widths are saved independently', lambda:
-             (widths := json.loads(widths_path.read_text(encoding='utf-8')))['right'] is not None
+             (widths := saved_widths())['right'] is not None
              and widths['markdown'] == markdown_width)
     assert separate_columns()
 
@@ -151,6 +164,83 @@ def verify_docked_preview(process, window, editor, preview, path, button, profil
     wait_for(process, 'closing Function List leaves preview open', lambda:
              not outlines() and user32.IsWindowVisible(preview) and bounds(preview).right > outline_left)
     return preview
+
+
+def verify_full_preview(process, window, editor, lists, button, original):
+    """The preview hides the source and gives it back by button, key, drag and edit."""
+    visible = user32.IsWindowVisible
+    named = lambda title: windows(process, parent=window, class_name='Button', title=title)
+    # Windows reports the control as hidden while it takes a new text, so keep its handle.
+    control, = windows(process, parent=window, class_name='RICHEDIT50W')
+    preview = lambda: control
+    beside = bounds(preview())
+    source_left = bounds(editor).left
+    beside_again = lambda: visible(editor) and named(SHOW_PREVIEW) and bounds(preview()).left == beside.left
+    alone = lambda: (not visible(editor) and named(SHOW_BOTH)
+                     and bounds(preview()).left <= source_left and bounds(preview()).right == beside.right)
+
+    toggle, = named(SHOW_PREVIEW)
+    area, place = bounds(preview()), bounds(toggle)
+    middle = (place.left + place.right) / 2
+    assert bounds(editor).right < middle < area.left, 'the button is not on the divider'
+    third = (place.top + place.bottom) / 2 - area.top
+    assert abs(third - (area.bottom - area.top) / 3) < 30
+    click_button(toggle)
+    wait_for(process, 'the button gives the preview the whole document area', alone)
+    assert visible(button) and named(CLOSE_PREVIEW) == [button]
+    click_button(toggle)
+    wait_for(process, 'the button brings the source back with the old width', beside_again)
+
+    post(window, WM_COMMAND, FULL_PREVIEW)
+    wait_for(process, 'the command hides the source', alone)
+    post(preview(), WM_KEYDOWN, VK_ESCAPE)
+    wait_for(process, 'Escape brings the source back', beside_again)
+    assert editor_bytes(editor) == original
+
+    post(window, WM_COMMAND, FULL_PREVIEW)
+    wait_for(process, 'hide the source before Find Next', alone)
+    post(window, WM_COMMAND, FIND_NEXT)
+    wait_for(process, 'a search command shows the source', lambda: visible(editor))
+    # Nothing was searched yet, so the command may have opened a dialog or a notice.
+    for dialog in windows(process, class_name='#32770'):
+        post(dialog, WM_COMMAND, 2)
+    wait_for(process, 'close what Find Next opened', lambda: not windows(process, class_name='#32770'))
+
+    post(window, WM_COMMAND, FULL_PREVIEW)
+    wait_for(process, 'hide the source before a caret move', alone)
+    send(editor, SCI_GOTOPOS, 0 if send(editor, SCI_GETCURRENTPOS) else 5)
+    wait_for(process, 'moving the caret shows the source', beside_again)
+
+    post(window, WM_COMMAND, FULL_PREVIEW)
+    wait_for(process, 'hide the source before switching documents', alone)
+    listing, = lists()
+    click_row(listing, 0)
+    wait_for(process, 'a plain-text file shows its source', lambda:
+             visible(editor) and not windows(process, parent=window, class_name='RICHEDIT50W')
+             and not named(SHOW_BOTH) and not named(SHOW_PREVIEW))
+    click_row(listing, 1)
+    wait_for(process, 'the Markdown file returns to the chosen view', alone)
+    click_button(toggle)
+    wait_for(process, 'leave the full preview', beside_again)
+
+    def drag(target, description, done):
+        start = bounds(preview())
+        point = wintypes.POINT(start.left - 2, start.top + 50)
+        end = wintypes.POINT(target, start.top + 50)
+        for item in (point, end):
+            assert user32.ScreenToClient(window, ctypes.byref(item))
+        post(window, WM_LBUTTONDOWN, 1, (point.y << 16) | point.x)
+        post(window, WM_MOUSEMOVE, 1, (end.y << 16) | end.x)
+        post(window, WM_LBUTTONUP, 0, (end.y << 16) | end.x)
+        wait_for(process, description, done)
+
+    middle = (source_left + beside.right) // 2
+    drag(source_left + 10, 'dragging to the left edge hides the source', alone)
+    click_button(toggle)
+    wait_for(process, 'the width from before the drag is kept', beside_again)
+    drag(source_left + (beside.right - source_left) // 3, 'the preview passes the middle', lambda:
+         visible(editor) and source_left < bounds(preview()).left < middle - 20)
+    drag(beside.left - 2, 'back to a narrow preview', lambda: abs(bounds(preview()).left - beside.left) < 6)
 
 
 def image_pixels(window):
@@ -260,12 +350,13 @@ def verify(exe, appearance):
                      and not buttons('Markdown Preview'))
             click_row(listing, 1)
             wait_for(process, 'preview follows the active Markdown file', lambda:
-                     buttons(CLOSE_PREVIEW) == [button] and previews()
-                     and 'Live Preview heading' in rendered_text(previews()[0]))
+                     buttons(CLOSE_PREVIEW) == [button]
+                     and any('Live Preview heading' in rendered_text(shown) for shown in previews()))
             for _ in 'Live ':
                 post(editor, SCI_UNDO)
             wait_for(process, 'undo reaches the preview', lambda: loaded() and 'Live Preview heading' not in rendered_text(preview))
             assert editor_bytes(editor) == original
+            verify_full_preview(process, window, editor, lists, button, original)
             click_button(button)
             wait_for(process, 'close the preview without closing the editor', lambda:
                      not previews() and buttons(OPEN_PREVIEW) == [button])
@@ -273,7 +364,7 @@ def verify(exe, appearance):
             post(window, WM_COMMAND, PREVIEW)
             wait_for(process, 'menu keeps the preview button in sync', lambda: buttons(CLOSE_PREVIEW) == [button])
             wait_for(process, 'reopened preview stays below the file action row', lambda:
-                     previews() and preview_header_aligned(editor, previews()[0], path, button))
+                     any(preview_header_aligned(editor, shown, path, button) for shown in previews()))
             click_button(split)
             both = wait_for(process, 'split editors alongside the preview', lambda:
                             editors() if len(editors()) == 2 else None)
@@ -281,13 +372,13 @@ def verify(exe, appearance):
             paths = windows(process, parent=window, class_name='Static', title=f'{root.name}  /  {source.name}')
             right_header = max(paths, key=lambda item: bounds(item).right)
             wait_for(process, 'split view keeps the preview below the action row', lambda:
-                     preview_header_aligned(rightmost, previews()[0], right_header, button))
+                     any(preview_header_aligned(rightmost, shown, right_header, button) for shown in previews()))
             close_app(process, window)
         finally:
             if process.poll() is None:
                 process.kill()
                 process.wait()
-    print(f'PASS {appearance} Markdown, live editing, images, document switching, dock columns and stable preview header')
+    print(f'PASS {appearance} Markdown, live editing, images, document switching, dock columns, full preview and stable preview header')
 
 
 if __name__ == '__main__':

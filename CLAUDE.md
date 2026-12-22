@@ -167,6 +167,11 @@ Constraints that come from compatibility, not taste:
 - Dialog control IDs double as translation keys: labels come from
   `Locale::dialog_label("<DialogName>", id, fallback)` using the original Notepad++
   language files. Changing an ID or dialog name drops its translations.
+- The interface is in Korean and English only. The code states each text in English;
+  `src/ui_text/korean.rs` holds the Korean and `ui_text::tr` / `tr_w` / `translate_window` /
+  `translate_menu` replace it on its way to the screen. A new interface text needs its entry
+  there; two unit tests fail for a message or menu item without one. Comparisons, logs, debug
+  information and saved data keep the English text.
 - Keep command IDs, tab order, accelerators, default buttons, response IDs and RTL
   (`WS_EX_LAYOUTRTL`) behavior when restyling.
 - Windows common dialogs (file, print, color), UAC and plugin-owned windows are out of

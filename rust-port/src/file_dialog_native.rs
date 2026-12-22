@@ -261,16 +261,16 @@ pub(super) fn show(
     let mut suggested = name.map(OsStr::to_owned);
     if !matches!(mode, Mode::Folder) {
         let all = Filter {
-            name: w!("All files (*.*)"),
+            name: crate::ui_text::tr_w(w!("All files (*.*)")),
             pattern: w!("*.*"),
         };
         let fixed_filter = match mode {
             Mode::SessionOpen { extension } | Mode::SessionSave { extension, .. } => {
-                extension.map(|extension| (w!("Session files"), extension))
+                extension.map(|extension| (crate::ui_text::tr_w(w!("Session files")), extension))
             }
-            Mode::ShortcutsExport => Some((w!("XML files"), "xml")),
+            Mode::ShortcutsExport => Some((crate::ui_text::tr_w(w!("XML files")), "xml")),
             Mode::ProjectSave { extension } | Mode::ProjectOpen { extension } => {
-                extension.map(|extension| (w!("Workspace files"), extension))
+                extension.map(|extension| (crate::ui_text::tr_w(w!("Workspace files")), extension))
             }
             _ => None,
         };
@@ -298,7 +298,7 @@ pub(super) fn show(
                 (customize.table().add_check)(
                     customize.ptr(),
                     APPEND_EXTENSION,
-                    w!("&Append extension"),
+                    crate::ui_text::tr_w(w!("&Append extension")),
                     i32::from(append),
                 )
             })?;
@@ -343,7 +343,7 @@ pub(super) fn show(
             (customize.table().add_check)(
                 customize.ptr(),
                 SAVE_WORKSPACE,
-                w!("Save Folder as Workspace"),
+                crate::ui_text::tr_w(w!("Save Folder as Workspace")),
                 i32::from(workspace),
             )
         })?;
@@ -351,7 +351,7 @@ pub(super) fn show(
             (customize.table().add_check)(
                 customize.ptr(),
                 LEGACY_SESSION_UTF16,
-                w!("Original 8.4.x XML compatibility (UTF-16 paths)"),
+                crate::ui_text::tr_w(w!("Original 8.4.x XML compatibility (UTF-16 paths)")),
                 0,
             )
         })?;
@@ -360,7 +360,7 @@ pub(super) fn show(
         None
     };
     if let Some(title) = title {
-        let title: Vec<_> = title.encode_utf16().chain([0]).collect();
+        let title: Vec<_> = crate::ui_text::tr(title).encode_utf16().chain([0]).collect();
         check(unsafe { (table.set_title)(pointer, title.as_ptr()) })?;
     }
     if let Some(directory) = directory {

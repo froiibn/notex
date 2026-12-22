@@ -66,7 +66,7 @@ pub(super) fn show(owner: HWND, initial: Options, rtl: bool) -> io::Result<Optio
 
 fn combo(window: HWND, id: i32, labels: &[&str], selected: usize) {
     for label in labels {
-        let label = super::wide(label);
+        let label = super::wide(&crate::ui_text::tr(label));
         super::send(window, id, CB_ADDSTRING, 0, label.as_ptr() as isize);
     }
     super::send(window, id, CB_SETCURSEL, selected, 0);

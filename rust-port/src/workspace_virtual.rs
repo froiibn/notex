@@ -219,6 +219,7 @@ impl VirtualItems {
                 )
             };
         }
+        crate::ui_text::translate_menu(menu);
         let command = unsafe {
             TrackPopupMenu(
                 menu,

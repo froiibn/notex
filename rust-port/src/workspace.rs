@@ -343,7 +343,7 @@ impl Workspace {
         }
         let _apartment = ComApartment(initialized >= 0);
         let mut display_name = [0u16; 260];
-        let title: Vec<_> = title.encode_utf16().chain([0]).collect();
+        let title: Vec<_> = crate::ui_text::tr(title).encode_utf16().chain([0]).collect();
         let info = BROWSEINFOW {
             hwndOwner: owner,
             pszDisplayName: display_name.as_mut_ptr(),

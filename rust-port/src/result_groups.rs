@@ -157,10 +157,11 @@ pub(crate) fn title(scope: &str, pattern: &str, matches: usize) -> String {
     if chars.next().is_some() {
         preview.push('…');
     }
-    format!(
+    crate::ui_text::tr(&format!(
         "{scope} · “{preview}” · {matches} {}",
         if matches == 1 { "match" } else { "matches" }
-    )
+    ))
+    .into_owned()
 }
 
 #[cfg(test)]
