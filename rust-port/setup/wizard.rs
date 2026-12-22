@@ -2,7 +2,7 @@
 //! and the result, in one window. The installer script does the work, exactly as
 //! for an unattended installation; the wizard only chooses its options.
 use crate::win32::*;
-use crate::{Installed, Plan, failure_details, invoke_installer, license_text, payload_size, setup_version};
+use crate::{Installed, Plan, affected_directories, failure_details, invoke_installer, license_text, payload_size, running, setup_version};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
@@ -12,6 +12,8 @@ const HEIGHT: i32 = 440;
 const HEADER: i32 = 72;
 const FOOTER: i32 = 384;
 const DONE: u32 = WM_APP + 1;
+/// The running NoteX has closed; the files are being copied.
+const CLOSED: u32 = WM_APP + 2;
 
 const NEXT: i32 = IDOK;
 const CANCEL: i32 = IDCANCEL;
@@ -122,6 +124,9 @@ struct Text {
     remove_failed_body: &'static str,
     remove_failed_title: &'static str,
     cancel_question: &'static str,
+    running_question: &'static str,
+    progress_close: &'static str,
+    still_running: &'static str,
 }
 
 static KOREAN: Text = Text {
@@ -139,7 +144,7 @@ static KOREAN: Text = Text {
     welcome_update: "설치된 NoteX {installed} 버전을 {version} 버전으로 업데이트합니다.",
     welcome_same: "NoteX {version} 버전이 이미 설치되어 있습니다.",
     welcome_newer: "더 새로운 NoteX {installed} 버전이 설치되어 있습니다.",
-    welcome_body: "NoteX는 빠르고 가벼운 Windows용 텍스트 편집기입니다. 이 마법사는 이 PC의 모든 사용자를 위해 NoteX를 설치하며, 관리자 권한이 필요합니다.\r\n\r\n계속하기 전에 실행 중인 NoteX 창을 모두 닫으세요. 각 사용자의 설정과 세션은 그대로 유지됩니다.",
+    welcome_body: "NoteX는 빠르고 가벼운 Windows용 텍스트 편집기입니다. 이 마법사는 이 PC의 모든 사용자를 위해 NoteX를 설치하며, 관리자 권한이 필요합니다.\r\n\r\nNoteX가 실행 중이면 설치 전에 닫습니다. 각 사용자의 설정과 세션은 그대로 유지됩니다.",
     update_choice: "NoteX 업데이트(&U)",
     repair_choice: "NoteX 다시 설치(&U)",
     remove_choice: "NoteX 제거(&R)",
@@ -194,6 +199,9 @@ static KOREAN: Text = Text {
     remove_failed_body: "NoteX를 제거하지 못했습니다. 설치 프로그램이 알려 준 내용은 다음과 같습니다.",
     remove_failed_title: "제거하지 못했습니다",
     cancel_question: "NoteX 설치를 취소할까요?",
+    running_question: "NoteX가 실행 중입니다. 계속하면 설치 프로그램이 NoteX를 닫습니다.\r\n\r\n저장하지 않은 문서가 있으면 NoteX가 저장할지 묻습니다. 계속할까요?",
+    progress_close: "NoteX를 닫는 중입니다. NoteX가 저장할지 물으면 답해 주세요...",
+    still_running: "NoteX가 닫히지 않았습니다. 저장할지 묻는 창에 답하거나 NoteX를 닫은 뒤 다시 시도하세요. 다른 Windows 사용자가 실행 중인 NoteX는 그 사용자가 닫아야 합니다.",
 };
 
 static ENGLISH: Text = Text {
@@ -211,7 +219,7 @@ static ENGLISH: Text = Text {
     welcome_update: "Setup will update NoteX {installed} to {version}.",
     welcome_same: "NoteX {version} is already installed.",
     welcome_newer: "A newer NoteX, {installed}, is installed.",
-    welcome_body: "NoteX is a fast, lightweight text editor for Windows. This wizard installs NoteX for all users of this PC and needs administrator approval.\r\n\r\nClose every NoteX window before you continue. Each user's settings and sessions are kept.",
+    welcome_body: "NoteX is a fast, lightweight text editor for Windows. This wizard installs NoteX for all users of this PC and needs administrator approval.\r\n\r\nIf NoteX is running, Setup closes it first. Each user's settings and sessions are kept.",
     update_choice: "&Update NoteX",
     repair_choice: "Reinstall NoteX (&U)",
     remove_choice: "&Remove NoteX",
@@ -266,6 +274,9 @@ static ENGLISH: Text = Text {
     remove_failed_body: "NoteX was not removed. Setup reported the following.",
     remove_failed_title: "NoteX Was Not Removed",
     cancel_question: "Cancel NoteX Setup?",
+    running_question: "NoteX is running. If you continue, Setup closes it.\r\n\r\nNoteX asks whether to save documents with unsaved changes. Continue?",
+    progress_close: "Closing NoteX. If NoteX asks whether to save, answer it...",
+    still_running: "NoteX did not close. Answer its question about unsaved documents or close it, then try again. A NoteX that another Windows user runs must be closed by that user.",
 };
 
 fn text() -> &'static Text {
@@ -867,7 +878,11 @@ impl Wizard {
             return;
         }
         match self.page {
-            Page::Welcome if self.removing_choice() => self.start(true),
+            Page::Welcome if self.removing_choice() => {
+                if self.may_close_running(true) {
+                    self.start(true);
+                }
+            }
             Page::Welcome => self.go(Page::License),
             Page::License => self.go(Page::Location),
             Page::Location => {
@@ -880,7 +895,11 @@ impl Wizard {
                 self.go(Page::Options)
             }
             Page::Options => self.go(Page::Ready),
-            Page::Ready => self.start(false),
+            Page::Ready => {
+                if self.may_close_running(false) {
+                    self.start(false);
+                }
+            }
             Page::Finish => {
                 if !self.removing && self.checked(LAUNCH)
                     && let Some(directory) = self.install_directory()
@@ -922,18 +941,47 @@ impl Wizard {
         }
     }
 
-    fn start(&mut self, uninstall: bool) {
-        self.removing = uninstall;
-        self.busy = true;
-        let plan = Plan {
+    fn plan(&self, uninstall: bool) -> Plan {
+        Plan {
             uninstall,
             directory: self.install_directory(),
             desktop_shortcut: self.checked(DESKTOP),
             shell_integration: self.checked(SHELL),
-        };
+        }
+    }
+
+    /// Asks before closing a running NoteX. True to go on: none runs, or the user agreed.
+    fn may_close_running(&self, uninstall: bool) -> bool {
+        if running::find(&affected_directories(&self.plan(uninstall))).is_empty() {
+            return true;
+        }
+        let (message, title) = (wide(self.text.running_question), wide(self.text.window));
+        unsafe { MessageBoxW(self.window, message.as_ptr(), title.as_ptr(), MB_YESNO | MB_ICONQUESTION) == IDYES }
+    }
+
+    fn start(&mut self, uninstall: bool) {
+        self.removing = uninstall;
+        self.busy = true;
+        let plan = self.plan(uninstall);
         self.go(Page::Progress);
         let window = self.window as usize;
+        let running = running::find(&affected_directories(&plan));
+        if !running.is_empty() {
+            self.set_text(STATUS, self.text.progress_close);
+        }
+        let still_running = self.text.still_running;
         std::thread::spawn(move || {
+            if !running.is_empty() {
+                // NoteX asks about unsaved documents itself, in its own window.
+                if !running::close(&running, crate::CLOSE_WAIT) {
+                    let result = Box::into_raw(Box::new(Err::<(), String>(still_running.to_owned())));
+                    if unsafe { PostMessageW(window as H, DONE, 0, result as isize) } == 0 {
+                        drop(unsafe { Box::from_raw(result) });
+                    }
+                    return;
+                }
+                unsafe { PostMessageW(window as H, CLOSED, 0, 0) };
+            }
             let result = match invoke_installer(&plan) {
                 Ok(output) if output.status.success() => Ok(()),
                 Ok(output) => Err(failure_details(&output)),
@@ -1085,6 +1133,11 @@ unsafe extern "system" fn window_proc(window: H, message: u32, w: usize, l: isiz
                 unsafe { InvalidateRect(window, null(), 1) };
             }
             unsafe { DefWindowProcW(window, message, w, l) }
+        }
+        CLOSED => {
+            let text = if wizard.removing { wizard.text.progress_remove } else { wizard.text.progress_install };
+            wizard.set_text(STATUS, text);
+            0
         }
         DONE => {
             let result = unsafe { Box::from_raw(l as *mut Result<(), String>) };

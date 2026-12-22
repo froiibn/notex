@@ -12,6 +12,7 @@ use std::ptr::{null, null_mut, without_provenance};
 
 #[cfg(notex_signed_release)]
 mod signature;
+pub mod running;
 mod win32;
 mod wizard;
 
@@ -28,9 +29,12 @@ const FILE_SHARE_READ: u32 = 0x0001;
 const FILE_SHARE_WRITE: u32 = 0x0002;
 const MB_ICONERROR: u32 = 0x0010;
 const MB_ICONINFORMATION: u32 = 0x0040;
-const USAGE: &str = "NoteX setup\n\nDouble-click to install or update for all users of this PC.\nAdministrator approval is required.\n\nOptions\n  --install-dir <path>\n  --desktop-shortcut\n  --shell-integration\n  --silent\n  --uninstall\n  --update <process id> [--launch]\n  --help\n\nWith --silent, an update keeps the desktop shortcut and Explorer commands\nthat are installed; the two options add them. --update is how NoteX updates\nitself: setup waits for that NoteX process to end, updates without the wizard,\nshows only errors and, with --launch, starts NoteX again.";
+const USAGE: &str = "NoteX setup\n\nDouble-click to install or update for all users of this PC.\nAdministrator approval is required. A running NoteX is closed first.\n\nOptions\n  --install-dir <path>\n  --desktop-shortcut\n  --shell-integration\n  --silent\n  --uninstall\n  --update <process id> [--launch]\n  --help\n\nWith --silent, an update keeps the desktop shortcut and Explorer commands\nthat are installed; the two options add them. --update is how NoteX updates\nitself: setup waits for that NoteX process to end, updates without the wizard,\nshows only errors and, with --launch, starts NoteX again.";
 /// How long --update waits for NoteX to close. NoteX that stays open keeps its version.
 const UPDATE_WAIT_MS: u32 = 120_000;
+/// How long setup waits for a running NoteX to exit, its questions about unsaved
+/// documents included.
+pub const CLOSE_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 const SYNCHRONIZE: u32 = 0x0010_0000;
 const WAIT_OBJECT_0: u32 = 0;
 
@@ -220,7 +224,8 @@ fn update(options: &Options, process: u32) -> io::Result<()> {
         desktop_shortcut: options.desktop_shortcut || installed.as_ref().is_some_and(|i| i.desktop_shortcut),
         shell_integration: options.shell_integration || installed.as_ref().is_some_and(|i| i.shell_integration),
     };
-    let result = invoke_installer(&plan).and_then(|output| {
+    // Other NoteX windows of the installation, such as ones opened with -multiInst.
+    let result = close_running(&plan).and_then(|()| invoke_installer(&plan)).and_then(|output| {
         if output.status.success() { Ok(()) } else { Err(io::Error::other(failure_details(&output))) }
     });
     if let Err(error) = &result {
@@ -465,6 +470,7 @@ fn run(options: &Options) -> io::Result<()> {
         desktop_shortcut: options.desktop_shortcut || installed.as_ref().is_some_and(|i| i.desktop_shortcut),
         shell_integration: options.shell_integration || installed.as_ref().is_some_and(|i| i.shell_integration),
     };
+    close_running(&plan)?;
     let output = invoke_installer(&plan)?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     if !output.status.success() {
@@ -472,6 +478,29 @@ fn run(options: &Options) -> io::Result<()> {
     }
     report(stdout.trim(), options.silent, false);
     Ok(())
+}
+
+/// The folders whose NoteX.exe the plan replaces or removes: the chosen folder, the
+/// installation for all users and the per-user one that releases up to 0.1.16 made.
+pub fn affected_directories(plan: &Plan) -> Vec<PathBuf> {
+    let mut directories: Vec<PathBuf> = plan.directory.iter().cloned().collect();
+    directories.extend(Installed::find().map(|installed| installed.directory));
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        directories.push(PathBuf::from(local).join("Programs").join("notex"));
+    }
+    directories
+}
+
+/// Closes the NoteX copies that run from the folders the plan changes.
+pub fn close_running(plan: &Plan) -> io::Result<()> {
+    let running = running::find(&affected_directories(plan));
+    if running::close(&running, CLOSE_WAIT) {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            "NoteX is still open. Answer its questions about unsaved documents or close it, then run setup again.",
+        ))
+    }
 }
 
 /// The message for a failed run of the installer script.
