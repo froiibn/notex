@@ -69,7 +69,7 @@ impl FindChar {
                     } else {
                         w!("Enter an ordered byte range between 0 and 255.")
                     };
-                    unsafe { SetDlgItemTextW(self.dialog, FEEDBACK, message) };
+                    unsafe { SetDlgItemTextW(self.dialog, FEEDBACK, crate::ui_text::tr_w(message)) };
                     return Ok(true);
                 };
                 let found = select_character(
@@ -80,7 +80,7 @@ impl FindChar {
                     unicode,
                 )?;
                 let feedback = if found { w!("") } else { w!("No match found.") };
-                unsafe { SetDlgItemTextW(self.dialog, FEEDBACK, feedback) };
+                unsafe { SetDlgItemTextW(self.dialog, FEEDBACK, crate::ui_text::tr_w(feedback)) };
             }
             _ => return Ok(false),
         }
@@ -362,7 +362,7 @@ unsafe extern "system" fn dialog_proc(
             } else {
                 w!("&Non-ASCII (128–255)")
             };
-            SetDlgItemTextW(dialog, NON_ASCII, label);
+            SetDlgItemTextW(dialog, NON_ASCII, crate::ui_text::tr_w(label));
         },
         IDOK | FIND_BUTTON => unsafe {
             PostMessageW(

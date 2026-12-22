@@ -105,7 +105,9 @@ Cancel restores the original settings and preserves text and undo. New catalogs
 include the original Markdown light/dark UDLs. Existing custom Markdown
 associations and explicitly removed definitions take precedence.
 
-The top menu button and **F10** open the app commands. The centered field and
+A click on a title in the top menu bar opens its menu; while one is open, moving
+the pointer to another title opens that menu instead. **F10** opens the app
+commands as one menu. The centered field and
 **Ctrl+Shift+O** open a filterable picker for open files. Select a result with
 the arrow keys and press **Enter** to switch editors. **Show document in both
 editors** in the left sidebar displays the current document in both editor groups.
@@ -342,7 +344,12 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   toggles it. The preview updates as you type and renders headings, tables,
   and images from local files or HTTPS. Relative image paths resolve from the
   saved document's directory. The preview sits beside the editor and has its
-  own divider, so the Function List can stay open in the right dock.
+  own divider, so the Function List can stay open in the right dock. The round
+  button on the divider, **View → Show Only the Preview** (`Ctrl+Alt+V`), or
+  dragging the divider to the left edge gives the preview the whole document
+  area; the button, the same shortcut or `Escape` brings the source back beside
+  it. Find, Replace, Go To and any command that edits the text do so too. A
+  document that is not Markdown always shows its source.
 - **View** supports full screen (`F11`), Post-It (`F12`), distraction-free
   mode, synchronized scrolling and zoom, and character visibility controls.
   **View → Word Wrap** shows long lines within the width of the view; the last
@@ -479,8 +486,8 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   Difference** navigate the comparison, and **Clear Comparison** clears its
   highlighting. The comparison reads the current editor text, including
   unsaved edits and line endings. Choose an algorithm again after editing.
-- **Settings → Menu Language** selects from the bundled translations and
-  applies the choice after restart. Untranslated menu items use English.
+- **Settings → Menu Language** selects Korean or English and applies the choice
+  after restart. A new profile starts in Korean on a Korean Windows, otherwise in English.
 - **Settings → Preferences** groups editing, pairing, recovery and backup
   options on three tabs (**Editing**, **Documents**, **Session and tabs**);
   **OK** applies all tabs. Use **Settings → Notification Area** for minimize and close behavior.

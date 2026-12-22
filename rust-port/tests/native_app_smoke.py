@@ -2,12 +2,16 @@
 
 import argparse
 import ctypes
+import os
 from ctypes import wintypes
 from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
+
+# The checks read English texts, also on a Korean Windows.
+os.environ.setdefault('NOTEX_UI_LANGUAGE', 'english')
 
 
 WM_CLOSE = 0x0010

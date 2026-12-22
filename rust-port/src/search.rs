@@ -737,7 +737,7 @@ impl Search {
             "Open documents"
         };
         let title = result_groups::title(scope, &options.find, total);
-        self.results.show(owner, rows, &status, title)?;
+        self.results.show(owner, rows, &crate::ui_text::tr(&status), title)?;
         self.feedback(owner, &status, false);
         if total>0&&!crate::preferences::extra::with_current(|s|s.search_remains_open)&&!self.dialog.is_null(){unsafe{ShowWindow(self.dialog,SW_HIDE);}}
         if recorded.is_none() {
@@ -1119,7 +1119,7 @@ impl Search {
         let query = Query::from_options(&MacroOptions { mode: 0, ..options });
         let status = query.find(editor, backward)?;
         if !self.dialog.is_null() {
-            set_text(self.dialog, FEEDBACK, status);
+            set_text(self.dialog, FEEDBACK, &crate::ui_text::tr(status));
         }
         Ok(())
     }
@@ -1224,7 +1224,7 @@ impl Search {
 
     fn feedback(&self, owner: HWND, text: &str, error: bool) {
         crate::preferences::extra::sound::feedback(crate::preferences::extra::with_current(|s|s.mute_sounds),text,error);
-        set_text(self.dialog, FEEDBACK, text);
+        set_text(self.dialog, FEEDBACK, &crate::ui_text::tr(text));
         if self.dialog().is_null() && (error || text == "No match found.") {
             let text = wide(text);
             unsafe {
@@ -2528,7 +2528,7 @@ fn insert_pages(dialog: HWND) -> io::Result<()> {
     {
         let item = TCITEMW {
             mask: TCIF_TEXT,
-            pszText: title.cast_mut(),
+            pszText: crate::ui_text::tr_w(title).cast_mut(),
             ..Default::default()
         };
         if send(tabs, TCM_INSERTITEMW, index, &raw const item as isize) < 0 {
@@ -2908,7 +2908,7 @@ unsafe extern "system" fn dialog_proc(
                 let compact = !compact_dialog(dialog);
                 match search_history::History::set_compact(compact) {
                     Ok(()) => set_compact_dialog(dialog, compact),
-                    Err(error) => set_text(dialog, FEEDBACK, &error.to_string()),
+                    Err(error) => set_text(dialog, FEEDBACK, &crate::ui_text::tr(&error.to_string())),
                 }
                 return 1;
             }

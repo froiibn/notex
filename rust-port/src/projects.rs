@@ -623,7 +623,7 @@ impl PanelState {
 
     fn update_title(&self, window: HWND) {
         let suffix = if self.dirty { " *" } else { "" };
-        let title = wide(format!("Project Panel {}{suffix}", self.index + 1));
+        let title = wide(format!("{}{suffix}", crate::ui_text::tr(&format!("Project Panel {}", self.index + 1))));
         unsafe { SetWindowTextW(item(window, TITLE), title.as_ptr()) };
     }
 
@@ -1315,6 +1315,7 @@ fn popup(window: HWND, point: POINT, actions: &[(u16, *const u16)]) -> io::Resul
             return Err(error);
         }
     }
+    crate::ui_text::translate_menu(menu);
     let result = unsafe {
         TrackPopupMenu(
             menu,

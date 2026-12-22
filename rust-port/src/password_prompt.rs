@@ -122,7 +122,7 @@ fn field_text(window: HWND, id: i32) -> Password {
 }
 
 fn show_message(window: HWND, text: &str) {
-    let text: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    let text: Vec<u16> = crate::ui_text::tr(text).encode_utf16().chain([0]).collect();
     unsafe { SetDlgItemTextW(window, MESSAGE, text.as_ptr()) };
 }
 

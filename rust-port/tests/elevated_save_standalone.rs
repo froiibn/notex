@@ -13,6 +13,11 @@ mod confirmation {
         unsafe{windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(owner,text,title,flags)}
     }
 }
+// The interface language is the application's; these tests read the English texts.
+mod ui_text {
+    pub fn tr_w(text:*const u16)->*const u16 { text }
+    pub fn file_filter(pairs:&str)->Vec<u16> { pairs.encode_utf16().chain([0]).collect() }
+}
 mod session {
     use std::{fs, io, path::Path, os::windows::fs::MetadataExt};
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]

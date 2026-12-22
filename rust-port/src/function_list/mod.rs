@@ -223,6 +223,7 @@ impl FunctionList {
         let result = if added == 0 {
             Err(io::Error::last_os_error())
         } else {
+            crate::ui_text::translate_menu(menu);
             Ok(unsafe {
                 TrackPopupMenuEx(
                     menu,
@@ -361,7 +362,7 @@ impl FunctionList {
             self.empty_label.get()
         };
         let flat = !query.is_empty();
-        let result = self.replace_items(&visible, empty_label, flat);
+        let result = self.replace_items(&visible, &crate::ui_text::tr(empty_label), flat);
         self.projected_flat.set(result.is_ok().then_some(flat));
         result
     }

@@ -187,6 +187,7 @@ impl Panel {
         result_wrap::attach_clicks(list);
         result_wrap::schedule(list, groups_ui::wrap_enabled());
         let palette = crate::divider::appearance(owner);
+        crate::ui_text::translate_window(window);
         crate::tooltips::apply_buttons(window, palette);
         crate::native_scrollbars::apply(list, super::result_theme::scrollbar_style(palette));
         // The skin was installed in WM_INITDIALOG, before these controls existed.
@@ -740,6 +741,7 @@ fn show_context_menu(
         unsafe { GetWindowRect(anchor, &mut bounds) };
         (x, y) = (bounds.left, bounds.top);
     }
+    crate::ui_text::translate_menu(menu);
     let command = unsafe {
         let command = TrackPopupMenu(
             menu,

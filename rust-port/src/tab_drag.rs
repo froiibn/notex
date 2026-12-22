@@ -295,7 +295,7 @@ pub fn create(
     }
     let column = LVCOLUMNW {
         mask: LVCF_TEXT | LVCF_WIDTH,
-        pszText: w!("Open Editors").cast_mut(),
+        pszText: crate::ui_text::tr_w(w!("Open Editors")).cast_mut(),
         ..Default::default()
     };
     send(
@@ -612,7 +612,7 @@ impl State {
                     w!("Pin document")
                 };
                 self.tooltip
-                    .add_region(1, button_bounds(row, self.dpi.get(), target.slot), label);
+                    .add_region(1, button_bounds(row, self.dpi.get(), target.slot), crate::ui_text::tr_w(label));
                 self.tooltip_target.set(Some(target));
             }
         }

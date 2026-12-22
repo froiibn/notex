@@ -179,7 +179,7 @@ impl Dialog<'_> {
 
     fn initialize(&self, window: HWND) -> io::Result<()> {
         for source in &self.sources {
-            add_item(window, THEMES, CB_ADDSTRING, &source.name);
+            add_item(window, THEMES, CB_ADDSTRING, &crate::ui_text::tr(&source.name));
         }
         for name in installed_fonts(window) { add_item(window, FONT_NAME, CB_ADDSTRING, &name); }
         set_text(window, OPACITY, "85");
@@ -201,7 +201,7 @@ impl Dialog<'_> {
     fn populate_groups(&self, window: HWND) -> io::Result<()> {
         send(window, LANGUAGES, CB_RESETCONTENT, 0, 0);
         for group in &self.catalog().groups {
-            add_item(window, LANGUAGES, CB_ADDSTRING, &group.name);
+            add_item(window, LANGUAGES, CB_ADDSTRING, &crate::ui_text::tr(&group.name));
         }
         send(window, LANGUAGES, CB_SETCURSEL, self.group, 0);
         self.populate_styles(window)
@@ -211,7 +211,9 @@ impl Dialog<'_> {
         send(window, STYLES, LB_RESETCONTENT, 0, 0);
         let group = &self.catalog().groups[self.group];
         for style in &group.styles {
-            add_item(window, STYLES, LB_ADDSTRING, &style.name);
+            // The names of a language's styles come from its lexer and stay as they are.
+            let name = if group.lexer.is_none() { crate::ui_text::tr(&style.name) } else { (&*style.name).into() };
+            add_item(window, STYLES, LB_ADDSTRING, &name);
         }
         send(window, STYLES, LB_SETCURSEL, self.style, 0);
         set_text(window, EXTENSIONS, &self.catalog().extensions(self.group)?);
@@ -239,7 +241,7 @@ impl Dialog<'_> {
             unsafe { EnableWindow(GetDlgItem(window, id), enabled.into()) };
         }
         let style = self.catalog().values(self.group, self.style)?;
-        set_text(window, STYLE_DESCRIPTION, &self.catalog().description(self.group, self.style)?);
+        set_text(window, STYLE_DESCRIPTION, &crate::ui_text::tr(&self.catalog().description(self.group, self.style)?));
         set_text(window, DEFAULT_WORDS, &self.catalog().defaults(self.group, self.style)?.1);
         for (id, value) in [
             (FOREGROUND, &style.foreground),

@@ -16,6 +16,7 @@ It checks that Ctrl+End puts the caret at the end and shows the last line.
 
 import argparse
 import ctypes
+import os
 from ctypes import wintypes
 import json
 from pathlib import Path

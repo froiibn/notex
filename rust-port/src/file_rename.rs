@@ -179,17 +179,18 @@ impl Source {
             .path
             .parent()
             .map(|path| path.as_os_str().encode_wide().chain([0]).collect());
+        let filter = crate::ui_text::file_filter("All files (*.*)\0*.*\0");
         let mut dialog = OPENFILENAMEW {
             lStructSize: size_of::<OPENFILENAMEW>() as u32,
             hwndOwner: owner,
-            lpstrFilter: w!("All files (*.*)\0*.*\0"),
+            lpstrFilter: filter.as_ptr(),
             nFilterIndex: 1,
             lpstrFile: filename.as_mut_ptr(),
             nMaxFile: MAX_PATH_UNITS as u32,
             lpstrInitialDir: directory
                 .as_ref()
                 .map_or(std::ptr::null(), |path| path.as_ptr()),
-            lpstrTitle: w!("Rename File"),
+            lpstrTitle: crate::ui_text::tr_w(w!("Rename File")),
             Flags: OFN_ENABLEHOOK
                 | OFN_EXPLORER
                 | OFN_NOCHANGEDIR

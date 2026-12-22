@@ -5,7 +5,7 @@ use windows_sys::{Win32::{Foundation::{HWND, RECT},
     Graphics::Gdi::{GetDC, GetTextMetricsW, HGDIOBJ, MapWindowPoints, ReleaseDC, SelectObject, TEXTMETRICW},
     System::LibraryLoader::GetModuleHandleW,
     UI::{Controls::{EM_GETLINECOUNT,ShowScrollBar,TASKDIALOGCONFIG,TDF_RTL_LAYOUT}, Input::KeyboardAndMouse::SetFocus, WindowsAndMessaging::*}}};
-use crate::dialog_layout as layout;
+use crate::{dialog_layout as layout, ui_text::tr};
 
 const CONTENT: u16 = 1500;
 
@@ -19,9 +19,10 @@ pub fn show(config: &TASKDIALOGCONFIG) -> io::Result<i32> {
     let content=unsafe { text(config.pszContent) };
     let buttons=if config.cButtons==0 || config.pButtons.is_null() { return Err(io::Error::other("A confirmation needs explicit choices")); }
         else { unsafe { std::slice::from_raw_parts(config.pButtons,config.cButtons as usize) }.iter()
-            .map(|b|(b.nButtonID,unsafe {text(b.pszButtonText)})).collect::<Vec<_>>() };
+            .map(|b|(b.nButtonID,tr(&unsafe {text(b.pszButtonText)}).into_owned())).collect::<Vec<_>>() };
+    let (caption,instruction,content)=(tr(&caption),tr(&instruction),tr(&content));
     if buttons.len()>8 { return Err(io::Error::other("Too many confirmation choices")); }
-    let message=if content.is_empty(){instruction}else{format!("{instruction}\r\n\r\n{content}")};
+    let message=if content.is_empty(){instruction.into_owned()}else{format!("{instruction}\r\n\r\n{content}")};
     let rtl=unsafe { GetWindowLongW(config.hwndParent,GWL_EXSTYLE) } as u32 & WS_EX_LAYOUTRTL!=0 || config.dwFlags&TDF_RTL_LAYOUT!=0;
     let state=Confirmation {buttons,default:config.nDefaultButton,cancel:IDCANCEL};
     run(config.hwndParent,&caption,&message,state,rtl)
@@ -53,7 +54,7 @@ pub unsafe fn message_box(owner:HWND,message:*const u16,caption:*const u16,style
     let Some((choices,cancel))=message_choices(style) else {
         return unsafe{MessageBoxW(owner,message,caption,style)};
     };
-    let locale=crate::localization::load().unwrap_or_else(|_|crate::localization::english());
+    let locale=crate::localization::active();
     let buttons=choices.iter().map(|&(id,fallback)| {
         let label=match id {
             IDOK=>locale.dialog_label("DebugInfo",id as u16,fallback),
@@ -67,6 +68,7 @@ pub unsafe fn message_box(owner:HWND,message:*const u16,caption:*const u16,style
     let rtl=locale.rtl || style&(MB_RTLREADING|MB_RIGHT)!=0
         || unsafe{GetWindowLongW(owner,GWL_EXSTYLE)} as u32&WS_EX_LAYOUTRTL!=0;
     let caption=unsafe{text(caption)};let message_text=unsafe{text(message)};
+    let (caption,message_text)=(tr(&caption),tr(&message_text));
     run(owner,&caption,&message_text,Confirmation{buttons,default,cancel},rtl)
         .unwrap_or_else(|_|unsafe{MessageBoxW(owner,message,caption.encode_utf16().chain(Some(0)).collect::<Vec<_>>().as_ptr(),style)})
 }

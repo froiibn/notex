@@ -316,7 +316,7 @@ impl Dialog<'_> {
             ),
         ] {
             for name in names {
-                let value = wide(name);
+                let value = wide(&crate::ui_text::tr(name));
                 send(window, id, CB_ADDSTRING, 0, value.as_ptr() as isize);
             }
             send(window, id, CB_SETCURSEL, index, 0);
@@ -433,7 +433,7 @@ impl Dialog<'_> {
 
     fn display_backup_folder(&self, window: HWND) {
         let directory = self.recovery.backup_directory().map_or_else(
-            || wide("Use the document's folder"),
+            || wide(&crate::ui_text::tr("Use the document's folder")),
             |path| path.as_os_str().encode_wide().chain([0]).collect(),
         );
         set_text(window, BACKUP_FOLDER, &directory);
@@ -642,7 +642,7 @@ fn checked(window: HWND, id: i32) -> bool {
 
 fn add_choices<'a>(window: HWND, id: i32, labels: impl Iterator<Item = &'a str>) {
     for label in labels {
-        let label = wide(label);
+        let label = wide(&crate::ui_text::tr(label));
         send(window, id, CB_ADDSTRING, 0, label.as_ptr() as isize);
     }
 }
@@ -873,7 +873,7 @@ fn dialog_template(locale: &crate::localization::Locale) -> Vec<u32> {
 
 fn insert_pages(window: HWND) {
     for (index, title) in PAGE_TITLES.into_iter().enumerate() {
-        let mut title = wide(title);
+        let mut title = wide(&crate::ui_text::tr(title));
         let item = TCITEMW { mask: TCIF_TEXT, pszText: title.as_mut_ptr(), ..Default::default() };
         send(window, PAGES, TCM_INSERTITEMW, index, (&raw const item) as isize);
     }

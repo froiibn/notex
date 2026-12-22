@@ -21,8 +21,9 @@ use windows_sys::{
         UI::{
             Controls::{
                 Dialogs::{FR_DOWN, FR_MATCHCASE},
-                EM_REPLACESEL, EM_SETREADONLY, EM_SETRECT,
+                EM_GETFIRSTVISIBLELINE, EM_LINEINDEX, EM_LINESCROLL, EM_REPLACESEL, EM_SETREADONLY, EM_SETRECT,
             },
+            Input::KeyboardAndMouse::SetFocus,
             Shell::SHCreateMemStream,
             WindowsAndMessaging::*,
         },
@@ -39,12 +40,16 @@ use crate::{
 use images::{Image, Images, Source};
 
 pub const COMMAND: u16 = 44183;
+pub const FULL_COMMAND: u16 = 44190;
 pub const REFRESH_TIMER: usize = 7;
 pub const IMAGE_TIMER: usize = 8;
 pub const DELAY: u32 = 85;
 const REFRESH_QUEUED: *const u16 = w!("notex.MarkdownRefreshQueued");
 const MAX_DOCUMENT_BYTES: isize = 4 * 1024 * 1024;
 const SCI_GETLENGTH: u32 = 2006;
+/// Longest line of text, so a wide preview stays readable.
+const READING_WIDTH: i32 = 860;
+const EM_EXLINEFROMCHAR: u32 = WM_USER + 54;
 const EM_EXSETSEL: u32 = WM_USER + 55;
 const EM_SETBKGNDCOLOR: u32 = WM_USER + 67;
 const EM_GETSCROLLPOS: u32 = WM_USER + 221;
@@ -61,6 +66,8 @@ pub struct Preview {
     visible: Cell<bool>,
     dirty: Cell<bool>,
     width: Cell<i32>,
+    /// First character in view before the text was laid out in another width.
+    anchor: Cell<Option<isize>>,
     page: RefCell<Option<Page>>,
     images: RefCell<Images>,
 }
@@ -69,6 +76,31 @@ struct Page {
     document: usize,
     path: Option<PathBuf>,
     frame: render::Frame,
+}
+
+thread_local! { static SOURCE_EDITED: Cell<bool> = const { Cell::new(false) }; }
+
+/// Notes that the text of a document changed. `take_source_edit` reports it once.
+pub fn note_source_edit() {
+    SOURCE_EDITED.set(true);
+}
+
+pub fn take_source_edit() -> bool {
+    SOURCE_EDITED.replace(false)
+}
+
+/// Gives the keyboard to `window`. The preview would scroll to its caret, which is not
+/// where the reader is, so its place is kept.
+pub fn focus(window: HWND, preview: HWND) {
+    let mut scroll = POINT::default();
+    let reading = window == preview;
+    if reading {
+        send(window, EM_GETSCROLLPOS, 0, &raw mut scroll as isize);
+    }
+    unsafe { SetFocus(window) };
+    if reading {
+        send(window, EM_SETSCROLLPOS, 0, &raw const scroll as isize);
+    }
 }
 
 pub fn queue_refresh(owner: HWND) {
@@ -92,6 +124,15 @@ pub fn cancel_refresh(owner: HWND) {
 impl Preview {
     pub fn enabled(&self) -> bool {
         !self.window.is_null()
+    }
+
+    pub fn hwnd(&self) -> HWND {
+        self.window
+    }
+
+    pub fn select_all(&self) {
+        let all = Range { first: 0, last: -1 };
+        send(self.window, EM_EXSETSEL, 0, &raw const all as isize);
     }
 
     pub fn visible(&self) -> bool {
@@ -166,7 +207,8 @@ impl Preview {
         unsafe { OleUninitialize() };
     }
 
-    pub fn layout(&self, bounds: RECT, dpi: u32, visible: bool) -> bool {
+    /// `full` keeps the margin clear for the button that brings the source back.
+    pub fn layout(&self, bounds: RECT, dpi: u32, visible: bool, full: bool) -> bool {
         if !self.enabled() {
             return false;
         }
@@ -186,10 +228,15 @@ impl Preview {
             }
             return false;
         }
+        if old_visible && self.anchor.get().is_none() {
+            let line = send(self.window, EM_GETFIRSTVISIBLELINE, 0, 0);
+            self.anchor.set((line > 0).then(|| send(self.window, EM_LINEINDEX, line as usize, 0)));
+        }
         workbench::move_child(self.window, bounds.left, bounds.top, width, height);
         let mut client = RECT::default();
         unsafe { GetClientRect(self.window, &mut client) };
-        let padding = dpi::scale(14, dpi);
+        let padding = dpi::scale(if full { 30 } else { 14 }, dpi)
+            .max((client.right - dpi::scale(READING_WIDTH, dpi)) / 2);
         let format = RECT {
             left: padding,
             top: dpi::scale(10, dpi),
@@ -201,8 +248,11 @@ impl Preview {
             unsafe { ShowWindow(self.window, SW_SHOWNA) };
         }
         let width = ((format.right - format.left) * 1440 / dpi as i32).max(360);
-        let previous_width = self.width.replace(width);
-        !old_visible || previous_width != width
+        let changed = self.width.replace(width) != width;
+        if !changed {
+            self.anchor.set(None);
+        }
+        !old_visible || changed
     }
 
     pub fn appearance(&self, palette: Palette) {
@@ -239,7 +289,7 @@ impl Preview {
         let new_text = self.dirty.replace(false) || !preserve_scroll;
         if new_text {
             let text = if send(editor.hwnd(), SCI_GETLENGTH, 0, 0) > MAX_DOCUMENT_BYTES {
-                "Markdown preview is available for files up to 4 MB.".to_owned()
+                crate::ui_text::tr("Markdown preview is available for files up to 4 MB.").into_owned()
             } else {
                 editor
                     .text()
@@ -305,6 +355,11 @@ impl Preview {
         let start = Range { first: 0, last: 0 };
         send(window, EM_EXSETSEL, 0, &raw const start as isize);
         send(window, EM_SETSCROLLPOS, 0, &raw const scroll as isize);
+        if let Some(anchor) = self.anchor.take().filter(|_| preserve_scroll) {
+            let line = send(window, EM_EXLINEFROMCHAR, 0, anchor);
+            let first = send(window, EM_GETFIRSTVISIBLELINE, 0, 0);
+            send(window, EM_LINESCROLL, 0, line - first);
+        }
         send(window, EM_SETREADONLY, 1, 0);
         send(window, WM_SETREDRAW, 1, 0);
         unsafe { InvalidateRect(window, null(), 0) };

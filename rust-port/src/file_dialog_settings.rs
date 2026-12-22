@@ -300,7 +300,7 @@ impl Settings {
             "Remember the last dialog folder",
             "Use a fixed folder",
         ]
-        .map(String::from);
+        .map(|label| crate::ui_text::tr(label).into_owned());
         let selected = policies
             .iter()
             .position(|policy| *policy == self.stored.policy)

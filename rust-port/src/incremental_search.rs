@@ -258,15 +258,15 @@ impl IncrementalSearch {
         let item_height = (height - 2 * padding).max(0);
         let mut left = padding;
         let available = (width - 2 * padding).max(0);
-        let query_width = (available - scale(470)).clamp(scale(60), scale(400));
+        let query_width = (available - scale(505)).clamp(scale(60), scale(400));
         for (id, size) in [
             (TEXT, query_width),
             (PREVIOUS_CONTROL, scale(59)),
             (NEXT_CONTROL, scale(47)),
-            (CASE, scale(83)),
+            (CASE, scale(118)),
             (HIGHLIGHT, scale(86)),
             (COUNT, scale(60)),
-            (STATUS, (available - query_width - scale(390)).max(0)),
+            (STATUS, (available - query_width - scale(425)).max(0)),
             (POSITION, scale(25)),
             (IDCANCEL, scale(25)),
         ] {
@@ -306,7 +306,7 @@ impl IncrementalSearch {
     }
 
     pub fn feedback(&self, text: &str) {
-        let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+        let wide: Vec<u16> = crate::ui_text::tr(text).encode_utf16().chain([0]).collect();
         unsafe {
             if text == "No matches" {
                 SetPropW(self.window, NO_MATCH, std::ptr::dangling_mut());

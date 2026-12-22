@@ -118,6 +118,7 @@ impl ToolbarBand {
             added |= unsafe { AppendMenuW(menu, flags, command, label.as_ptr()) } != 0;
         }
         let chosen = if added {
+            crate::ui_text::translate_menu(menu);
             unsafe {
                 TrackPopupMenuEx(
                     menu,

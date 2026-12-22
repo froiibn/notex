@@ -550,7 +550,7 @@ fn update_go_to_label(dialog: HWND) {
         )
     };
     let text = format!("Current {unit}: {current}    Maximum: {maximum}");
-    let text: Vec<_> = text.encode_utf16().chain([0]).collect();
+    let text: Vec<_> = crate::ui_text::tr(&text).encode_utf16().chain([0]).collect();
     unsafe { SetDlgItemTextW(dialog, CURRENT, text.as_ptr()) };
 }
 

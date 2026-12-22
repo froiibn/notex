@@ -205,6 +205,7 @@ mod markdown_preview;
 mod matching_pairs;
 #[cfg(target_os = "windows")]
 mod maxima_lexer;
+mod menu_hover;
 mod metapost_lexer;
 #[cfg(target_os = "windows")]
 mod mmixal_lexer;
@@ -391,6 +392,7 @@ mod word_boundary;
 mod workbench;
 #[cfg(windows)]
 mod ui_design;
+mod ui_text;
 #[cfg(windows)]
 mod confirmation;
 #[cfg(target_os = "windows")]

@@ -543,6 +543,7 @@ pub fn style_dialog(window: HWND) {
 /// their already configured workbench/editor fonts.
 pub fn style_surface(window: HWND) {
     if window.is_null() { return; }
+    crate::ui_text::translate_window(window);
     if unsafe { SetWindowSubclass(window, Some(dialog_proc), DIALOG_SUBCLASS, 0) } != 0 {
         crate::svg_icons::set_dialog_brand(window, None);
         let style = unsafe { GetWindowLongW(window, GWL_STYLE) } as u32;
@@ -784,7 +785,7 @@ unsafe extern "system" fn dialog_proc(
                     palette.surface
                 };
                 let text = if child.is_null() || unsafe { IsWindowEnabled(child) } != 0 {
-                    palette.text
+                    if class_name(child) == "SysLink" { palette.accent } else { palette.text }
                 } else {
                     palette.muted
                 };
@@ -988,7 +989,7 @@ unsafe extern "system" fn status_proc(
         WM_MOUSEMOVE | WM_MOUSELEAVE => {
             let part = if message == WM_MOUSEMOVE {
                 let point = windows_sys::Win32::Foundation::POINT { x: i32::from(lparam as i16), y: i32::from((lparam >> 16) as i16) };
-                crate::status_bar::INTERACTIVE.into_iter().find(|&part| {
+                crate::status_bar::CLICKABLE.into_iter().find(|&part| {
                     let mut bounds = RECT::default();
                     control(window, SB_GETRECT, part, &raw mut bounds as isize) != 0
                         && unsafe { PtInRect(&bounds, point) } != 0

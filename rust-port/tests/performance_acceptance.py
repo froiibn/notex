@@ -17,6 +17,9 @@ import struct
 import subprocess
 import time
 
+# The checks read English texts, also on a Korean Windows.
+os.environ.setdefault('NOTEX_UI_LANGUAGE', 'english')
+
 
 USER = ct.WinDLL('user32', use_last_error=True)
 KERNEL = ct.WinDLL('kernel32', use_last_error=True)

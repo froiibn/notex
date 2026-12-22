@@ -270,6 +270,7 @@ impl Tray {
             );
             SetMenuDefaultItem(menu, Action::Restore as u32, 0);
             SetForegroundWindow(self.window);
+            crate::ui_text::translate_menu(menu);
             let command = TrackPopupMenuEx(
                 menu,
                 TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,

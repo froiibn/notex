@@ -20,8 +20,10 @@ pub const CARET_POSITION: usize = 2;
 /// those keep their indexes.
 pub const WORD_WRAP: usize = 6;
 pub const PARTS: usize = 7;
-/// The parts that act on a click or a double click; they show a hover background.
-pub const INTERACTIVE: [usize; 4] = [DOCUMENT_TYPE, DOCUMENT_SIZE, CARET_POSITION, WORD_WRAP];
+/// The parts that act on one click; only they show a hover background, like a button.
+/// The document type, its size and the caret position take a double click, which a
+/// button-like background would misstate.
+pub const CLICKABLE: [usize; 1] = [WORD_WRAP];
 /// Space on each side of a part's text, at 96 DPI. Two of them separate two parts.
 pub const PADDING: i32 = 10;
 /// Separates the notes that follow the document size in its part. A note that starts

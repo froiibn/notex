@@ -92,13 +92,13 @@ impl ColumnEditor {
                 let output = match dialog_output(self.dialog) {
                     Ok(output) => output,
                     Err((field, message)) => {
-                        set_text(self.dialog, FEEDBACK, message);
+                        set_text(self.dialog, FEEDBACK, &crate::ui_text::tr(message));
                         unsafe { SetFocus(GetDlgItem(self.dialog, field)) };
                         return Ok(true);
                     }
                 };
                 if let Err(error) = apply(editor, &output) {
-                    set_text(self.dialog, FEEDBACK, &error.to_string());
+                    set_text(self.dialog, FEEDBACK, &crate::ui_text::tr(&error.to_string()));
                 } else {
                     unsafe {
                         ShowWindow(self.dialog, SW_HIDE);
@@ -576,7 +576,7 @@ fn create_dialog(owner: HWND) -> io::Result<HWND> {
     }
     let padding = unsafe { GetDlgItem(dialog, PADDING) };
     for item in [w!("None"), w!("Zeros"), w!("Spaces")] {
-        send(padding, CB_ADDSTRING, 0, item as isize);
+        send(padding, CB_ADDSTRING, 0, crate::ui_text::tr_w(item) as isize);
     }
     send(padding, CB_SETCURSEL, 0, 0);
     let hex_case = unsafe { GetDlgItem(dialog, HEX_CASE) };
@@ -603,10 +603,10 @@ fn create_controls(dialog: HWND, instance: HINSTANCE) -> io::Result<()> {
         (NUMBER_MODE, button, w!("&Number to Insert"), radio, [8, 42, 204, 12]),
         (TEXT, edit, w!(""), input | WS_GROUP, [20, 22, 192, 14]),
         (0, button, w!("Format"), BS_GROUPBOX as u32, [20, 56, 192, 44]),
-        (DECIMAL, button, w!("&Dec"), radio | WS_GROUP, [28, 68, 44, 12]),
-        (HEXADECIMAL, button, w!("&Hex"), radio, [96, 68, 40, 12]),
-        (OCTAL, button, w!("&Oct"), radio, [28, 83, 44, 12]),
-        (BINARY, button, w!("&Bin"), radio, [96, 83, 40, 12]),
+        (DECIMAL, button, w!("&Dec"), radio | WS_GROUP, [28, 68, 56, 12]),
+        (HEXADECIMAL, button, w!("&Hex"), radio, [88, 68, 54, 12]),
+        (OCTAL, button, w!("&Oct"), radio, [28, 83, 56, 12]),
+        (BINARY, button, w!("&Bin"), radio, [88, 83, 54, 12]),
         (HEX_CASE, combo, w!(""), dropdown | WS_GROUP, [144, 67, 60, 55]),
         (0, label, w!("&Initial number:"), 0, [20, 108, 78, 10]),
         (INITIAL, edit, w!(""), input, [100, 106, 112, 14]),

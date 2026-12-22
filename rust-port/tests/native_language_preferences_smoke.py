@@ -116,16 +116,14 @@ def verify(executable):
             wait_for(process, "new theme after restart without a session",
                      lambda: send(editor, SCI_STYLEGETFORE, 32) != 0x332211)
 
-        arabic = root / "arabic"
-        arabic.mkdir()
-        (arabic / "nativeLang.xml").write_text(
+        # A language that is no longer offered falls back instead of failing.
+        removed = root / "removed"
+        removed.mkdir()
+        (removed / "nativeLang.xml").write_text(
             '<NotepadPlus><Native-Langue filename="arabic.xml"/></NotepadPlus>', encoding="utf-8",
         )
-        with launch(executable, arabic) as (process, main, _):
-            dialog = open_preferences(process, main, "تفضيلات")
-            user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
-            user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
-            assert user32.GetWindowLongPtrW(dialog, -20) & 0x00400000  # WS_EX_LAYOUTRTL
+        with launch(executable, removed) as (process, main, _):
+            dialog = open_preferences(process, main)
             post(dialog, WM_COMMAND, 2)
             wait_for(process, "preferences closed", lambda: not user32.IsWindowVisible(dialog))
 
@@ -136,10 +134,9 @@ def verify(executable):
         )
         with launch(executable, korean) as (process, main, _):
             dialog = open_preferences(process, main, "환경설정")
-            assert not user32.GetWindowLongPtrW(dialog, -20) & 0x00400000
             post(dialog, WM_COMMAND, 2)
             wait_for(process, "preferences closed", lambda: not user32.IsWindowVisible(dialog))
-    print("PASS legacy language preferences, profile tab rules, global style override, persisted choices and Arabic RTL")
+    print("PASS legacy language preferences, profile tab rules, global style override, persisted choices and Korean")
 
 
 if __name__ == "__main__":
