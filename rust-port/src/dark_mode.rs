@@ -989,7 +989,7 @@ unsafe extern "system" fn status_proc(
         WM_MOUSEMOVE | WM_MOUSELEAVE => {
             let part = if message == WM_MOUSEMOVE {
                 let point = windows_sys::Win32::Foundation::POINT { x: i32::from(lparam as i16), y: i32::from((lparam >> 16) as i16) };
-                crate::status_bar::INTERACTIVE.into_iter().find(|&part| {
+                crate::status_bar::CLICKABLE.into_iter().find(|&part| {
                     let mut bounds = RECT::default();
                     control(window, SB_GETRECT, part, &raw mut bounds as isize) != 0
                         && unsafe { PtInRect(&bounds, point) } != 0
