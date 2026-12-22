@@ -1397,6 +1397,12 @@ pub(crate) fn move_child(window: HWND, x: i32, y: i32, width: i32, height: i32) 
 pub(crate) fn paint_resize(owner: HWND) {
     // Continuous mouse input can defer WM_PAINT. Paint the accumulated dirty
     // regions after layout, without erasing or invalidating the entire tree.
+    // While a message sent by another process is handled, WM_DRAWITEM and custom draw
+    // are refused, and painting now would validate those controls without drawing them.
+    // Their dirty regions then wait for the message loop.
+    if unsafe { InSendMessageEx(null()) } != ISMEX_NOSEND {
+        return;
+    }
     unsafe { RedrawWindow(owner, null(), null_mut(), RDW_UPDATENOW | RDW_ALLCHILDREN) };
 }
 
@@ -1569,6 +1575,11 @@ unsafe extern "system" fn surface_proc(
             let result = unsafe { DefWindowProcW(window, message, wparam, lparam) };
             unsafe { InvalidateRect(window, null(), 0) };
             return result;
+        }
+        // The width decides where the text is shortened, so the part that was already
+        // visible changes too and Windows only repaints the part that is new.
+        WM_SIZE if kind == FILE_HEADER || kind == COMPARISON_HEADER => {
+            unsafe { InvalidateRect(window, null(), 0) };
         }
         WM_PAINT | WM_PRINTCLIENT => {
             let mut paint = PAINTSTRUCT::default();
