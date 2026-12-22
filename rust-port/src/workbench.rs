@@ -1570,6 +1570,11 @@ unsafe extern "system" fn surface_proc(
             unsafe { InvalidateRect(window, null(), 0) };
             return result;
         }
+        // The width decides where the text is shortened, so the part that was already
+        // visible changes too and Windows only repaints the part that is new.
+        WM_SIZE if kind == FILE_HEADER || kind == COMPARISON_HEADER => {
+            unsafe { InvalidateRect(window, null(), 0) };
+        }
         WM_PAINT | WM_PRINTCLIENT => {
             let mut paint = PAINTSTRUCT::default();
             let dc = if message == WM_PAINT {
