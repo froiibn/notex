@@ -136,7 +136,33 @@ const STARTUP_RELAY_TIMER: usize = 4;
 const URL_TIMER: usize = 5;
 const END_SESSION_TIMER: usize = 6;
 /// Offers a found update once no dialog is open.
-const UPDATE_TIMER: usize = 7;
+const UPDATE_TIMER: usize = 10;
+// The main window's timers, its features' included, need distinct IDs: one handler
+// takes the WM_TIMER of another with the same ID. 0.1.24 gave the update timer the ID
+// of the Markdown preview refresh, which then never rendered.
+const _: () = {
+    let ids = [
+        SESSION_TIMER,
+        FUNCTION_LIST_TIMER,
+        FILE_CHANGE_TIMER,
+        STARTUP_RELAY_TIMER,
+        URL_TIMER,
+        END_SESSION_TIMER,
+        UPDATE_TIMER,
+        markdown_preview::REFRESH_TIMER,
+        markdown_preview::IMAGE_TIMER,
+        compare::TIMER,
+    ];
+    let mut index = 0;
+    while index < ids.len() {
+        let mut other = index + 1;
+        while other < ids.len() {
+            assert!(ids[index] != ids[other], "two main window timers share an ID");
+            other += 1;
+        }
+        index += 1;
+    }
+};
 const WM_STARTUP_RELAY: u32 = WM_APP + 1;
 const WM_SWITCH_DOCUMENT: u32 = WM_APP + 3;
 /// Asks for the password of the active tab if it is locked, after the switch to it is done.

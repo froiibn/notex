@@ -154,8 +154,11 @@ and the result, with an option to start NoteX. The default destination is
 the common Start Menu. The optional tasks are a desktop shortcut for all users
 and the Explorer commands (Edit with NoteX and Open with, for all users). When
 NoteX is installed, the wizard updates it in its folder, keeps the chosen tasks,
-or removes it. Close running copies before updating or removing the
-application. Uninstall in Installed apps starts `NoteX.exe --uninstall`, which
+or removes it. If NoteX is running from the folder it changes, setup asks, then
+closes it the way File → Exit does: the session is kept, and NoteX asks about
+unsaved documents when it would ask on exit. If NoteX stays open, setup stops
+without changing the installation. The same happens without asking for
+`--silent` and for an update. Uninstall in Installed apps starts `NoteX.exe --uninstall`, which
 asks first and shows progress and the result. Removal deletes the installed
 files, shortcuts and Explorer commands and keeps each user's profile and plugins.
 For command-line setup, use `--silent` and optionally `--install-dir <path>`,
