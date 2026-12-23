@@ -529,11 +529,26 @@ impl Mapper {
                 overrides.insert(id, binding);
             }
         }
+        self.keep_chosen(&mut overrides);
         let table = NativeTable::create(&self.effective(&overrides)?)?;
         self.profile = profile;
         self.overrides = overrides;
         self.table = Rc::new(table);
         Ok(())
+    }
+
+    /// A shortcut the user chose earlier wins over the default of a newer command.
+    fn keep_chosen(&self, overrides: &mut Overrides) {
+        let chosen: HashSet<_> = self
+            .commands
+            .iter()
+            .filter_map(|command| *overrides.get(&command.id)?)
+            .collect();
+        for accel in &self.defaults {
+            if chosen.contains(&Binding::from_accel(accel)) {
+                overrides.entry(accel.cmd).or_insert(None);
+            }
+        }
     }
 
     pub fn edit(&mut self, owner: HWND) -> io::Result<bool> {
@@ -1329,4 +1344,30 @@ fn template() -> Vec<u32> {
         .control(STATUS as u16, STATIC, VISIBLE, [MARGIN, 210, width, 18], "")
         .commands(SIZE, &[(IDOK as u16, "OK"), (IDCANCEL as u16, "Cancel")]);
     dialog.finish()
+}
+
+#[cfg(test)]
+mod chosen_shortcut_tests {
+    use super::*;
+
+    #[test]
+    fn a_chosen_shortcut_wins_over_the_default_of_a_newer_command() {
+        let key = |command| ACCEL {
+            fVirt: FVIRTKEY | FCONTROL | FSHIFT,
+            key: b'P'.into(),
+            cmd: command,
+        };
+        let command = |id| Command { id, label: format!("Command {id}") };
+        let mapper = Mapper::new(vec![key(2)], Vec::new(), vec![command(1), command(2)]).unwrap();
+        let chosen = Some(Binding::from_accel(&key(1)));
+        let mut overrides = Overrides::from([(1, chosen)]);
+        assert!(mapper.effective(&overrides).is_err());
+        mapper.keep_chosen(&mut overrides);
+        assert_eq!(overrides, Overrides::from([(1, chosen), (2, None)]));
+        assert_eq!(mapper.effective(&overrides).unwrap().len(), 1);
+        // A command that the mapper does not manage takes nothing away.
+        let mut overrides = Overrides::from([(9, chosen)]);
+        mapper.keep_chosen(&mut overrides);
+        assert_eq!(overrides, Overrides::from([(9, chosen)]));
+    }
 }

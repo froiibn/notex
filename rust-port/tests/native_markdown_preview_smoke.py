@@ -244,6 +244,39 @@ def verify_full_preview(process, window, editor, lists, button, original):
          visible(editor) and source_left < bounds(preview()).left < middle - 20)
     drag(beside.left - 2, 'back to a narrow preview', lambda: abs(bounds(preview()).left - beside.left) < 6)
 
+    def pull(target, description, moved, done, release=True):
+        """Drags the button itself. The main window takes the mouse once it is no click."""
+        place = bounds(toggle)
+        middle = (place.right - place.left) // 2
+        post(toggle, WM_LBUTTONDOWN, 1, (middle << 16) | middle)
+        post(toggle, WM_MOUSEMOVE, 1, (middle << 16) | ((middle + (1 if target > place.left else -1) * 12) & 0xFFFF))
+        end = wintypes.POINT(target, place.top + middle)
+        assert user32.ScreenToClient(window, ctypes.byref(end))
+        post(window, WM_MOUSEMOVE, 1, (end.y << 16) | end.x)
+        wait_for(process, description, moved)
+        if release:
+            post(window, WM_LBUTTONUP, 0, (end.y << 16) | end.x)
+        else:
+            post(window, WM_KEYDOWN, VK_ESCAPE)
+        wait_for(process, description + ', then the drag ends', done)
+
+    center = lambda: (bounds(toggle).left + bounds(toggle).right) // 2
+    at = lambda x: lambda: visible(editor) and named(SHOW_PREVIEW) and abs(center() - x) < 6
+    narrow, wide = center(), (middle + center()) // 2
+    pull(wide, 'the button moves the divider', at(wide), at(wide))
+    pull(narrow, 'Escape gives up the drag', at(narrow), at(wide), release=False)
+    click_button(toggle)
+    wait_for(process, 'a click still hides the source', alone)
+    click_button(toggle)
+    wait_for(process, 'another click restores the dragged width', at(wide))
+    pull(source_left + 10, 'the button reaches the left edge', alone, alone)
+    pull(middle, 'the source follows the button out of the full view', at(middle), at(middle))
+    pull(source_left + 10, 'back to the full view', alone, alone)
+    pull(wide, 'Escape keeps the full view', at(wide), alone, release=False)
+    click_button(toggle)
+    wait_for(process, 'the width from before the full view is kept', at(middle))
+    pull(narrow, 'back beside a wide source', at(narrow), at(narrow))
+
 
 def image_pixels(window):
     previous = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))

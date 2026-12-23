@@ -31,7 +31,60 @@ const LIST: i32 = 1_101;
 const CLOSE: i32 = 1_102;
 const COMMIT: u32 = WM_APP + 1;
 
+pub struct Row {
+    pub name: String,
+    pub parent: String,
+    /// Shown at the right edge, such as a shortcut.
+    pub hint: String,
+    /// Another name the row is found by, but does not show.
+    pub other: String,
+    pub icon: &'static str,
+    pub enabled: bool,
+}
+
+pub struct Texts {
+    pub title: *const u16,
+    pub filter: *const u16,
+    pub list: *const u16,
+    pub close: *const u16,
+    pub empty: &'static str,
+}
+
 pub fn open(owner: HWND, palette: Palette, entries: Vec<Entry>) -> io::Result<Option<Target>> {
+    let targets: Vec<_> = entries.iter().map(|entry| entry.target).collect();
+    let rows = entries
+        .into_iter()
+        .map(|entry| {
+            let label = entry.label.to_string_lossy().into_owned();
+            let path = std::path::Path::new(&entry.label);
+            let part = |part: Option<&OsStr>| part.and_then(OsStr::to_str).map(str::to_owned);
+            Row {
+                name: part(path.file_name()).unwrap_or_else(|| label.clone()),
+                parent: part(path.parent().map(std::path::Path::as_os_str)).unwrap_or_default(),
+                hint: String::new(),
+                other: label,
+                icon: "file",
+                enabled: true,
+            }
+        })
+        .collect();
+    let texts = Texts {
+        title: w!("Go to open file"),
+        filter: w!("Filter open files"),
+        list: w!("Matching open files"),
+        close: w!("Close open file picker"),
+        empty: "No matching open files",
+    };
+    Ok(pick(owner, palette, texts, rows)?.map(|index| targets[index]))
+}
+
+/// Lets the user filter `rows` and choose one of them.
+pub fn pick(
+    owner: HWND,
+    palette: Palette,
+    texts: Texts,
+    rows: Vec<Row>,
+) -> io::Result<Option<usize>> {
     let compact = DLGTEMPLATE {
         style: WS_POPUP | WS_CLIPCHILDREN,
         dwExtendedStyle: WS_EX_TOOLWINDOW,
@@ -58,30 +111,21 @@ pub fn open(owner: HWND, palette: Palette, entries: Vec<Entry>) -> io::Result<Op
     if brush.is_null() {
         return Err(io::Error::last_os_error());
     }
-    let entries = entries
+    let units = |text: &str| text.encode_utf16().collect();
+    let entries = rows
         .into_iter()
-        .map(|entry| {
-            let label = entry.label.to_string_lossy().into_owned();
-            let name = std::path::Path::new(&entry.label)
-                .file_name()
-                .and_then(OsStr::to_str)
-                .unwrap_or(&label)
-                .to_owned();
-            let parent = std::path::Path::new(&entry.label)
-                .parent()
-                .and_then(|path| path.to_str())
-                .unwrap_or("")
-                .to_owned();
-            Item {
-                target: entry.target,
-                query: label.to_lowercase(),
-                name: name.encode_utf16().collect(),
-                parent: parent.encode_utf16().collect(),
-            }
+        .map(|row| Item {
+            search: Search::new(&row),
+            name: units(&row.name),
+            parent: units(&row.parent),
+            hint: units(&row.hint),
+            icon: row.icon,
+            enabled: row.enabled,
         })
         .collect();
     let state = State {
         entries,
+        texts,
         metrics,
         palette,
         brush,
@@ -107,17 +151,58 @@ pub fn open(owner: HWND, palette: Palette, entries: Vec<Entry>) -> io::Result<Op
 }
 
 struct Item {
-    target: Target,
-    query: String,
+    search: Search,
     name: Vec<u16>,
     parent: Vec<u16>,
+    hint: Vec<u16>,
+    icon: &'static str,
+    enabled: bool,
 }
+
+struct Search {
+    name: String,
+    other: String,
+    all: String,
+}
+
+impl Search {
+    fn new(row: &Row) -> Self {
+        let name = row.name.to_lowercase();
+        let other = row.other.to_lowercase();
+        Self {
+            all: format!("{} {name} {other}", row.parent.to_lowercase()),
+            name,
+            other,
+        }
+    }
+
+    /// How well the row fits a lowercase query, best first; none if it does not. Korean
+    /// is often typed without the spaces of the label, so those do not count.
+    fn rank(&self, query: &str) -> Option<u8> {
+        let joined = |text: &str| text.split_whitespace().collect::<String>();
+        let (tokens, squeezed) = (|| query.split_whitespace(), joined(query));
+        let has = |text: &str| {
+            tokens().all(|token| text.contains(token)) || joined(text).contains(&squeezed)
+        };
+        if joined(&self.name).starts_with(&squeezed) {
+            Some(0)
+        } else if has(&self.name) {
+            Some(1)
+        } else if has(&self.other) {
+            Some(2)
+        } else {
+            has(&self.all).then_some(3)
+        }
+    }
+}
+
 struct State {
     entries: Vec<Item>,
+    texts: Texts,
     metrics: dpi::Metrics,
     palette: Palette,
     brush: HBRUSH,
-    selected: Cell<Option<Target>>,
+    selected: Cell<Option<usize>>,
 }
 
 unsafe extern "system" fn procedure(
@@ -216,8 +301,8 @@ unsafe extern "system" fn procedure(
             let index = send(listing, LB_GETCURSEL, 0, 0);
             if index != LB_ERR as isize {
                 let index = send(listing, LB_GETITEMDATA, index as usize, 0) as usize;
-                if let Some(item) = state.entries.get(index) {
-                    state.selected.set(Some(item.target));
+                if state.entries.get(index).is_some_and(|item| item.enabled) {
+                    state.selected.set(Some(index));
                     unsafe {
                         EndDialog(window, 1);
                     }
@@ -231,7 +316,7 @@ unsafe extern "system" fn procedure(
 
 fn initialize(window: HWND, state: &State) -> bool {
     unsafe {
-        SetWindowTextW(window, crate::ui_text::tr_w(w!("Go to open file")));
+        SetWindowTextW(window, crate::ui_text::tr_w(state.texts.title));
     }
     let s = |v| state.metrics.scale(v);
     let mut area = RECT::default();
@@ -275,7 +360,7 @@ fn initialize(window: HWND, state: &State) -> bool {
     let edit = create(
         EDIT,
         w!("EDIT"),
-        w!("Filter open files"),
+        state.texts.filter,
         ES_AUTOHSCROLL as u32,
         s(42),
         15,
@@ -285,7 +370,7 @@ fn initialize(window: HWND, state: &State) -> bool {
     let list = create(
         LIST,
         w!("LISTBOX"),
-        w!("Matching open files"),
+        state.texts.list,
         WS_VSCROLL | LBS_OWNERDRAWFIXED as u32 | LBS_NOTIFY as u32 | LBS_NOINTEGRALHEIGHT as u32,
         s(12),
         52,
@@ -295,7 +380,7 @@ fn initialize(window: HWND, state: &State) -> bool {
     let close = create(
         CLOSE,
         w!("BUTTON"),
-        w!("Close open file picker"),
+        state.texts.close,
         BS_OWNERDRAW as u32,
         area.right - s(43),
         11,
@@ -316,7 +401,7 @@ fn initialize(window: HWND, state: &State) -> bool {
     }
     send(edit, WM_SETTEXT, 0, w!("") as isize);
     send(edit, EM_SETLIMITTEXT, 512, 0);
-    send(edit, 0x1501, 1, crate::ui_text::tr_w(w!("Filter open files")) as isize);
+    send(edit, 0x1501, 1, crate::ui_text::tr_w(state.texts.filter) as isize);
     send(list, LB_SETITEMHEIGHT, 0, s(38) as isize);
     for child in [edit, list] {
         if unsafe { SetWindowSubclass(child, Some(keys), 1, window as usize) } == 0 {
@@ -341,13 +426,15 @@ fn filter(window: HWND, state: &State) {
     let query = String::from_utf16_lossy(&text[..length]).to_lowercase();
     send(listing, WM_SETREDRAW, 0, 0);
     send(listing, LB_RESETCONTENT, 0, 0);
-    for (index, entry) in state.entries.iter().enumerate() {
-        if query
-            .split_whitespace()
-            .all(|token| entry.query.contains(token))
-        {
-            send(listing, LB_ADDSTRING, 0, index as isize);
-        }
+    let mut found: Vec<_> = state
+        .entries
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| Some((entry.search.rank(&query)?, index)))
+        .collect();
+    found.sort_unstable();
+    for (_, index) in found {
+        send(listing, LB_ADDSTRING, 0, index as isize);
     }
     send(listing, LB_SETCURSEL, 0, 0);
     send(listing, WM_SETREDRAW, 1, 0);
@@ -376,22 +463,39 @@ fn draw_row(state: &State, draw: &DRAWITEMSTRUCT) {
             palette.selection,
         );
     }
-    svg_icons::draw(
-        draw.hDC,
-        "file",
-        RECT {
-            left: item.left + s(9),
-            right: item.left + s(27),
-            ..item
-        },
-        s(16),
-        palette.accent,
-    );
-    let body = RECT {
+    if !entry.icon.is_empty() {
+        svg_icons::draw(
+            draw.hDC,
+            entry.icon,
+            RECT {
+                left: item.left + s(9),
+                right: item.left + s(27),
+                ..item
+            },
+            s(16),
+            palette.accent,
+        );
+    }
+    let mut body = RECT {
         left: item.left + s(34),
         right: item.right - s(9),
         ..item
     };
+    if !entry.hint.is_empty() {
+        workbench::label(draw.hDC, font, &entry.hint, body, palette.muted, DT_RIGHT);
+        let mut size = windows_sys::Win32::Foundation::SIZE::default();
+        unsafe {
+            let previous = SelectObject(draw.hDC, font);
+            GetTextExtentPoint32W(
+                draw.hDC,
+                entry.hint.as_ptr(),
+                entry.hint.len() as i32,
+                &mut size,
+            );
+            SelectObject(draw.hDC, previous);
+        }
+        body.right -= size.cx + s(12);
+    }
     let title = if entry.parent.is_empty() {
         body
     } else {
@@ -401,7 +505,8 @@ fn draw_row(state: &State, draw: &DRAWITEMSTRUCT) {
             ..body
         }
     };
-    workbench::label(draw.hDC, font, &entry.name, title, palette.text, DT_LEFT);
+    let color = if entry.enabled { palette.text } else { palette.muted };
+    workbench::label(draw.hDC, font, &entry.name, title, color, DT_LEFT);
     if !entry.parent.is_empty() {
         workbench::label(
             draw.hDC,
@@ -450,7 +555,7 @@ fn paint_dialog(window: HWND, dc: HDC, state: &State) {
         ShowWindow(listing, if empty { SW_HIDE } else { SW_SHOWNA });
     }
     if empty {
-        let text = crate::ui_text::tr("No matching open files").encode_utf16().collect::<Vec<_>>();
+        let text = crate::ui_text::tr(state.texts.empty).encode_utf16().collect::<Vec<_>>();
         let font = send(unsafe { GetDlgItem(window, EDIT) }, WM_GETFONT, 0, 0) as HFONT;
         workbench::label(
             dc,
@@ -522,4 +627,32 @@ unsafe extern "system" fn keys(
 
 fn send(window: HWND, message: u32, wparam: usize, lparam: isize) -> isize {
     unsafe { SendMessageW(window, message, wparam, lparam) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_ranks_before_another_language_and_the_menu() {
+        let row = |name: &str, parent: &str, other: &str| {
+            Search::new(&Row {
+                name: name.into(),
+                parent: parent.into(),
+                hint: String::new(),
+                other: other.into(),
+                icon: "",
+                enabled: true,
+            })
+        };
+        let sort = row("길이 오름차순 정렬", "편집 › 줄 정렬", "Sort Lines by Length Ascending");
+        assert_eq!(sort.rank("길이"), Some(0));
+        assert_eq!(sort.rank("정렬 길이"), Some(1));
+        assert_eq!(sort.rank("오름차순정렬"), Some(1));
+        assert_eq!(sort.rank("sort length"), Some(2));
+        assert_eq!(sort.rank("줄정렬"), Some(3));
+        assert_eq!(sort.rank("편집 길이"), Some(3));
+        assert_eq!(sort.rank("찾기"), None);
+        assert_eq!(sort.rank(""), Some(0));
+    }
 }
