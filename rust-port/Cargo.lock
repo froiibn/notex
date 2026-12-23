@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "notex"
-version = "0.1.28"
+version = "0.1.29"
 dependencies = [
  "embed-resource",
  "imagesize",
