@@ -341,7 +341,9 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   function list to `input.result.json` beside the input without opening a window.
 - For `.md` files, the preview button on the right of the file path opens or
   closes Markdown Preview. **View → Markdown Preview** (`Ctrl+Shift+V`) also
-  toggles it. The preview updates as you type and renders headings, tables,
+  toggles it. The preview belongs to its document: each document opens and closes
+  its own, a document without one shows only its source, and a session keeps
+  which previews were open. The preview updates as you type and renders headings, tables,
   and images from local files or HTTPS. Relative image paths resolve from the
   saved document's directory. The preview sits beside the editor and has its
   own divider, so the Function List can stay open in the right dock. The round

@@ -57,6 +57,9 @@ pub struct Entry {
     pub read_only: bool,
     #[serde(default)]
     pub rtl: bool,
+    /// The Markdown preview of this document is open.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub preview: bool,
     #[serde(default)]
     pub bookmarks: Vec<usize>,
     #[serde(default)]
