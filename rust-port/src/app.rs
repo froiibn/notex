@@ -1591,7 +1591,11 @@ impl App {
             return (rect, None);
         }
         let available = (rect.right - rect.left).max(0);
-        let gap = self.metrics.scale(SPLITTER_WIDTH).min(available / 8);
+        let gap = match edge {
+            Edge::Markdown => workbench::PREVIEW_DIVIDER_WIDTH,
+            _ => SPLITTER_WIDTH,
+        };
+        let gap = self.metrics.scale(gap).min(available / 8);
         let requested = self
             .side_panel_drag
             .filter(|drag| drag.edge == edge)
@@ -1663,7 +1667,7 @@ impl App {
     fn drag_preview_button(&mut self, origin: i32) {
         use crate::panel_widths::Edge;
         let gap = self.side_panel_splitters.get()[Edge::Markdown.index()].or_else(|| {
-            let width = self.metrics.scale(SPLITTER_WIDTH);
+            let width = self.metrics.scale(workbench::PREVIEW_DIVIDER_WIDTH);
             let left = origin - width / 2;
             self.preview_full().then(|| RECT { left, right: left + width, ..self.side_panel_bounds.get() })
         });
@@ -1818,8 +1822,35 @@ impl App {
         for (index, gap) in self.side_panel_splitters.get().into_iter().enumerate() {
             if let Some(gap) = gap {
                 workbench::fill(dc, gap, palette.surface);
-                workbench::fill(dc, side_panel_line(gap, index == 0), palette.border);
+                let (line, color) = if index == crate::panel_widths::Edge::Markdown.index() {
+                    self.header.preview_divider_line(gap, palette, self.metrics.dpi())
+                } else {
+                    (side_panel_line(gap, index == 0), palette.border)
+                };
+                workbench::fill(dc, line, color);
             }
+        }
+    }
+
+    /// Lights up the preview's divider while the pointer is on it or drags it.
+    fn track_preview_divider(&self, point: Option<POINT>) {
+        use crate::panel_widths::Edge;
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+        let hot = match (self.side_panel_drag, self.splitter_drag) {
+            (Some(drag), _) => drag.edge == Edge::Markdown,
+            (None, Some(_)) => false,
+            _ => point.is_some_and(|point| self.side_panel_at(point) == Some(Edge::Markdown)),
+        };
+        self.header.set_preview_divider_hot(hot);
+        // A drag holds the mouse. Asking then would bring the answer at once, over and over.
+        if hot && self.side_panel_drag.is_none() {
+            let mut events = TRACKMOUSEEVENT {
+                cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: self.window,
+                dwHoverTime: 0,
+            };
+            unsafe { TrackMouseEvent(&mut events) };
         }
     }
 
@@ -13976,6 +14007,7 @@ unsafe extern "system" fn window_proc(
                 }
                 workbench::PREVIEW_GRIP if !app.closing => {
                     app.drag_preview_button(wparam as i32);
+                    app.track_preview_divider(None);
                     paint_resize = app.resize_divider(mouse_point(lparam));
                 }
                 WM_MOUSEMOVE
@@ -13984,13 +14016,19 @@ unsafe extern "system" fn window_proc(
                 {
                     paint_resize = app.resize_divider(mouse_point(lparam));
                 }
+                WM_MOUSEMOVE => app.track_preview_divider(Some(mouse_point(lparam))),
+                windows_sys::Win32::UI::Controls::WM_MOUSELEAVE => app.track_preview_divider(None),
                 WM_LBUTTONUP if app.side_panel_drag.is_some() || app.splitter_drag.is_some() => {
                     if let Err(error) = app.finish_divider_drag(mouse_point(lparam)) {
                         show_error(window, "Could not save panel width", &error);
                     }
+                    app.track_preview_divider(Some(mouse_point(lparam)));
                     paint_resize = true;
                 }
-                WM_CAPTURECHANGED => paint_resize = app.cancel_divider_drag(),
+                WM_CAPTURECHANGED => {
+                    paint_resize = app.cancel_divider_drag();
+                    app.track_preview_divider(None);
+                }
                 WM_CANCELMODE if app.side_panel_drag.is_some() || app.splitter_drag.is_some() => {
                     paint_resize = app.cancel_divider_drag();
                     if unsafe { GetCapture() } == window {

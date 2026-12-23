@@ -353,7 +353,8 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   and images from local files or HTTPS. Relative image paths resolve from the
   saved document's directory. The preview sits beside the editor and has its
   own divider, so the Function List can stay open in the right dock. Drag
-  the round `<>` button on the divider, or the divider itself, to set the width.
+  the divider to set the width. While the pointer is on it, the divider is
+  highlighted and its handle becomes a `<>` button.
   A click on the button, **View → Show Only the Preview** (`Ctrl+Alt+V`), or
   dragging to the left edge gives the preview the whole document area; another
   click, the same shortcut or `Escape` brings the source back with the previous
