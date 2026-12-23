@@ -48,6 +48,8 @@ user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
 user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
 user32.ScreenToClient.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
 user32.ScreenToClient.restype = wintypes.BOOL
+gdi.GetPixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+gdi.GetPixel.restype = wintypes.DWORD
 gdi.CreateCompatibleDC.argtypes = [wintypes.HDC]
 gdi.CreateCompatibleDC.restype = wintypes.HDC
 gdi.CreateDIBSection.argtypes = [wintypes.HDC, ctypes.POINTER(BitmapHeader), wintypes.UINT,
@@ -184,9 +186,10 @@ def verify_full_preview(process, window, editor, lists, button, original):
     toggle, = named(SHOW_PREVIEW)
     area, place = bounds(preview()), bounds(toggle)
     middle = (place.left + place.right) / 2
-    assert bounds(editor).right < middle < area.left, 'the button is not on the divider'
-    third = (place.top + place.bottom) / 2 - area.top
-    assert abs(third - (area.bottom - area.top) / 3) < 30
+    assert bounds(editor).right <= place.left and place.right <= area.left, 'the button covers the source or the preview'
+    assert area.left - place.right <= 1, 'the button is not on the divider'
+    assert abs((place.top + place.bottom) - (area.top + area.bottom)) < 60, 'the button is not halfway down'
+    verify_divider_highlight(process, window, toggle)
     click_button(toggle)
     wait_for(process, 'the button gives the preview the whole document area', alone)
     assert visible(button) and named(CLOSE_PREVIEW) == [button]
@@ -276,6 +279,48 @@ def verify_full_preview(process, window, editor, lists, button, original):
     click_button(toggle)
     wait_for(process, 'the width from before the full view is kept', at(middle))
     pull(narrow, 'back beside a wide source', at(narrow), at(narrow))
+
+
+def verify_divider_highlight(process, window, toggle):
+    """The handle grows into a capsule while the pointer is anywhere on the divider."""
+    previous = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+    assert previous
+    pointer = wintypes.POINT()
+    assert user32.GetCursorPos(ctypes.byref(pointer))
+    place_window = lambda order: user32.SetWindowPos(window, wintypes.HWND(order), 0, 0, 0, 0, 0x0013)
+    place = bounds(toggle)
+    middle = (place.left + place.right) // 2, (place.top + place.bottom) // 2
+
+    def pixel(x, y):
+        dc = user32.GetDC(None)
+        try:
+            return gdi.GetPixel(dc, x, y)
+        finally:
+            user32.ReleaseDC(None, dc)
+    # Beside the icon inside the capsule, and on the line below it.
+    colors = lambda: (pixel(place.left + 2, middle[1]), pixel(middle[0], place.bottom + 20))
+    away = bounds(window).left + 200, place.bottom + 60
+
+    def rest_on(x, y):
+        assert user32.SetCursorPos(x, y) and user32.SetCursorPos(x + 1, y)
+
+    try:
+        assert place_window(-1)  # topmost: the pointer has to reach this window
+        rest_on(*away)
+        resting = lambda: colors()[0] != colors()[1]
+        wait_for(process, 'only a line and a handle at rest', resting)
+        rest = colors()
+        highlighted = lambda: colors()[0] == colors()[1] and colors()[0] not in rest
+        rest_on(middle[0], place.bottom + 40)
+        wait_for(process, 'the divider shows the capsule', highlighted)
+        rest_on(*middle)
+        wait_for(process, 'the capsule stays under the pointer', highlighted)
+        rest_on(*away)
+        wait_for(process, 'the capsule goes with the pointer', lambda: colors() == rest)
+    finally:
+        place_window(-2)
+        user32.SetCursorPos(pointer.x, pointer.y)
+        user32.SetThreadDpiAwarenessContext(previous)
 
 
 def image_pixels(window):

@@ -197,7 +197,6 @@ pub struct Header {
     preview_expand: HWND,
     expand_labels: [*const u16; 2],
     expand_tips: [*const u16; 2],
-    expand_size: Cell<i32>,
     comparison: HWND,
     comparison_close: HWND,
     paths: [HWND; 2],
@@ -242,6 +241,9 @@ impl MenuHeading {
 
 /// Space between two parts of the window that can be dragged.
 pub const DIVIDER_WIDTH: i32 = 5;
+/// The preview's divider holds a button, which fits between the two sides.
+pub const PREVIEW_DIVIDER_WIDTH: i32 = 15;
+const CAPSULE_HEIGHT: i32 = 40;
 const COMMAND_BAND: usize = 1;
 const FILE_HEADER: usize = 2;
 const ACTIVITY_RAIL: usize = 3;
@@ -255,6 +257,7 @@ const FILE_ACTION_INSET: *const u16 = w!("notex.FileActionInset");
 /// Set on a file header whose document is password-protected: it shows a lock.
 const FILE_PROTECTED: *const u16 = w!("notex.FileProtected");
 const ACTIVE: *const u16 = w!("notex.ActivitySelected");
+const DIVIDER_HOT: *const u16 = w!("notex.PreviewDividerHot");
 const BUTTON_SUBCLASS: usize = 1;
 
 #[derive(Clone, Copy)]
@@ -400,7 +403,6 @@ impl Header {
             )?,
             expand_labels,
             expand_tips,
-            expand_size: Cell::new(0),
             comparison: surface(owner, instance, COMPARISON_HEADER)?,
             comparison_close: create_button(
                 COMPARE_CLOSE,
@@ -917,34 +919,49 @@ impl Header {
         }
     }
 
-    /// Centers the button on the line of `divider`, or puts it at the left edge of `area`
-    /// when the preview is alone.
+    /// Puts the button in the gap of `divider`, or at the left edge of `area` when the
+    /// preview is alone. It is as wide as the gap, so it covers neither the source's
+    /// scroll bar nor the text of the preview.
     pub fn layout_preview_expand(&self, children: &mut ChildLayout, area: RECT, divider: Option<RECT>, dpi: u32, visible: bool) {
         let full = divider.is_none();
-        // An odd size has a middle pixel for the line.
-        let size = dpi::scale(20, dpi) | 1;
-        let left = divider.map_or(area.left, |gap| crate::divider::line(gap, false).left - size / 2);
+        let (left, width) = divider.map_or((area.left, dpi::scale(PREVIEW_DIVIDER_WIDTH, dpi)), |gap| (gap.left, gap.right - gap.left));
+        let size = dpi::scale(CAPSULE_HEIGHT, dpi);
         let height = area.bottom - area.top;
-        let visible = visible && height >= 4 * size && area.right - area.left >= 4 * size;
-        let resized = self.expand_size.replace(size) != size;
-        if resized || !unsafe { GetPropW(self.preview_expand, ACTIVE) }.is_null() != full {
+        let visible = visible && height >= 2 * size && area.right - area.left >= 4 * width;
+        if !unsafe { GetPropW(self.preview_expand, ACTIVE) }.is_null() != full {
             set_active(self.preview_expand, full);
             unsafe { SetWindowTextW(self.preview_expand, self.expand_labels[usize::from(full)]) };
             self.tips.set_button_label(self.preview_expand, self.expand_tips[usize::from(full)]);
         }
-        if resized {
-            // What is around the circle, such as the source's scroll bar, stays visible.
-            unsafe { SetWindowRgn(self.preview_expand, CreateEllipticRgn(0, 0, size + 1, size + 1), 1) };
-        }
         children.position(
             self.preview_expand,
             left,
-            area.top + height / 3 - size / 2,
-            size,
+            area.top + (height - size) / 2,
+            width,
             size,
             visible,
             true,
         );
+    }
+
+    /// Whether the pointer is on the preview's divider, away from its button.
+    pub fn set_preview_divider_hot(&self, hot: bool) {
+        if hot == !unsafe { GetPropW(self.preview_expand, DIVIDER_HOT) }.is_null() {
+            return;
+        }
+        unsafe {
+            if hot {
+                SetPropW(self.preview_expand, DIVIDER_HOT, 1 as _);
+            } else {
+                RemovePropW(self.preview_expand, DIVIDER_HOT);
+            }
+        }
+        refresh_preview_divider(self.preview_expand);
+    }
+
+    /// The line of the preview's divider in `gap` and its color.
+    pub fn preview_divider_line(&self, gap: RECT, palette: Palette, dpi: u32) -> (RECT, COLORREF) {
+        preview_line(gap, preview_divider_hot(self.preview_expand), palette, dpi)
     }
 
     pub fn set_file_preview_available(&self, available: bool) -> bool {
@@ -1284,26 +1301,72 @@ fn is_hot(item: &DRAWITEMSTRUCT) -> bool {
         || !unsafe { GetPropW(item.hwndItem, w!("notex.ButtonHot")) }.is_null()
 }
 
+/// The preview's divider and its button light up together.
+fn preview_divider_hot(button: HWND) -> bool {
+    !unsafe { GetPropW(button, DIVIDER_HOT) }.is_null()
+        || !unsafe { GetPropW(button, w!("notex.ButtonHot")) }.is_null()
+        || unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetFocus() } == button
+}
+
+fn refresh_preview_divider(button: HWND) {
+    let owner = unsafe { GetParent(button) };
+    let mut strip = RECT::default();
+    let mut client = RECT::default();
+    unsafe {
+        InvalidateRect(button, null(), 0);
+        GetWindowRect(button, &mut strip);
+        MapWindowPoints(null_mut(), owner, (&raw mut strip).cast(), 2);
+        GetClientRect(owner, &mut client);
+        InvalidateRect(owner, &RECT { left: strip.left, right: strip.right, ..client }, 0);
+    }
+}
+
+fn preview_line(gap: RECT, hot: bool, palette: Palette, dpi: u32) -> (RECT, COLORREF) {
+    let line = crate::divider::line(gap, false);
+    if !hot {
+        return (line, palette.border);
+    }
+    let side = (dpi::scale(2, dpi) | 1) / 2;
+    (RECT { left: line.left - side, right: line.right + side, ..line }, palette.accent)
+}
+
+/// A bar with round ends. An odd width keeps it centered on a line of one pixel.
+fn capsule(dc: HDC, center: windows_sys::Win32::Foundation::POINT, width: i32, height: i32, color: COLORREF) {
+    let width = (width - 1) | 1;
+    let bar = RECT {
+        left: center.x - width / 2,
+        right: center.x + width / 2 + 1,
+        top: center.y - height / 2,
+        bottom: center.y - height / 2 + height,
+    };
+    svg_icons::draw(dc, "disc", RECT { bottom: bar.top + width, ..bar }, width, color);
+    svg_icons::draw(dc, "disc", RECT { top: bar.bottom - width, ..bar }, width, color);
+    fill(dc, RECT { top: bar.top + width / 2, bottom: bar.bottom - width / 2, ..bar }, color);
+}
+
+/// A short handle on the line, which grows into a capsule while the divider is hot.
 fn draw_preview_expand(item: &DRAWITEMSTRUCT, palette: Palette, high_contrast: bool) {
     let (dc, bounds, dpi) = (item.hDC, item.rcItem, dpi::window_dpi(item.hwndItem));
-    let hot = is_hot(item) || item.itemState & windows_sys::Win32::UI::Controls::ODS_FOCUS != 0;
+    let hot = preview_divider_hot(item.hwndItem);
     fill(dc, bounds, palette.surface);
-    let size = bounds.right - bounds.left;
-    let icon = match (high_contrast, hot) {
-        (true, true) => unsafe { GetSysColor(COLOR_HIGHLIGHTTEXT) },
-        (_, true) => palette.text,
-        _ => palette.muted,
+    if unsafe { GetPropW(item.hwndItem, ACTIVE) }.is_null() {
+        let (line, color) = preview_line(bounds, hot, palette, dpi);
+        fill(dc, line, color);
+    }
+    let center = windows_sys::Win32::Foundation::POINT { x: crate::divider::line(bounds, false).left, y: (bounds.top + bounds.bottom) / 2 };
+    if !hot {
+        capsule(dc, center, dpi::scale(3, dpi) | 1, dpi::scale(28, dpi), crate::ui_design::input_border(palette));
+        return;
+    }
+    capsule(dc, center, bounds.right - bounds.left, bounds.bottom - bounds.top, palette.accent);
+    let size = dpi::scale(12, dpi) | 1;
+    let icon = RECT {
+        left: center.x - size / 2,
+        right: center.x + size / 2 + 1,
+        ..bounds
     };
-    // The outline has the color of the divider in every state.
-    svg_icons::draw(dc, "disc", bounds, size, palette.border);
-    svg_icons::draw(
-        dc,
-        "disc-inside",
-        bounds,
-        size,
-        if hot { palette.hover } else { palette.surface },
-    );
-    svg_icons::draw(dc, "lucide-chevrons-left-right", bounds, dpi::scale(14, dpi), icon);
+    let color = if high_contrast { unsafe { GetSysColor(COLOR_HIGHLIGHTTEXT) } } else { rgb(0xffffff) };
+    svg_icons::draw(dc, "lucide-chevrons-left-right", icon, size, color);
 }
 
 struct Placement {
@@ -1523,7 +1586,8 @@ unsafe extern "system" fn button_proc(
     subclass: usize,
     data: usize,
 ) -> LRESULT {
-    if matches!(unsafe { &(*(data as *const ButtonState)).kind }, ButtonKind::PreviewExpand)
+    let expand = matches!(unsafe { &(*(data as *const ButtonState)).kind }, ButtonKind::PreviewExpand);
+    if expand
         && let Some(result) = drag_preview_expand(window, message, wparam, lparam, unsafe { &(*(data as *const ButtonState)).press })
     {
         return result;
@@ -1545,6 +1609,9 @@ unsafe extern "system" fn button_proc(
                     if TrackMouseEvent(&mut events) != 0 {
                         SetPropW(window, w!("notex.ButtonHot"), 1 as _);
                         InvalidateRect(window, null(), 0);
+                        if expand {
+                            refresh_preview_divider(window);
+                        }
                     }
                 }
             }
@@ -1552,7 +1619,15 @@ unsafe extern "system" fn button_proc(
         WM_MOUSELEAVE => unsafe {
             RemovePropW(window, w!("notex.ButtonHot"));
             InvalidateRect(window, null(), 0);
+            if expand {
+                refresh_preview_divider(window);
+            }
         },
+        WM_SETFOCUS | WM_KILLFOCUS if expand => {
+            let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
+            refresh_preview_divider(window);
+            return result;
+        }
         BM_CLICK => {
             unsafe {
                 let command = (*(data as *const ButtonState)).command;
@@ -1563,6 +1638,7 @@ unsafe extern "system" fn button_proc(
         WM_NCDESTROY => unsafe {
             RemovePropW(window, w!("notex.ButtonHot"));
             RemovePropW(window, ACTIVE);
+            RemovePropW(window, DIVIDER_HOT);
             RemoveWindowSubclass(window, Some(button_proc), subclass);
             drop(Box::from_raw(data as *mut ButtonState));
         },
