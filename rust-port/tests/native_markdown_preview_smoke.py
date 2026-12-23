@@ -13,12 +13,14 @@ from native_app_smoke import SCI_SETSEL, SCI_UNDO, WM_CHAR, WM_COMMAND, editor_b
 from native_document_sidebar_smoke import WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, bounds, click_row, close_app, open_app
 
 
+NEW = 41001
 PREVIEW = 44183
 FUNCTION_LIST = 408
 SCI_GOTOPOS = 2025
 SCI_GETCURRENTPOS = 2008
 WM_KEYDOWN = 0x0100
 VK_ESCAPE = 0x1B
+WM_MBUTTONUP = 0x0208
 WM_GETTEXT = 0x000D
 OPEN_PREVIEW = 'Open Markdown Preview'
 CLOSE_PREVIEW = 'Close Markdown Preview'
@@ -381,9 +383,92 @@ def verify(exe, appearance):
     print(f'PASS {appearance} Markdown, live editing, images, document switching, dock columns, full preview and stable preview header')
 
 
+def verify_preview_per_document(exe):
+    """Each document opens, closes and keeps its own preview, also after a restart."""
+    with TemporaryDirectory(prefix='notex-markdown-documents-') as directory:
+        root = Path(directory)
+        profile = root / 'profile'
+        profile.mkdir()
+        files = [root / name for name in ('plain.txt', 'first.md', 'second.md')]
+        for file in files:
+            file.write_text(f'# {file.stem} heading\n', encoding='utf-8')
+        PLAIN, FIRST, SECOND, UNTITLED = range(4)
+        process, window, editors, lists = open_app(exe, root, files)
+        named = lambda title: windows(process, parent=window, class_name='Button', title=title)
+
+        def shows(heading):
+            """The preview shows `heading` and can be closed here; None: no preview at all."""
+            shown = windows(process, parent=window, class_name='RICHEDIT50W')
+            if heading is None:
+                return not shown and not named(CLOSE_PREVIEW) and not named(SHOW_PREVIEW) and not named(SHOW_BOTH)
+            return any(heading in rendered_text(item) for item in shown) and len(named(CLOSE_PREVIEW)) == 1
+
+        def title():
+            text = ctypes.create_unicode_buffer(200)
+            user32.GetWindowTextW(window, text, len(text))
+            return text.value
+
+        def switch(row, heading, description):
+            before = title()
+            click_row(lists()[0], row)
+            wait_for(process, description, lambda: title() != before and shows(heading))
+
+        try:
+            wait_for(process, 'open the last file', lambda: b'second' in editor_bytes(editors()[0]))
+            post(window, WM_COMMAND, PREVIEW)
+            wait_for(process, 'open the preview of the second file', lambda: shows('second heading'))
+
+            post(window, WM_COMMAND, NEW)
+            wait_for(process, 'a new document has no preview', lambda: shows(None) and not named(OPEN_PREVIEW))
+            post(editors()[0], WM_CHAR, ord('n'))
+            post(window, WM_COMMAND, PREVIEW)
+            wait_for(process, 'a new document opens its own preview', lambda: shows('n'))
+            click_button(named(CLOSE_PREVIEW)[0])
+            wait_for(process, 'and closes it where it is shown', lambda: shows(None))
+
+            switch(FIRST, None, 'another Markdown file has no preview')
+            assert len(named(OPEN_PREVIEW)) == 1
+            switch(SECOND, 'second heading', 'the second file kept its preview')
+            switch(PLAIN, None, 'a plain-text file has no preview')
+            switch(FIRST, None, 'the first file still has none')
+            click_button(named(OPEN_PREVIEW)[0])
+            wait_for(process, 'open the preview of the first file', lambda: shows('first heading'))
+            post(window, WM_COMMAND, FULL_PREVIEW)
+            wait_for(process, 'only the preview of the first file', lambda: named(SHOW_BOTH) and not editors())
+            switch(SECOND, 'second heading', 'the second file is not affected')
+            assert editors() and named(SHOW_PREVIEW)
+
+            group, = windows(process, parent=window, class_name='SysTabControl32', title='Preview group')
+            post(group, WM_MBUTTONUP, 0, (8 << 16) | 20)
+            wait_for(process, 'the panel tab closes the preview of this file', lambda: shows(None))
+            switch(FIRST, 'first heading', 'the preview of the first file stays open')
+            wait_for(process, 'and in the chosen view', lambda: named(SHOW_BOTH) and not editors())
+            close_app(process, window)
+
+            process, window, editors, lists = open_app(exe, root)
+            named = lambda title: windows(process, parent=window, class_name='Button', title=title)
+            wait_for(process, 'the session opens the preview again', lambda: lists() and shows('first heading'))
+            assert editors() and named(SHOW_PREVIEW)
+            switch(SECOND, None, 'the closed preview stays closed')
+            switch(UNTITLED, None, 'the untitled document has none')
+            switch(FIRST, 'first heading', 'the restored preview belongs to its file')
+            post(window, WM_COMMAND, PREVIEW)
+            wait_for(process, 'close the last preview', lambda: shows(None))
+            groups = profile / 'builtin-panel-groups.json'
+            wait_for(process, 'the panel is saved as closed', lambda:
+                     'markdown' not in json.loads(groups.read_text(encoding='utf-8'))['open'])
+            close_app(process, window)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+    print('PASS every document has its own preview, also after a restart')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
     exe = parser.parse_args().executable.resolve(strict=True)
     for mode in ('light', 'dark'):
         verify(exe, mode)
+    verify_preview_per_document(exe)

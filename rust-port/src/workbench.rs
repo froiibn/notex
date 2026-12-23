@@ -185,6 +185,7 @@ pub struct Header {
     caption: [HWND; 3],
     preview: HWND,
     preview_available: Cell<bool>,
+    preview_open: Cell<bool>,
     preview_labels: [*const u16; 2],
     /// On the divider of the preview: gives it the whole document area and back.
     preview_expand: HWND,
@@ -373,6 +374,7 @@ impl Header {
             ],
             preview: create_button(FILE_PREVIEW, preview_labels[0], ButtonKind::Preview)?,
             preview_available: Cell::new(false),
+            preview_open: Cell::new(false),
             preview_labels,
             preview_expand: create_button(
                 crate::markdown_preview::FULL_COMMAND,
@@ -931,6 +933,9 @@ impl Header {
     }
 
     pub fn set_file_preview_open(&self, open: bool) {
+        if self.preview_open.replace(open) == open {
+            return;
+        }
         let label = self.preview_labels[usize::from(open)];
         set_active(self.preview, open);
         self.rail_selected(RAIL_PREVIEW, open);

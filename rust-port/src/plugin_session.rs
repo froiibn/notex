@@ -177,6 +177,7 @@ pub unsafe fn save_request(message: u32, lparam: LPARAM) -> Option<SaveRequest> 
                     pinned: false,
                     read_only: false,
                     rtl: false,
+                    preview: false,
                     bookmarks: Vec::new(),
                     folded_lines: [Vec::new(), Vec::new()],
                     protected: None,

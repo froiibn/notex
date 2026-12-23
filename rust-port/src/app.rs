@@ -517,8 +517,6 @@ struct App {
     column_editor: ColumnEditor,
     function_list: FunctionList,
     markdown_preview: MarkdownPreview,
-    /// The preview takes the whole document area, chosen while this tab was shown.
-    preview_full: Option<usize>,
     /// Tab, caret, anchor and split state seen last while the source was hidden.
     preview_source: Cell<Option<(usize, [isize; 2], bool)>>,
     compare: Compare,
@@ -605,6 +603,10 @@ struct Tab {
     pinned: bool,
     read_only: bool,
     rtl: bool,
+    /// This document's Markdown preview is open. Every document has its own.
+    preview: bool,
+    /// The preview takes the whole document area.
+    preview_full: bool,
     monitoring: bool,
     observed_stamp: Option<Option<FileStamp>>,
     unavailable_bookmarks: Option<Vec<usize>>,
@@ -983,6 +985,8 @@ impl App {
             pinned: false,
             read_only: false,
             rtl: false,
+            preview: false,
+            preview_full: false,
             monitoring: false,
             observed_stamp: None,
             unavailable_bookmarks: None,
@@ -1094,7 +1098,6 @@ impl App {
             column_editor: ColumnEditor::default(),
             function_list,
             markdown_preview: MarkdownPreview::default(),
-            preview_full: None,
             preview_source: Cell::new(None),
             compare: Compare::default(),
             comparison_view: None,
@@ -1123,7 +1126,7 @@ impl App {
 
     fn builtin_legacy_state(&self) -> [bool; 10] {
         [self.show_workspace, self.show_document_list, self.show_function_list,
-         self.markdown_preview.enabled(), self.show_document_map, self.show_clipboard_history,
+         self.tabs.iter().any(|tab| tab.preview), self.show_document_map, self.show_clipboard_history,
          self.show_character_panel, self.projects.is_visible(0), self.projects.is_visible(1), self.projects.is_visible(2)]
     }
 
@@ -1146,7 +1149,9 @@ impl App {
     fn reconcile_builtin_panels(&self) {
         let Some(panels) = &self.builtin_panels else { return; };
         panels.set_available(BuiltinPanel::Markdown, self.markdown_preview_visible());
-        if self.builtin_restore_pending.get() { return; }
+        self.sync_preview_controls();
+        // Documents released at exit must not save their panel as closed.
+        if self.builtin_restore_pending.get() || self.tabs.is_empty() { return; }
         let current = self.builtin_legacy_state();
         let previous = self.builtin_legacy.replace(current);
         for panel in BuiltinPanel::ALL {
@@ -1161,7 +1166,22 @@ impl App {
 
     fn sync_builtin_panels(&mut self) -> io::Result<()> {
         let Some(panels) = &self.builtin_panels else { return Ok(()); };
-        let next = BuiltinPanel::ALL.map(|panel| panels.is_open(panel));
+        let mut next = BuiltinPanel::ALL.map(|panel| panels.is_open(panel));
+        // The panel is open while any document has a preview. Closing it from its own tab
+        // closes the preview of the document on screen only.
+        if !next[3] && self.markdown_preview.enabled() {
+            let tab = &mut self.tabs[self.active];
+            (tab.preview, tab.preview_full) = (false, false);
+        }
+        let previews = self.tabs.iter().any(|tab| tab.preview);
+        if !self.builtin_restore_pending.get() && next[3] != previews
+            && let Err(error) = panels.set_open(BuiltinPanel::Markdown, previews)
+            && previews
+        {
+            // An open panel without a preview is not shown, so only this case matters.
+            return Err(error);
+        }
+        next[3] = previews;
         let refresh_functions = next[2] && !self.show_function_list;
         self.clipboard_history.set_tracking(next[5])?;
         for index in 0..3 { self.projects.ensure_visibility(self.window, index, next[7 + index])?; }
@@ -1170,7 +1190,6 @@ impl App {
             self.markdown_preview.appearance(workbench::Palette::new(&self.app_theme));
         } else if !next[3] && self.markdown_preview.enabled() {
             self.markdown_preview.close();
-            self.preview_full = None;
             markdown_preview::cancel_refresh(self.window);
             unsafe { KillTimer(self.window, markdown_preview::IMAGE_TIMER); }
         }
@@ -1178,12 +1197,12 @@ impl App {
         self.show_document_map = next[4]; self.show_clipboard_history = next[5]; self.show_character_panel = next[6];
         self.builtin_legacy.set(self.builtin_legacy_state());
         for (id, value) in [(TOGGLE_WORKSPACE,next[0]), (document_list::DOCUMENT_LIST,next[1]),
-            (TOGGLE_FUNCTION_LIST,next[2]), (markdown_preview::COMMAND,next[3]), (document_map::DOCUMENT_MAP,next[4]),
+            (TOGGLE_FUNCTION_LIST,next[2]), (document_map::DOCUMENT_MAP,next[4]),
             (clipboard_history::TOGGLE,next[5]), (character_panel::CHARACTER_PANEL,next[6])] {
             self.check_view_command(id, value);
         }
         for index in 0..3 { self.check_view_command(projects::FIRST_PANEL + index as u16, next[7 + index]); }
-        self.header.set_file_preview_open(next[3]);
+        self.sync_preview_controls();
         if refresh_functions { self.refresh_function_list()?; }
         // Panel groups are the durable source of visibility. The legacy setting
         // remains an in-memory compatibility value rather than a second commit.
@@ -2272,19 +2291,9 @@ impl App {
 
     fn refresh(&mut self, name_changed: bool) {
         self.refresh_tab(self.active, self.active_pane, name_changed);
-        if name_changed {
-            let markdown_file = self
-                .tab()
-                .path
-                .as_deref()
-                .and_then(Path::extension)
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
-            if self.header.set_file_preview_available(markdown_file)
-                || self.markdown_preview.enabled()
-            {
-                self.layout();
-                self.schedule_markdown_preview();
-            }
+        if name_changed && (self.sync_preview_controls() || self.markdown_preview.enabled()) {
+            self.layout();
+            self.schedule_markdown_preview();
         }
         for pane in Pane::ALL {
             if let Some(index) = self.selected_index(pane) {
@@ -2585,10 +2594,30 @@ impl App {
             || Editor::detect_language(path, None, None) == Some("markdown")
     }
 
+    /// The active document, or none once the documents are released at exit.
+    fn shown_tab(&self) -> Option<&Tab> {
+        self.tabs.get(self.active)
+    }
+
+    /// Whether the preview of the active document is open.
+    fn preview_open(&self) -> bool {
+        self.shown_tab().is_some_and(|tab| tab.preview) && self.can_preview_markdown()
+    }
+
     fn markdown_preview_visible(&self) -> bool {
-        self.markdown_preview.enabled()
-            && !self.window_view.distraction_free()
-            && self.can_preview_markdown()
+        self.markdown_preview.enabled() && !self.window_view.distraction_free() && self.preview_open()
+    }
+
+    /// Shows the state of the active document's preview in the menu and the buttons, which
+    /// are there for a `.md` file and for any other document whose preview is open.
+    /// Returns whether the buttons appeared or disappeared.
+    fn sync_preview_controls(&self) -> bool {
+        let open = self.preview_open();
+        self.check_view_command(markdown_preview::COMMAND, open);
+        self.header.set_file_preview_open(open);
+        let markdown_file = self.shown_tab().and_then(|tab| tab.path.as_deref()).and_then(Path::extension)
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+        self.header.set_file_preview_available(open || markdown_file)
     }
 
     /// The preview is in front beside a document it can replace.
@@ -2598,16 +2627,15 @@ impl App {
                 .is_some_and(|panels| panels.selected(BuiltinRegion::Preview) == Some(BuiltinPanel::Markdown))
     }
 
-    /// Whether the preview hides the source of the active document. An untitled document
-    /// can always be previewed, so there the choice only counts for the tab it was made in.
+    /// Whether the preview hides the source of the active document.
     fn preview_full(&self) -> bool {
         (self.side_panel_drag.is_some_and(|drag| drag.expanded)
-            || self.preview_full.is_some_and(|id| self.tab().path.is_some() || id == self.tab().id))
+            || self.shown_tab().is_some_and(|tab| tab.preview_full))
             && self.preview_expandable()
     }
 
     fn set_preview_full(&mut self, full: bool) {
-        self.preview_full = full.then(|| self.tab().id);
+        self.tabs[self.active].preview_full = full;
         self.preview_source.set(None);
         self.layout();
         let focus = if self.preview_full() { self.markdown_preview.hwnd() } else { self.active_editor().hwnd() };
@@ -2622,7 +2650,7 @@ impl App {
         if !self.can_preview_markdown() || self.comparison_view.is_some() || self.window_view.distraction_free() {
             return Ok(());
         }
-        if !self.markdown_preview.enabled() {
+        if !self.preview_open() {
             self.toggle_markdown_preview()?;
         }
         if let Some(panels) = &self.builtin_panels {
@@ -2637,7 +2665,7 @@ impl App {
     /// view brings the source back, so that nothing is edited out of sight. Returns the
     /// window to focus; the caller sets it once the application is not borrowed.
     fn follow_hidden_source(&mut self) -> Option<HWND> {
-        if self.preview_full.is_none() || self.side_panel_drag.is_some() || !self.preview_full() {
+        if self.side_panel_drag.is_some() || !self.preview_full() {
             self.preview_source.set(None);
             return None;
         }
@@ -2654,31 +2682,38 @@ impl App {
         if !revealed {
             return source_focused.then(|| self.markdown_preview.hwnd());
         }
-        self.preview_full = None;
+        self.tabs[self.active].preview_full = false;
         self.preview_source.set(None);
         self.layout();
         unsafe { SendMessageW(editor, SCI_SCROLLCARET, 0, 0) };
         (source_focused || focused.is_null() || focused == self.markdown_preview.hwnd()).then_some(editor)
     }
 
+    /// Opens or closes the preview of the active document. Other documents keep theirs.
     fn toggle_markdown_preview(&mut self) -> io::Result<()> {
-        if self.markdown_preview.enabled() {
-            let focused = unsafe { GetFocus() } == self.markdown_preview.hwnd();
-            self.markdown_preview.close();
-            self.preview_full = None;
-            if focused {
+        if self.preview_open() {
+            if unsafe { GetFocus() } == self.markdown_preview.hwnd() {
                 unsafe { SetFocus(self.window) };
+            }
+            let tab = &mut self.tabs[self.active];
+            (tab.preview, tab.preview_full) = (false, false);
+            if !self.tabs.iter().any(|tab| tab.preview) {
+                self.markdown_preview.close();
             }
             markdown_preview::cancel_refresh(self.window);
             unsafe { KillTimer(self.window, markdown_preview::IMAGE_TIMER) };
         } else if self.can_preview_markdown() {
+            // The panel is open already when another document has a preview, but it may
+            // be behind the other panels of its group.
+            if let Some(panels) = &self.builtin_panels {
+                panels.set_open(BuiltinPanel::Markdown, true)?;
+            }
             self.markdown_preview.open(self.window)?;
             self.markdown_preview
                 .appearance(workbench::Palette::new(&self.app_theme));
+            self.tabs[self.active].preview = true;
         }
-        let open = self.markdown_preview.enabled();
-        self.check_view_command(markdown_preview::COMMAND, open);
-        self.header.set_file_preview_open(open);
+        self.session_changed = true;
         self.layout();
         Ok(())
     }
@@ -4288,6 +4323,8 @@ impl App {
             pinned: content.pinned,
             read_only: content.read_only || self.read_only_on_open,
             rtl: content.rtl,
+            preview: false,
+            preview_full: false,
             monitoring: false,
             observed_stamp: None,
             unavailable_bookmarks: content.unavailable_bookmarks,
@@ -8015,6 +8052,7 @@ impl App {
                     .borrow_mut()
                     .push(PluginEvent::window(NPPN_FILEOPENED, self.tab().id));
             }
+            self.tabs[self.active].preview = entry.preview;
             first = false;
             restored[index] = Some(self.active);
         }
@@ -8242,6 +8280,7 @@ impl App {
                 pinned: tab.pinned,
                 read_only: tab.read_only,
                 rtl: tab.rtl,
+                preview: tab.preview,
                 bookmarks: tab
                     .unavailable_bookmarks
                     .clone()

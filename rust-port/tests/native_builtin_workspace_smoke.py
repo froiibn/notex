@@ -391,7 +391,10 @@ def launch(executable, directory, profile, document):
     main = wait_for(process, 'main window', lambda: windows(process, class_name='notex'))[0]
     remote = Remote(process)
     groups = [user32.GetDlgItem(main, 32305 + index) for index in range(3)]
-    wait_for(process, 'built-in group tab controls', lambda: all(groups) and all(send(group, TCM_GETITEMCOUNT) for group in groups))
+    # The profile's open Markdown panel shows nothing by itself: a preview belongs to a document.
+    wait_for(process, 'built-in group tab controls', lambda:
+             all(groups) and all(send(group, TCM_GETITEMCOUNT) for group in groups[:2]))
+    assert send(groups[2], TCM_GETITEMCOUNT) == 0, 'A document shows a preview it did not open'
     return process, main, remote, groups
 
 

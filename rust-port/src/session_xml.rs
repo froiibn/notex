@@ -1244,6 +1244,7 @@ fn build_snapshot(source: LegacySession, directory: &Path) -> io::Result<Snapsho
                     protected: None,
                     read_only: file.read_only,
                     rtl: file.rtl,
+                    preview: false,
                     pinned: file.pinned,
                 });
                 ids.insert(key, (index, file.raw, backup));
@@ -2136,6 +2137,7 @@ mod tests {
             pinned: false,
             read_only: false,
             rtl: false,
+            preview: false,
             bookmarks: Vec::new(),
             folded_lines: Default::default(),
             protected: None,
