@@ -34,11 +34,8 @@
   <symbol id="chevron-down" viewBox="0 0 24 24">
     <polyline points="5,9 12,16 19,9"/>
   </symbol>
-  <symbol id="lucide-chevrons-left" viewBox="0 0 24 24">
-    <polyline points="11,17 6,12 11,7"/><polyline points="18,17 13,12 18,7"/>
-  </symbol>
-  <symbol id="lucide-chevrons-right" viewBox="0 0 24 24">
-    <polyline points="6,17 11,12 6,7"/><polyline points="13,17 18,12 13,7"/>
+  <symbol id="lucide-chevrons-left-right" viewBox="0 0 24 24">
+    <polyline points="9,7 4,12 9,17"/><polyline points="15,7 20,12 15,17"/>
   </symbol>
   <symbol id="disc" viewBox="0 0 24 24">
     <polygon points="23.30,12.00 23.20,13.47 22.91,14.92 22.44,16.32 21.79,17.65 20.96,18.88 19.99,19.99 18.88,20.96
@@ -357,6 +354,9 @@
       10.11,3.2 10.73,3.09 11.36,3.02 12,3 12.68,3.02 13.36,3.1 14.03,3.22 14.68,3.38
       15.32,3.6 15.95,3.85 16.55,4.15 17.14,4.49 17.7,4.87 18.23,5.28 18.74,5.74 21,8"/>
     <polyline points="21,3 21,8 16,8"/>
+  </symbol>
+  <symbol id="lucide-check" viewBox="0 0 24 24">
+    <polyline points="20,6 9,17 4,12"/>
   </symbol>
   <symbol id="lock" viewBox="0 0 24 24">
     <polygon points="17.3,10.5 18.4,10.79 19.21,11.6 19.5,12.7 19.5,18.8 19.21,19.9 18.4,20.71 17.3,21 6.7,21 5.6,20.71 4.79,19.9 4.5,18.8 4.5,12.7 4.79,11.6 5.6,10.79 6.7,10.5"/>

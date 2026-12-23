@@ -90,7 +90,7 @@ Actions** gives access to icons that do not fit in a short window. Open
 documents and workspace folders share the Explorer column. **New File**,
 **Open File…**, and **Recent Files** sit above
 the document groups. Split views have independent document groups and a header
-that shows the active folder and file. Use **View → Focus Open Editors** to
+that shows the active folder and file. Use **View → Panels → Focus Open Editors** to
 navigate with the arrow keys, **Enter** to return to the active document, or
 **Delete** to close the selected view.
 
@@ -254,10 +254,15 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   Session data is stored in `%LOCALAPPDATA%\notex` with a 64 MiB limit.
   Set recovery and pre-save backup options under **Settings**. Pass
   `--no-session` to disable session persistence for one launch.
-- Choose **View → Move Tab to Other View** for side-by-side editing. Drag the
+- **Help → Find Command** (`Ctrl+Shift+P`) lists every command of the menus with
+  its menu and shortcut. Type part of its Korean or English name, with or
+  without spaces, and press `Enter` to run it. The commands used last come
+  first. The list also has the settings that are not on the **Settings** menu;
+  the same ones are in **Settings → Preferences → All categories**.
+- Choose **View → Split and New Window → Move Tab to Other View** for side-by-side editing. Drag the
   divider to resize the panes and press `F6` to switch focus. The session saves
   the pane layout, selected tabs and divider position.
-- **View → Clone Tab to Other View** shows the same document in both panes.
+- **View → Split and New Window → Clone Tab to Other View** shows the same document in both panes.
   Edits, undo history and saves are shared. Each pane keeps its own selection
   and scroll position. Closing one view keeps the document open in the other.
   Drag tabs to reorder each pane independently. JSON and XML sessions retain
@@ -267,7 +272,7 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   add a document. Preferences controls tab drag, double-click tab close
   and whether closing the last tab exits the app. The optional tab label
   limit keeps the full name in the window title.
-  **Settings → Tab Buttons** controls close and pin buttons, including
+  **Tab Bar** in **Settings → Preferences → All categories** controls close and pin buttons, including
   inactive tabs and pin buttons for pinned tabs only.
   **View → Multiple Tab Rows** wraps tabs within the width of each pane.
   **View → Vertical Tab Bar** moves each tab strip to the left of its pane.
@@ -276,15 +281,16 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   **Move to Recycle Bin** closes the document after Windows moves the file.
   Tabs can be pinned and closed by position or modification state. New
   documents use numbered names in the selected menu language.
+  They are grouped under **Recent Files**, **File Management**, **Session** and **Print**.
   Recent Files can import the original history, maximum count, and path
   display style from the profile's `config.xml`.
-  **Settings → Default Open/Save Directory** chooses the current document
+  **Default Directory** in **Settings → Preferences → All categories** chooses the current document
   folder, the last browsed folder, or a fixed folder for document dialogs.
   Save As and Save a Copy As offer language file filters. The native
   **Append extension** setting applies to names without a suffix and is
   remembered for the next dialog. Hold Shift while confirming Save a Copy
   As to open the new copy in a tab.
-  **View → Tab Color** assigns one of five colors to the document in both
+  **View → Tabs → Tab Color** assigns one of five colors to the document in both
   views and the Document List. JSON and XML sessions preserve the color.
 - **File → Password Protection → Set or Change Password** encrypts a
   document. A file keeps its name and is saved encrypted at once, and every
@@ -323,19 +329,19 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   folders in Preferences. Drop files on either visible editor pane to open
   them there. The workspace can expand or collapse all roots and recover a
   watched root when it reappears.
-  **View → Document List** shows open tabs across both panes. Sort by
+  **View → Panels → Document List** shows open tabs across both panes. Sort by
   column, middle-click a row to close that view, or use the context menu to
   close, copy, or group rows by view. Drag the inner edge of either side
   panel to resize it. Escape cancels the drag and a completed drag persists.
   **Window → Windows** lists the current pane and can activate, sort, save
   or close the selected documents.
-  **View → Document Map** previews the active pane and navigates it without
-  moving the caret. **View → Project Panels** opens up to three XML workspace
+  **View → Panels → Document Map** previews the active pane and navigates it without
+  moving the caret. **View → Panels → Project Panels** opens up to three XML workspace
   trees with independent files, groups and project folders. A panel can
   import a folder recursively, save a workspace copy, and search only that
   panel's files.
-  **Edit → Character Panel** inserts characters and code representations from
-  the active code page. **Edit → Clipboard History** tracks new text while
+  **Edit → Insert → Character Panel** inserts characters and code representations from
+  the active code page. **Edit → Clipboard → Clipboard History** tracks new text while
   enabled, keeps it in memory, and pastes without replacing the clipboard.
 - Run `NoteX.exe -export=functionList 'C:\path\to\input'` to export the
   function list to `input.result.json` beside the input without opening a window.
@@ -346,11 +352,12 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   which previews were open. The preview updates as you type and renders headings, tables,
   and images from local files or HTTPS. Relative image paths resolve from the
   saved document's directory. The preview sits beside the editor and has its
-  own divider, so the Function List can stay open in the right dock. The round
-  button on the divider, **View → Show Only the Preview** (`Ctrl+Alt+V`), or
-  dragging the divider to the left edge gives the preview the whole document
-  area; the button, the same shortcut or `Escape` brings the source back beside
-  it. Find, Replace, Go To and any command that edits the text do so too. A
+  own divider, so the Function List can stay open in the right dock. Drag
+  the round `<>` button on the divider, or the divider itself, to set the width.
+  A click on the button, **View → Show Only the Preview** (`Ctrl+Alt+V`), or
+  dragging to the left edge gives the preview the whole document area; another
+  click, the same shortcut or `Escape` brings the source back with the previous
+  width, and dragging the button brings it back with the width of the drag. Find, Replace, Go To and any command that edits the text do so too. A
   document that is not Markdown always shows its source.
 - **View** supports full screen (`F11`), Post-It (`F12`), distraction-free
   mode, synchronized scrolling and zoom, and character visibility controls.
@@ -360,13 +367,13 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   tilt wheel or `Shift` with the wheel.
   Fold commands and gutter clicks maintain an independent fold state in each
   view, including two views of the same document.
-  **Settings → Editor Display** controls the line number and bookmark margins
+  **Settings → Preferences → All categories** controls the line number and bookmark margins
   and the current-line highlight or frame. It also sets left and right text
   padding and the width divisor used in distraction-free mode.
   The fold margin supports simple, arrow, circle, and box markers or hiding
   the margin while keeping the folding commands available.
-  Font smoothing and the editor border can also be configured there.
-  **Copy/Cut Whole Line Without Selection** and **Drag Selected Text**
+  Font smoothing and the editor border can also be configured there, and so can
+  copying or cutting the whole line without a selection and dragging selected text, which
   control how empty selections and selected-text dragging behave.
   Column guides can show multiple lines or shade past a single column.
   Split Lines uses the last guide entered for multi-column mode.
@@ -415,7 +422,7 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   **Replace in Files** confirms the folder and filters before writing,
   preserves encoding, and reports skipped or changed files. Stop leaves
   files already saved in place.
-  **Search → Find in Projects** applies the same search and replace operations
+  **Search → More Find Commands → Find in Projects** applies the same search and replace operations
   to files in the selected open project panels. Panel choices are saved in
   the profile.
 - The **Macro** menu records editing actions, plays them back, and saves
@@ -432,9 +439,9 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   applies to the previously supported macro actions.
   Multi-file replacements confirm the recorded scope on each playback.
 - **Edit → Insert** inserts short, long, or custom Windows date and time.
-  Use **Settings → Date and Time Format** to set the custom format and the
+  Use **Multi-Instance & Date** in **Settings → Preferences → All categories** to set the custom format and the
   date/time order for short and long formats.
-- Use **Edit → Begin/End Select** to mark a starting position and complete
+- Use **Edit → Selection → Begin/End Select** to mark a starting position and complete
   the selection at the caret. The column command creates a rectangular selection.
 - **View → Editor Theme** includes the bundled themes and can
   load a compatible XML theme. The selected editor theme applies to both panes
@@ -453,18 +460,19 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   can supply extensions, keywords, and per-language tab settings.
   Legacy language menu preferences can hide built-in entries and choose
   alphabetical submenus or a flat list. Hidden languages still work in files.
-  **Settings → Visible Programming Languages** applies hide and show
+  **Language** in **Settings → Preferences → All categories** applies hide and show
   immediately. The grouping change applies after restart.
 - **Edit → Auto-Completion** offers language and document suggestions, local
   Windows path completion, and function argument help. A profile can supply
   dictionaries in `autoCompletion/<language>.xml`. **Edit → Comment/Uncomment** uses built-in and
   imported language definitions. `Alt+C` opens the Column Editor for text
-  and number sequences. **Settings** controls indentation, matching pairs,
-  automatic completion, and clickable links.
-  **Settings → Clickable Links → Additional Link Schemes** edits the profile's
+  and number sequences. **Settings → Indentation and Completion** controls
+  indentation and automatic completion; **Preferences** also has matching
+  pairs and clickable links.
+  **Cloud & Link** in **Settings → Preferences → All categories** edits the profile's
   extra schemes. Legacy URL modes, custom schemes, and network link rules
   can be imported from the profile.
-- **Search → Change History** navigates or clears edit history. **Settings**
+- **Search → Change History** navigates or clears edit history. **Preferences**
   chooses whether to display the history in the margin, in the text, or both.
 - **Run** (`F5`) launches a program with arguments, expands editor and
   environment variables, and saves named commands to the profile.
@@ -492,8 +500,8 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   after restart. A new profile starts in Korean on a Korean Windows, otherwise in English.
 - **Settings → Preferences** groups editing, pairing, recovery and backup
   options on three tabs (**Editing**, **Documents**, **Session and tabs**);
-  **OK** applies all tabs. Use **Settings → Notification Area** for minimize and close behavior.
-  **Settings → Editor Display** controls caret shape and blink period,
+  **OK** applies all tabs. **All categories** opens every
+  setting, such as the notification area for minimize and close behavior. It also controls caret shape and blink period,
   scrolling past the last line, virtual space, wrapped line indentation and
   right-click selection behavior in both panes.
   Pass `-systemtray` to start in the notification area.

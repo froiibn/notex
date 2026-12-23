@@ -1641,6 +1641,37 @@ impl App {
             })
     }
 
+    /// Starts moving the divider in `gap`, which the pointer took hold of at `origin`.
+    fn drag_side_panel(&mut self, edge: crate::panel_widths::Edge, gap: RECT, origin: i32) {
+        use crate::panel_widths::Edge;
+        unsafe { SetCapture(self.window) };
+        if unsafe { GetCapture() } != self.window {
+            return;
+        }
+        let mut bounds = self.side_panel_bounds.get();
+        if edge == Edge::Markdown
+            && let Some(dock) = self.side_panel_splitters.get()[Edge::Right.index()]
+        {
+            bounds.right = dock.left;
+        }
+        let expanded = edge == Edge::Markdown && self.preview_full();
+        self.side_panel_drag = Some(crate::panel_widths::Drag { edge, origin, bounds, gap, width: None, expanded });
+    }
+
+    /// The button on the preview's divider was pulled from `origin`. A preview that is
+    /// alone has no divider, so the one that comes back starts under the pointer.
+    fn drag_preview_button(&mut self, origin: i32) {
+        use crate::panel_widths::Edge;
+        let gap = self.side_panel_splitters.get()[Edge::Markdown.index()].or_else(|| {
+            let width = self.metrics.scale(SPLITTER_WIDTH);
+            let left = origin - width / 2;
+            self.preview_full().then(|| RECT { left, right: left + width, ..self.side_panel_bounds.get() })
+        });
+        if let Some(gap) = gap {
+            self.drag_side_panel(Edge::Markdown, gap, origin);
+        }
+    }
+
     fn side_panel_target(&self, drag: crate::panel_widths::Drag, point: POINT) -> Option<i32> {
         if point.x == drag.origin {
             return None;
@@ -1690,8 +1721,12 @@ impl App {
 
     /// What releasing the preview's divider at `point` does. Other dividers only resize.
     fn preview_drop(&self, drag: crate::panel_widths::Drag, point: POINT) -> PreviewDrop {
-        if drag.edge != crate::panel_widths::Edge::Markdown || point.x == drag.origin || !self.preview_expandable() {
+        if drag.edge != crate::panel_widths::Edge::Markdown || !self.preview_expandable() {
             return PreviewDrop::Beside;
+        }
+        if point.x == drag.origin {
+            // The document keeps its view until the drag ends.
+            return if self.tab().preview_full { PreviewDrop::Expanded } else { PreviewDrop::Beside };
         }
         let left = self.side_panel_splitters.get()[0].map_or(drag.bounds.left, |gap| gap.right);
         crate::panel_widths::preview_drop(left, drag.bounds.right, point.x, self.metrics.dpi())
@@ -1736,6 +1771,8 @@ impl App {
             Some(PreviewDrop::Closed) => return self.toggle_markdown_preview(),
             _ => {}
         }
+        let source_returns = panel.is_some_and(|drag| drag.edge == crate::panel_widths::Edge::Markdown)
+            && std::mem::take(&mut self.tabs[self.active].preview_full);
         if let Some(drag) = panel
             && let Some(width) = drag.width
         {
@@ -1750,13 +1787,16 @@ impl App {
             self.split_ratio = drag.ratio;
             self.session_changed = true;
         }
+        if source_returns {
+            self.set_preview_full(false);
+        }
         Ok(())
     }
 
     fn cancel_divider_drag(&mut self) -> bool {
         let panel = self.side_panel_drag.take();
         let split = self.splitter_drag.take();
-        if panel.is_some_and(|drag| drag.width.is_some() || drag.expanded)
+        if panel.is_some_and(|drag| drag.width.is_some() || drag.expanded != self.preview_full())
             || split.is_some_and(|drag| drag.ratio != self.split_ratio)
         {
             self.layout();
@@ -2629,8 +2669,8 @@ impl App {
 
     /// Whether the preview hides the source of the active document.
     fn preview_full(&self) -> bool {
-        (self.side_panel_drag.is_some_and(|drag| drag.expanded)
-            || self.shown_tab().is_some_and(|tab| tab.preview_full))
+        self.side_panel_drag.filter(|drag| drag.edge == crate::panel_widths::Edge::Markdown)
+            .map_or_else(|| self.shown_tab().is_some_and(|tab| tab.preview_full), |drag| drag.expanded)
             && self.preview_expandable()
     }
 
@@ -3209,7 +3249,10 @@ impl App {
         // Borrow the real submenus and detach them before destroying this popup.
         for index in start as i32..unsafe { GetMenuItemCount(source) }.max(0) {
             let submenu = unsafe { GetSubMenu(source, index) };
-            if submenu.is_null() || manage && submenu != self.plugin_menu {
+            if submenu.is_null()
+                || !workbench::is_shown_menu(source, index)
+                || manage && submenu != self.plugin_menu
+            {
                 continue;
             }
             let mut name = [0u16; 128];
@@ -5099,8 +5142,8 @@ impl App {
         let recent = self.recent.as_ref();
         let limit = recent.map_or(0, RecentFiles::limit);
         unsafe {
-            // Preserve the two actions and the limit submenu.
-            while GetMenuItemCount(menu) > 4 {
+            // Preserve the separator, the three actions and the limit submenu.
+            while GetMenuItemCount(menu) > 5 {
                 if DeleteMenu(menu, 0, MF_BYPOSITION) == 0 {
                     break;
                 }
@@ -9237,6 +9280,18 @@ impl App {
                     }
                 })
             }
+            crate::command_finder::COMMAND => crate::command_finder::open(
+                self.window,
+                workbench::Palette::new(&self.app_theme),
+                self.window_view.menu(),
+            )
+            .map(|command| unsafe {
+                // Commands work on the editor, as after a click on a menu.
+                SetFocus(self.active_editor().hwnd());
+                if let Some(command) = command {
+                    PostMessageW(self.window, WM_COMMAND, command.into(), 0);
+                }
+            }),
             OPEN => self
                 .choose_document_files(self.window, FileDialogPurpose::Open)
                 .map(|selection| self.open_paths(selection.paths)),
@@ -12896,6 +12951,11 @@ fn run_window(
         shortcut(0x79, 0, workbench::MENU),
         ctrl(b'O', OPEN),
         shortcut(b'O'.into(), FCONTROL | FSHIFT, QUICK_SWITCH),
+        shortcut(
+            b'P'.into(),
+            FCONTROL | FSHIFT,
+            crate::command_finder::COMMAND,
+        ),
         shortcut(b'V'.into(), FCONTROL | FSHIFT, markdown_preview::COMMAND),
         shortcut(b'V'.into(), FCONTROL | FALT, markdown_preview::FULL_COMMAND),
         ctrl(b'S', SAVE),
@@ -13083,8 +13143,13 @@ fn run_window(
                 show_error(window, "Could not load shortcut XML", &error);
                 shortcut_mapper::LegacyShortcuts::default()
             });
-    let commands = shortcut_mapper::commands_from_menu(main_menu, |id| {
+    let mut commands = shortcut_mapper::commands_from_menu(main_menu, |id| {
         legacy.contains(id) || accelerators.iter().any(|accelerator| accelerator.cmd == id)
+    });
+    // The Help menu follows the Plugins menu, which needs the shortcuts.
+    commands.push(shortcut_mapper::Command {
+        id: crate::command_finder::COMMAND,
+        label: tr("Find Command").into_owned(),
     });
     let native = vec![
         ctrl(b'Z', UNDO),
@@ -13124,11 +13189,11 @@ fn run_window(
                         null_mut()
                     });
         }
-        if let Err(error) = mapper.update_menu(state.window_view.menu()) {
-            show_error(window, "Could not update shortcut labels", &error);
-        }
         if let Err(error) = install_help_menu(state.window_view.menu(), locale) {
             show_error(window, "Could not create the Help menu", &error);
+        }
+        if let Err(error) = mapper.update_menu(state.window_view.menu()) {
+            show_error(window, "Could not update shortcut labels", &error);
         }
         let source = state.window_view.menu();
         let App {
@@ -13905,27 +13970,13 @@ unsafe extern "system" fn window_proc(
                     }
                 }
                 WM_LBUTTONDOWN if let Some(edge) = app.side_panel_at(mouse_point(lparam)) => {
-                    use crate::panel_widths::Edge;
-                    let splitters = app.side_panel_splitters.get();
-                    if let Some(gap) = splitters[edge.index()] {
-                        unsafe { SetCapture(window) };
-                        if unsafe { GetCapture() } == window {
-                            let mut bounds = app.side_panel_bounds.get();
-                            if edge == Edge::Markdown
-                                && let Some(dock) = splitters[Edge::Right.index()]
-                            {
-                                bounds.right = dock.left;
-                            }
-                            app.side_panel_drag = Some(crate::panel_widths::Drag {
-                                edge,
-                                origin: mouse_point(lparam).x,
-                                bounds,
-                                gap,
-                                width: None,
-                                expanded: false,
-                            });
-                        }
+                    if let Some(gap) = app.side_panel_splitters.get()[edge.index()] {
+                        app.drag_side_panel(edge, gap, mouse_point(lparam).x);
                     }
+                }
+                workbench::PREVIEW_GRIP if !app.closing => {
+                    app.drag_preview_button(wparam as i32);
+                    paint_resize = app.resize_divider(mouse_point(lparam));
                 }
                 WM_MOUSEMOVE
                     if wparam & 1 != 0
@@ -14315,6 +14366,22 @@ impl Menu {
         Ok(())
     }
 
+    fn commands(&self, items: &[(u16, *const u16)]) -> io::Result<()> {
+        items
+            .iter()
+            .try_for_each(|&(id, text)| self.append(MF_STRING, id.into(), text))
+    }
+
+    fn separator(&self) -> io::Result<()> {
+        self.append(MF_SEPARATOR, 0, null())
+    }
+
+    fn submenu(&self, menu: Self, text: *const u16) -> io::Result<()> {
+        self.append(MF_POPUP, menu.0 as usize, text)?;
+        menu.transfer();
+        Ok(())
+    }
+
     fn transfer(mut self) {
         self.0 = null_mut();
     }
@@ -14445,792 +14512,11 @@ fn build_language_menu(
     Ok((language, user_language_menu))
 }
 
-fn build_menu(
-    locale: &Locale,
-    language_settings: crate::legacy_settings::LanguageMenu,
-) -> io::Result<(Menu, HMENU, HMENU, HMENU, HMENU)> {
-    let title = |key, fallback| wide(locale.main_label(key).unwrap_or(fallback));
-    let subtitle = |key, fallback| wide(locale.submenu_label(key).unwrap_or(fallback));
-    let bar = Menu::new(unsafe { CreateMenu() })?;
-    let file = Menu::new(crate::dark_mode::create_popup_menu())?;
-    file.append(MF_STRING, NEW.into(), w!("&New\tCtrl+N"))?;
-    file.append(MF_STRING, OPEN.into(), w!("&Open...\tCtrl+O"))?;
-    let containing = Menu::new(crate::dark_mode::create_popup_menu())?;
-    containing.append(MF_STRING, OPEN_CONTAINING_FOLDER.into(), w!("Explorer"))?;
-    containing.append(MF_STRING, OPEN_COMMAND_PROMPT.into(), w!("cmd"))?;
-    containing.append(MF_STRING, OPEN_POWERSHELL.into(), w!("PowerShell"))?;
-    containing.append(MF_SEPARATOR, 0, null())?;
-    containing.append(
-        MF_STRING,
-        CONTAINING_FOLDER_WORKSPACE.into(),
-        w!("Folder as Workspace"),
-    )?;
-    file.append(
-        MF_POPUP,
-        containing.0 as usize,
-        subtitle("file-openFolder", "Open Containing &Folder").as_ptr(),
-    )?;
-    containing.transfer();
-    for (id, name) in [
-        (OPEN_DEFAULT_VIEWER, w!("Open in &Default Viewer")),
-        (OPEN_FOLDER_WORKSPACE, w!("Open Folder as &Workspace...")),
-        (RELOAD, w!("Re&load from Disk")),
-        (SAVE, w!("&Save\tCtrl+S")),
-        (SAVE_AS, w!("Save &As...\tCtrl+Shift+S")),
-        (SAVE_COPY_AS, w!("Save a Cop&y As...")),
-        (SAVE_ALL, w!("Sa&ve All")),
-    ] {
-        file.append(MF_STRING, id.into(), name)?;
-    }
-    let password = Menu::new(crate::dark_mode::create_popup_menu())?;
-    password.append(MF_STRING, SET_PASSWORD.into(), w!("&Set or Change Password..."))?;
-    password.append(MF_STRING, REMOVE_PASSWORD.into(), w!("&Remove Password"))?;
-    password.append(MF_STRING, UNLOCK_DOCUMENT.into(), w!("&Enter Password..."))?;
-    file.append(MF_POPUP, password.0 as usize, w!("Pass&word Protection"))?;
-    password.transfer();
-    for (id, name) in [
-        (RENAME_FILE, w!("&Rename...")),
-        (CLOSE_TAB, w!("&Close\tCtrl+W")),
-        (CLOSE_ALL, w!("Clos&e All")),
-    ] {
-        file.append(MF_STRING, id.into(), name)?;
-    }
-    let close_multiple = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, name) in [
-        (CLOSE_OTHERS, w!("Close All but Active Document")),
-        (CLOSE_UNPINNED, w!("Close All but Pinned Documents")),
-        (CLOSE_TABS_LEFT, w!("Close All Above")),
-        (CLOSE_TABS_RIGHT, w!("Close All Below")),
-        (CLOSE_UNCHANGED, w!("Close All Unchanged")),
-    ] {
-        close_multiple.append(MF_STRING, id.into(), name)?;
-    }
-    file.append(
-        MF_POPUP,
-        close_multiple.0 as usize,
-        subtitle("file-closeMore", "Close &Multiple Documents").as_ptr(),
-    )?;
-    close_multiple.transfer();
-    file.append(MF_STRING, DELETE_FILE.into(), w!("Move to Recycle &Bin"))?;
-    file.append(MF_SEPARATOR, 0, null())?;
-    file.append(MF_STRING, LOAD_SESSION.into(), w!("Load Sess&ion..."))?;
-    file.append(MF_STRING, SAVE_SESSION.into(), w!("Save Sess&ion..."))?;
-    file.append(MF_SEPARATOR, 0, null())?;
-    file.append(MF_STRING, PRINT.into(), w!("&Print...\tCtrl+P"))?;
-    file.append(MF_STRING, PRINT_NOW.into(), w!("Print No&w"))?;
-    file.append(MF_STRING, PAGE_SETUP.into(), w!("Page Setup..."))?;
-    file.append(MF_STRING, PRINT_SELECTION.into(), w!("Print Selection..."))?;
-    file.append(MF_SEPARATOR, 0, null())?;
-    file.append(
-        MF_STRING,
-        REOPEN_TAB.into(),
-        w!("Reopen Closed Tab\tCtrl+Shift+T"),
-    )?;
-    let recent = Menu::new(crate::dark_mode::create_popup_menu())?;
-    recent.append(MF_SEPARATOR, 0, null())?;
-    recent.append(
-        MF_STRING,
-        RECENT_OPEN_ALL.into(),
-        w!("Open All Recent Files"),
-    )?;
-    recent.append(MF_STRING, RECENT_CLEAR.into(), w!("Clear Recent Files"))?;
-    let limits = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (index, limit) in RECENT_LIMITS.into_iter().enumerate() {
-        let label = if limit == 0 {
-            "Disabled".to_owned()
-        } else {
-            limit.to_string()
-        };
-        limits.append(
-            MF_STRING,
-            usize::from(RECENT_LIMIT_START) + index,
-            wide(label).as_ptr(),
-        )?;
-    }
-    limits.append(MF_STRING, RECENT_LIMIT_CUSTOM.into(), w!("&Custom…"))?;
-    recent.append(MF_POPUP, limits.0 as usize, w!("History Limit"))?;
-    limits.transfer();
-    let recent_menu = recent.0;
-    file.append(
-        MF_POPUP,
-        recent.0 as usize,
-        subtitle("file-recentFiles", "Recent &Files").as_ptr(),
-    )?;
-    recent.transfer();
-    file.append(MF_SEPARATOR, 0, null())?;
-    file.append(MF_STRING, EXIT.into(), w!("E&xit"))?;
-    bar.append(MF_POPUP, file.0 as usize, title("file", "&File").as_ptr())?;
-    file.transfer();
-
-    let edit = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, name) in [
-        (UNDO, w!("&Undo\tCtrl+Z")),
-        (REDO, w!("&Redo\tCtrl+Y")),
-        (CUT, w!("Cu&t\tCtrl+X")),
-        (COPY, w!("&Copy\tCtrl+C")),
-        (url_links::COPY_LINK, w!("Copy Link at Caret")),
-        (PASTE, w!("&Paste\tCtrl+V")),
-        (clipboard_history::TOGGLE, w!("Clipboard &History")),
-        (character_panel::CHARACTER_PANEL, w!("Character &Panel")),
-        (SELECT_ALL, w!("Select &All\tCtrl+A")),
-        (crate::selection_mark::STREAM, w!("Begin/End &Select")),
-        (
-            crate::selection_mark::COLUMN,
-            w!("Begin/End Select in Column Mode"),
-        ),
-        (42006, w!("&Delete")),
-        (edit_ops::REDACT_SELECTION, w!("Redact Selection")),
-        (OPEN_SELECTED_FILE, w!("Open Selected File")),
-        (REVEAL_SELECTED_PATH, w!("Show Selected Path in Explorer")),
-        (crate::internet_search::SEARCH, w!("Search on Internet")),
-        (
-            crate::text_direction::RTL,
-            w!("Right-to-Left Text Direction"),
-        ),
-        (
-            crate::text_direction::LTR,
-            w!("Left-to-Right Text Direction"),
-        ),
-        (
-            crate::internet_search::CONFIGURE,
-            w!("Change Search Engine…"),
-        ),
-        (column_editor::COLUMN_EDITOR, w!("Column Editor...\tAlt+C")),
-        (TOGGLE_READ_ONLY, w!("Toggle Document Read Only")),
-        (TOGGLE_FILE_READ_ONLY, w!("Toggle File Read-Only Attribute")),
-        (ALL_READ_ONLY, w!("Set All Documents Read Only")),
-        (ALL_WRITABLE, w!("Clear Read Only from All Documents")),
-    ] {
-        edit.append(MF_STRING, id.into(), name)?;
-    }
-    let insert = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, label) in [
-        (crate::date_time::SHORT, w!("Date Time (short)")),
-        (crate::date_time::LONG, w!("Date Time (long)")),
-        (crate::date_time::CUSTOM, w!("Date Time (customized)")),
-    ] {
-        insert.append(MF_STRING, id.into(), label)?;
-    }
-    edit.append(
-        MF_POPUP,
-        insert.0 as usize,
-        subtitle("edit-insert", "Insert").as_ptr(),
-    )?;
-    insert.transfer();
-    let copy = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, label) in [
-        (COPY_TAB_PATH, w!("Copy Current Full File Path")),
-        (COPY_TAB_NAME, w!("Copy Current File Name")),
-        (COPY_TAB_DIRECTORY, w!("Copy Current Directory Path")),
-        (COPY_OPEN_NAMES, w!("Copy All File Names")),
-        (COPY_OPEN_PATHS, w!("Copy All File Paths")),
-    ] {
-        copy.append(MF_STRING, id.into(), label)?;
-    }
-    edit.append(
-        MF_POPUP,
-        copy.0 as usize,
-        subtitle("edit-copyToClipboard", "Cop&y to Clipboard").as_ptr(),
-    )?;
-    copy.transfer();
-    let paste_special = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, name) in [
-        (clipboard_formats::PASTE_HTML, w!("Paste HTML Content")),
-        (clipboard_formats::PASTE_RTF, w!("Paste RTF Content")),
-        (clipboard_formats::COPY_BINARY, w!("Copy Binary Content")),
-        (clipboard_formats::CUT_BINARY, w!("Cut Binary Content")),
-        (clipboard_formats::PASTE_BINARY, w!("Paste Binary Content")),
-    ] {
-        paste_special.append(MF_STRING, id.into(), name)?;
-    }
-    edit.append(
-        MF_POPUP,
-        paste_special.0 as usize,
-        subtitle("edit-pasteSpecial", "&Paste Special").as_ptr(),
-    )?;
-    paste_special.transfer();
-    for (offset, key, fallback) in [
-        (0, "edit-multiSelectALL", "Multi-select All"),
-        (4, "edit-multiSelectNext", "Multi-select Next"),
-    ] {
-        let selection = Menu::new(crate::dark_mode::create_popup_menu())?;
-        for (index, label) in [
-            w!("Ignore Case and Whole Word"),
-            w!("Match Case"),
-            w!("Match Whole Word"),
-            w!("Match Case and Whole Word"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            selection.append(
-                MF_STRING,
-                usize::from(search::MULTI_SELECT_FIRST) + offset + index,
-                label,
-            )?;
-        }
-        edit.append(
-            MF_POPUP,
-            selection.0 as usize,
-            subtitle(key, fallback).as_ptr(),
-        )?;
-        selection.transfer();
-    }
-    edit.append(
-        MF_STRING,
-        search::MULTI_SELECT_UNDO.into(),
-        w!("Undo Last Selection"),
-    )?;
-    edit.append(
-        MF_STRING,
-        search::MULTI_SELECT_SKIP.into(),
-        w!("Skip Last Selection"),
-    )?;
-    for (label, items) in [
-        (w!("&Line Operations"), edit_ops::LINE_COMMANDS),
-        (w!("Convert &Case"), edit_ops::CASE_COMMANDS),
-        (w!("&Whitespace Operations"), edit_ops::WHITESPACE_COMMANDS),
-        (w!("&Sort Lines"), edit_ops::SORT_COMMANDS),
-    ] {
-        let group = Menu::new(crate::dark_mode::create_popup_menu())?;
-        for &(id, text) in items {
-            group.append(MF_STRING, id.into(), wide(text).as_ptr())?;
-        }
-        edit.append(MF_POPUP, group.0 as usize, label)?;
-        group.transfer();
-    }
-    let completion = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, text) in [
-        (COMPLETE_API, w!("Language Completion\tCtrl+Space")),
-        (COMPLETE_DOCUMENT, w!("Document Words\tCtrl+Enter")),
-        (COMPLETE_PATH, w!("Path Completion\tCtrl+Alt+Space")),
-        (SHOW_CALL_TIP, w!("Function Parameters\tCtrl+Shift+Space")),
-        (PREVIOUS_CALL_TIP, w!("Previous Signature")),
-        (NEXT_CALL_TIP, w!("Next Signature")),
-    ] {
-        completion.append(MF_STRING, id.into(), text)?;
-    }
-    edit.append(
-        MF_POPUP,
-        completion.0 as usize,
-        subtitle("edit-autoCompletion", "&Auto-Completion").as_ptr(),
-    )?;
-    completion.transfer();
-    let comment_menu = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for &(id, label) in comments::COMMANDS {
-        let shortcut = match id {
-            42022 => "\tCtrl+Q",
-            42035 => "\tCtrl+K",
-            42036 => "\tCtrl+Shift+K",
-            42023 => "\tCtrl+Shift+Q",
-            _ => "",
-        };
-        comment_menu.append(
-            MF_STRING,
-            id.into(),
-            wide(format!("{label}{shortcut}")).as_ptr(),
-        )?;
-    }
-    edit.append(
-        MF_POPUP,
-        comment_menu.0 as usize,
-        subtitle("edit-comment", "Comment/&Uncomment").as_ptr(),
-    )?;
-    comment_menu.transfer();
-    bar.append(MF_POPUP, edit.0 as usize, title("edit", "&Edit").as_ptr())?;
-    edit.transfer();
-    let search = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, name) in [
-        (FIND, w!("&Find...\tCtrl+F")),
-        (FIND_NEXT, w!("Find &Next\tF3")),
-        (FIND_PREVIOUS, w!("Find &Previous\tShift+F3")),
-        (
-            search::SELECT_FIND_NEXT,
-            w!("Select and Find Next\tCtrl+F3"),
-        ),
-        (
-            search::SELECT_FIND_PREVIOUS,
-            w!("Select and Find Previous\tCtrl+Shift+F3"),
-        ),
-        (
-            search::VOLATILE_NEXT,
-            w!("Find (Volatile) Next\tCtrl+Alt+F3"),
-        ),
-        (
-            search::VOLATILE_PREVIOUS,
-            w!("Find (Volatile) Previous\tCtrl+Alt+Shift+F3"),
-        ),
-        (REPLACE, w!("&Replace...\tCtrl+H")),
-        (search::MARK, w!("&Mark...\tCtrl+M")),
-        (
-            crate::results_navigation::NEXT,
-            w!("Go to Next Found Result\tF4"),
-        ),
-        (
-            crate::results_navigation::PREVIOUS,
-            w!("Go to Previous Found Result\tShift+F4"),
-        ),
-        (
-            crate::results_navigation::FOCUS,
-            w!("Focus on Found Results\tF7"),
-        ),
-        (FIND_IN_FILES, w!("Find in Fi&les...\tCtrl+Shift+F")),
-        (
-            incremental_search::TOGGLE,
-            w!("&Incremental Search\tCtrl+Alt+I"),
-        ),
-        (search_files::FIND_IN_PROJECTS, w!("Find in &Projects...")),
-        (navigation::GO_TO_LINE, w!("&Go To...\tCtrl+G")),
-        (
-            navigation::GO_TO_MATCHING_BRACE,
-            w!("Go to &Matching Brace\tCtrl+B"),
-        ),
-        (
-            navigation::SELECT_MATCHING_BRACES,
-            w!("Select All In-betw&een {} [] or ()\tCtrl+Shift+B"),
-        ),
-        (
-            find_char::FIND_CHAR_IN_RANGE,
-            w!("Find Characters in Range..."),
-        ),
-    ] {
-        search.append(MF_STRING, id.into(), name)?;
-    }
-    for (key, title, first, stride, prefix, trailing) in [
-        (
-            "search-markAll",
-            "Style &All Occurrences of Token",
-            43022,
-            2,
-            "Using ",
-            &[][..],
-        ),
-        (
-            "search-markOne",
-            "Style &One Token",
-            43062,
-            1,
-            "Using ",
-            &[][..],
-        ),
-        (
-            "search-unmarkAll",
-            "Clear Style",
-            43023,
-            2,
-            "Clear ",
-            &[(43032, "Clear All Styles")][..],
-        ),
-        (
-            "search-jumpUp",
-            "&Jump Up",
-            43033,
-            1,
-            "",
-            &[(43038, "Find Mark Style")][..],
-        ),
-        (
-            "search-jumpDown",
-            "Jump &Down",
-            43039,
-            1,
-            "",
-            &[(43044, "Find Mark Style")][..],
-        ),
-        (
-            "search-copyStyledText",
-            "&Copy Styled Text",
-            43055,
-            1,
-            "",
-            &[
-                (43060, "All Styles"),
-                (search::COPY_MARKED_TEXT, "Find Mark Style"),
-            ][..],
-        ),
-    ] {
-        let styles = Menu::new(crate::dark_mode::create_popup_menu())?;
-        for (index, label) in [
-            "1st Style",
-            "2nd Style",
-            "3rd Style",
-            "4th Style",
-            "5th Style",
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let text = wide(format!("{prefix}{label}"));
-            styles.append(MF_STRING, first + stride * index, text.as_ptr())?;
-        }
-        for &(id, label) in trailing {
-            let text = wide(label);
-            styles.append(MF_STRING, id.into(), text.as_ptr())?;
-        }
-        search.append(MF_POPUP, styles.0 as usize, subtitle(key, title).as_ptr())?;
-        styles.transfer();
-    }
-    let bookmarks = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for &(id, name) in navigation::BOOKMARK_COMMANDS {
-        bookmarks.append(MF_STRING, id.into(), wide(name).as_ptr())?;
-    }
-    search.append(
-        MF_POPUP,
-        bookmarks.0 as usize,
-        subtitle("search-bookmark", "&Bookmarks").as_ptr(),
-    )?;
-    bookmarks.transfer();
-    let changes = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, label) in [
-        (change_history::NEXT, w!("Next Change")),
-        (change_history::PREVIOUS, w!("Previous Change")),
-        (change_history::CLEAR, w!("Clear Change History")),
-    ] {
-        changes.append(MF_STRING, id.into(), label)?;
-    }
-    search.append(
-        MF_POPUP,
-        changes.0 as usize,
-        subtitle("search-changeHistory", "Change &History").as_ptr(),
-    )?;
-    changes.transfer();
-    bar.append(
-        MF_POPUP,
-        search.0 as usize,
-        title("search", "&Search").as_ptr(),
-    )?;
-    search.transfer();
-
-    let view = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, name) in [
-        (view_settings::WORD_WRAP, w!("Word &Wrap")),
-        (
-            view_settings::SHOW_INDENT_GUIDES,
-            w!("Show Indentation Guides"),
-        ),
-        (view_settings::SHOW_WRAP_MARKERS, w!("Show Wrap Markers")),
-        (
-            view_settings::SYNC_VERTICAL,
-            w!("Synchronize Vertical Scrolling"),
-        ),
-        (
-            view_settings::SYNC_HORIZONTAL,
-            w!("Synchronize Horizontal Scrolling"),
-        ),
-        (NEXT_TAB, w!("&Next Tab\tCtrl+Page Down")),
-        (PREVIOUS_TAB, w!("&Previous Tab\tCtrl+Page Up")),
-        (SWITCH_NEXT, w!("Switch to Next Document\tCtrl+Tab")),
-        (QUICK_SWITCH, w!("Go to Open File…\tCtrl+Shift+O")),
-        (
-            SWITCH_PREVIOUS,
-            w!("Switch to Previous Document\tCtrl+Shift+Tab"),
-        ),
-        (TAB_TO_START, w!("Move Tab to Start")),
-        (TAB_TO_END, w!("Move Tab to End")),
-        (TAB_FORWARD, w!("Move Tab Forward\tCtrl+Shift+Page Down")),
-        (TAB_BACKWARD, w!("Move Tab Backward\tCtrl+Shift+Page Up")),
-        (MOVE_TO_OTHER_VIEW, w!("Move Tab to Other &View")),
-        (MOVE_TO_NEW_INSTANCE, w!("Move to New Instance")),
-        (OPEN_IN_NEW_INSTANCE, w!("Open in New Instance")),
-        (CLONE_TO_OTHER_VIEW, w!("&Clone Tab to Other View")),
-        (FOCUS_OTHER_VIEW, w!("Focus Other View\tF6")),
-        (PIN_TAB, w!("Pin or Unpin Current Tab")),
-        (TOGGLE_FUNCTION_LIST, w!("Function &List")),
-        (
-            markdown_preview::COMMAND,
-            w!("Markdown Preview\tCtrl+Shift+V"),
-        ),
-        (
-            markdown_preview::FULL_COMMAND,
-            w!("Show Only the Preview\tCtrl+Alt+V"),
-        ),
-        (function_list::FOCUS_COMMAND, w!("Focus Function List")),
-        (document_info::SUMMARY, w!("Document Summary...")),
-        (document_list::DOCUMENT_LIST, w!("&Document List")),
-        (document_map::DOCUMENT_MAP, w!("Document &Map")),
-        (TOGGLE_TAB_BARS, w!("Show or Hide Tab Bars")),
-        (TOGGLE_STATUS_BAR, w!("Show or Hide Status Bar")),
-        (TOGGLE_TOOLBAR, w!("Show or Hide Activity Bar")),
-        (TOGGLE_MENU_BAR, w!("Show or Hide Menu Button")),
-        (FOCUS_OPEN_EDITORS, w!("Focus Open Editors")),
-        (TOGGLE_ALWAYS_ON_TOP, w!("Always on Top")),
-        (view_mode::FULL_SCREEN, w!("Full Screen\tF11")),
-        (view_mode::POST_IT, w!("Post-It\tF12")),
-        (view_mode::DISTRACTION_FREE, w!("Distraction Free Mode")),
-        (TOGGLE_WORKSPACE, w!("Folder as &Workspace")),
-        (TOGGLE_MONITORING, w!("Monitor Current File")),
-        (REFRESH_WORKSPACE, w!("Refresh Workspace")),
-        (REMOVE_WORKSPACE_ROOT, w!("Remove Selected Workspace Root")),
-        (
-            REVEAL_WORKSPACE_FILE,
-            w!("Reveal Current File in Workspace"),
-        ),
-    ] {
-        view.append(MF_STRING, id.into(), name)?;
-    }
-    let toolbar_icons = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (index, label) in [
-        w!("Small Outlined Icons"),
-        w!("Large Outlined Icons"),
-        w!("Small Bold Icons"),
-        w!("Large Bold Icons"),
-        w!("Standard Icons"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        toolbar_icons.append(MF_STRING, usize::from(TOOLBAR_ICONS_FIRST) + index, label)?;
-    }
-    view.append(MF_POPUP, toolbar_icons.0 as usize, w!("Toolbar Icons"))?;
-    toolbar_icons.transfer();
-    let projects_menu = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for index in 0..projects::PANEL_COUNT {
-        projects_menu.append(
-            MF_STRING,
-            usize::from(projects::FIRST_PANEL) + index,
-            wide(tr(&format!("Project Panel {}", index + 1)).as_ref()).as_ptr(),
-        )?;
-    }
-    view.append(
-        MF_POPUP,
-        projects_menu.0 as usize,
-        subtitle("view-project", "&Project Panels").as_ptr(),
-    )?;
-    projects_menu.transfer();
-    let symbols = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, name) in [
-        (
-            view_settings::SHOW_ALL_CHARACTERS,
-            w!("Show All Characters"),
-        ),
-        (view_settings::SHOW_WHITESPACE, w!("Show Spaces and Tabs")),
-        (view_settings::SHOW_END_OF_LINE, w!("Show End of Line")),
-        (
-            view_settings::SHOW_NONPRINTING,
-            w!("Show Non-Printing Characters"),
-        ),
-        (
-            view_settings::SHOW_CONTROL_CHARACTERS,
-            w!("Show Control Characters and Unicode EOL"),
-        ),
-    ] {
-        symbols.append(MF_STRING, id.into(), name)?;
-    }
-    view.append(
-        MF_POPUP,
-        symbols.0 as usize,
-        subtitle("view-showSymbol", "Show S&ymbol").as_ptr(),
-    )?;
-    symbols.transfer();
-    let zoom = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, label) in [
-        (ZOOM_IN, w!("Zoom In")),
-        (ZOOM_OUT, w!("Zoom Out")),
-        (RESTORE_ZOOM, w!("Restore Default Zoom")),
-        (SYNC_ZOOM, w!("Synchronize Zoom between Views")),
-    ] {
-        zoom.append(MF_STRING, id.into(), label)?;
-    }
-    view.append(
-        MF_POPUP,
-        zoom.0 as usize,
-        subtitle("view-zoom", "&Zoom").as_ptr(),
-    )?;
-    zoom.transfer();
-    let tab_colors = tab_color_menu(locale, Some(None))?;
-    view.append(MF_POPUP, tab_colors.0 as usize, w!("Tab Color"))?;
-    tab_colors.transfer();
-    for (id, name) in [
-        (folding::FOLD_ALL, w!("Fold All\tAlt+0")),
-        (folding::UNFOLD_ALL, w!("Unfold All\tAlt+Shift+0")),
-        (folding::FOLD_CURRENT, w!("Fold Current Level\tCtrl+Alt+F")),
-        (
-            folding::UNFOLD_CURRENT,
-            w!("Unfold Current Level\tCtrl+Alt+Shift+F"),
-        ),
-    ] {
-        view.append(MF_STRING, id.into(), name)?;
-    }
-    for (base, label, shortcut) in [
-        (folding::FOLD_FIRST_LEVEL, w!("Fold Level"), "Alt"),
-        (folding::UNFOLD_FIRST_LEVEL, w!("Unfold Level"), "Alt+Shift"),
-    ] {
-        let levels = Menu::new(crate::dark_mode::create_popup_menu())?;
-        for offset in 0..folding::FOLD_LEVEL_COUNT {
-            let level = offset + 1;
-            levels.append(
-                MF_STRING,
-                (base + offset).into(),
-                wide(format!("Level {level}\t{shortcut}+{level}")).as_ptr(),
-            )?;
-        }
-        view.append(MF_POPUP, levels.0 as usize, label)?;
-        levels.transfer();
-    }
-    let themes = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (index, (name, _)) in Theme::bundled().enumerate() {
-        themes.append(
-            MF_STRING,
-            usize::from(FIRST_THEME) + index,
-            wide(name).as_ptr(),
-        )?;
-    }
-    themes.append(MF_SEPARATOR, 0, null())?;
-    themes.append(MF_STRING, LOAD_THEME.into(), w!("&Load Theme XML..."))?;
-    let browsers = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for &(id, name, _) in file_ops::BROWSERS {
-        browsers.append(MF_STRING, id.into(), wide(name).as_ptr())?;
-    }
-    view.append(
-        MF_POPUP,
-        browsers.0 as usize,
-        w!("View Current File in Browser"),
-    )?;
-    browsers.transfer();
-    view.append(MF_POPUP, themes.0 as usize, w!("&Editor Theme"))?;
-    themes.transfer();
-    bar.append(MF_POPUP, view.0 as usize, title("view", "&View").as_ptr())?;
-    view.transfer();
-
-    let encoding = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (base, label) in [
-        (CONVERT_ENCODING, w!("&Convert to")),
-        (REOPEN_ENCODING, w!("&Reopen as")),
-    ] {
-        let submenu = Menu::new(crate::dark_mode::create_popup_menu())?;
-        for (index, format) in ENCODINGS.iter().enumerate() {
-            if format.code_page().is_some() {
-                continue;
-            }
-            submenu.append(
-                MF_STRING,
-                usize::from(base) + index,
-                wide(format.label()).as_ptr(),
-            )?;
-        }
-        let (ansi, code_page) = if base == CONVERT_ENCODING {
-            (45009, CONVERT_CODE_PAGE)
-        } else {
-            (45004, REOPEN_CODE_PAGE)
-        };
-        submenu.append(MF_STRING, ansi, w!("ANSI (Windows system code page)"))?;
-        let character_sets = Menu::new(crate::dark_mode::create_popup_menu())?;
-        for pages in document::CODE_PAGES.chunk_by(|a, b| a.group == b.group) {
-            let group = Menu::new(crate::dark_mode::create_popup_menu())?;
-            for page in pages {
-                group.append(
-                    MF_STRING,
-                    usize::from(code_page + page.original_offset),
-                    wide(
-                        locale
-                            .command_label(REOPEN_CODE_PAGE + page.original_offset)
-                            .unwrap_or(page.label),
-                    )
-                    .as_ptr(),
-                )?;
-            }
-            character_sets.append(MF_POPUP, group.0 as usize, wide(pages[0].group).as_ptr())?;
-            group.transfer();
-        }
-        submenu.append(
-            MF_POPUP,
-            character_sets.0 as usize,
-            subtitle("encoding-characterSets", "Character Sets").as_ptr(),
-        )?;
-        character_sets.transfer();
-        encoding.append(MF_POPUP, submenu.0 as usize, label)?;
-        submenu.transfer();
-    }
-    let endings = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, label) in [
-        (EOL_CRLF, w!("Windows (CRLF)")),
-        (EOL_LF, w!("Unix (LF)")),
-        (EOL_CR, w!("Classic Mac (CR)")),
-    ] {
-        endings.append(MF_STRING, id.into(), label)?;
-    }
-    encoding.append(MF_POPUP, endings.0 as usize, w!("Line &Endings"))?;
-    endings.transfer();
-    bar.append(
-        MF_POPUP,
-        encoding.0 as usize,
-        title("encoding", "E&ncoding").as_ptr(),
-    )?;
-    encoding.transfer();
-
-    let (language, user_language_menu) = build_language_menu(locale, language_settings)?;
-    bar.append(
-        MF_POPUP,
-        language.0 as usize,
-        title("language", "&Language").as_ptr(),
-    )?;
-    language.transfer();
-    let tools = Menu::new(crate::dark_mode::create_popup_menu())?;
-    let comparison = Menu::new(crate::dark_mode::create_popup_menu())?;
-    comparison.append(
-        MF_STRING,
-        compare::FIRST.into(),
-        w!("Set as &First to Compare"),
-    )?;
-    comparison.append(MF_SEPARATOR, 0, null())?;
-    for (command, _, _, name) in compare::ALGORITHMS {
-        comparison.append(MF_STRING, command.into(), name)?;
-    }
-    comparison.append(MF_SEPARATOR, 0, null())?;
-    for (command, label) in [
-        (compare::PREVIOUS, w!("P&revious Difference")),
-        (compare::NEXT, w!("&Next Difference")),
-        (compare::CLEAR, w!("&Clear Comparison")),
-    ] {
-        comparison.append(MF_STRING, command.into(), label)?;
-    }
-    tools.append(MF_POPUP, comparison.0 as usize, w!("&Compare"))?;
-    comparison.transfer();
-    for (base, name, key) in hash_tools::MENUS {
-        let algorithm = Menu::new(crate::dark_mode::create_popup_menu())?;
-        for (offset, label) in [
-            w!("Generate from Text..."),
-            w!("Generate from Files..."),
-            w!("Hash Selection to Clipboard"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            algorithm.append(MF_STRING, usize::from(base) + offset, label)?;
-        }
-        tools.append(MF_POPUP, algorithm.0 as usize, subtitle(key, name).as_ptr())?;
-        algorithm.transfer();
-    }
-    bar.append(
-        MF_POPUP,
-        tools.0 as usize,
-        title("tools", "&Tools").as_ptr(),
-    )?;
-    tools.transfer();
-    let macro_menu = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (id, name) in [
-        (macros::START_RECORDING, w!("&Start Recording")),
-        (macros::STOP_RECORDING, w!("S&top Recording")),
-        (macros::PLAY, w!("&Play Recorded Macro")),
-        (macros::PLAY_MULTIPLE, w!("Run Macro &Multiple Times...")),
-        (macros::SAVE_NAMED, w!("&Save Recorded Macro...")),
-        (macros::PLAY_NAMED, w!("Play &Saved Macro...")),
-        (macros::EDIT_SHORTCUT, w!("Saved Macro Shortcuts...")),
-    ] {
-        macro_menu.append(MF_STRING, id.into(), name)?;
-    }
-    bar.append(
-        MF_POPUP,
-        macro_menu.0 as usize,
-        title("macro", "&Macro").as_ptr(),
-    )?;
-    macro_menu.transfer();
-    let settings = Menu::new(crate::dark_mode::create_popup_menu())?;
-    settings.append(
-        MF_STRING,
-        preferences::COMMAND.into(),
-        w!("&Preferences..."),
-    )?;
+/// Settings that Preferences covers. They are off the Settings menu, but Find Command and
+/// the Shortcut Mapper still list them, and their check marks follow the settings. The
+/// menu bar holds them as a disabled item, which no title bar menu shows.
+fn append_more_settings(bar: &Menu) -> io::Result<()> {
+    let more = Menu::new(crate::dark_mode::create_popup_menu())?;
     let editor_display = Menu::new(crate::dark_mode::create_popup_menu())?;
     let caret_width = Menu::new(crate::dark_mode::create_popup_menu())?;
     for (index, label) in editor_settings::CARET_LABELS.into_iter().enumerate() {
@@ -15384,7 +14670,7 @@ fn build_menu(
     ] {
         editor_display.append(MF_STRING, id.into(), label)?;
     }
-    settings.append(MF_POPUP, editor_display.0 as usize, w!("Editor Display"))?;
+    more.append(MF_POPUP, editor_display.0 as usize, w!("Editor Display"))?;
     editor_display.transfer();
     let tab_buttons = Menu::new(crate::dark_mode::create_popup_menu())?;
     tab_buttons.append(
@@ -15407,40 +14693,19 @@ fn build_menu(
         editor_settings::TAB_PINNED_ONLY.into(),
         w!("Pin Buttons on Pinned Tabs Only"),
     )?;
-    settings.append(MF_POPUP, tab_buttons.0 as usize, w!("Tab Buttons"))?;
+    more.append(MF_POPUP, tab_buttons.0 as usize, w!("Tab Buttons"))?;
     tab_buttons.transfer();
-    settings.append(
-        MF_STRING,
-        crate::file_dialog_settings::COMMAND.into(),
-        w!("Default Open/Save Directory…"),
-    )?;
-    settings.append(
-        MF_STRING,
-        crate::date_time::SETTINGS.into(),
-        w!("Date and Time Format…"),
-    )?;
-    settings.append(
-        MF_STRING,
-        shortcut_mapper::SHORTCUT_MAPPER.into(),
-        w!("Shortcut &Mapper..."),
-    )?;
-    settings.append(
-        MF_STRING,
-        EXPORT_SHORTCUTS.into(),
-        w!("Export Shortcuts XML…"),
-    )?;
-    settings.append(MF_STRING, UI_LANGUAGE.into(), w!("Menu &Language..."))?;
-    settings.append(
-        MF_STRING,
-        crate::language_menu_editor::COMMAND.into(),
-        w!("Visible Programming Languages…"),
-    )?;
-    settings.append(
-        MF_STRING,
-        style_configurator::COMMAND.into(),
-        w!("Style &Configurator..."),
-    )?;
-    let indent = Menu::new(crate::dark_mode::create_popup_menu())?;
+    more.commands(&[
+        (
+            crate::file_dialog_settings::COMMAND,
+            w!("Default Open/Save Directory…"),
+        ),
+        (crate::date_time::SETTINGS, w!("Date and Time Format…")),
+        (
+            crate::language_menu_editor::COMMAND,
+            w!("Visible Programming Languages…"),
+        ),
+    ])?;
     let tray_menu = Menu::new(crate::dark_mode::create_popup_menu())?;
     for (offset, label) in [
         w!("Off"),
@@ -15457,7 +14722,7 @@ fn build_menu(
             label,
         )?;
     }
-    settings.append(MF_POPUP, tray_menu.0 as usize, w!("Notification Area"))?;
+    more.append(MF_POPUP, tray_menu.0 as usize, w!("Notification Area"))?;
     tray_menu.transfer();
     let line_numbers = Menu::new(crate::dark_mode::create_popup_menu())?;
     line_numbers.append(
@@ -15470,30 +14735,8 @@ fn build_menu(
         editor_settings::LINE_NUMBER_CONSTANT.into(),
         w!("Constant"),
     )?;
-    settings.append(MF_POPUP, line_numbers.0 as usize, w!("Line Number Width"))?;
+    more.append(MF_POPUP, line_numbers.0 as usize, w!("Line Number Width"))?;
     line_numbers.transfer();
-    let appearance = Menu::new(crate::dark_mode::create_popup_menu())?;
-    for (offset, label) in [w!("Light"), w!("Dark"), w!("Follow Windows")]
-        .into_iter()
-        .enumerate()
-    {
-        appearance.append(
-            MF_STRING,
-            usize::from(editor_settings::APPEARANCE_FIRST) + offset,
-            label,
-        )?;
-    }
-    settings.append(MF_POPUP, appearance.0 as usize, w!("Appearance"))?;
-    appearance.transfer();
-    for (id, label) in [
-        (editor_settings::AUTO_INDENT_OFF, w!("Off")),
-        (editor_settings::AUTO_INDENT_BASIC, w!("Basic")),
-        (editor_settings::AUTO_INDENT_ADVANCED, w!("Advanced")),
-    ] {
-        indent.append(MF_STRING, id.into(), label)?;
-    }
-    settings.append(MF_POPUP, indent.0 as usize, w!("Automatic &Indentation"))?;
-    indent.transfer();
     let pairs = Menu::new(crate::dark_mode::create_popup_menu())?;
     for (id, label) in [
         (editor_settings::PAIR_PARENTHESES, w!("Parentheses")),
@@ -15511,7 +14754,7 @@ fn build_menu(
     ] {
         pairs.append(MF_STRING, id.into(), label)?;
     }
-    settings.append(MF_POPUP, pairs.0 as usize, w!("&Matching Pairs"))?;
+    more.append(MF_POPUP, pairs.0 as usize, w!("&Matching Pairs"))?;
     pairs.transfer();
     let links = Menu::new(crate::dark_mode::create_popup_menu())?;
     for (index, label) in [
@@ -15535,7 +14778,7 @@ fn build_menu(
         crate::url_scheme_settings::COMMAND.into(),
         w!("Additional Link Schemes…"),
     )?;
-    settings.append(MF_POPUP, links.0 as usize, w!("Clickable &Links"))?;
+    more.append(MF_POPUP, links.0 as usize, w!("Clickable &Links"))?;
     links.transfer();
     let changes = Menu::new(crate::dark_mode::create_popup_menu())?;
     for (index, label) in [
@@ -15553,7 +14796,7 @@ fn build_menu(
             label,
         )?;
     }
-    settings.append(MF_POPUP, changes.0 as usize, w!("Change &History"))?;
+    more.append(MF_POPUP, changes.0 as usize, w!("Change &History"))?;
     changes.transfer();
     let recovery = Menu::new(crate::dark_mode::create_popup_menu())?;
     for (id, label) in [
@@ -15568,27 +14811,851 @@ fn build_menu(
     ] {
         recovery.append(MF_STRING, id.into(), label)?;
     }
-    settings.append(MF_POPUP, recovery.0 as usize, w!("&Recovery and Backups"))?;
+    more.append(MF_POPUP, recovery.0 as usize, w!("&Recovery and Backups"))?;
     recovery.transfer();
+    bar.append(MF_POPUP | MF_GRAYED, more.0 as usize, w!("More Settings"))?;
+    more.transfer();
+    Ok(())
+}
+
+fn build_menu(
+    locale: &Locale,
+    language_settings: crate::legacy_settings::LanguageMenu,
+) -> io::Result<(Menu, HMENU, HMENU, HMENU, HMENU)> {
+    let title = |key, fallback| wide(locale.main_label(key).unwrap_or(fallback));
+    let subtitle = |key, fallback| wide(locale.submenu_label(key).unwrap_or(fallback));
+    let bar = Menu::new(unsafe { CreateMenu() })?;
+    let file = Menu::new(crate::dark_mode::create_popup_menu())?;
+    file.commands(&[
+        (NEW, w!("&New\tCtrl+N")),
+        (OPEN, w!("&Open...\tCtrl+O")),
+    ])?;
+    let recent = Menu::new(crate::dark_mode::create_popup_menu())?;
+    recent.separator()?;
+    recent.commands(&[
+        (REOPEN_TAB, w!("Reopen Closed Tab\tCtrl+Shift+T")),
+        (RECENT_OPEN_ALL, w!("Open All Recent Files")),
+        (RECENT_CLEAR, w!("Clear Recent Files")),
+    ])?;
+    let limits = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (index, limit) in RECENT_LIMITS.into_iter().enumerate() {
+        let label = if limit == 0 {
+            "Disabled".to_owned()
+        } else {
+            limit.to_string()
+        };
+        limits.append(
+            MF_STRING,
+            usize::from(RECENT_LIMIT_START) + index,
+            wide(label).as_ptr(),
+        )?;
+    }
+    limits.append(MF_STRING, RECENT_LIMIT_CUSTOM.into(), w!("&Custom…"))?;
+    recent.append(MF_POPUP, limits.0 as usize, w!("History Limit"))?;
+    limits.transfer();
+    let recent_menu = recent.0;
+    file.submenu(recent, subtitle("file-recentFiles", "Recent &Files").as_ptr())?;
+    file.commands(&[(OPEN_FOLDER_WORKSPACE, w!("Open Folder as &Workspace..."))])?;
+    file.separator()?;
+    file.commands(&[
+        (SAVE, w!("&Save\tCtrl+S")),
+        (SAVE_AS, w!("Save &As...\tCtrl+Shift+S")),
+        (SAVE_ALL, w!("Sa&ve All")),
+    ])?;
+    let password = Menu::new(crate::dark_mode::create_popup_menu())?;
+    password.commands(&[
+        (SET_PASSWORD, w!("&Set or Change Password...")),
+        (REMOVE_PASSWORD, w!("&Remove Password")),
+        (UNLOCK_DOCUMENT, w!("&Enter Password...")),
+    ])?;
+    file.submenu(password, w!("Pass&word Protection"))?;
+    file.separator()?;
+    let manage = Menu::new(crate::dark_mode::create_popup_menu())?;
+    manage.commands(&[
+        (RENAME_FILE, w!("&Rename...")),
+        (RELOAD, w!("Re&load from Disk")),
+        (SAVE_COPY_AS, w!("Save a Cop&y As...")),
+        (DELETE_FILE, w!("Move to Recycle &Bin")),
+    ])?;
+    manage.separator()?;
+    let containing = Menu::new(crate::dark_mode::create_popup_menu())?;
+    containing.commands(&[
+        (OPEN_CONTAINING_FOLDER, w!("Explorer")),
+        (OPEN_COMMAND_PROMPT, w!("cmd")),
+        (OPEN_POWERSHELL, w!("PowerShell")),
+    ])?;
+    containing.separator()?;
+    containing.commands(&[(CONTAINING_FOLDER_WORKSPACE, w!("Folder as Workspace"))])?;
+    manage.submenu(
+        containing,
+        subtitle("file-openFolder", "Open Containing &Folder").as_ptr(),
+    )?;
+    manage.commands(&[(OPEN_DEFAULT_VIEWER, w!("Open in &Default Viewer"))])?;
+    file.submenu(manage, w!("File Mana&gement"))?;
+    let session = Menu::new(crate::dark_mode::create_popup_menu())?;
+    session.commands(&[
+        (LOAD_SESSION, w!("Load Sess&ion...")),
+        (SAVE_SESSION, w!("Save Sess&ion...")),
+    ])?;
+    file.submenu(session, w!("Sess&ion"))?;
+    let print = Menu::new(crate::dark_mode::create_popup_menu())?;
+    print.commands(&[
+        (PRINT, w!("&Print...\tCtrl+P")),
+        (PRINT_NOW, w!("Print No&w")),
+        (PRINT_SELECTION, w!("Print Selection...")),
+        (PAGE_SETUP, w!("Page Setup...")),
+    ])?;
+    file.submenu(print, w!("&Print"))?;
+    file.separator()?;
+    file.commands(&[(CLOSE_TAB, w!("&Close\tCtrl+W"))])?;
+    let close_multiple = Menu::new(crate::dark_mode::create_popup_menu())?;
+    close_multiple.commands(&[
+        (CLOSE_ALL, w!("Clos&e All")),
+        (CLOSE_OTHERS, w!("Close All but Active Document")),
+        (CLOSE_UNPINNED, w!("Close All but Pinned Documents")),
+        (CLOSE_TABS_LEFT, w!("Close All Above")),
+        (CLOSE_TABS_RIGHT, w!("Close All Below")),
+        (CLOSE_UNCHANGED, w!("Close All Unchanged")),
+    ])?;
+    file.submenu(
+        close_multiple,
+        subtitle("file-closeMore", "Close &Multiple Documents").as_ptr(),
+    )?;
+    file.commands(&[(EXIT, w!("E&xit"))])?;
+    bar.submenu(file, title("file", "&File").as_ptr())?;
+
+    let edit = Menu::new(crate::dark_mode::create_popup_menu())?;
+    edit.commands(&[(UNDO, w!("&Undo\tCtrl+Z")), (REDO, w!("&Redo\tCtrl+Y"))])?;
+    edit.separator()?;
+    edit.commands(&[
+        (CUT, w!("Cu&t\tCtrl+X")),
+        (COPY, w!("&Copy\tCtrl+C")),
+        (PASTE, w!("&Paste\tCtrl+V")),
+        (42006, w!("&Delete")),
+        (SELECT_ALL, w!("Select &All\tCtrl+A")),
+    ])?;
+    edit.separator()?;
+    let clipboard = Menu::new(crate::dark_mode::create_popup_menu())?;
+    clipboard.commands(&[
+        (clipboard_history::TOGGLE, w!("Clipboard &History")),
+        (url_links::COPY_LINK, w!("Copy Link at Caret")),
+    ])?;
+    clipboard.separator()?;
+    clipboard.commands(&[
+        (COPY_TAB_PATH, w!("Copy Current Full File Path")),
+        (COPY_TAB_NAME, w!("Copy Current File Name")),
+        (COPY_TAB_DIRECTORY, w!("Copy Current Directory Path")),
+        (COPY_OPEN_NAMES, w!("Copy All File Names")),
+        (COPY_OPEN_PATHS, w!("Copy All File Paths")),
+    ])?;
+    clipboard.separator()?;
+    clipboard.commands(&[
+        (clipboard_formats::PASTE_HTML, w!("Paste HTML Content")),
+        (clipboard_formats::PASTE_RTF, w!("Paste RTF Content")),
+        (clipboard_formats::COPY_BINARY, w!("Copy Binary Content")),
+        (clipboard_formats::CUT_BINARY, w!("Cut Binary Content")),
+        (clipboard_formats::PASTE_BINARY, w!("Paste Binary Content")),
+    ])?;
+    edit.submenu(clipboard, w!("Clip&board"))?;
+    let selecting = Menu::new(crate::dark_mode::create_popup_menu())?;
+    selecting.commands(&[
+        (crate::selection_mark::STREAM, w!("Begin/End &Select")),
+        (
+            crate::selection_mark::COLUMN,
+            w!("Begin/End Select in Column Mode"),
+        ),
+    ])?;
+    selecting.separator()?;
+    for (offset, key, fallback) in [
+        (0, "edit-multiSelectALL", "Multi-select All"),
+        (4, "edit-multiSelectNext", "Multi-select Next"),
+    ] {
+        let selection = Menu::new(crate::dark_mode::create_popup_menu())?;
+        for (index, label) in [
+            w!("Ignore Case and Whole Word"),
+            w!("Match Case"),
+            w!("Match Whole Word"),
+            w!("Match Case and Whole Word"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            selection.append(
+                MF_STRING,
+                usize::from(search::MULTI_SELECT_FIRST) + offset + index,
+                label,
+            )?;
+        }
+        selecting.append(
+            MF_POPUP,
+            selection.0 as usize,
+            subtitle(key, fallback).as_ptr(),
+        )?;
+        selection.transfer();
+    }
+    selecting.commands(&[
+        (search::MULTI_SELECT_UNDO, w!("Undo Last Selection")),
+        (search::MULTI_SELECT_SKIP, w!("Skip Last Selection")),
+    ])?;
+    edit.submenu(selecting, w!("S&election"))?;
+    let selected = Menu::new(crate::dark_mode::create_popup_menu())?;
+    selected.commands(&[
+        (OPEN_SELECTED_FILE, w!("Open Selected File")),
+        (REVEAL_SELECTED_PATH, w!("Show Selected Path in Explorer")),
+        (crate::internet_search::SEARCH, w!("Search on Internet")),
+        (
+            crate::internet_search::CONFIGURE,
+            w!("Change Search Engine…"),
+        ),
+    ])?;
+    selected.separator()?;
+    selected.commands(&[(edit_ops::REDACT_SELECTION, w!("Redact Selection"))])?;
+    edit.submenu(selected, w!("With Selected Te&xt"))?;
+    let insert = Menu::new(crate::dark_mode::create_popup_menu())?;
+    insert.commands(&[
+        (crate::date_time::SHORT, w!("Date Time (short)")),
+        (crate::date_time::LONG, w!("Date Time (long)")),
+        (crate::date_time::CUSTOM, w!("Date Time (customized)")),
+    ])?;
+    insert.separator()?;
+    insert.commands(&[
+        (character_panel::CHARACTER_PANEL, w!("Character &Panel")),
+        (column_editor::COLUMN_EDITOR, w!("Column Editor...\tAlt+C")),
+    ])?;
+    edit.submenu(insert, subtitle("edit-insert", "Insert").as_ptr())?;
+    edit.separator()?;
+    for (label, items) in [
+        (w!("&Line Operations"), edit_ops::LINE_COMMANDS),
+        (w!("&Sort Lines"), edit_ops::SORT_COMMANDS),
+        (w!("Convert &Case"), edit_ops::CASE_COMMANDS),
+        (w!("&Whitespace Operations"), edit_ops::WHITESPACE_COMMANDS),
+    ] {
+        let group = Menu::new(crate::dark_mode::create_popup_menu())?;
+        for &(id, text) in items {
+            group.append(MF_STRING, id.into(), wide(text).as_ptr())?;
+        }
+        edit.append(MF_POPUP, group.0 as usize, label)?;
+        group.transfer();
+    }
+    let comment_menu = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for &(id, label) in comments::COMMANDS {
+        let shortcut = match id {
+            42022 => "\tCtrl+Q",
+            42035 => "\tCtrl+K",
+            42036 => "\tCtrl+Shift+K",
+            42023 => "\tCtrl+Shift+Q",
+            _ => "",
+        };
+        comment_menu.append(
+            MF_STRING,
+            id.into(),
+            wide(format!("{label}{shortcut}")).as_ptr(),
+        )?;
+    }
+    edit.append(
+        MF_POPUP,
+        comment_menu.0 as usize,
+        subtitle("edit-comment", "Comment/&Uncomment").as_ptr(),
+    )?;
+    comment_menu.transfer();
+    let completion = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (id, text) in [
+        (COMPLETE_API, w!("Language Completion\tCtrl+Space")),
+        (COMPLETE_DOCUMENT, w!("Document Words\tCtrl+Enter")),
+        (COMPLETE_PATH, w!("Path Completion\tCtrl+Alt+Space")),
+        (SHOW_CALL_TIP, w!("Function Parameters\tCtrl+Shift+Space")),
+        (PREVIOUS_CALL_TIP, w!("Previous Signature")),
+        (NEXT_CALL_TIP, w!("Next Signature")),
+    ] {
+        completion.append(MF_STRING, id.into(), text)?;
+    }
+    edit.append(
+        MF_POPUP,
+        completion.0 as usize,
+        subtitle("edit-autoCompletion", "&Auto-Completion").as_ptr(),
+    )?;
+    completion.transfer();
+    edit.separator()?;
+    let read_only = Menu::new(crate::dark_mode::create_popup_menu())?;
+    read_only.commands(&[
+        (TOGGLE_READ_ONLY, w!("Toggle Document Read Only")),
+        (TOGGLE_FILE_READ_ONLY, w!("Toggle File Read-Only Attribute")),
+        (ALL_READ_ONLY, w!("Set All Documents Read Only")),
+        (ALL_WRITABLE, w!("Clear Read Only from All Documents")),
+    ])?;
+    edit.submenu(read_only, w!("Read &Only"))?;
+    bar.submenu(edit, title("edit", "&Edit").as_ptr())?;
+
+    let search = Menu::new(crate::dark_mode::create_popup_menu())?;
+    search.commands(&[
+        (FIND, w!("&Find...\tCtrl+F")),
+        (REPLACE, w!("&Replace...\tCtrl+H")),
+        (FIND_IN_FILES, w!("Find in Fi&les...\tCtrl+Shift+F")),
+        (FIND_NEXT, w!("Find &Next\tF3")),
+        (FIND_PREVIOUS, w!("Find &Previous\tShift+F3")),
+        (
+            incremental_search::TOGGLE,
+            w!("&Incremental Search\tCtrl+Alt+I"),
+        ),
+        (navigation::GO_TO_LINE, w!("&Go To...\tCtrl+G")),
+    ])?;
+    search.separator()?;
+    let results = Menu::new(crate::dark_mode::create_popup_menu())?;
+    results.commands(&[
+        (
+            crate::results_navigation::FOCUS,
+            w!("Focus on Found Results\tF7"),
+        ),
+        (
+            crate::results_navigation::NEXT,
+            w!("Go to Next Found Result\tF4"),
+        ),
+        (
+            crate::results_navigation::PREVIOUS,
+            w!("Go to Previous Found Result\tShift+F4"),
+        ),
+    ])?;
+    search.submenu(results, w!("Found Res&ults"))?;
+    let marks = Menu::new(crate::dark_mode::create_popup_menu())?;
+    marks.commands(&[(search::MARK, w!("&Mark...\tCtrl+M"))])?;
+    marks.separator()?;
+    for (key, title, first, stride, prefix, trailing) in [
+        (
+            "search-markAll",
+            "Style &All Occurrences of Token",
+            43022,
+            2,
+            "Using ",
+            &[][..],
+        ),
+        (
+            "search-markOne",
+            "Style &One Token",
+            43062,
+            1,
+            "Using ",
+            &[][..],
+        ),
+        (
+            "search-unmarkAll",
+            "Clear Style",
+            43023,
+            2,
+            "Clear ",
+            &[(43032, "Clear All Styles")][..],
+        ),
+        (
+            "search-jumpUp",
+            "&Jump Up",
+            43033,
+            1,
+            "",
+            &[(43038, "Find Mark Style")][..],
+        ),
+        (
+            "search-jumpDown",
+            "Jump &Down",
+            43039,
+            1,
+            "",
+            &[(43044, "Find Mark Style")][..],
+        ),
+        (
+            "search-copyStyledText",
+            "&Copy Styled Text",
+            43055,
+            1,
+            "",
+            &[
+                (43060, "All Styles"),
+                (search::COPY_MARKED_TEXT, "Find Mark Style"),
+            ][..],
+        ),
+    ] {
+        let styles = Menu::new(crate::dark_mode::create_popup_menu())?;
+        for (index, label) in [
+            "1st Style",
+            "2nd Style",
+            "3rd Style",
+            "4th Style",
+            "5th Style",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let text = wide(format!("{prefix}{label}"));
+            styles.append(MF_STRING, first + stride * index, text.as_ptr())?;
+        }
+        for &(id, label) in trailing {
+            let text = wide(label);
+            styles.append(MF_STRING, id.into(), text.as_ptr())?;
+        }
+        marks.append(MF_POPUP, styles.0 as usize, subtitle(key, title).as_ptr())?;
+        styles.transfer();
+    }
+    search.submenu(marks, w!("Mark with &Styles"))?;
+    let bookmarks = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for &(id, name) in navigation::BOOKMARK_COMMANDS {
+        bookmarks.append(MF_STRING, id.into(), wide(name).as_ptr())?;
+    }
+    search.append(
+        MF_POPUP,
+        bookmarks.0 as usize,
+        subtitle("search-bookmark", "&Bookmarks").as_ptr(),
+    )?;
+    bookmarks.transfer();
+    let changes = Menu::new(crate::dark_mode::create_popup_menu())?;
     for (id, label) in [
+        (change_history::NEXT, w!("Next Change")),
+        (change_history::PREVIOUS, w!("Previous Change")),
+        (change_history::CLEAR, w!("Clear Change History")),
+    ] {
+        changes.append(MF_STRING, id.into(), label)?;
+    }
+    search.append(
+        MF_POPUP,
+        changes.0 as usize,
+        subtitle("search-changeHistory", "Change &History").as_ptr(),
+    )?;
+    changes.transfer();
+    let braces = Menu::new(crate::dark_mode::create_popup_menu())?;
+    braces.commands(&[
+        (
+            navigation::GO_TO_MATCHING_BRACE,
+            w!("Go to &Matching Brace\tCtrl+B"),
+        ),
+        (
+            navigation::SELECT_MATCHING_BRACES,
+            w!("Select All In-betw&een {} [] or ()\tCtrl+Shift+B"),
+        ),
+    ])?;
+    search.submenu(braces, w!("Br&ackets"))?;
+    let more = Menu::new(crate::dark_mode::create_popup_menu())?;
+    more.commands(&[
+        (
+            search::SELECT_FIND_NEXT,
+            w!("Select and Find Next\tCtrl+F3"),
+        ),
+        (
+            search::SELECT_FIND_PREVIOUS,
+            w!("Select and Find Previous\tCtrl+Shift+F3"),
+        ),
+        (
+            search::VOLATILE_NEXT,
+            w!("Find (Volatile) Next\tCtrl+Alt+F3"),
+        ),
+        (
+            search::VOLATILE_PREVIOUS,
+            w!("Find (Volatile) Previous\tCtrl+Alt+Shift+F3"),
+        ),
+    ])?;
+    more.separator()?;
+    more.commands(&[
+        (search_files::FIND_IN_PROJECTS, w!("Find in &Projects...")),
+        (
+            find_char::FIND_CHAR_IN_RANGE,
+            w!("Find Characters in Range..."),
+        ),
+    ])?;
+    search.submenu(more, w!("M&ore Find Commands"))?;
+    bar.submenu(search, title("search", "&Search").as_ptr())?;
+
+    let view = Menu::new(crate::dark_mode::create_popup_menu())?;
+    view.commands(&[
+        (view_settings::WORD_WRAP, w!("Word &Wrap")),
+        (
+            markdown_preview::COMMAND,
+            w!("Markdown Preview\tCtrl+Shift+V"),
+        ),
+        (
+            markdown_preview::FULL_COMMAND,
+            w!("Show Only the Preview\tCtrl+Alt+V"),
+        ),
+        (TOGGLE_FUNCTION_LIST, w!("Function &List")),
+    ])?;
+    view.separator()?;
+    let tabs = Menu::new(crate::dark_mode::create_popup_menu())?;
+    tabs.commands(&[
+        (NEXT_TAB, w!("&Next Tab\tCtrl+Page Down")),
+        (PREVIOUS_TAB, w!("&Previous Tab\tCtrl+Page Up")),
+        (SWITCH_NEXT, w!("Switch to Next Document\tCtrl+Tab")),
+        (
+            SWITCH_PREVIOUS,
+            w!("Switch to Previous Document\tCtrl+Shift+Tab"),
+        ),
+        (QUICK_SWITCH, w!("Go to Open File…\tCtrl+Shift+O")),
+    ])?;
+    tabs.separator()?;
+    tabs.commands(&[
+        (TAB_TO_START, w!("Move Tab to Start")),
+        (TAB_TO_END, w!("Move Tab to End")),
+        (TAB_FORWARD, w!("Move Tab Forward\tCtrl+Shift+Page Down")),
+        (TAB_BACKWARD, w!("Move Tab Backward\tCtrl+Shift+Page Up")),
+    ])?;
+    tabs.separator()?;
+    tabs.commands(&[(PIN_TAB, w!("Pin or Unpin Current Tab"))])?;
+    tabs.submenu(tab_color_menu(locale, Some(None))?, w!("Tab Color"))?;
+    view.submenu(tabs, w!("&Tabs"))?;
+    let split = Menu::new(crate::dark_mode::create_popup_menu())?;
+    split.commands(&[
+        (MOVE_TO_OTHER_VIEW, w!("Move Tab to Other &View")),
+        (CLONE_TO_OTHER_VIEW, w!("&Clone Tab to Other View")),
+        (FOCUS_OTHER_VIEW, w!("Focus Other View\tF6")),
+        (
+            view_settings::SYNC_VERTICAL,
+            w!("Synchronize Vertical Scrolling"),
+        ),
+        (
+            view_settings::SYNC_HORIZONTAL,
+            w!("Synchronize Horizontal Scrolling"),
+        ),
+    ])?;
+    split.separator()?;
+    split.commands(&[
+        (MOVE_TO_NEW_INSTANCE, w!("Move to New Instance")),
+        (OPEN_IN_NEW_INSTANCE, w!("Open in New Instance")),
+    ])?;
+    view.submenu(split, w!("Split and New Wi&ndow"))?;
+    let panels = Menu::new(crate::dark_mode::create_popup_menu())?;
+    panels.commands(&[
+        (document_list::DOCUMENT_LIST, w!("&Document List")),
+        (document_map::DOCUMENT_MAP, w!("Document &Map")),
+    ])?;
+    let projects_menu = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for index in 0..projects::PANEL_COUNT {
+        projects_menu.append(
+            MF_STRING,
+            usize::from(projects::FIRST_PANEL) + index,
+            wide(tr(&format!("Project Panel {}", index + 1)).as_ref()).as_ptr(),
+        )?;
+    }
+    panels.append(
+        MF_POPUP,
+        projects_menu.0 as usize,
+        subtitle("view-project", "&Project Panels").as_ptr(),
+    )?;
+    projects_menu.transfer();
+    panels.separator()?;
+    panels.commands(&[
+        (FOCUS_OPEN_EDITORS, w!("Focus Open Editors")),
+        (function_list::FOCUS_COMMAND, w!("Focus Function List")),
+    ])?;
+    view.submenu(panels, w!("&Panels"))?;
+    let workspace = Menu::new(crate::dark_mode::create_popup_menu())?;
+    workspace.commands(&[
+        (TOGGLE_WORKSPACE, w!("Folder as &Workspace")),
+        (REFRESH_WORKSPACE, w!("Refresh Workspace")),
+        (REMOVE_WORKSPACE_ROOT, w!("Remove Selected Workspace Root")),
+        (
+            REVEAL_WORKSPACE_FILE,
+            w!("Reveal Current File in Workspace"),
+        ),
+    ])?;
+    view.submenu(workspace, w!("Wor&kspace"))?;
+    let folds = Menu::new(crate::dark_mode::create_popup_menu())?;
+    folds.commands(&[
+        (folding::FOLD_ALL, w!("Fold All\tAlt+0")),
+        (folding::UNFOLD_ALL, w!("Unfold All\tAlt+Shift+0")),
+        (folding::FOLD_CURRENT, w!("Fold Current Level\tCtrl+Alt+F")),
+        (
+            folding::UNFOLD_CURRENT,
+            w!("Unfold Current Level\tCtrl+Alt+Shift+F"),
+        ),
+    ])?;
+    for (base, label, shortcut) in [
+        (folding::FOLD_FIRST_LEVEL, w!("Fold Level"), "Alt"),
+        (folding::UNFOLD_FIRST_LEVEL, w!("Unfold Level"), "Alt+Shift"),
+    ] {
+        let levels = Menu::new(crate::dark_mode::create_popup_menu())?;
+        for offset in 0..folding::FOLD_LEVEL_COUNT {
+            let level = offset + 1;
+            levels.append(
+                MF_STRING,
+                (base + offset).into(),
+                wide(format!("Level {level}\t{shortcut}+{level}")).as_ptr(),
+            )?;
+        }
+        folds.append(MF_POPUP, levels.0 as usize, label)?;
+        levels.transfer();
+    }
+    view.submenu(folds, w!("Code &Folding"))?;
+    view.separator()?;
+    let symbols = Menu::new(crate::dark_mode::create_popup_menu())?;
+    symbols.commands(&[
+        (
+            view_settings::SHOW_ALL_CHARACTERS,
+            w!("Show All Characters"),
+        ),
+        (view_settings::SHOW_WHITESPACE, w!("Show Spaces and Tabs")),
+        (view_settings::SHOW_END_OF_LINE, w!("Show End of Line")),
+        (
+            view_settings::SHOW_NONPRINTING,
+            w!("Show Non-Printing Characters"),
+        ),
+        (
+            view_settings::SHOW_CONTROL_CHARACTERS,
+            w!("Show Control Characters and Unicode EOL"),
+        ),
+        (
+            view_settings::SHOW_INDENT_GUIDES,
+            w!("Show Indentation Guides"),
+        ),
+        (view_settings::SHOW_WRAP_MARKERS, w!("Show Wrap Markers")),
+    ])?;
+    view.submenu(symbols, subtitle("view-showSymbol", "Show S&ymbol").as_ptr())?;
+    let zoom = Menu::new(crate::dark_mode::create_popup_menu())?;
+    zoom.commands(&[
+        (ZOOM_IN, w!("Zoom In")),
+        (ZOOM_OUT, w!("Zoom Out")),
+        (RESTORE_ZOOM, w!("Restore Default Zoom")),
+        (SYNC_ZOOM, w!("Synchronize Zoom between Views")),
+    ])?;
+    view.submenu(zoom, subtitle("view-zoom", "&Zoom").as_ptr())?;
+    let themes = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (index, (name, _)) in Theme::bundled().enumerate() {
+        themes.append(
+            MF_STRING,
+            usize::from(FIRST_THEME) + index,
+            wide(name).as_ptr(),
+        )?;
+    }
+    themes.append(MF_SEPARATOR, 0, null())?;
+    themes.append(MF_STRING, LOAD_THEME.into(), w!("&Load Theme XML..."))?;
+    view.submenu(themes, w!("&Editor Theme"))?;
+    view.separator()?;
+    let screen = Menu::new(crate::dark_mode::create_popup_menu())?;
+    screen.commands(&[
+        (view_mode::FULL_SCREEN, w!("Full Screen\tF11")),
+        (view_mode::POST_IT, w!("Post-It\tF12")),
+        (view_mode::DISTRACTION_FREE, w!("Distraction Free Mode")),
+        (TOGGLE_ALWAYS_ON_TOP, w!("Always on Top")),
+    ])?;
+    view.submenu(screen, w!("Sc&reen Mode"))?;
+    let elements = Menu::new(crate::dark_mode::create_popup_menu())?;
+    elements.commands(&[
+        (TOGGLE_TAB_BARS, w!("Show or Hide Tab Bars")),
+        (TOGGLE_STATUS_BAR, w!("Show or Hide Status Bar")),
+        (TOGGLE_TOOLBAR, w!("Show or Hide Activity Bar")),
+        (TOGGLE_MENU_BAR, w!("Show or Hide Menu Button")),
+    ])?;
+    let toolbar_icons = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (index, label) in [
+        w!("Small Outlined Icons"),
+        w!("Large Outlined Icons"),
+        w!("Small Bold Icons"),
+        w!("Large Bold Icons"),
+        w!("Standard Icons"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        toolbar_icons.append(MF_STRING, usize::from(TOOLBAR_ICONS_FIRST) + index, label)?;
+    }
+    elements.append(MF_POPUP, toolbar_icons.0 as usize, w!("Toolbar Icons"))?;
+    toolbar_icons.transfer();
+    view.submenu(elements, w!("&Bars and Buttons"))?;
+    let document = Menu::new(crate::dark_mode::create_popup_menu())?;
+    document.commands(&[
+        (document_info::SUMMARY, w!("Document Summary...")),
+        (TOGGLE_MONITORING, w!("Monitor Current File")),
+    ])?;
+    let browsers = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for &(id, name, _) in file_ops::BROWSERS {
+        browsers.append(MF_STRING, id.into(), wide(name).as_ptr())?;
+    }
+    document.submenu(browsers, w!("View Current File in Browser"))?;
+    document.separator()?;
+    document.commands(&[
+        (
+            crate::text_direction::RTL,
+            w!("Right-to-Left Text Direction"),
+        ),
+        (
+            crate::text_direction::LTR,
+            w!("Left-to-Right Text Direction"),
+        ),
+    ])?;
+    view.submenu(document, w!("D&ocument Tools"))?;
+    bar.submenu(view, title("view", "&View").as_ptr())?;
+
+    let encoding = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (base, label) in [
+        (CONVERT_ENCODING, w!("&Convert to")),
+        (REOPEN_ENCODING, w!("&Reopen as")),
+    ] {
+        let submenu = Menu::new(crate::dark_mode::create_popup_menu())?;
+        for (index, format) in ENCODINGS.iter().enumerate() {
+            if format.code_page().is_some() {
+                continue;
+            }
+            submenu.append(
+                MF_STRING,
+                usize::from(base) + index,
+                wide(format.label()).as_ptr(),
+            )?;
+        }
+        let (ansi, code_page) = if base == CONVERT_ENCODING {
+            (45009, CONVERT_CODE_PAGE)
+        } else {
+            (45004, REOPEN_CODE_PAGE)
+        };
+        submenu.append(MF_STRING, ansi, w!("ANSI (Windows system code page)"))?;
+        let character_sets = Menu::new(crate::dark_mode::create_popup_menu())?;
+        for pages in document::CODE_PAGES.chunk_by(|a, b| a.group == b.group) {
+            let group = Menu::new(crate::dark_mode::create_popup_menu())?;
+            for page in pages {
+                group.append(
+                    MF_STRING,
+                    usize::from(code_page + page.original_offset),
+                    wide(
+                        locale
+                            .command_label(REOPEN_CODE_PAGE + page.original_offset)
+                            .unwrap_or(page.label),
+                    )
+                    .as_ptr(),
+                )?;
+            }
+            character_sets.append(MF_POPUP, group.0 as usize, wide(pages[0].group).as_ptr())?;
+            group.transfer();
+        }
+        submenu.append(
+            MF_POPUP,
+            character_sets.0 as usize,
+            subtitle("encoding-characterSets", "Character Sets").as_ptr(),
+        )?;
+        character_sets.transfer();
+        encoding.append(MF_POPUP, submenu.0 as usize, label)?;
+        submenu.transfer();
+    }
+    let endings = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (id, label) in [
+        (EOL_CRLF, w!("Windows (CRLF)")),
+        (EOL_LF, w!("Unix (LF)")),
+        (EOL_CR, w!("Classic Mac (CR)")),
+    ] {
+        endings.append(MF_STRING, id.into(), label)?;
+    }
+    encoding.append(MF_POPUP, endings.0 as usize, w!("Line &Endings"))?;
+    endings.transfer();
+    bar.append(
+        MF_POPUP,
+        encoding.0 as usize,
+        title("encoding", "E&ncoding").as_ptr(),
+    )?;
+    encoding.transfer();
+
+    let (language, user_language_menu) = build_language_menu(locale, language_settings)?;
+    bar.append(
+        MF_POPUP,
+        language.0 as usize,
+        title("language", "&Language").as_ptr(),
+    )?;
+    language.transfer();
+    let tools = Menu::new(crate::dark_mode::create_popup_menu())?;
+    let comparison = Menu::new(crate::dark_mode::create_popup_menu())?;
+    comparison.append(
+        MF_STRING,
+        compare::FIRST.into(),
+        w!("Set as &First to Compare"),
+    )?;
+    comparison.append(MF_SEPARATOR, 0, null())?;
+    for (command, _, _, name) in compare::ALGORITHMS {
+        comparison.append(MF_STRING, command.into(), name)?;
+    }
+    comparison.append(MF_SEPARATOR, 0, null())?;
+    for (command, label) in [
+        (compare::PREVIOUS, w!("P&revious Difference")),
+        (compare::NEXT, w!("&Next Difference")),
+        (compare::CLEAR, w!("&Clear Comparison")),
+    ] {
+        comparison.append(MF_STRING, command.into(), label)?;
+    }
+    tools.append(MF_POPUP, comparison.0 as usize, w!("&Compare"))?;
+    comparison.transfer();
+    for (base, name, key) in hash_tools::MENUS {
+        let algorithm = Menu::new(crate::dark_mode::create_popup_menu())?;
+        for (offset, label) in [
+            w!("Generate from Text..."),
+            w!("Generate from Files..."),
+            w!("Hash Selection to Clipboard"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            algorithm.append(MF_STRING, usize::from(base) + offset, label)?;
+        }
+        tools.append(MF_POPUP, algorithm.0 as usize, subtitle(key, name).as_ptr())?;
+        algorithm.transfer();
+    }
+    bar.append(
+        MF_POPUP,
+        tools.0 as usize,
+        title("tools", "&Tools").as_ptr(),
+    )?;
+    tools.transfer();
+    let macro_menu = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (id, name) in [
+        (macros::START_RECORDING, w!("&Start Recording")),
+        (macros::STOP_RECORDING, w!("S&top Recording")),
+        (macros::PLAY, w!("&Play Recorded Macro")),
+        (macros::PLAY_MULTIPLE, w!("Run Macro &Multiple Times...")),
+        (macros::SAVE_NAMED, w!("&Save Recorded Macro...")),
+        (macros::PLAY_NAMED, w!("Play &Saved Macro...")),
+        (macros::EDIT_SHORTCUT, w!("Saved Macro Shortcuts...")),
+    ] {
+        macro_menu.append(MF_STRING, id.into(), name)?;
+    }
+    bar.append(
+        MF_POPUP,
+        macro_menu.0 as usize,
+        title("macro", "&Macro").as_ptr(),
+    )?;
+    macro_menu.transfer();
+    let settings = Menu::new(crate::dark_mode::create_popup_menu())?;
+    settings.commands(&[
+        (preferences::COMMAND, w!("&Preferences...")),
+        (shortcut_mapper::SHORTCUT_MAPPER, w!("Shortcut &Mapper...")),
+        (style_configurator::COMMAND, w!("Style &Configurator...")),
+        (UI_LANGUAGE, w!("Menu &Language...")),
+    ])?;
+    settings.separator()?;
+    let appearance = Menu::new(crate::dark_mode::create_popup_menu())?;
+    for (offset, label) in [w!("Light"), w!("Dark"), w!("Follow Windows")]
+        .into_iter()
+        .enumerate()
+    {
+        appearance.append(
+            MF_STRING,
+            usize::from(editor_settings::APPEARANCE_FIRST) + offset,
+            label,
+        )?;
+    }
+    settings.append(MF_POPUP, appearance.0 as usize, w!("Appearance"))?;
+    appearance.transfer();
+    let typing = Menu::new(crate::dark_mode::create_popup_menu())?;
+    typing.commands(&[
         (editor_settings::TAB_WIDTH, w!("Tab &Width...")),
         (
             editor_settings::INSERT_SPACES,
             w!("Insert Spaces Instead of Tabs"),
         ),
-        (
-            editor_settings::AUTOMATIC_COMPLETION,
-            w!("Automatic Completion"),
-        ),
-    ] {
-        settings.append(MF_STRING, id.into(), label)?;
-    }
-    bar.append(
-        MF_POPUP,
-        settings.0 as usize,
-        title("settings", "Settin&gs").as_ptr(),
-    )?;
-    settings.transfer();
+    ])?;
+    let indent = Menu::new(crate::dark_mode::create_popup_menu())?;
+    indent.commands(&[
+        (editor_settings::AUTO_INDENT_OFF, w!("Off")),
+        (editor_settings::AUTO_INDENT_BASIC, w!("Basic")),
+        (editor_settings::AUTO_INDENT_ADVANCED, w!("Advanced")),
+    ])?;
+    typing.submenu(indent, w!("Automatic &Indentation"))?;
+    typing.separator()?;
+    typing.commands(&[(
+        editor_settings::AUTOMATIC_COMPLETION,
+        w!("Automatic Completion"),
+    )])?;
+    settings.submenu(typing, w!("&Indentation and Completion"))?;
+    settings.separator()?;
+    settings.commands(&[(EXPORT_SHORTCUTS, w!("Export Shortcuts XML…"))])?;
+    bar.submenu(settings, title("settings", "Settin&gs").as_ptr())?;
     let run = Menu::new(crate::dark_mode::create_popup_menu())?;
     run.append(MF_STRING, run_commands::RUN.into(), w!("&Run...\tF5"))?;
     run.append(
@@ -15624,6 +15691,8 @@ fn build_menu(
         title("Window", "&Window").as_ptr(),
     )?;
     windows.transfer();
+    append_more_settings(&bar)?;
+    crate::command_finder::remember(bar.0);
     if locale.id != "english" {
         localization::apply_commands(bar.0, locale, |id| legacy_command(id as LPARAM))?;
         localization::set_direction(bar.0, locale.rtl)?;
@@ -15678,6 +15747,11 @@ fn install_plugin_menu(
 
 fn install_help_menu(menu: HMENU, locale: &Locale) -> io::Result<()> {
     let help = Menu::new(crate::dark_mode::create_popup_menu())?;
+    help.commands(&[(
+        crate::command_finder::COMMAND,
+        w!("&Find Command...\tCtrl+Shift+P"),
+    )])?;
+    help.separator()?;
     for (command, fallback) in [
         (app_info::ARGUMENTS, "Command Line Arguments…"),
         (app_info::DEBUG, "Debug Info…"),
@@ -15695,6 +15769,7 @@ fn install_help_menu(menu: HMENU, locale: &Locale) -> io::Result<()> {
     if unsafe { AppendMenuW(menu, MF_POPUP, help.0 as usize, name.as_ptr()) } == 0 {
         return Err(io::Error::last_os_error());
     }
+    crate::command_finder::remember(help.0);
     translate_menu(menu);
     help.transfer();
     if locale.rtl {
@@ -15823,6 +15898,31 @@ mod menu_language_tests {
             if !submenu.is_null() {
                 labels(submenu, &format!("{path}{text} > "), found);
             }
+        }
+    }
+
+    #[test]
+    fn the_title_menus_stay_short_and_leave_out_the_settings_of_preferences() {
+        let locale = localization::find("english").unwrap();
+        let (bar, ..) = build_menu(locale, Settings::default().language_menu).unwrap();
+        install_help_menu(bar.0, locale).unwrap();
+        let mut hidden = Vec::new();
+        for position in 0..unsafe { GetMenuItemCount(bar.0) } {
+            let menu = unsafe { GetSubMenu(bar.0, position) };
+            if !workbench::is_shown_menu(bar.0, position) {
+                hidden.push(menu);
+                continue;
+            }
+            let commands = (0..unsafe { GetMenuItemCount(menu) })
+                // A separator has no ID.
+                .filter(|&at| unsafe { GetMenuItemID(menu, at) } != 0)
+                .count();
+            // One line for each letter of the language names.
+            assert!(commands <= 18 || position == LANGUAGE_MENU_POSITION as i32, "menu {position}: {commands}");
+        }
+        assert_eq!(hidden.len(), 1);
+        for command in [editor_settings::VIRTUAL_SPACE, BACKUP_ADJACENT, editor_settings::PAIR_TAGS] {
+            assert!(!menu_containing_item(hidden[0], command).is_null());
         }
     }
 

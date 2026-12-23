@@ -41,6 +41,12 @@ pub const COMPARE_CLOSE: u16 = 44189;
 pub const FIRST_TITLE_MENU: u16 = 44300;
 pub const LAST_TITLE_MENU: u16 = FIRST_TITLE_MENU + 31;
 
+/// The menu bar also holds the settings that no title bar menu shows, as a disabled item.
+pub fn is_shown_menu(bar: HMENU, index: i32) -> bool {
+    let state = unsafe { GetMenuState(bar, index as u32, MF_BYPOSITION) };
+    state & MF_GRAYED == 0
+}
+
 /// A heading of the title bar, or the button that holds the ones that do not fit.
 pub fn is_title_menu(command: u16) -> bool {
     command == MENU_OVERFLOW || (FIRST_TITLE_MENU..=LAST_TITLE_MENU).contains(&command)
@@ -190,6 +196,7 @@ pub struct Header {
     /// On the divider of the preview: gives it the whole document area and back.
     preview_expand: HWND,
     expand_labels: [*const u16; 2],
+    expand_tips: [*const u16; 2],
     expand_size: Cell<i32>,
     comparison: HWND,
     comparison_close: HWND,
@@ -263,10 +270,16 @@ enum ButtonKind {
     Caption(usize),
 }
 
+/// The button on the preview's divider was pulled: the client x where it was pressed, and
+/// the point where the pointer is now.
+pub const PREVIEW_GRIP: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP + 63;
+
 struct ButtonState {
     command: usize,
     kind: ButtonKind,
     paint: Cell<(Palette, bool)>,
+    /// Where the pointer pressed the button, while it may still become a drag.
+    press: Cell<Option<i32>>,
 }
 
 fn button_state(window: HWND) -> Option<*const ButtonState> {
@@ -303,6 +316,10 @@ impl Header {
         let tab_labels = [w!("Hide Tabs"), w!("Show Tabs")].map(tr_w);
         let preview_labels = [w!("Open Markdown Preview"), w!("Close Markdown Preview")].map(tr_w);
         let expand_labels = [w!("Show Only the Preview"), w!("Show Source and Preview")].map(tr_w);
+        let expand_tips = [
+            w!("Click to show only the preview, drag to resize"),
+            w!("Click to show the source, drag to resize"),
+        ].map(tr_w);
         let header = Self {
             tips,
             zoomed: Cell::new(false),
@@ -382,6 +399,7 @@ impl Header {
                 ButtonKind::PreviewExpand,
             )?,
             expand_labels,
+            expand_tips,
             expand_size: Cell::new(0),
             comparison: surface(owner, instance, COMPARISON_HEADER)?,
             comparison_close: create_button(
@@ -414,6 +432,7 @@ impl Header {
                 .iter()
                 .any(|heading| heading.index == index)
                 || unsafe { GetSubMenu(source, index as i32) }.is_null()
+                || !is_shown_menu(source, index as i32)
             {
                 continue;
             }
@@ -907,13 +926,13 @@ impl Header {
         let left = divider.map_or(area.left, |gap| crate::divider::line(gap, false).left - size / 2);
         let height = area.bottom - area.top;
         let visible = visible && height >= 4 * size && area.right - area.left >= 4 * size;
-        if !unsafe { GetPropW(self.preview_expand, ACTIVE) }.is_null() != full {
+        let resized = self.expand_size.replace(size) != size;
+        if resized || !unsafe { GetPropW(self.preview_expand, ACTIVE) }.is_null() != full {
             set_active(self.preview_expand, full);
-            let label = self.expand_labels[usize::from(full)];
-            unsafe { SetWindowTextW(self.preview_expand, label) };
-            self.tips.set_button_label(self.preview_expand, label);
+            unsafe { SetWindowTextW(self.preview_expand, self.expand_labels[usize::from(full)]) };
+            self.tips.set_button_label(self.preview_expand, self.expand_tips[usize::from(full)]);
         }
-        if self.expand_size.replace(size) != size {
+        if resized {
             // What is around the circle, such as the source's scroll bar, stays visible.
             unsafe { SetWindowRgn(self.preview_expand, CreateEllipticRgn(0, 0, size + 1, size + 1), 1) };
         }
@@ -1267,7 +1286,6 @@ fn is_hot(item: &DRAWITEMSTRUCT) -> bool {
 
 fn draw_preview_expand(item: &DRAWITEMSTRUCT, palette: Palette, high_contrast: bool) {
     let (dc, bounds, dpi) = (item.hDC, item.rcItem, dpi::window_dpi(item.hwndItem));
-    let full = !unsafe { GetPropW(item.hwndItem, ACTIVE) }.is_null();
     let hot = is_hot(item) || item.itemState & windows_sys::Win32::UI::Controls::ODS_FOCUS != 0;
     fill(dc, bounds, palette.surface);
     let size = bounds.right - bounds.left;
@@ -1285,8 +1303,7 @@ fn draw_preview_expand(item: &DRAWITEMSTRUCT, palette: Palette, high_contrast: b
         size,
         if hot { palette.hover } else { palette.surface },
     );
-    let name = if full { "lucide-chevrons-right" } else { "lucide-chevrons-left" };
-    svg_icons::draw(dc, name, bounds, dpi::scale(14, dpi), icon);
+    svg_icons::draw(dc, "lucide-chevrons-left-right", bounds, dpi::scale(14, dpi), icon);
 }
 
 struct Placement {
@@ -1441,6 +1458,7 @@ fn button(
         command: usize::from(id),
         kind,
         paint: Cell::new((Palette::appearance(false, false), false)),
+        press: Cell::new(None),
     });
     let state = Box::into_raw(state);
     if unsafe { SetWindowSubclass(button, Some(button_proc), BUTTON_SUBCLASS, state as usize) } == 0
@@ -1454,6 +1472,49 @@ fn button(
     Ok(button)
 }
 
+/// The button on the preview's divider moves the divider when it is dragged. Pulling it
+/// further than a click may move hands the mouse to the main window, and the button then
+/// sees neither a click nor the release.
+fn drag_preview_expand(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    press: &Cell<Option<i32>>,
+) -> Option<LRESULT> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetFocus};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{IDC_SIZEWE, LoadCursorW, SM_CXDRAG, SetCursor, WM_CAPTURECHANGED, WM_SETCURSOR};
+    let x = i32::from(lparam as i16);
+    match message {
+        WM_SETCURSOR => {
+            unsafe { SetCursor(LoadCursorW(null_mut(), IDC_SIZEWE)) };
+            return Some(1);
+        }
+        WM_LBUTTONDOWN => press.set(Some(x)),
+        WM_LBUTTONUP | WM_CAPTURECHANGED => press.set(None),
+        WM_MOUSEMOVE
+            if wparam & 1 != 0
+                && press.get().is_some_and(|start| (x - start).abs() > unsafe { GetSystemMetrics(SM_CXDRAG) })
+                && unsafe { GetCapture() } == window =>
+        {
+            let owner = unsafe { GetParent(window) };
+            let mut points = [press.take().unwrap_or(x), x].map(|x| POINT { x, y: i32::from((lparam >> 16) as i16) });
+            unsafe {
+                MapWindowPoints(window, owner, points.as_mut_ptr(), 2);
+                ReleaseCapture();
+                SetFocus(owner);
+                let [start, now] = points;
+                let at = (now.x & 0xffff) | (now.y << 16);
+                SendMessageW(owner, PREVIEW_GRIP, start.x as usize, at as isize);
+            }
+            return Some(0);
+        }
+        _ => {}
+    }
+    None
+}
+
 unsafe extern "system" fn button_proc(
     window: HWND,
     message: u32,
@@ -1462,6 +1523,11 @@ unsafe extern "system" fn button_proc(
     subclass: usize,
     data: usize,
 ) -> LRESULT {
+    if matches!(unsafe { &(*(data as *const ButtonState)).kind }, ButtonKind::PreviewExpand)
+        && let Some(result) = drag_preview_expand(window, message, wparam, lparam, unsafe { &(*(data as *const ButtonState)).press })
+    {
+        return result;
+    }
     match message {
         WM_ERASEBKGND => return 1,
         WM_MOUSEMOVE => {

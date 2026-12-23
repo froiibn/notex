@@ -49,6 +49,8 @@ mod cmake_lexer;
 #[cfg(target_os = "windows")]
 mod column_editor;
 #[cfg(target_os = "windows")]
+mod command_finder;
+#[cfg(target_os = "windows")]
 mod comments;
 #[cfg(target_os = "windows")]
 mod compare;

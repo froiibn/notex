@@ -47,8 +47,6 @@ pub const DELAY: u32 = 85;
 const REFRESH_QUEUED: *const u16 = w!("notex.MarkdownRefreshQueued");
 const MAX_DOCUMENT_BYTES: isize = 4 * 1024 * 1024;
 const SCI_GETLENGTH: u32 = 2006;
-/// Longest line of text, so a wide preview stays readable.
-const READING_WIDTH: i32 = 860;
 const EM_EXLINEFROMCHAR: u32 = WM_USER + 54;
 const EM_EXSETSEL: u32 = WM_USER + 55;
 const EM_SETBKGNDCOLOR: u32 = WM_USER + 67;
@@ -207,7 +205,8 @@ impl Preview {
         unsafe { OleUninitialize() };
     }
 
-    /// `full` keeps the margin clear for the button that brings the source back.
+    /// Beside the source the text fills the width the user chose. `full` leaves a twentieth
+    /// of the width on each side, and at least the room of the button at the left edge.
     pub fn layout(&self, bounds: RECT, dpi: u32, visible: bool, full: bool) -> bool {
         if !self.enabled() {
             return false;
@@ -235,8 +234,11 @@ impl Preview {
         workbench::move_child(self.window, bounds.left, bounds.top, width, height);
         let mut client = RECT::default();
         unsafe { GetClientRect(self.window, &mut client) };
-        let padding = dpi::scale(if full { 30 } else { 14 }, dpi)
-            .max((client.right - dpi::scale(READING_WIDTH, dpi)) / 2);
+        let padding = if full {
+            dpi::scale(30, dpi).max(client.right / 20)
+        } else {
+            dpi::scale(14, dpi)
+        };
         let format = RECT {
             left: padding,
             top: dpi::scale(10, dpi),
@@ -247,7 +249,10 @@ impl Preview {
         if !old_visible {
             unsafe { ShowWindow(self.window, SW_SHOWNA) };
         }
-        let width = ((format.right - format.left) * 1440 / dpi as i32).max(360);
+        // The scroll bar appears once the text is longer than the window. Tables and images
+        // leave its room from the start, so their right edge is not cut off then.
+        let bar = dpi::scale(17, dpi);
+        let width = ((width - bar - 2 * padding) * 1440 / dpi as i32).max(360);
         let changed = self.width.replace(width) != width;
         if !changed {
             self.anchor.set(None);

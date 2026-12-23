@@ -131,7 +131,7 @@ impl Default for Settings {
         search_fill_selection: true, search_fill_word: true, search_fill_limit: 1024,
         selection_threshold: 1024, search_monospace: false, search_remains_open: false,
         search_one_entry_per_line: true, search_prefer_disk: false, check_recent_files: false,
-        recent_in_submenu: false, instance_mode: 0, keep_panels_without_session: [false; 8],
+        recent_in_submenu: true, instance_mode: 0, keep_panels_without_session: [false; 8],
         workspace_symlinks: false, workspace_extension: String::new(), cloud_directory: String::new(),
         large_allow_smart: false, large_allow_braces: false, suppress_large_warning: false,
         print: Print::default(), indentation: Default::default(), indentation_default: Default::default(), update_interval_days:15, update_mode:1, registered_extensions: String::new(),
