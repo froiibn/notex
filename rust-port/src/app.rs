@@ -607,6 +607,8 @@ struct Tab {
     preview: bool,
     /// The preview takes the whole document area.
     preview_full: bool,
+    /// The preview changes the document instead of only showing it. Not saved.
+    preview_edit: bool,
     monitoring: bool,
     observed_stamp: Option<Option<FileStamp>>,
     unavailable_bookmarks: Option<Vec<usize>>,
@@ -987,6 +989,7 @@ impl App {
             rtl: false,
             preview: false,
             preview_full: false,
+            preview_edit: false,
             monitoring: false,
             observed_stamp: None,
             unavailable_bookmarks: None,
@@ -1171,7 +1174,7 @@ impl App {
         // closes the preview of the document on screen only.
         if !next[3] && self.markdown_preview.enabled() {
             let tab = &mut self.tabs[self.active];
-            (tab.preview, tab.preview_full) = (false, false);
+            (tab.preview, tab.preview_full, tab.preview_edit) = (false, false, false);
         }
         let previews = self.tabs.iter().any(|tab| tab.preview);
         if !self.builtin_restore_pending.get() && next[3] != previews
@@ -1229,6 +1232,7 @@ impl App {
             let (rect,visible)=bounds(panel);self.projects.layout_panel(index,rect,self.metrics.dpi(),visible);
         }
         let (rect,visible)=bounds(BuiltinPanel::Markdown);
+        let rect=self.header.layout_format(rect,self.metrics.dpi(),visible&&self.preview_editing());
         if self.markdown_preview.layout(rect,self.metrics.dpi(),visible,self.preview_full()) { self.schedule_markdown_preview(); }
     }
 
@@ -2686,9 +2690,97 @@ impl App {
         let open = self.preview_open();
         self.check_view_command(markdown_preview::COMMAND, open);
         self.header.set_file_preview_open(open);
+        let editing = self.preview_editing();
+        self.check_view_command(markdown_preview::EDIT_COMMAND, editing);
+        self.header.set_preview_editing(editing);
         let markdown_file = self.shown_tab().and_then(|tab| tab.path.as_deref()).and_then(Path::extension)
             .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
         self.header.set_file_preview_available(open || markdown_file)
+    }
+
+    /// Whether the preview of the active document changes it.
+    fn preview_editing(&self) -> bool {
+        self.preview_open() && self.tab().preview_edit && MarkdownPreview::editable(self.active_editor())
+    }
+
+    fn toggle_preview_editing(&mut self) -> io::Result<()> {
+        if !self.can_preview_markdown() || self.window_view.distraction_free() {
+            return Ok(());
+        }
+        let edit = !self.preview_editing();
+        if edit && !MarkdownPreview::editable(self.active_editor()) {
+            let text = wide(&*crate::ui_text::tr("This document can only be edited in the source: it is read-only, larger than 1 MB, or not Unicode text."));
+            unsafe { crate::confirmation::message_box(self.window, text.as_ptr(), APP_NAME_W, MB_OK | MB_ICONINFORMATION) };
+            return Ok(());
+        }
+        if edit {
+            if !self.preview_open() {
+                self.toggle_markdown_preview()?;
+            }
+            if let Some(panels) = &self.builtin_panels {
+                panels.show_beside_document(BuiltinPanel::Markdown)?;
+            }
+        }
+        self.tabs[self.active].preview_edit = edit;
+        self.layout();
+        self.update_markdown_preview();
+        if edit || self.preview_full() {
+            unsafe { SetFocus(self.markdown_preview.hwnd()) };
+        } else {
+            unsafe { SetFocus(self.active_editor().hwnd()) };
+        }
+        Ok(())
+    }
+
+    /// A command of the tools above the preview.
+    fn format_preview(&mut self, command: u16) -> io::Result<()> {
+        if !self.markdown_preview.live() {
+            return Ok(());
+        }
+        let done = match command {
+            markdown_preview::STYLE_MENU | markdown_preview::MORE_MENU => {
+                let more = command == markdown_preview::MORE_MENU;
+                let menu = Menu::new(crate::dark_mode::create_popup_menu())?;
+                let items = if more {
+                    self.header.hidden_formats()
+                } else {
+                    let current = u16::from(self.markdown_preview.format().heading);
+                    (0..).zip(workbench::PARAGRAPH_STYLES)
+                        .map(|(level, label)| (markdown_preview::FIRST_STYLE + level, label, level == current))
+                        .collect()
+                };
+                for (command, label, on) in items {
+                    menu.append(MF_STRING | if on { MF_CHECKED } else { 0 }, usize::from(command), label)?;
+                }
+                translate_menu(menu.0);
+                let anchor = self.header.format_anchor(more);
+                let chosen = unsafe {
+                    TrackPopupMenuEx(menu.0, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, anchor.x, anchor.y, self.window, null())
+                };
+                if chosen != 0 {
+                    return self.format_preview(chosen as u16);
+                }
+                true
+            }
+            markdown_preview::FORMAT_LINK => match self.markdown_preview.link() {
+                Some((range, address)) => {
+                    let input = crate::prompt::Input::Text { initial: &address, numeric: false };
+                    let answer = crate::prompt::prompt_with_limit(self.window, "Link", "Address (empty to remove the link):", input, 2048)?;
+                    match answer {
+                        Some(crate::prompt::InputValue::Text(address)) => self.markdown_preview.set_link(range, &address),
+                        _ => true,
+                    }
+                }
+                None => false,
+            },
+            _ => self.markdown_preview.run(command),
+        };
+        if !done {
+            crate::preferences::extra::sound::feedback(crate::preferences::extra::with_current(|settings| settings.mute_sounds), "", true);
+        }
+        self.session_changed = true;
+        unsafe { SetFocus(self.markdown_preview.hwnd()) };
+        Ok(())
     }
 
     /// The preview is in front beside a document it can replace.
@@ -2743,11 +2835,13 @@ impl App {
         let editor = self.active_editor().hwnd();
         let caret = [SCI_GETCURRENTPOS, SCI_GETANCHOR].map(|message| unsafe { SendMessageW(editor, message, 0, 0) });
         let split = self.panes.iter().all(|pane| pane.selected.is_some());
+        // What the preview itself changed is not out of sight.
+        let own = self.markdown_preview.take_own_edit();
         let edited = markdown_preview::take_source_edit();
         let focused = unsafe { GetFocus() };
         let source_focused = focused == self.window || self.editor_handles().contains(&focused);
         let previous = self.preview_source.replace(Some((self.tab().id, caret, split)));
-        let revealed = previous.is_some_and(|(tab, old_caret, old_split)| {
+        let revealed = !own && previous.is_some_and(|(tab, old_caret, old_split)| {
             tab == self.tab().id && (edited || caret != old_caret) || split && !old_split
         });
         if !revealed {
@@ -2767,7 +2861,7 @@ impl App {
                 unsafe { SetFocus(self.window) };
             }
             let tab = &mut self.tabs[self.active];
-            (tab.preview, tab.preview_full) = (false, false);
+            (tab.preview, tab.preview_full, tab.preview_edit) = (false, false, false);
             if !self.tabs.iter().any(|tab| tab.preview) {
                 self.markdown_preview.close();
             }
@@ -2796,6 +2890,7 @@ impl App {
     }
 
     fn update_markdown_preview(&self) {
+        self.markdown_preview.set_editing(self.preview_editing());
         match self.markdown_preview.update(
             self.tab().id,
             self.tab().path.as_deref(),
@@ -4399,6 +4494,7 @@ impl App {
             rtl: content.rtl,
             preview: false,
             preview_full: false,
+            preview_edit: false,
             monitoring: false,
             observed_stamp: None,
             unavailable_bookmarks: content.unavailable_bookmarks,
@@ -8605,6 +8701,14 @@ impl App {
     }
 
     fn command(&mut self, command: u16) {
+        if self.markdown_preview.live() {
+            // Text that an input method still holds belongs to the document first.
+            self.markdown_preview.flush();
+            if matches!(command, UNDO | REDO) && !self.editor_handles().contains(&unsafe { GetFocus() }) {
+                self.markdown_preview.undo(command == REDO);
+                return;
+            }
+        }
         let editor = self.active_editor().hwnd();
         // These work on the source, even when they find nothing or the caret stays.
         if matches!(
@@ -9623,6 +9727,8 @@ impl App {
             }
             markdown_preview::COMMAND => self.toggle_markdown_preview(),
             markdown_preview::FULL_COMMAND => self.toggle_full_preview(),
+            markdown_preview::EDIT_COMMAND => self.toggle_preview_editing(),
+            markdown_preview::STYLE_MENU..=markdown_preview::MORE_MENU => self.format_preview(command),
             workbench::FILE_PREVIEW | workbench::RAIL_PREVIEW => {
                 self.toggle_markdown_preview().map(|()| {
                     unsafe { SetFocus(self.active_editor().hwnd()) };
@@ -12989,6 +13095,7 @@ fn run_window(
         ),
         shortcut(b'V'.into(), FCONTROL | FSHIFT, markdown_preview::COMMAND),
         shortcut(b'V'.into(), FCONTROL | FALT, markdown_preview::FULL_COMMAND),
+        shortcut(b'E'.into(), FCONTROL | FALT, markdown_preview::EDIT_COMMAND),
         ctrl(b'S', SAVE),
         ctrl(b'P', PRINT),
         shortcut(b'S'.into(), FCONTROL | FSHIFT, SAVE_AS),
@@ -13436,6 +13543,20 @@ fn message_loop(window: HWND, app: &RefCell<App>) -> io::Result<()> {
                         app.set_preview_full(false);
                         continue;
                     }
+                }
+                if message.message == WM_KEYDOWN
+                    && let Some(command) = {
+                        let app = app.borrow();
+                        let editing = message.hwnd == app.markdown_preview.hwnd() && app.markdown_preview.live();
+                        if editing { markdown_preview::shortcut(&message) } else { None }
+                    }
+                {
+                    if command == 0 {
+                        DispatchMessageW(&message);
+                    } else {
+                        SendMessageW(window, WM_COMMAND, command.into(), 0);
+                    }
+                    continue;
                 }
                 let switch = app.borrow_mut().switcher.filter(&message);
                 match switch {
@@ -14106,6 +14227,7 @@ unsafe extern "system" fn window_proc(
                         let _ = app.refresh_function_list();
                     }
                 }
+                markdown_preview::FORMAT_CHANGED => app.header.show_format(app.markdown_preview.format()),
                 WM_TIMER if wparam == markdown_preview::REFRESH_TIMER => {
                     markdown_preview::cancel_refresh(window);
                     app.markdown_preview.mark_dirty();
@@ -15308,6 +15430,10 @@ fn build_menu(
         (
             markdown_preview::FULL_COMMAND,
             w!("Show Only the Preview\tCtrl+Alt+V"),
+        ),
+        (
+            markdown_preview::EDIT_COMMAND,
+            w!("Edit in the Preview\tCtrl+Alt+E"),
         ),
         (TOGGLE_FUNCTION_LIST, w!("Function &List")),
     ])?;

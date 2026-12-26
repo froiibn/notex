@@ -12,7 +12,7 @@ pub const RELEASE_NOTES_URL: &str = concat!("https://github.com/froiibn/notex/re
 pub const ISSUES_URL: &str = "https://github.com/froiibn/notex/issues";
 pub const LICENSE_URL: &str = "https://github.com/froiibn/notex/blob/main/LICENSE";
 /// The version and the day it is released. Set both when the version changes.
-const RELEASE: (&str, &str) = ("0.1.31", "2026-12-27");
+const RELEASE: (&str, &str) = ("0.1.32", "2026-12-27");
 pub const RELEASE_DATE: &str = RELEASE.1;
 const _: () = {
     let (dated, version) = (RELEASE.0.as_bytes(), env!("CARGO_PKG_VERSION").as_bytes());

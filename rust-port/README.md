@@ -360,6 +360,18 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   click, the same shortcut or `Escape` brings the source back with the previous
   width, and dragging the button brings it back with the width of the drag. Find, Replace, Go To and any command that edits the text do so too. A
   document that is not Markdown always shows its source.
+- The pencil button beside the preview button, **View → Edit in the Preview**
+  or `Ctrl+Alt+E` lets you write in the rendered document, beside its source or
+  without it. Text, headings, lists, task boxes, quotes, table cells and code can
+  be edited. Tools above the preview set the paragraph style, bold (`Ctrl+B`),
+  italic (`Ctrl+I`), strikethrough, inline code, links (`Ctrl+K`) and lists.
+  `Enter` starts the next paragraph or list item, `Shift+Enter` a new line,
+  `Ctrl+Enter` a paragraph after the table, code or list, and `Tab` indents a list
+  item or goes to the next cell. Only the paragraph you change is written to the
+  source; the others keep their notation. Undo and saving are those of the source.
+  Add table rows and columns, images and HTML in the source. The preview opens for
+  reading, and files that are read-only, larger than 1 MB or not Unicode can only
+  be edited in the source.
 - **View** supports full screen (`F11`), Post-It (`F12`), distraction-free
   mode, synchronized scrolling and zoom, and character visibility controls.
   **View → Word Wrap** shows long lines within the width of the view; the last
