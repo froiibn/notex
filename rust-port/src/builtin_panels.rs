@@ -26,6 +26,7 @@ use windows_sys::{
     core::w,
 };
 pub const CHANGED: u32 = WM_APP + 62;
+const FIRST_TAB: usize = 32305;
 const SUBCLASS: usize = 0x4e425450;
 const LIMIT: usize = 64 * 1024;
 
@@ -112,7 +113,7 @@ impl BuiltinPanels {
                     0,
                     0,
                     owner,
-                    (32305 + region.index()) as HMENU,
+                    (FIRST_TAB + region.index()) as HMENU,
                     GetModuleHandleW(null()),
                     null(),
                 )
@@ -569,6 +570,11 @@ unsafe extern "system" fn tab_proc(
     }
     unsafe { DefSubclassProc(window, message, wparam, lparam) }
 }
+/// Whether these are the tabs of the panels in the document column.
+pub fn beside_documents(tab: HWND) -> bool {
+    unsafe { GetDlgCtrlID(tab) as usize == FIRST_TAB + Region::Left.index() }
+}
+
 fn contains(rect: RECT, point: POINT) -> bool {
     rect.right > rect.left
         && rect.bottom > rect.top

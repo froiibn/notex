@@ -155,7 +155,7 @@ def verify_hover(binary, appearance):
             active = send(window, NPPM_GETCURRENTBUFFERID)
             identities = [send(window, NPPM_GETBUFFERIDFROMPOS, index, 0) for index in range(3)]
             sidebar = 0x202020 if appearance == 'dark' else 0xF2F4F4
-            hover = 0x333333 if appearance == 'dark' else 0xF0EEEE
+            hover = 0x2B2A2A if appearance == 'dark' else 0xE8EBEB
             assert row_appearance(listing, 0) == (sidebar, False, False)
 
             def hover_row(index):

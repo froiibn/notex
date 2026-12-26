@@ -1341,7 +1341,7 @@ impl App {
                             })
                             .max()
                             .unwrap_or(0);
-                        (group_height * pane_count as i32).min(total_height / 2)
+                        (group_height * pane_count as i32).min(total_height * 3 / 5)
                     }
                 } else {
                     0

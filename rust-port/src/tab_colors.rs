@@ -11,7 +11,7 @@ use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_FOCUS};
 use windows_sys::Win32::UI::Shell::PathCompactPathExW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_GETFONT};
 
-use crate::{dark_mode, dpi, editor::Theme, svg_icons, tab_drag, workbench};
+use crate::{dark_mode, dpi, editor::Theme, svg_icons, tab_drag, ui_design, workbench};
 
 pub const CLEAR: u16 = 44110;
 pub const FIRST: u16 = CLEAR + 1;
@@ -80,13 +80,13 @@ impl FileIcon {
         }
     }
 
-    fn style(self, dark: bool) -> (&'static str, COLORREF) {
+    fn glyph(self) -> &'static str {
         match self {
-            Self::File => ("file", if dark { 0x00aaa4a0 } else { 0x00726a61 }),
-            Self::Text => ("file-text", if dark { 0x00d9bd83 } else { 0x00a0682e }),
-            Self::Data => ("file-data", if dark { 0x00acccdf } else { 0x00576f8f }),
-            Self::Code => ("udl-dlg", if dark { 0x00ddb988 } else { 0x00aa673f }),
-            Self::Protected => ("lock", if dark { 0x0070c4e6 } else { 0x00006aa8 }),
+            Self::File => "file",
+            Self::Text => "file-text",
+            Self::Data => "file-data",
+            Self::Code => "udl-dlg",
+            Self::Protected => "lock",
         }
     }
 }
@@ -107,7 +107,7 @@ pub fn sidebar_background(appearance: &dark_mode::Theme) -> COLORREF {
 }
 
 pub fn sidebar_text(appearance: &dark_mode::Theme) -> COLORREF {
-    workbench::Palette::new(appearance).muted
+    ui_design::sidebar(workbench::Palette::new(appearance)).label
 }
 
 pub fn draw(
@@ -130,6 +130,7 @@ pub fn draw(
     } = decorations;
     let scale = |pixels| dpi::scale(pixels, dpi);
     let palette = workbench::Palette::appearance(dark, high_contrast);
+    let sidebar = ui_design::sidebar(palette);
     let hovered = tab_drag::hovered(item.hwndItem, item.itemID as usize);
     let highlighted = selected || hovered;
     let (inactive_colours,active_bar,alternate_icons)=crate::preferences::extra::with_current(|s|(s.tab_inactive_colour,s.tab_active_bar,s.tab_alternate_icons));
@@ -151,71 +152,67 @@ pub fn draw(
         }
     } else {
         (
-            if selected {
-                if focused {
-                    palette.selection
-                } else {
-                    palette.secondary
-                }
-            } else if hovered {
-                palette.hover
+            if selected && focused {
+                sidebar.active
+            } else if highlighted {
+                sidebar.hover
             } else {
                 palette.sidebar
             },
-            if highlighted {
+            if selected {
                 palette.text
             } else {
-                palette.muted
+                sidebar.text
             },
         )
     };
     fill_rect(item.hDC, &item.rcItem, palette.sidebar);
     let body = item.rcItem;
+    let keyboard = item.itemState & ODS_FOCUS != 0
+        && unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetFocus() } == item.hwndItem;
     if high_contrast {
         fill_rect(item.hDC, &body, fill);
-    } else if fill != palette.sidebar || background.is_some() {
-        let highlight = crate::workbench::inset(body, scale(6), scale(1));
-        crate::workbench::rounded(item.hDC, highlight, scale(5), fill, fill);
-        if let Some(color) = background {
-            fill_rect(
-                item.hDC,
-                &RECT {
-                    right: highlight.left + scale(2),
-                    top: highlight.top + scale(4),
-                    bottom: highlight.bottom - scale(4),
-                    ..highlight
-                },
-                color,
-            );
+    } else {
+        let highlight = workbench::inset(body, scale(ui_design::SIDEBAR_INSET), scale(1));
+        if highlighted || keyboard {
+            workbench::sidebar_highlight(item.hDC, highlight, fill, keyboard.then_some(palette.accent), dpi);
+        }
+        // The color the user gave the document, or the optional mark of the active one.
+        if let Some(color) = background.or((selected && active_bar).then_some(palette.accent)) {
+            let mark = workbench::inset(highlight, scale(2), (highlight.bottom - highlight.top - scale(14)) / 2);
+            fill_rect(item.hDC, &RECT { right: mark.left + scale(3), ..mark }, color);
         }
     }
-    if selected&&active_bar&&!high_contrast {fill_rect(item.hDC,&RECT{right:body.left+scale(3),..body},palette.accent);}
     let icon_bounds = RECT {
-        left: item.rcItem.left + scale(12),
-        right: item.rcItem.left + scale(34),
+        left: item.rcItem.left + scale(ui_design::SIDEBAR_ICON),
+        right: item.rcItem.left + scale(ui_design::SIDEBAR_ICON + 22),
         ..item.rcItem
     };
-    let (file_icon, file_color) = file.style(dark);
     // The lock stays visible when the document changes; the accent colour marks the change.
     let small = modified && !matches!(file, FileIcon::Protected);
     svg_icons::draw(
         item.hDC,
-        if small && !alternate_icons { "modified" } else { file_icon },
+        if small && !alternate_icons { "modified" } else { file.glyph() },
         icon_bounds,
-        scale(if small { 11 } else { 16 }),
+        scale(if small { 11 } else { 17 }),
         if high_contrast {
             text
-        } else if modified || (selected && focused) {
+        } else if modified {
             palette.accent
+        } else if matches!(file, FileIcon::Protected) {
+            if dark { 0x0070c4e6 } else { 0x00006aa8 }
+        } else if selected {
+            palette.text
         } else {
-            file_color
+            sidebar.icon
         },
     );
+    let action = if high_contrast { text } else { sidebar.icon };
     let close_bounds = close.then(|| tab_drag::button_bounds(item.rcItem, dpi, 0));
     let pin_bounds = (pinned || pin.is_some())
         .then(|| tab_drag::button_bounds(item.rcItem, dpi, i32::from(close)));
     let mut text_rect = RECT {
-        left: item.rcItem.left + scale(38),
+        left: item.rcItem.left + scale(ui_design::SIDEBAR_TEXT),
         right: pin_bounds
             .or(close_bounds)
             .map_or(body.right, |rect| rect.left)
@@ -223,7 +220,7 @@ pub fn draw(
         ..item.rcItem
     };
     if let Some(bounds) = close_bounds {
-        svg_icons::draw(item.hDC, "lucide-x", bounds, scale(13), text);
+        svg_icons::draw(item.hDC, "lucide-x", bounds, scale(13), action);
     }
     if let Some(bounds) = pin_bounds {
         svg_icons::draw(
@@ -235,7 +232,7 @@ pub fn draw(
             },
             bounds,
             scale(13),
-            text,
+            action,
         );
     }
     unsafe {
@@ -257,9 +254,7 @@ pub fn draw(
                 DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS,
             );
         }
-        if item.itemState & ODS_FOCUS != 0
-            && windows_sys::Win32::UI::Input::KeyboardAndMouse::GetFocus() == item.hwndItem
-        {
+        if high_contrast && keyboard {
             DrawFocusRect(item.hDC, &body);
         }
         SetTextColor(item.hDC, previous_color);

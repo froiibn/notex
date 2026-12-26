@@ -318,3 +318,33 @@ fn inputs_share_one_height_and_center_their_text_however_they_are_created() {
         DestroyWindow(dialog);
     }
 }
+
+#[test]
+fn sidebar_highlight_blends_its_corners_without_a_rim() {
+    use windows_sys::Win32::Graphics::Gdi::*;
+    unsafe {
+        let screen = GetDC(null_mut());
+        let dc = CreateCompatibleDC(screen);
+        let bitmap = CreateCompatibleBitmap(screen, 60, 30);
+        let previous = SelectObject(dc, bitmap);
+        for dark in [true, false] {
+            let palette = crate::ui_design::palette(dark, false);
+            let active = crate::ui_design::sidebar(palette).active;
+            let area = RECT { left: 0, top: 0, right: 60, bottom: 30 };
+            crate::workbench::fill(dc, area, palette.sidebar);
+            crate::workbench::sidebar_highlight(dc, area, active, None, 96);
+            assert_eq!((GetPixel(dc, 0, 0), GetPixel(dc, 30, 0), GetPixel(dc, 0, 15)), (palette.sidebar, active, active));
+            for index in 0..36 {
+                let pixel = GetPixel(dc, index % 6, index / 6);
+                for shift in [0, 8, 16] {
+                    let [value, one, other] = [pixel, palette.sidebar, active].map(|color| (color >> shift) & 255);
+                    assert!((one.min(other)..=one.max(other)).contains(&value), "{pixel:06x} at {index}, dark {dark}");
+                }
+            }
+        }
+        SelectObject(dc, previous);
+        DeleteObject(bitmap);
+        DeleteDC(dc);
+        ReleaseDC(null_mut(), screen);
+    }
+}
