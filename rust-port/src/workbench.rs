@@ -236,6 +236,15 @@ pub struct Header {
     manage: HWND,
     caption: [HWND; 3],
     preview: HWND,
+    /// Turns editing in the preview on and off.
+    edit: HWND,
+    edit_labels: [*const u16; 2],
+    editing: Cell<bool>,
+    format_row: HWND,
+    format_style: HWND,
+    format: Vec<HWND>,
+    /// Opens a menu with the tools that a narrow preview has no room for.
+    format_more: HWND,
     preview_available: Cell<bool>,
     preview_open: Cell<bool>,
     preview_labels: [*const u16; 2],
@@ -295,6 +304,36 @@ const FILE_HEADER: usize = 2;
 const ACTIVITY_RAIL: usize = 3;
 const EXPLORER_HEADER: usize = 4;
 const COMPARISON_HEADER: usize = 5;
+const FORMAT_ROW: usize = 6;
+const FORMAT_ROW_HEIGHT: i32 = 33;
+const FORMAT_STYLE_WIDTH: i32 = 96;
+
+/// The buttons above a preview that is edited: command, label, icon and the style they show.
+/// The lists begin a group of their own.
+const FORMAT_BUTTONS: [(u16, *const u16, &str, u8); 8] = {
+    use crate::markdown_preview as preview;
+    [
+        (preview::FORMAT_BOLD, w!("Bold (Ctrl+B)"), "lucide-bold", preview::BOLD),
+        (preview::FORMAT_ITALIC, w!("Italic (Ctrl+I)"), "lucide-italic", preview::ITALIC),
+        (preview::FORMAT_STRIKE, w!("Strikethrough"), "lucide-strikethrough", preview::STRIKE),
+        (preview::FORMAT_CODE, w!("Inline Code"), "lucide-code", preview::CODE),
+        (preview::FORMAT_LINK, w!("Link (Ctrl+K)"), "lucide-link", preview::LINK),
+        (preview::FORMAT_BULLET, w!("Bulleted List"), "lucide-list", 0),
+        (preview::FORMAT_NUMBER, w!("Numbered List"), "lucide-list-ordered", 0),
+        (preview::FORMAT_TASK, w!("Task List"), "lucide-list-todo", 0),
+    ]
+};
+
+/// The names of the paragraph styles: plain text and the six headings.
+pub const PARAGRAPH_STYLES: [*const u16; 7] = [
+    w!("Body Text"),
+    w!("Heading 1"),
+    w!("Heading 2"),
+    w!("Heading 3"),
+    w!("Heading 4"),
+    w!("Heading 5"),
+    w!("Heading 6"),
+];
 const EXPLORER_TITLE_HEIGHT: i32 = 30;
 const COLOR: *const u16 = w!("notex.ChromeColor");
 const TEXT: *const u16 = w!("notex.ChromeText");
@@ -311,7 +350,10 @@ enum ButtonKind {
     ToggleTabs,
     MenuHeading,
     MenuOverflow,
-    Preview,
+    /// An icon on the surface of the document.
+    Surface(&'static str),
+    /// A text that opens a menu.
+    Choice,
     PreviewExpand,
     TabClose,
     FileAction(usize),
@@ -364,6 +406,7 @@ impl Header {
         };
         let tab_labels = [w!("Hide Tabs"), w!("Show Tabs")].map(tr_w);
         let preview_labels = [w!("Open Markdown Preview"), w!("Close Markdown Preview")].map(tr_w);
+        let edit_labels = [w!("Edit in the Preview"), w!("Stop Editing in the Preview")].map(tr_w);
         let expand_labels = [w!("Show Only the Preview"), w!("Show Source and Preview")].map(tr_w);
         let expand_tips = [
             w!("Click to show only the preview, drag to resize"),
@@ -438,7 +481,17 @@ impl Header {
                 create_button(MAXIMIZE, w!("Maximize or restore"), ButtonKind::Caption(1))?,
                 create_button(CLOSE, w!("Close window"), ButtonKind::Caption(2))?,
             ],
-            preview: create_button(FILE_PREVIEW, preview_labels[0], ButtonKind::Preview)?,
+            preview: create_button(FILE_PREVIEW, preview_labels[0], ButtonKind::Surface("preview-eye"))?,
+            edit: create_button(crate::markdown_preview::EDIT_COMMAND, edit_labels[0], ButtonKind::Surface("lucide-pencil"))?,
+            edit_labels,
+            editing: Cell::new(false),
+            format_style: create_button(crate::markdown_preview::STYLE_MENU, w!("Paragraph Style"), ButtonKind::Choice)?,
+            format: FORMAT_BUTTONS.iter()
+                .map(|&(command, label, icon, _)| create_button(command, label, ButtonKind::Surface(icon)))
+                .collect::<io::Result<_>>()?,
+            format_more: create_button(crate::markdown_preview::MORE_MENU, w!("More Tools"), ButtonKind::Surface("lucide-ellipsis"))?,
+            // Below its buttons, so made after them.
+            format_row: surface(owner, instance, FORMAT_ROW)?,
             preview_available: Cell::new(false),
             preview_open: Cell::new(false),
             preview_labels,
@@ -525,6 +578,9 @@ impl Header {
             self.toggle_tabs,
             self.overflow,
             self.preview,
+            self.edit,
+            self.format_style,
+            self.format_more,
             self.preview_expand,
             self.comparison,
             self.comparison_close,
@@ -534,6 +590,7 @@ impl Header {
         ]
         .into_iter()
         .chain(self.file_actions)
+        .chain(self.format.iter().copied())
         .chain(self.rail_buttons.iter().map(|item| item.window))
         .chain(self.caption)
         .chain(self.paths)
@@ -555,6 +612,7 @@ impl Header {
             (self.paths[0], palette.surface),
             (self.paths[1], palette.surface),
             (self.comparison, palette.surface),
+            (self.format_row, palette.surface),
         ] {
             unsafe {
                 SetPropW(window, COLOR, (background as usize + 1) as _);
@@ -568,6 +626,9 @@ impl Header {
             self.toggle_tabs,
             self.overflow,
             self.preview,
+            self.edit,
+            self.format_style,
+            self.format_more,
             self.preview_expand,
             self.comparison_close,
             self.rail_overflow,
@@ -575,6 +636,7 @@ impl Header {
         ]
         .into_iter()
         .chain(self.file_actions)
+        .chain(self.format.iter().copied())
         .chain(self.rail_buttons.iter().map(|item| item.window))
         .chain(self.caption)
         .chain(self.menu_headings.iter().map(|heading| heading.window))
@@ -1028,6 +1090,85 @@ impl Header {
         self.tips.set_button_label(self.preview, label);
     }
 
+    /// Whether the preview on screen can be edited, which its button and the tools show.
+    pub fn set_preview_editing(&self, editing: bool) {
+        if self.editing.replace(editing) == editing {
+            return;
+        }
+        let label = self.edit_labels[usize::from(editing)];
+        set_active(self.edit, editing);
+        unsafe {
+            SetWindowTextW(self.edit, label);
+            InvalidateRect(self.edit, null(), 0);
+        }
+        self.tips.set_button_label(self.edit, label);
+    }
+
+    /// Places the tools at the top of the preview and returns the room below them.
+    pub fn layout_format(&self, bounds: RECT, dpi: u32, visible: bool) -> RECT {
+        let scale = |n| dpi::scale(n, dpi);
+        let (width, height) = (bounds.right - bounds.left, scale(FORMAT_ROW_HEIGHT));
+        let visible = visible && width > 0 && bounds.bottom - bounds.top > 2 * height;
+        let place = |window, left, width, visible: bool| {
+            if visible {
+                move_child(window, left, bounds.top + if window == self.format_row { 0 } else { scale(2) }, width,
+                    if window == self.format_row { height } else { height - scale(5) });
+            }
+            unsafe { ShowWindow(window, if visible { SW_SHOWNA } else { SW_HIDE }) };
+        };
+        place(self.format_row, bounds.left, width, visible);
+        let mut left = bounds.left + scale(8);
+        let right = bounds.right - scale(4);
+        place(self.format_style, left, scale(FORMAT_STYLE_WIDTH), visible);
+        left += scale(FORMAT_STYLE_WIDTH);
+        let gap = |index| scale(if index == 0 || index == 5 { 10 } else { 1 });
+        let button = scale(29);
+        // As many tools as there is room for, with the button for the others in the last place.
+        let mut room = left;
+        let ends: Vec<_> = (0..self.format.len()).map(|index| { room += gap(index) + button; room }).collect();
+        let shown = if room <= right { ends.len() } else { ends.iter().filter(|&&end| end + scale(1) + button <= right).count() };
+        for (index, &window) in self.format.iter().enumerate() {
+            place(window, ends[index] - button, button, visible && index < shown);
+        }
+        let end = if shown == 0 { left } else { ends[shown - 1] };
+        place(self.format_more, end + scale(1), button, visible && shown < ends.len());
+        RECT { top: bounds.top + if visible { height } else { 0 }, ..bounds }
+    }
+
+    /// Shows the format at the caret of the preview in the tools.
+    pub fn show_format(&self, format: crate::markdown_preview::Format) {
+        use crate::markdown_preview::List;
+        let list = match format.list {
+            None => usize::MAX,
+            Some(List::Bullet) => 5,
+            Some(List::Number) => 6,
+            Some(List::Task) => 7,
+        };
+        for (index, (&window, (_, _, _, style))) in self.format.iter().zip(FORMAT_BUTTONS).enumerate() {
+            set_active(window, format.style & style != 0 || index == list);
+        }
+        let name = tr_w(PARAGRAPH_STYLES[usize::from(format.heading.min(6))]);
+        unsafe {
+            SetWindowTextW(self.format_style, name);
+            InvalidateRect(self.format_style, null(), 0);
+        }
+    }
+
+    /// The tools without a visible button: command, label and whether they are on.
+    pub fn hidden_formats(&self) -> Vec<(u16, *const u16, bool)> {
+        self.format.iter().zip(FORMAT_BUTTONS)
+            .filter(|(window, _)| unsafe { GetWindowLongPtrW(**window, GWL_STYLE) } as u32 & WS_VISIBLE == 0)
+            .map(|(&window, (command, label, _, _))| (command, label, !unsafe { GetPropW(window, ACTIVE) }.is_null()))
+            .collect()
+    }
+
+    /// Where the menu of the paragraph styles or of the other tools opens.
+    pub fn format_anchor(&self, more: bool) -> windows_sys::Win32::Foundation::POINT {
+        let mut bounds = RECT::default();
+        unsafe { GetWindowRect(if more { self.format_more } else { self.format_style }, &mut bounds) };
+        windows_sys::Win32::Foundation::POINT { x: bounds.left, y: bounds.bottom }
+    }
+
     pub fn layout_comparison(
         &self,
         children: &mut ChildLayout,
@@ -1108,7 +1249,8 @@ impl Header {
         let gap = dpi::scale(5, dpi);
         let has_actions = active && height > 2 && width > 2 * button;
         let preview = has_actions && self.preview_available.get();
-        let action_width = i32::from(preview) * button;
+        let edit = preview && self.preview_open.get() && width > 3 * button;
+        let action_width = (i32::from(preview) + i32::from(edit)) * button;
         let inset = if action_width == 0 {
             gap
         } else {
@@ -1138,6 +1280,15 @@ impl Header {
                 button,
                 (height - 2).max(0),
                 preview,
+                true,
+            );
+            children.position(
+                self.edit,
+                right - 2 * button,
+                bounds.top + 1,
+                button,
+                (height - 2).max(0),
+                edit,
                 true,
             );
         }
@@ -1203,7 +1354,8 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
         ButtonKind::ToggleTabs => "lucide-panel-left",
         ButtonKind::MenuOverflow => "lucide-ellipsis",
         ButtonKind::MenuHeading => unreachable!(),
-        ButtonKind::Preview => "preview-eye",
+        ButtonKind::Surface(icon) => icon,
+        ButtonKind::Choice => "chevron-down",
         ButtonKind::PreviewExpand => unreachable!(),
         ButtonKind::TabClose => "lucide-x",
         ButtonKind::FileAction(index) => [
@@ -1228,7 +1380,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
     let dc = item.hDC;
     let hot = is_hot(item);
     let focused = item.itemState & windows_sys::Win32::UI::Controls::ODS_FOCUS != 0;
-    let base = if matches!(kind, ButtonKind::Preview | ButtonKind::TabClose) {
+    let base = if matches!(kind, ButtonKind::Surface(_) | ButtonKind::Choice | ButtonKind::TabClose) {
         palette.surface
     } else if file_action {
         palette.sidebar
@@ -1286,7 +1438,10 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
     } else {
         palette.muted
     };
-    let icon_bounds = if file_action {
+    let choice = matches!(kind, ButtonKind::Choice);
+    let icon_bounds = if choice {
+        RECT { left: body.right - scale(22), right: body.right - scale(4), ..body }
+    } else if file_action {
         RECT {
             left: body.left + scale(crate::ui_design::SIDEBAR_ICON - crate::ui_design::SIDEBAR_INSET),
             right: body.left + scale(crate::ui_design::SIDEBAR_ICON - crate::ui_design::SIDEBAR_INSET + 22),
@@ -1304,6 +1459,8 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
                 23
             } else if caption {
                 13
+            } else if choice {
+                12
             } else if matches!(kind, ButtonKind::ToggleTabs) {
                 16
             } else {
@@ -1312,7 +1469,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
             icon_color,
         );
     }
-    if file_action || menu_heading {
+    if file_action || menu_heading || choice {
         let mut text = [0u16; 128];
         let length = unsafe { GetWindowTextW(window, text.as_mut_ptr(), text.len() as i32) };
         label(
@@ -1321,6 +1478,8 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
             &text[..length as usize],
             if menu_heading {
                 inset(body, scale(4), 0)
+            } else if choice {
+                RECT { left: body.left + scale(8), right: body.right - scale(22), ..body }
             } else {
                 RECT {
                     left: body.left + scale(crate::ui_design::SIDEBAR_TEXT - crate::ui_design::SIDEBAR_INSET),
@@ -1724,7 +1883,7 @@ fn surface(owner: HWND, instance: HINSTANCE, kind: usize) -> io::Result<HWND> {
         }
         return Err(io::Error::other("Could not create workspace header"));
     }
-    if kind == COMMAND_BAND {
+    if kind == COMMAND_BAND || kind == FORMAT_ROW {
         unsafe {
             SetWindowPos(
                 window,

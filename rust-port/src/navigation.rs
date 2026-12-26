@@ -474,7 +474,7 @@ pub fn write_clipboard_os(owner: HWND, text: &OsStr) -> io::Result<()> {
     Ok(())
 }
 
-fn read_clipboard(owner: HWND) -> io::Result<Option<String>> {
+pub fn read_clipboard(owner: HWND) -> io::Result<Option<String>> {
     if unsafe { IsClipboardFormatAvailable(CF_UNICODETEXT) } == 0 {
         return Ok(None);
     }
