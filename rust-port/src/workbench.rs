@@ -129,6 +129,52 @@ pub fn rounded(dc: HDC, rect: RECT, radius: i32, background: COLORREF, edge: COL
     }
 }
 
+/// A filled box whose corners are blended with what is behind it.
+pub fn smooth_box(dc: HDC, rect: RECT, radius: i32, color: COLORREF) {
+    let size = 2 * radius;
+    if rect.right - rect.left < size || rect.bottom - rect.top < size {
+        return fill(dc, rect, color);
+    }
+    for (left, top) in [
+        (rect.left, rect.top),
+        (rect.right - size, rect.top),
+        (rect.left, rect.bottom - size),
+        (rect.right - size, rect.bottom - size),
+    ] {
+        svg_icons::draw(dc, "disc", RECT { left, top, right: left + size, bottom: top + size }, size, color);
+    }
+    fill(dc, inset(rect, radius, 0), color);
+    fill(dc, inset(rect, 0, radius), color);
+}
+
+/// The highlight of a row in the document column, with an outline when it has the keyboard.
+pub fn sidebar_highlight(dc: HDC, rect: RECT, color: COLORREF, outline: Option<COLORREF>, dpi: u32) {
+    let radius = dpi::scale(crate::ui_design::SIDEBAR_RADIUS, dpi);
+    if let Some(outline) = outline {
+        smooth_box(dc, rect, radius, outline);
+        smooth_box(dc, inset(rect, 1, 1), radius - 1, color);
+    } else {
+        smooth_box(dc, rect, radius, color);
+    }
+}
+
+/// The name of a group of rows: smaller and quieter than the rows, without a line.
+pub fn sidebar_label(dc: HDC, font: HFONT, text: &[u16], bounds: RECT, color: COLORREF) {
+    let mut face = LOGFONTW::default();
+    let small = unsafe {
+        if GetObjectW(font, std::mem::size_of::<LOGFONTW>() as i32, (&raw mut face).cast()) == 0 {
+            null_mut()
+        } else {
+            face.lfHeight = face.lfHeight * 12 / crate::ui_design::BODY_PX;
+            CreateFontIndirectW(&face)
+        }
+    };
+    label(dc, if small.is_null() { font } else { small }, text, bounds, color, DT_LEFT);
+    if !small.is_null() {
+        unsafe { DeleteObject(small) };
+    }
+}
+
 pub fn inset(rect: RECT, horizontal: i32, vertical: i32) -> RECT {
     RECT {
         left: rect.left + horizontal,
@@ -249,7 +295,7 @@ const FILE_HEADER: usize = 2;
 const ACTIVITY_RAIL: usize = 3;
 const EXPLORER_HEADER: usize = 4;
 const COMPARISON_HEADER: usize = 5;
-const EXPLORER_TITLE_HEIGHT: i32 = 27;
+const EXPLORER_TITLE_HEIGHT: i32 = 30;
 const COLOR: *const u16 = w!("notex.ChromeColor");
 const TEXT: *const u16 = w!("notex.ChromeText");
 const BORDER: *const u16 = w!("notex.ChromeBorder");
@@ -517,6 +563,7 @@ impl Header {
                 InvalidateRect(window, null(), 0);
             }
         }
+        unsafe { SetPropW(self.explorer_title, TEXT, (crate::ui_design::sidebar(palette).label as usize + 1) as _) };
         for window in [
             self.toggle_tabs,
             self.overflow,
@@ -852,16 +899,15 @@ impl Header {
             0
         };
         let title = scale(EXPLORER_TITLE_HEIGHT).min(available);
-        let row = scale(crate::ui_design::CONTROL_HEIGHT);
-        let step = row + scale(2);
+        let row = scale(crate::ui_design::SIDEBAR_ROW);
         let action_count = if width >= scale(78) {
-            ((available - title - scale(54)).max(0) / step) as usize
+            ((available - title - scale(64)).max(0) / row) as usize
         } else {
             0
         }
         .min(self.file_actions.len());
         let height =
-            title + action_count as i32 * step + if action_count > 0 { scale(6) } else { 0 };
+            title + action_count as i32 * row;
         children.position(
             self.explorer_title,
             bounds.left,
@@ -874,9 +920,9 @@ impl Header {
         for (index, action) in self.file_actions.into_iter().enumerate() {
             children.position(
                 action,
-                bounds.left + scale(6),
-                bounds.top + title + scale(2) + index as i32 * step,
-                width.saturating_sub(2 * scale(6)),
+                bounds.left + scale(crate::ui_design::SIDEBAR_INSET),
+                bounds.top + title + index as i32 * row,
+                width.saturating_sub(2 * scale(crate::ui_design::SIDEBAR_INSET)),
                 row,
                 index < action_count,
                 true,
@@ -1190,10 +1236,13 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
         palette.frame
     };
     fill(dc, bounds, base);
-    let body = inset(bounds, scale(1), scale(1));
+    let body = inset(bounds, if file_action { 0 } else { scale(1) }, scale(1));
     let font = unsafe { SendMessageW(item.hwndItem, WM_GETFONT, 0, 0) } as HFONT;
+    let sidebar = crate::ui_design::sidebar(palette);
     let selected = !unsafe { GetPropW(window, ACTIVE) }.is_null();
-    if hot || focused || selected {
+    if file_action && (hot || focused) {
+        crate::workbench::sidebar_highlight(dc, body, sidebar.hover, focused.then_some(palette.accent), dpi);
+    } else if hot || focused || selected {
         let background = if close && hot {
             rgb(0xc42b32)
         } else if selected {
@@ -1223,11 +1272,13 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
     }
     let action_text = if high_contrast && (hot || focused) {
         unsafe { GetSysColor(COLOR_HIGHLIGHTTEXT) }
+    } else if file_action {
+        sidebar.text
     } else {
         palette.text
     };
     let icon_color = if file_action {
-        action_text
+        if high_contrast { action_text } else { sidebar.icon }
     } else if close && hot {
         rgb(0xffffff)
     } else if selected {
@@ -1237,8 +1288,8 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
     };
     let icon_bounds = if file_action {
         RECT {
-            left: body.left + scale(3),
-            right: body.left + scale(31),
+            left: body.left + scale(crate::ui_design::SIDEBAR_ICON - crate::ui_design::SIDEBAR_INSET),
+            right: body.left + scale(crate::ui_design::SIDEBAR_ICON - crate::ui_design::SIDEBAR_INSET + 22),
             ..body
         }
     } else {
@@ -1272,7 +1323,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
                 inset(body, scale(4), 0)
             } else {
                 RECT {
-                    left: body.left + scale(31),
+                    left: body.left + scale(crate::ui_design::SIDEBAR_TEXT - crate::ui_design::SIDEBAR_INSET),
                     right: body.right - scale(8),
                     ..body
                 }
@@ -1766,14 +1817,17 @@ fn paint_surface(window: HWND, dc: HDC, kind: usize) {
     let dpi = dpi::window_dpi(window);
     let scale = |n| dpi::scale(n, dpi);
     fill(dc, bounds, color(COLOR));
-    fill(
-        dc,
-        RECT {
-            top: bounds.bottom - 1,
-            ..bounds
-        },
-        color(BORDER),
-    );
+    // The document column separates its parts by space, not by lines.
+    if kind != EXPLORER_HEADER {
+        fill(
+            dc,
+            RECT {
+                top: bounds.bottom - 1,
+                ..bounds
+            },
+            color(BORDER),
+        );
+    }
     let font = unsafe { SendMessageW(window, WM_GETFONT, 0, 0) } as HFONT;
     if kind == ACTIVITY_RAIL {
         fill(
@@ -1785,18 +1839,17 @@ fn paint_surface(window: HWND, dc: HDC, kind: usize) {
             color(BORDER),
         );
     } else if kind == EXPLORER_HEADER {
-        label(
+        sidebar_label(
             dc,
             font,
             tr_w(w!("EXPLORER")).slice_to_nul(),
             RECT {
-                left: scale(15),
+                left: scale(crate::ui_design::SIDEBAR_LABEL),
                 right: bounds.right - scale(8),
                 bottom: scale(EXPLORER_TITLE_HEIGHT).min(bounds.bottom),
                 ..bounds
             },
             color(TEXT),
-            DT_LEFT,
         );
     } else if kind == FILE_HEADER || kind == COMPARISON_HEADER {
         let mut text = [0u16; 512];

@@ -381,7 +381,10 @@ fn center_combo_edit(window: HWND) {
 }
 
 fn tabs(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dpi: u32) {
-    workbench::fill(dc, bounds, palette.surface);
+    // The tabs of the panels below the document list belong to that column.
+    let column = crate::builtin_panels::beside_documents(window);
+    let sidebar = crate::ui_design::sidebar(palette);
+    workbench::fill(dc, bounds, if column { palette.sidebar } else { palette.surface });
     let selected = send(window, TCM_GETCURSEL, 0, 0);
     let focused = unsafe { GetFocus() == window };
     for index in 0..send(window, TCM_GETITEMCOUNT, 0, 0).max(0) as usize {
@@ -404,7 +407,7 @@ fn tabs(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dpi:
             .position(|&unit| unit == 0)
             .unwrap_or(text.len());
         if selected == index as isize {
-            let fill = palette.selection;
+            let fill = if column { sidebar.active } else { palette.selection };
             workbench::rounded(
                 dc,
                 workbench::inset(rect, 1, 1),
@@ -740,6 +743,7 @@ fn native_header_content(window: HWND) -> bool {
 }
 
 fn header(window: HWND, dc: HDC, bounds: RECT, palette: Palette, font: HFONT, dpi: u32) {
+    if crate::tab_drag::draw_group(window,dc,bounds,font,dpi) {return;}
     workbench::fill(dc,bounds,palette.sidebar);
     for index in 0..send(window,HDM_GETITEMCOUNT,0,0).max(0) as usize {
         let mut rect = RECT::default();

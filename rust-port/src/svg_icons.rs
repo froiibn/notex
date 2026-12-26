@@ -92,9 +92,16 @@ pub fn icon(name: &str, size: i32, rgb: u32, stroke: f32) -> Option<NativeIcon> 
         return (!handle.is_null()).then_some(NativeIcon(handle));
     }
     static ICONS: OnceLock<Icons> = OnceLock::new();
-    let pixels = ICONS
+    let mut pixels = ICONS
         .get_or_init(Icons::bundled)
         .render(name, size as usize, rgb, stroke);
+    // Windows applies the alpha itself. A filled shape meets its own color at the edge, where
+    // a color darkened beforehand would show as a rim.
+    if name == "disc" {
+        for pixel in pixels.iter_mut().filter(|pixel| **pixel >> 24 != 0) {
+            *pixel = (*pixel & 0xff00_0000) | (rgb & 0x00ff_ffff);
+        }
+    }
     let information = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,

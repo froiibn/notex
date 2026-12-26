@@ -9,7 +9,13 @@ pub const DIALOG_PT: u8 = 9;
 pub const SPACE: i32 = 4;
 pub const CONTROL_RADIUS: i32 = 4;
 pub const ICON_SIZE: i32 = 16;
-pub const CONTROL_HEIGHT: i32 = 28;
+pub const SIDEBAR_ROW: i32 = 30;
+pub const SIDEBAR_RADIUS: i32 = 6;
+/// Where the rows of the document column keep their highlight, icon and text.
+pub const SIDEBAR_INSET: i32 = 6;
+pub const SIDEBAR_LABEL: i32 = 14;
+pub const SIDEBAR_ICON: i32 = 13;
+pub const SIDEBAR_TEXT: i32 = 42;
 
 pub fn palette(dark: bool, high_contrast: bool) -> Palette {
     if high_contrast {
@@ -41,6 +47,29 @@ pub fn dialog_font(name: &str, points: u8) -> (&str, u8) {
     if points == 8 && matches!(name, "MS Shell Dlg" | "MS Shell Dlg 2") {
         (FONT_FAMILY, DIALOG_PT)
     } else { (name, points) }
+}
+
+/// Colors of the document column: quiet gray rows, of which only the active one stands out.
+#[derive(Clone, Copy)]
+pub struct Sidebar {
+    pub label: COLORREF,
+    pub text: COLORREF,
+    pub icon: COLORREF,
+    pub hover: COLORREF,
+    pub active: COLORREF,
+}
+
+pub fn sidebar(palette: Palette) -> Sidebar {
+    let colors = if palette.border == rgb(0x3b3b3f) {
+        [0x8b8b94, 0xc6c6cb, 0x9b9ba4, 0x2a2a2b, 0x343437]
+    } else if palette.border == rgb(0xdadadd) {
+        [0x6e6e78, 0x4b4b54, 0x6b6b75, 0xebebe8, 0xe2e2df]
+    } else {
+        let Palette { text, hover, .. } = palette;
+        return Sidebar { label: text, text, icon: text, hover, active: palette.selection };
+    };
+    let [label, text, icon, hover, active] = colors.map(rgb);
+    Sidebar { label, text, icon, hover, active }
 }
 
 pub fn foreground(enabled: bool, palette: Palette) -> COLORREF {

@@ -116,7 +116,7 @@ impl Default for Settings {
         hide_menu_shortcuts: false, dialog_font: crate::ui_design::FONT_FAMILY.into(), dialog_font_size: crate::ui_design::DIALOG_PT,
         short_title: false, mute_sounds: false, rendering_technology: 0,
         document_switcher: true, switcher_mru: true, peek_tabs: false, peek_document_map: false,
-        tab_reduce: true, tab_alternate_icons: false, tab_inactive_colour: true, tab_active_bar: true,
+        tab_reduce: true, tab_alternate_icons: false, tab_inactive_colour: true, tab_active_bar: false,
         toolbar_monochrome: false, toolbar_colour: 0, toolbar_custom_colour: 0,
         dark_tone: 0, dark_colours: [0x202020,0x383838,0x454545,0x202020,0xb00000,0xe0e0e0,0xc0c0c0,0x808080,0xffff00,0x646464,0x9b9b9b,0x484848],
         fold_toggle: false, selection_single_foreground: false, disable_advanced_scrolling: false,

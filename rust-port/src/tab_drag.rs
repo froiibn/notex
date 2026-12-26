@@ -66,6 +66,9 @@ const LEFT_BUTTON: usize = 1;
 const SHIFT_OR_CONTROL: usize = 4 | 8;
 const HEADER_BACKGROUND: *const u16 = w!("notex.HeaderBackground");
 const HEADER_TEXT: *const u16 = w!("notex.HeaderText");
+/// The name of a group of documents, with the space above that sets the group apart.
+const GROUP_HEIGHT: i32 = 36;
+const GROUP_LABEL_HEIGHT: i32 = 24;
 
 #[derive(Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
@@ -310,6 +313,10 @@ pub fn create(
             "Could not create the document sidebar column.",
         ));
     }
+    let header = send(list, LVM_GETHEADER, 0, 0) as HWND;
+    if !header.is_null() {
+        unsafe { SetWindowSubclass(header, Some(header_proc), SUBCLASS_ID, 0) };
+    }
     if let Err(error) = attach(list, instance) {
         unsafe { DestroyWindow(list) };
         return Err(error);
@@ -353,9 +360,9 @@ pub fn preferred_height(window: HWND, rows: usize, dpi: u32) -> i32 {
     let header = send(window, LVM_GETHEADER, 0, 0) as HWND;
     let mut bounds = RECT::default();
     unsafe { GetWindowRect(header, &mut bounds) };
-    let header_height = (bounds.bottom - bounds.top).max(crate::dpi::scale(22, dpi));
+    let header_height = (bounds.bottom - bounds.top).max(crate::dpi::scale(GROUP_HEIGHT, dpi));
     let row_height = item_rect(window, 0).map_or_else(
-        || crate::dpi::scale(25, dpi),
+        || crate::dpi::scale(crate::ui_design::SIDEBAR_ROW, dpi),
         |bounds| bounds.bottom - bounds.top,
     );
     header_height + row_height * rows.min(6) as i32 + crate::dpi::scale(4, dpi)
@@ -413,6 +420,52 @@ pub fn draw_empty_background(draw: &NMCUSTOMDRAW) -> Option<LRESULT> {
         }
         _ => Some(CDRF_DODEFAULT as LRESULT),
     }
+}
+
+/// Paints the header of a document group. Other headers answer false.
+pub fn draw_group(header: HWND, dc: HDC, bounds: RECT, font: windows_sys::Win32::Graphics::Gdi::HFONT, dpi: u32) -> bool {
+    let [background, foreground] = [HEADER_BACKGROUND, HEADER_TEXT].map(|name| unsafe { GetPropW(header, name) } as usize);
+    if background == 0 || foreground == 0 {
+        return false;
+    }
+    let mut text = [0u16; 64];
+    let mut item = HDITEMW { mask: HDI_TEXT, pszText: text.as_mut_ptr(), cchTextMax: text.len() as i32, ..Default::default() };
+    send(header, HDM_GETITEMW, 0, &raw mut item as isize);
+    let length = text.iter().position(|&unit| unit == 0).unwrap_or(text.len());
+    let scale = |pixels| crate::dpi::scale(pixels, dpi);
+    workbench::fill(dc, bounds, (background - 1) as u32);
+    let label = RECT {
+        left: bounds.left + scale(crate::ui_design::SIDEBAR_LABEL),
+        right: bounds.right - scale(crate::ui_design::SIDEBAR_INSET),
+        top: (bounds.bottom - scale(GROUP_LABEL_HEIGHT)).max(bounds.top),
+        ..bounds
+    };
+    workbench::sidebar_label(dc, font, &text[..length], label, (foreground - 1) as u32);
+    true
+}
+
+/// Gives the list's header the height of a group label.
+unsafe extern "system" fn header_proc(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    subclass: usize,
+    _: usize,
+) -> LRESULT {
+    let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
+    if message == HDM_LAYOUT && lparam != 0 && result != 0 {
+        let layout = unsafe { &*(lparam as *const HDLAYOUT) };
+        if !layout.prc.is_null() && !layout.pwpos.is_null() {
+            let (area, place) = unsafe { (&mut *layout.prc, &mut *layout.pwpos) };
+            let height = crate::dpi::scale(GROUP_HEIGHT, crate::dpi::window_dpi(window));
+            area.top += height - place.cy;
+            place.cy = height;
+        }
+    } else if message == WM_NCDESTROY {
+        unsafe { RemoveWindowSubclass(window, Some(header_proc), subclass) };
+    }
+    result
 }
 
 fn draw_header(notification: &NMCUSTOMDRAW) -> Option<LRESULT> {
@@ -530,7 +583,7 @@ pub fn configure(
         {
             let compact=crate::preferences::extra::with_current(|s|s.tab_reduce);
             let images = unsafe {
-                ImageList_Create(1, crate::dpi::scale(if compact{25}else{32}, dpi).max(1), ILC_COLOR32, 1, 1)
+                ImageList_Create(1, crate::dpi::scale(if compact{crate::ui_design::SIDEBAR_ROW}else{36}, dpi).max(1), ILC_COLOR32, 1, 1)
             };
             if images != 0 {
                 unsafe { ImageList_SetImageCount(images, 1) };
