@@ -449,7 +449,10 @@ def verify(exe, appearance):
             both = wait_for(process, 'split editors alongside the preview', lambda:
                             editors() if len(editors()) == 2 else None)
             rightmost = max(both, key=lambda pane: bounds(pane).right)
-            paths = windows(process, parent=window, class_name='Static', title=f'{root.name}  /  {source.name}')
+            # The header of the second editor appears a moment after the editor.
+            paths = wait_for(process, 'both editors show their file header', lambda: next(
+                (found for found in [windows(process, parent=window, class_name='Static',
+                                             title=f'{root.name}  /  {source.name}')] if len(found) == 2), None))
             right_header = max(paths, key=lambda item: bounds(item).right)
             wait_for(process, 'split view keeps the preview below the action row', lambda:
                      any(preview_header_aligned(rightmost, shown, right_header, button) for shown in previews()))

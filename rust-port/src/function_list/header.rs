@@ -426,7 +426,7 @@ fn paint(window: HWND, message: u32, wparam: WPARAM, draw: impl FnOnce(HDC, RECT
     if !dc.is_null() {
         let mut bounds = RECT::default();
         unsafe { GetClientRect(window, &mut bounds) };
-        draw(dc, bounds);
+        crate::workbench::buffered(dc, bounds, |dc| draw(dc, bounds));
     }
     if message == WM_PAINT {
         unsafe { EndPaint(window, &paint) };

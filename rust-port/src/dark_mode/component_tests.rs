@@ -348,3 +348,85 @@ fn sidebar_highlight_blends_its_corners_without_a_rim() {
         ReleaseDC(null_mut(), screen);
     }
 }
+
+#[test]
+fn moving_over_controls_repaints_only_what_changes() {
+    unsafe {
+        let parent=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,w!("STATIC"),w!("Hover verification"),
+            WS_POPUP|WS_VISIBLE,20,20,400,300,null_mut(),null_mut(),null_mut(),null());
+        assert!(!parent.is_null());
+        let create=|class,style,y,height| {
+            let window=CreateWindowExW(0,class,w!("Control"),WS_CHILD|WS_VISIBLE|style,10,y,300,height,parent,null_mut(),null_mut(),null());
+            assert!(!window.is_null());
+            window
+        };
+        let group=create(w!("BUTTON"),BS_GROUPBOX as u32,0,60);
+        let radio=create(w!("BUTTON"),BS_RADIOBUTTON as u32,70,24);
+        let check=create(w!("BUTTON"),BS_AUTOCHECKBOX as u32,100,24);
+        let list=create(w!("LISTBOX"),WS_VSCROLL|LBS_NOTIFY as u32,130,120);
+        for _ in 0..60 {SendMessageW(list,LB_ADDSTRING,0,w!("row").addr() as isize);}
+        SendMessageW(list,LB_SETCURSEL,1,0);
+        let theme=Theme{mode:Mode::Dark,system:SystemAppearance{dark:true,high_contrast:false}};
+        theme.apply_main_window(parent);
+        style_dialog(parent);
+        let settle=|window| {RedrawWindow(window,null(),null_mut(),RDW_INVALIDATE|RDW_UPDATENOW);};
+        let dirty=|window| GetUpdateRect(window,null_mut(),0)!=0;
+        let point=|x:isize,y:isize| x|(y<<16);
+        for (window,name) in [(group,"group"),(radio,"radio"),(list,"list")] {
+            settle(window);
+            for step in 0..4 {
+                SendMessageW(window,WM_MOUSEMOVE,0,point(20+step,12+step*8));
+                // The native radio button repaints once when it becomes hot.
+                if window==radio {settle(window);continue;}
+                assert!(!dirty(window),"{name}, step {step}");
+            }
+            SendMessageW(window,WM_MOUSELEAVE,0,0);
+            assert!(window==radio||!dirty(window),"{name}, leaving");
+        }
+        settle(check);
+        SendMessageW(check,WM_MOUSEMOVE,0,point(20,12));
+        assert!(dirty(check));
+
+        // Input still selects, scrolls and paints, and the native scroll position follows.
+        for (message,wparam,lparam) in [(WM_KEYDOWN,0x28,0),(WM_LBUTTONDOWN,1,point(20,40)),(WM_VSCROLL,SB_PAGEDOWN as usize,0)] {
+            settle(list);
+            let state=|| [LB_GETCURSEL,LB_GETTOPINDEX].map(|query| SendMessageW(list,query,0,0));
+            let before=state();
+            SendMessageW(list,message,wparam,lparam);
+            if message==WM_LBUTTONDOWN {SendMessageW(list,WM_LBUTTONUP,0,lparam);}
+            assert_ne!(state(),before,"message {message:#x}");
+            assert!(dirty(list),"message {message:#x}");
+        }
+        assert_eq!(GetScrollPos(list,SB_VERT) as isize,SendMessageW(list,LB_GETTOPINDEX,0,0));
+        DestroyWindow(parent);
+    }
+}
+
+#[test]
+fn a_buffered_painting_shows_the_same_picture_and_keeps_what_it_leaves_out() {
+    unsafe {
+        let screen=GetDC(null_mut());
+        let pictures=[false,true].map(|buffered| {
+            let dc=CreateCompatibleDC(screen);
+            let bitmap=CreateCompatibleBitmap(screen,60,30);
+            let previous=SelectObject(dc,bitmap);
+            let area=RECT{left:0,top:0,right:60,bottom:30};
+            crate::workbench::fill(dc,area,0x112233);
+            let part=RECT{left:10,top:5,right:50,bottom:25};
+            let draw=|dc| {
+                crate::workbench::fill(dc,RECT{right:30,..part},0x445566);
+                crate::workbench::rounded(dc,RECT{left:32,..part},4,0x778899,0xaabbcc);
+            };
+            if buffered {crate::workbench::buffered(dc,part,draw)} else {draw(dc)}
+            let pixels:Vec<u32>=(0..1800).map(|index| GetPixel(dc,index%60,index/60)).collect();
+            SelectObject(dc,previous);
+            DeleteObject(bitmap);
+            DeleteDC(dc);
+            pixels
+        });
+        ReleaseDC(null_mut(),screen);
+        assert!(pictures[0]==pictures[1]);
+        assert_eq!(pictures[1][0],0x112233);
+        assert_eq!(pictures[1][10*60+31],0x112233);
+    }
+}

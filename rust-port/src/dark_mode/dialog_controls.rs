@@ -99,7 +99,9 @@ pub(super) unsafe extern "system" fn paint_proc(
         unsafe { RemovePropW(window, HOT); RemoveWindowSubclass(window, Some(paint_proc), subclass) };
     }
     let custom = custom_components();
-    if custom && message == WM_MOUSEMOVE && unsafe { GetPropW(window, HOT) }.is_null() {
+    // Only these change under the pointer. Repainting another control for it is wasted, and a
+    // group box lies over the controls inside it.
+    if custom && matches!(kind, PUSH | CHECK) && message == WM_MOUSEMOVE && unsafe { GetPropW(window, HOT) }.is_null() {
         unsafe {
             SetPropW(window,HOT,1usize as _);
             let mut track=windows_sys::Win32::UI::Input::KeyboardAndMouse::TRACKMOUSEEVENT {
@@ -110,7 +112,7 @@ pub(super) unsafe extern "system" fn paint_proc(
             InvalidateRect(window,null(),0);
         }
     }
-    if message == WM_MOUSELEAVE { unsafe { RemovePropW(window,HOT); InvalidateRect(window,null(),0); } }
+    if message == WM_MOUSELEAVE && !unsafe { RemovePropW(window,HOT) }.is_null() { unsafe { InvalidateRect(window,null(),0); } }
     if custom && matches!(message, WM_PAINT | WM_PRINTCLIENT)
         && !(kind == HEADER && native_header_content(window)) {
         let mut paint = PAINTSTRUCT::default();
@@ -133,7 +135,7 @@ pub(super) unsafe extern "system" fn paint_proc(
             let palette = component_palette();
             let font = send(window, WM_GETFONT, 0, 0) as HFONT;
             let dpi = crate::dpi::window_dpi(window);
-            match kind {
+            let draw = |dc: HDC| match kind {
                 TABS => tabs(window, dc, bounds, palette, font, dpi),
                 COMBO => combo(window, dc, bounds, palette, font, dpi),
                 GROUP => group(window, dc, bounds, palette, font, dpi),
@@ -144,6 +146,15 @@ pub(super) unsafe extern "system" fn paint_proc(
                 HEADER => header(window, dc, bounds, palette, font, dpi),
                 PROGRESS => progress(window, dc, bounds, palette, dpi),
                 _ => {}
+            };
+            // A group box only draws its caption over what is there.
+            if message == WM_PAINT && kind != GROUP {
+                workbench::buffered(dc, bounds, |dc| {
+                    unsafe { SetLayout(dc, 0) };
+                    draw(dc);
+                });
+            } else {
+                draw(dc);
             }
             unsafe { RestoreDC(dc, saved) };
         }
@@ -159,7 +170,27 @@ pub(super) unsafe extern "system" fn paint_proc(
     if custom && kind == PROGRESS && message == WM_TIMER {
         return 0;
     }
+    // Moving over a list only matters when it selects or scrolls.
+    let rows = || [LB_GETCURSEL, LB_GETTOPINDEX].map(|query| send(window, query, 0, 0));
+    let list = custom && matches!(kind, COMBO_LIST | LIST);
+    let before = (list && matches!(message, WM_MOUSEMOVE | WM_TIMER)).then(rows);
+    // The list draws a new selection at once, in the system's colors and over this skin's
+    // picture. Keep it from drawing while it handles input; the change is painted below.
+    let quiet = list
+        && (matches!(message, WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_KEYDOWN | WM_CHAR | WM_MOUSEWHEEL | WM_VSCROLL | WM_TIMER)
+            || message == WM_MOUSEMOVE && (kind == COMBO_LIST || wparam & 1 != 0));
+    if quiet { send(window, WM_SETREDRAW, 0, 0); }
     let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
+    if quiet {
+        send(window, WM_SETREDRAW, 1, 0);
+        // Dragging can select several rows, which the current row does not tell.
+        if before.is_none_or(|before| rows() != before || message == WM_MOUSEMOVE && wparam & 1 != 0) {
+            unsafe { InvalidateRect(window, null(), 0) };
+        }
+    }
+    if before.is_some() {
+        return result;
+    }
     if custom && kind == COMBO {
         // The combo box resets its field height and moves its edit child on these.
         if matches!(message, WM_SETFONT | WM_THEMECHANGED) { fit_combo(window); }

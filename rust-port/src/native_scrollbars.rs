@@ -436,14 +436,14 @@ unsafe extern "system" fn bar_proc(
             {
                 let mut bounds = RECT::default();
                 unsafe { GetClientRect(window, &mut bounds) };
-                state.style.get().paint(
+                crate::workbench::buffered(dc, bounds, |dc| state.style.get().paint(
                     dc,
                     bounds,
                     AXES[axis],
                     geometry.thumb,
                     geometry.hot,
                     dpi::window_dpi(window),
-                );
+                ));
             }
             if message == WM_PAINT {
                 unsafe { EndPaint(window, &paint) };

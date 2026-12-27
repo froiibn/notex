@@ -244,7 +244,7 @@ unsafe extern "system" fn procedure(
         WM_DRAWITEM if lparam != 0 => {
             let draw = unsafe { &*(lparam as *const DRAWITEMSTRUCT) };
             if draw.CtlID == LIST as u32 {
-                draw_row(state, draw);
+                workbench::buffered(draw.hDC, draw.rcItem, |dc| draw_row(state, &DRAWITEMSTRUCT { hDC: dc, ..*draw }));
                 1
             } else if draw.CtlID == CLOSE as u32 {
                 let hot = draw.itemState & (ODS_SELECTED | ODS_FOCUS) != 0;

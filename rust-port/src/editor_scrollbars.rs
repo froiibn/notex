@@ -385,14 +385,14 @@ unsafe extern "system" fn procedure(
             let dc = unsafe { BeginPaint(window, &mut paint) };
             if !dc.is_null() {
                 let (top, size, _, bounds) = track.geometry(window);
-                track.style.get().paint(
+                crate::workbench::buffered(dc, bounds, |dc| track.style.get().paint(
                     dc,
                     bounds,
                     track.vertical,
                     (size > 0).then_some([top, top + size]),
                     track.hot.get() || track.grab.get().is_some(),
                     dpi::window_dpi(window),
-                );
+                ));
             }
             unsafe {
                 EndPaint(window, &paint);

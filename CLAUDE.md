@@ -162,6 +162,10 @@ saves PNGs and a `report.json` with margins, button sizes and clipped labels
 (`--only a,b` limits it, `--locale korean` and `--appearance light` switch the profile).
 Run it after layout changes (never alongside another GUI smoke test).
 
+Custom painting goes through `workbench::buffered`, and pointer movement repaints a control
+only when its look changes. `python rust-port/tests/ui_hover_flicker.py <exe>` moves the
+pointer over the controls of every window and fails if a half-drawn state is visible.
+
 Constraints that come from compatibility, not taste:
 
 - Dialog control IDs double as translation keys: labels come from
