@@ -388,7 +388,8 @@ fn moving_over_controls_repaints_only_what_changes() {
         assert!(dirty(check));
 
         // Input still selects, scrolls and paints, and the native scroll position follows.
-        for (message,wparam,lparam) in [(WM_KEYDOWN,0x28,0),(WM_LBUTTONDOWN,1,point(20,40)),(WM_VSCROLL,SB_PAGEDOWN as usize,0)] {
+        // The click is on the first row, whatever the height of a row is at this scale.
+        for (message,wparam,lparam) in [(WM_KEYDOWN,0x28,0),(WM_LBUTTONDOWN,1,point(20,4)),(WM_VSCROLL,SB_PAGEDOWN as usize,0)] {
             settle(list);
             let state=|| [LB_GETCURSEL,LB_GETTOPINDEX].map(|query| SendMessageW(list,query,0,0));
             let before=state();
