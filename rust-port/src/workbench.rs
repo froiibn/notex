@@ -96,6 +96,38 @@ pub const fn rgb(color: u32) -> COLORREF {
     (color & 255) << 16 | (color & 0xff00) | (color >> 16 & 255)
 }
 
+/// Draws a control in memory and shows the finished picture at once. A control that erases
+/// itself on the screen before it draws is seen empty for a moment, which flickers under a
+/// moving pointer. What `draw` leaves out keeps what is on the screen.
+pub(crate) fn buffered(dc: HDC, bounds: RECT, draw: impl FnOnce(HDC)) {
+    use windows_sys::Win32::UI::Controls::{
+        BP_PAINTPARAMS, BPBF_COMPATIBLEBITMAP, BPPF_NOCLIP, BeginBufferedPaint, BufferedPaintInit, EndBufferedPaint,
+    };
+    // Keeps the bitmaps between two paintings. The window thread needs them until the process ends.
+    thread_local! { static BUFFERS: bool = unsafe { BufferedPaintInit() } >= 0; }
+    let parameters = BP_PAINTPARAMS {
+        cbSize: size_of::<BP_PAINTPARAMS>() as u32,
+        dwFlags: BPPF_NOCLIP,
+        ..Default::default()
+    };
+    let mut memory: HDC = null_mut();
+    let buffer = if BUFFERS.with(|ready| *ready) && bounds.right > bounds.left && bounds.bottom > bounds.top {
+        unsafe { BeginBufferedPaint(dc, &bounds, BPBF_COMPATIBLEBITMAP, &parameters, &mut memory) }
+    } else {
+        0
+    };
+    if buffer == 0 {
+        return draw(dc);
+    }
+    unsafe {
+        let (width, height) = (bounds.right - bounds.left, bounds.bottom - bounds.top);
+        BitBlt(memory, bounds.left, bounds.top, width, height, dc, bounds.left, bounds.top, SRCCOPY);
+        SelectObject(memory, GetCurrentObject(dc, OBJ_FONT as u32));
+    }
+    draw(memory);
+    unsafe { EndBufferedPaint(buffer, 1) };
+}
+
 pub fn fill(dc: HDC, rect: RECT, color: COLORREF) {
     unsafe {
         let previous = SetDCBrushColor(dc, color);
@@ -1341,9 +1373,16 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
         return false;
     };
     let (kind, (palette, high_contrast)) = unsafe { ((*state).kind, (*state).paint.get()) };
+    buffered(item.hDC, item.rcItem, |dc| {
+        draw_button_kind(&DRAWITEMSTRUCT { hDC: dc, ..*item }, kind, palette, high_contrast);
+    });
+    true
+}
+
+fn draw_button_kind(item: &DRAWITEMSTRUCT, kind: ButtonKind, palette: Palette, high_contrast: bool) {
+    let window = item.hwndItem;
     if matches!(kind, ButtonKind::PreviewExpand) {
-        draw_preview_expand(item, palette, high_contrast);
-        return true;
+        return draw_preview_expand(item, palette, high_contrast);
     }
     let file_action = matches!(kind, ButtonKind::FileAction(_));
     let menu_heading = matches!(kind, ButtonKind::MenuHeading);
@@ -1500,7 +1539,6 @@ pub fn draw_button(item: &DRAWITEMSTRUCT) -> bool {
             DrawFocusRect(dc, &body);
         }
     }
-    true
 }
 
 fn is_hot(item: &DRAWITEMSTRUCT) -> bool {
@@ -1945,7 +1983,11 @@ unsafe extern "system" fn surface_proc(
             } else {
                 wparam as HDC
             };
-            if !dc.is_null() {
+            if !dc.is_null() && message == WM_PAINT {
+                let mut bounds = RECT::default();
+                unsafe { GetClientRect(window, &mut bounds) };
+                buffered(dc, bounds, |dc| paint_surface(window, dc, kind));
+            } else if !dc.is_null() {
                 paint_surface(window, dc, kind);
             }
             if message == WM_PAINT {

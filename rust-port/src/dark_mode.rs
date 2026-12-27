@@ -977,7 +977,9 @@ unsafe extern "system" fn status_proc(
             let mut paint = PAINTSTRUCT::default();
             let dc = unsafe { BeginPaint(window, &mut paint) };
             if !dc.is_null() {
-                paint_status(window, dc, palette, data & 2 != 0);
+                let mut bounds = RECT::default();
+                unsafe { GetClientRect(window, &mut bounds) };
+                crate::workbench::buffered(dc, bounds, |dc| paint_status(window, dc, palette, data & 2 != 0));
             }
             unsafe { EndPaint(window, &paint) };
             return 0;
