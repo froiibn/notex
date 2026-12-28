@@ -205,17 +205,30 @@ fn styles_apply_to_the_word_and_to_new_text() {
     assert_eq!(desk.source(), "## [one](https://a.b) **two*x***\n");
 }
 
+/// The processor time of this thread. A clock on the wall also counts the time that other
+/// programs take, and fails on a busy computer.
+fn thread_time() -> std::time::Duration {
+    use windows_sys::Win32::{Foundation::FILETIME, System::Threading::{GetCurrentThread, GetThreadTimes}};
+    let [mut created, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+    assert_ne!(unsafe { GetThreadTimes(GetCurrentThread(), &mut created, &mut ended, &mut kernel, &mut user) }, 0);
+    let units = |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+    std::time::Duration::from_nanos((units(kernel) + units(user)) * 100)
+}
+
 #[test]
 fn a_large_document_stays_quick() {
     let text = "Some words with **bold** and [links](https://a.b) in a paragraph.\n\n- item one\n- item two\n\n".repeat(3000);
     let desk = Desk::new(&text);
     desk.caret(100_000);
-    let start = std::time::Instant::now();
-    desk.type_text("abcdefghij");
-    let typing = start.elapsed() / 10;
-    let start = std::time::Instant::now();
-    desk.key(ENTER);
-    let split = start.elapsed();
+    let time = |action: &dyn Fn()| {
+        let start = thread_time();
+        action();
+        thread_time() - start
+    };
+    // Other programs only ever add time, so the best of three is the nearest to the real one.
+    // Enter is measured once: the next one would find an empty paragraph.
+    let typing = (0..3).map(|_| time(&|| desk.type_text("abcdefghij"))).min().unwrap() / 10;
+    let split = time(&|| desk.key(ENTER));
     println!("{} KB: {typing:?} for a character, {split:?} for Enter", text.len() / 1024);
     assert!(typing.as_millis() < 150 && split.as_millis() < 1000);
 }

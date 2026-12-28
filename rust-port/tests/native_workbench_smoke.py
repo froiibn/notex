@@ -141,7 +141,10 @@ def verify_menu_hover(process, window, headings, popups):
 
     def below(heading):
         shown = popups()
-        return len(shown) == 1 and abs(bounds(shown[0]).left - bounds(heading).left) < 8 and shown
+        area = wintypes.RECT()
+        # The menu that was found can close before its place is read.
+        return (len(shown) == 1 and user32.GetWindowRect(shown[0], ctypes.byref(area))
+                and abs(area.left - bounds(heading).left) < 8 and shown)
 
     try:
         assert place(-1)  # topmost: the pointer has to reach this window

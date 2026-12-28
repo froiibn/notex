@@ -108,6 +108,33 @@ fn rail_separator_survives_button_states_overflow_resize_and_hide() {
             [100, 101],
         )
         .unwrap();
+        // Only the icons the user chose, in the rail and in the menu of those without room.
+        let commands = |icons, height| {
+            header.set_rail_icons(icons);
+            let mut layout = ChildLayout::new(owner);
+            header.layout_rail(&mut layout, RECT { right: 240, bottom: height, ..Default::default() }, 96, true);
+            layout.apply();
+            let shown: Vec<_> = header
+                .rail_buttons
+                .iter()
+                .filter(|item| GetWindowLongW(item.window, GWL_STYLE) as u32 & WS_VISIBLE != 0)
+                .map(|item| item.command)
+                .collect();
+            (shown, header.hidden_rail_actions().map(|(command, _)| command).collect::<Vec<_>>())
+        };
+        let (shown, hidden) = commands(RailIcons::default(), 600);
+        assert!(shown.len() == 7 && !shown.contains(&RAIL_PROTECTION) && hidden.is_empty());
+        let all = RailIcons::from_flags([true; 9]);
+        assert_eq!(RailIcons::from_flags(all.flags()).flags(), [true; 9]);
+        let (shown, hidden) = commands(all, 600);
+        assert!(shown.len() == 8 && shown.contains(&RAIL_PROTECTION) && hidden.is_empty());
+        let (shown, hidden) = commands(all, 180);
+        assert!(shown.len() + hidden.len() == 8 && !hidden.is_empty());
+        let (shown, hidden) = commands(RailIcons { search: false, ..RailIcons::default() }, 180);
+        assert!(!shown.contains(&310) && !hidden.contains(&310) && !hidden.contains(&RAIL_PROTECTION));
+        assert_eq!(commands(RailIcons::from_flags([false; 9]), 600), (vec![], vec![]));
+        assert_ne!(GetWindowLongW(header.manage, GWL_STYLE) as u32 & WS_VISIBLE, 0);
+        header.set_rail_icons(all);
         let dc = CreateCompatibleDC(null_mut());
         let info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {

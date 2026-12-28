@@ -20,8 +20,10 @@ use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows_sys::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows_sys::Win32::UI::Shell::{
     FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_NORECURSION,
-    FOF_WANTNUKEWARNING, PathMatchSpecW, SHFILEOPSTRUCTW, SHFileOperationW,
-    SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteW,
+    ASSOCF_INIT_IGNOREUNKNOWN, ASSOCF_IS_PROTOCOL, ASSOCSTR_PROGID, AssocQueryStringW,
+    FOF_WANTNUKEWARNING, PathMatchSpecW, SEE_MASK_CLASSNAME, SEE_MASK_FLAG_NO_UI, SHELLEXECUTEINFOW,
+    SHFILEOPSTRUCTW, SHFileOperationW, SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW,
+    ShellExecuteW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, SW_SHOWNORMAL, WM_APP};
 use windows_sys::core::w;
@@ -389,6 +391,76 @@ pub const BROWSERS: &[(u16, &str, &str)] = &[
     (44103, "Internet Explorer", "iexplore.exe"),
 ];
 
+/// The browser that opens web addresses, unlike `BROWSERS`, which name one each.
+pub const DEFAULT_BROWSER: u16 = 44210;
+
+pub fn is_html(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("html") || extension.eq_ignore_ascii_case("htm"))
+}
+
+/// Opens a file in the browser that the user chose for web addresses. What opens `.html`
+/// files can be an editor, this one included.
+pub fn open_in_default_browser(owner: HWND, path: &Path) -> io::Result<()> {
+    let path = wide(browser_file(path)?.as_os_str());
+    let class = default_browser_class()?;
+    let mut launch = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_CLASSNAME | SEE_MASK_FLAG_NO_UI,
+        hwnd: owner,
+        lpVerb: w!("open"),
+        lpFile: path.as_ptr(),
+        lpClass: class.as_ptr(),
+        nShow: SW_SHOWNORMAL,
+        ..Default::default()
+    };
+    if unsafe { ShellExecuteExW(&mut launch) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// The registered class of the browser for web addresses, with its final NUL.
+fn default_browser_class() -> io::Result<Vec<u16>> {
+    let mut class = vec![0u16; 1024];
+    let mut length = class.len() as u32;
+    let status = unsafe {
+        AssocQueryStringW(
+            ASSOCF_IS_PROTOCOL | ASSOCF_INIT_IGNOREUNKNOWN,
+            ASSOCSTR_PROGID,
+            w!("https"),
+            null(),
+            class.as_mut_ptr(),
+            &mut length,
+        )
+    };
+    class.truncate(length as usize);
+    if status != 0 || class.len() < 2 || class.last() != Some(&0) {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "No default browser is set on this system.",
+        ));
+    }
+    Ok(class)
+}
+
+/// The full path of a file that a browser can be given.
+fn browser_file(path: &Path) -> io::Result<PathBuf> {
+    let path = std::path::absolute(path)?;
+    if path
+        .as_os_str()
+        .encode_wide()
+        .any(|unit| matches!(unit, 0..=31 | 34))
+        || !fs::metadata(&path)?.is_file()
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Expected an existing file",
+        ));
+    }
+    Ok(path)
+}
+
 pub fn open_in_browser(owner: HWND, id: u16, path: &Path) -> io::Result<()> {
     launch_browser(id, path, machine_browser_path, |path| {
         let path = wide(path.as_os_str());
@@ -423,18 +495,7 @@ fn launch_browser(
         .iter()
         .find(|&&(candidate, _, _)| candidate == id)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Unknown browser command"))?;
-    let path = std::path::absolute(path)?;
-    if path
-        .as_os_str()
-        .encode_wide()
-        .any(|unit| matches!(unit, 0..=31 | 34))
-        || !fs::metadata(&path)?.is_file()
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "Expected an existing file",
-        ));
-    }
+    let path = browser_file(path)?;
     if let Some(program) = discover(executable)? {
         if !program.is_absolute()
             || program
@@ -597,6 +658,31 @@ mod tests {
         fs::remove_file(path)?;
         fs::remove_dir(directory)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod default_browser_tests {
+    use super::*;
+
+    #[test]
+    fn only_html_files_are_offered_to_the_browser() {
+        for (name, html) in [("a.html", true), ("a.HTM", true), ("a.md", false), ("a.xhtml", false), ("html", false)] {
+            assert_eq!(is_html(Path::new(name)), html, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_browser_is_given_existing_files_only() -> io::Result<()> {
+        let directory = std::env::temp_dir().join(format!("notex-browser-{}", std::process::id()));
+        fs::create_dir(&directory)?;
+        let path = directory.join("100% 문서 #1.html");
+        fs::write(&path, b"untouched")?;
+        assert_eq!(browser_file(&path)?, path);
+        assert!(browser_file(&directory).is_err());
+        assert!(browser_file(&directory.join("missing.html")).is_err());
+        fs::remove_file(path)?;
+        fs::remove_dir(directory)
     }
 }
 

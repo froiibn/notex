@@ -60,6 +60,7 @@ DIALOGS = [
     ('preferences', [('command', 48011)]),
     ('preferences-documents', [('command', 48011), ('tab', 1)]),
     ('preferences-session', [('command', 48011), ('tab', 2)]),
+    ('preferences-icon-bar', [('command', 48011), ('tab', 3)]),
     ('preferences-large-files', [('command', 48011), ('tab', 1), ('click', LARGE_FILES)]),
     ('preferences-editor-display', [('command', 48011), ('click', EDITOR_DISPLAY)]),
     ('preferences-all-categories', [('command', 48011), ('click', ALL_CATEGORIES)]),

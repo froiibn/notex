@@ -97,6 +97,8 @@ const SQL_BACKSLASH_ESCAPES: i32 = 1248;
 const DROP_FOLDER_OPEN_FILES: i32 = 1249;
 const EDITOR_DISPLAY: i32 = 1250;
 const ALL_CATEGORIES: i32 = 1251;
+/// In the order of the rail, see `workbench::RailIcons::flags`.
+const RAIL_ICONS: [i32; 9] = [1252, 1253, 1254, 1255, 1256, 1257, 1258, 1259, 1260];
 
 const INDENT_MODES: [IndentMode; 3] = [IndentMode::None, IndentMode::Basic, IndentMode::Advanced];
 const BACKUP_MODES: [BackupMode; 3] = [BackupMode::None, BackupMode::Simple, BackupMode::Verbose];
@@ -401,7 +403,10 @@ impl Dialog<'_> {
             (SNAPSHOT, self.recovery.snapshot),
             (EXTERNAL_AUTO, self.editor.external_reload.automatic),
             (EXTERNAL_END, self.editor.external_reload.go_to_end),
-        ] {
+        ]
+        .into_iter()
+        .chain(RAIL_ICONS.into_iter().zip(self.editor.rail_icons.flags()))
+        {
             send(
                 window,
                 id,
@@ -473,6 +478,7 @@ impl Dialog<'_> {
         };
         editor.save_all_confirm = read(SAVE_ALL_CONFIRM);
         editor.hide_tab_bars = read(HIDE_TAB_BARS);
+        editor.rail_icons = crate::workbench::RailIcons::from_flags(RAIL_ICONS.map(read));
         editor.drag_tabs = read(DRAG_TABS);
         editor.double_click_closes_tab = read(DOUBLE_CLICK_CLOSES_TAB);
         editor.quit_on_empty = read(QUIT_ON_EMPTY);
@@ -747,7 +753,7 @@ fn wide(text: &str) -> Vec<u16> {
 
 /// Controls of each page, positioned relative to the page's top-left corner.
 /// `show_page` relies on the template listing them in this order.
-fn page_controls() -> [Vec<DialogControl>; 3] {
+fn page_controls() -> [Vec<DialogControl>; 4] {
     use crate::dialog_layout::{
         BUTTON, CHECK, COMBO_BOX as COMBO, DROP_LIST as DROPDOWN, EDIT, NUMBER_FIELD as NUMBER, PUSH, STATIC,
         TEXT_FIELD as ENTRY, VISIBLE,
@@ -831,10 +837,23 @@ fn page_controls() -> [Vec<DialogControl>; 3] {
         (-1, [192, 118, 130, 10], VISIBLE, STATIC, "Tab label limit (0 = full name)"),
         (TAB_LABEL_LIMIT, [326, 116, 41, 14], NUMBER, EDIT, ""),
     ];
-    [editing, documents, session]
+    let icons = vec![
+        (-1, [0, 0, 375, 106], GROUP, BUTTON, "Icons in the left bar"),
+        (RAIL_ICONS[0], [8, 14, 175, 12], CHECK, BUTTON, "Open Editors"),
+        (RAIL_ICONS[1], [8, 28, 175, 12], CHECK, BUTTON, "Find"),
+        (RAIL_ICONS[2], [8, 42, 175, 12], CHECK, BUTTON, "Folder as Workspace"),
+        (RAIL_ICONS[3], [8, 56, 175, 12], CHECK, BUTTON, "Function List"),
+        (RAIL_ICONS[4], [8, 70, 175, 12], CHECK, BUTTON, "Compare Files"),
+        (RAIL_ICONS[5], [192, 14, 175, 12], CHECK, BUTTON, "Show document in both editors"),
+        (RAIL_ICONS[6], [192, 28, 175, 12], CHECK, BUTTON, "Password Protection"),
+        (RAIL_ICONS[7], [192, 42, 175, 12], CHECK, BUTTON, "Markdown Preview (Markdown files only)"),
+        (RAIL_ICONS[8], [192, 56, 175, 12], CHECK, BUTTON, "Macros"),
+        (-1, [8, 88, 359, 10], VISIBLE, STATIC, "A feature without an icon is still available in the menus."),
+    ];
+    [editing, documents, session, icons]
 }
 
-const PAGE_TITLES: [&str; 3] = ["Editing", "Documents", "Session and tabs"];
+const PAGE_TITLES: [&str; 4] = ["Editing", "Documents", "Session and tabs", "Icon bar"];
 
 fn dialog_template(locale: &crate::localization::Locale) -> Vec<u32> {
     use crate::dialog_layout::{
