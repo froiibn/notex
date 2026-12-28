@@ -2684,7 +2684,8 @@ impl App {
     }
 
     /// Shows the state of the active document's preview in the menu and the buttons, which
-    /// are there for a `.md` file and for any other document whose preview is open.
+    /// are there for a `.md` file and for any other document whose preview is open. An HTML
+    /// file has a button for the browser instead, unless a password keeps it from others.
     /// Returns whether the buttons appeared or disappeared.
     fn sync_preview_controls(&self) -> bool {
         let open = self.preview_open();
@@ -2695,7 +2696,51 @@ impl App {
         self.header.set_preview_editing(editing);
         let markdown_file = self.shown_tab().and_then(|tab| tab.path.as_deref()).and_then(Path::extension)
             .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
-        self.header.set_file_preview_available(open || markdown_file)
+        let browser = !open && self.shown_tab().is_some_and(|tab| {
+            tab.protection.is_none() && tab.locked.is_none() && tab.path.as_deref().is_some_and(file_ops::is_html)
+        });
+        self.header.set_protection(match self.shown_tab() {
+            Some(tab) if tab.locked.is_some() => workbench::Protection::Locked,
+            Some(tab) if tab.protection.is_some() => workbench::Protection::Password,
+            _ => workbench::Protection::None,
+        });
+        self.header.set_file_preview_available(open || markdown_file) | self.header.set_browser_available(browser)
+    }
+
+    /// Shows the active document in the default browser, which reads the saved file.
+    fn view_in_browser(&mut self) -> io::Result<()> {
+        unsafe { SetFocus(self.active_editor().hwnd()) };
+        self.tab().require_available()?;
+        if self.tab().protection.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "A browser cannot read a file with a password.",
+            ));
+        }
+        if self.tab().path.is_none() || self.active_editor().is_modified() || self.tab().pending_save {
+            let prompt = wide(format!(
+                "Save changes to {} first?\n\nThe browser shows the saved file.",
+                self.tab().display_name()
+            ));
+            // An untitled document has no older file to show.
+            let choices = if self.tab().path.is_some() { MB_YESNOCANCEL } else { MB_OKCANCEL };
+            match unsafe {
+                crate::confirmation::message_box(self.window, prompt.as_ptr(), w!("View in Browser"), choices | MB_ICONQUESTION)
+            } {
+                IDYES | IDOK => {
+                    let new = self.tab().path.is_none();
+                    if !self.save(new)? {
+                        return Ok(());
+                    }
+                }
+                IDNO => {}
+                _ => return Ok(()),
+            }
+        }
+        match self.tab().path.as_deref() {
+            Some(path) => file_ops::open_in_default_browser(self.window, path),
+            None => Ok(()),
+        }
     }
 
     /// Whether the preview of the active document changes it.
@@ -5625,6 +5670,35 @@ impl App {
         let key = encrypted_file::Key::new(password.as_str())?;
         drop(password);
         self.change_protection(Some(key))
+    }
+
+    /// The lock in the rail or the path line: sets a password or asks for the one the
+    /// document has; a document that is open with its password gets a menu.
+    fn protection_button(&mut self, command: u16) -> io::Result<()> {
+        unsafe { SetFocus(self.active_editor().hwnd()) };
+        if self.tab().protection.is_none() {
+            return self.set_password();
+        }
+        // Beside the rail, or below the path line and within it.
+        let (x, y, align) = if command == workbench::FILE_PROTECTION {
+            let anchor = self.header.file_protection_anchor();
+            (anchor.right, anchor.bottom, TPM_RIGHTALIGN)
+        } else {
+            let Some(anchor) = self.header.rail_anchor(command) else {
+                return Ok(());
+            };
+            (anchor.right, anchor.top, TPM_LEFTALIGN)
+        };
+        let menu = Menu::new(crate::dark_mode::create_popup_menu())?;
+        menu.append(MF_STRING, SET_PASSWORD.into(), w!("&Change Password..."))?;
+        menu.append(MF_STRING, REMOVE_PASSWORD.into(), w!("&Remove Password"))?;
+        translate_menu(menu.0);
+        let flags = TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | align;
+        match unsafe { TrackPopupMenuEx(menu.0, flags, x, y, self.window, null()) } as u16 {
+            SET_PASSWORD => self.set_password(),
+            REMOVE_PASSWORD => self.remove_password(),
+            _ => Ok(()),
+        }
     }
 
     fn remove_password(&mut self) -> io::Result<()> {
@@ -9551,6 +9625,7 @@ impl App {
             SAVE_COPY_AS => self.save_copy_as(),
             SET_PASSWORD => self.set_password(),
             REMOVE_PASSWORD => self.remove_password(),
+            workbench::RAIL_PROTECTION | workbench::FILE_PROTECTION => self.protection_button(command),
             UNLOCK_DOCUMENT => {
                 self.unlock_prompted = Some(self.tab().id);
                 self.unlock_tab(self.active).map(drop)
@@ -9725,6 +9800,7 @@ impl App {
             {
                 self.compare_documents(*algorithm)
             }
+            file_ops::DEFAULT_BROWSER => self.view_in_browser(),
             markdown_preview::COMMAND => self.toggle_markdown_preview(),
             markdown_preview::FULL_COMMAND => self.toggle_full_preview(),
             markdown_preview::EDIT_COMMAND => self.toggle_preview_editing(),
@@ -11504,6 +11580,7 @@ impl App {
             != settings.view_options.border_edge)
             .then_some(settings.view_options.border_edge);
         let change_label_limit = self.editor_settings.tab_label_limit != settings.tab_label_limit;
+        let change_rail_icons = self.editor_settings.rail_icons != settings.rail_icons;
         self.editor_settings = settings;
         if change_view_options {
             self.apply_view_options();
@@ -11523,6 +11600,10 @@ impl App {
         }
         if change_tab_input {
             self.configure_tab_input();
+            self.layout();
+        }
+        if change_rail_icons {
+            self.header.set_rail_icons(settings.rail_icons);
             self.layout();
         }
         if change_tabs {
@@ -13042,6 +13123,7 @@ fn run_window(
     state.check_view_command(SYNC_ZOOM, state.sync_zoom);
     state.apply_line_number_width();
     state.apply_dark_controls();
+    state.header.set_rail_icons(state.editor_settings.rail_icons);
     state.hide_tab_bars = startup.hide_tab_bars || state.editor_settings.hide_tab_bars;
     state
         .window_view
@@ -14169,6 +14251,8 @@ unsafe extern "system" fn window_proc(
                             | workbench::RAIL_COMPARE
                             | workbench::RAIL_MACROS
                             | workbench::RAIL_OVERFLOW
+                            | workbench::RAIL_PROTECTION
+                            | workbench::FILE_PROTECTION
                             | workbench::FIRST_TITLE_MENU
                             ..=workbench::LAST_TITLE_MENU
                     ) && lparam != 0
@@ -15624,6 +15708,7 @@ fn build_menu(
         (TOGGLE_MONITORING, w!("Monitor Current File")),
     ])?;
     let browsers = Menu::new(crate::dark_mode::create_popup_menu())?;
+    browsers.append(MF_STRING, file_ops::DEFAULT_BROWSER.into(), w!("Default Browser"))?;
     for &(id, name, _) in file_ops::BROWSERS {
         browsers.append(MF_STRING, id.into(), wide(name).as_ptr())?;
     }

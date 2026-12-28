@@ -4,6 +4,7 @@ use std::{
     ptr::{null, null_mut},
 };
 
+use serde::{Deserialize, Serialize};
 use windows_sys::{
     Win32::{
         Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM},
@@ -38,6 +39,8 @@ pub const RAIL_PREVIEW: u16 = 44186;
 pub const RAIL_MACROS: u16 = 44187;
 pub const RAIL_OVERFLOW: u16 = 44188;
 pub const COMPARE_CLOSE: u16 = 44189;
+pub const RAIL_PROTECTION: u16 = 44211;
+pub const FILE_PROTECTION: u16 = 44212;
 pub const FIRST_TITLE_MENU: u16 = 44300;
 pub const LAST_TITLE_MENU: u16 = FIRST_TITLE_MENU + 31;
 
@@ -262,7 +265,8 @@ pub struct Header {
     overflow: HWND,
     overflow_start: Cell<Option<usize>>,
     file_actions: [HWND; 3],
-    rail_buttons: [RailButton; 8],
+    rail_buttons: [RailButton; 9],
+    rail_icons: Cell<RailIcons>,
     rail_overflow: HWND,
     rail_visible: Cell<usize>,
     manage: HWND,
@@ -278,6 +282,13 @@ pub struct Header {
     /// Opens a menu with the tools that a narrow preview has no room for.
     format_more: HWND,
     preview_available: Cell<bool>,
+    /// In the place of the preview button for a document that a browser shows.
+    browser: HWND,
+    browser_available: Cell<bool>,
+    /// The lock at the right end of the path line, a twin of the one in the rail.
+    protection: HWND,
+    protection_shown: Cell<Protection>,
+    protection_labels: [*const u16; 3],
     preview_open: Cell<bool>,
     preview_labels: [*const u16; 2],
     /// On the divider of the preview: gives it the whole document area and back.
@@ -377,6 +388,52 @@ const ACTIVE: *const u16 = w!("notex.ActivitySelected");
 const DIVIDER_HOT: *const u16 = w!("notex.PreviewDividerHot");
 const BUTTON_SUBCLASS: usize = 1;
 
+/// The icons of the activity rail that the user wants to see.
+#[derive(Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct RailIcons {
+    pub explorer: bool,
+    pub search: bool,
+    pub workspace: bool,
+    pub outline: bool,
+    pub compare: bool,
+    pub split: bool,
+    pub password: bool,
+    pub preview: bool,
+    pub macros: bool,
+}
+
+impl Default for RailIcons {
+    fn default() -> Self {
+        let mut icons = Self::from_flags([true; 9]);
+        icons.password = false;
+        icons
+    }
+}
+
+impl RailIcons {
+    /// In the order of the rail, from the top.
+    pub fn flags(self) -> [bool; 9] {
+        let Self { explorer, search, workspace, outline, compare, split, password, preview, macros } = self;
+        [explorer, search, workspace, outline, compare, split, password, preview, macros]
+    }
+
+    pub fn from_flags(flags: [bool; 9]) -> Self {
+        let [explorer, search, workspace, outline, compare, split, password, preview, macros] = flags;
+        Self { explorer, search, workspace, outline, compare, split, password, preview, macros }
+    }
+}
+
+/// What the locks in the rail and the path line stand for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Protection {
+    None,
+    Password,
+    /// The document has a password that was not entered yet.
+    Locked,
+    Unknown,
+}
+
 #[derive(Clone, Copy)]
 enum ButtonKind {
     ToggleTabs,
@@ -438,6 +495,7 @@ impl Header {
         };
         let tab_labels = [w!("Hide Tabs"), w!("Show Tabs")].map(tr_w);
         let preview_labels = [w!("Open Markdown Preview"), w!("Close Markdown Preview")].map(tr_w);
+        let protection_labels = [w!("Set Password"), w!("Password Protection"), w!("Enter Password")].map(tr_w);
         let edit_labels = [w!("Edit in the Preview"), w!("Stop Editing in the Preview")].map(tr_w);
         let expand_labels = [w!("Show Only the Preview"), w!("Show Source and Preview")].map(tr_w);
         let expand_tips = [
@@ -486,6 +544,8 @@ impl Header {
                     w!("Show document in both editors"),
                     "lucide-columns-2",
                 )?,
+                // The lock is closed while the document has a password.
+                rail(RAIL_PROTECTION, w!("Password Protection"), "lock")?,
                 rail(
                     RAIL_PREVIEW,
                     w!("Markdown Preview"),
@@ -502,6 +562,7 @@ impl Header {
                 w!("More Sidebar Actions"),
                 ButtonKind::Rail("lucide-ellipsis-vertical"),
             )?,
+            rail_icons: Cell::default(),
             rail_visible: Cell::new(0),
             manage: create_button(
                 PREFERENCES,
@@ -525,6 +586,12 @@ impl Header {
             // Below its buttons, so made after them.
             format_row: surface(owner, instance, FORMAT_ROW)?,
             preview_available: Cell::new(false),
+            browser: create_button(crate::file_ops::DEFAULT_BROWSER, w!("View in Browser"), ButtonKind::Surface("lucide-globe"))?,
+            browser_available: Cell::new(false),
+            protection: create_button(FILE_PROTECTION, protection_labels[0], ButtonKind::Surface("lock"))?,
+            // Not a state yet, so that the first document names the lock.
+            protection_shown: Cell::new(Protection::Unknown),
+            protection_labels,
             preview_open: Cell::new(false),
             preview_labels,
             preview_expand: create_button(
@@ -610,6 +677,8 @@ impl Header {
             self.toggle_tabs,
             self.overflow,
             self.preview,
+            self.browser,
+            self.protection,
             self.edit,
             self.format_style,
             self.format_more,
@@ -658,6 +727,8 @@ impl Header {
             self.toggle_tabs,
             self.overflow,
             self.preview,
+            self.browser,
+            self.protection,
             self.edit,
             self.format_style,
             self.format_more,
@@ -824,8 +895,7 @@ impl Header {
             false,
         );
         let mut index = 0;
-        for item in &self.rail_buttons {
-            let available = self.rail_item_available(item);
+        for (item, available) in self.rail_buttons.iter().zip(self.rail_available()) {
             children.position(
                 item.window,
                 bounds.left,
@@ -871,14 +941,23 @@ impl Header {
         }
     }
 
-    fn rail_item_available(&self, item: &RailButton) -> bool {
-        item.command != RAIL_PREVIEW || self.preview_available.get()
+    /// The icons the user chose, without the preview when the document has none.
+    fn rail_available(&self) -> [bool; 9] {
+        let mut icons = self.rail_icons.get();
+        icons.preview &= self.preview_available.get();
+        icons.flags()
+    }
+
+    /// Takes effect with the next layout.
+    pub fn set_rail_icons(&self, icons: RailIcons) {
+        self.rail_icons.set(icons);
     }
 
     fn rail_items(&self) -> impl Iterator<Item = &RailButton> {
         self.rail_buttons
             .iter()
-            .filter(|item| self.rail_item_available(item))
+            .zip(self.rail_available())
+            .filter_map(|(item, available)| available.then_some(item))
     }
 
     pub fn hidden_rail_actions(&self) -> impl Iterator<Item = (u16, *const u16)> {
@@ -1108,6 +1187,35 @@ impl Header {
         self.preview_available.replace(available) != available
     }
 
+    /// Only for a document without the preview button, whose place it takes.
+    pub fn set_browser_available(&self, available: bool) -> bool {
+        self.browser_available.replace(available) != available
+    }
+
+    /// Shows whether the document has a password, in both locks and in their names.
+    pub fn set_protection(&self, protection: Protection) {
+        if self.protection_shown.replace(protection) == protection {
+            return;
+        }
+        let label = self.protection_labels[protection as usize];
+        let rail = self.rail_buttons.iter().find(|item| item.command == RAIL_PROTECTION);
+        for window in rail.map(|item| item.window).into_iter().chain([self.protection]) {
+            set_active(window, protection != Protection::None);
+            unsafe {
+                SetWindowTextW(window, label);
+                InvalidateRect(window, null(), 0);
+            }
+            self.tips.set_button_label(window, label);
+        }
+    }
+
+    /// The lock in the path line, on the screen.
+    pub fn file_protection_anchor(&self) -> RECT {
+        let mut rect = RECT::default();
+        unsafe { GetWindowRect(self.protection, &mut rect) };
+        rect
+    }
+
     pub fn set_file_preview_open(&self, open: bool) {
         if self.preview_open.replace(open) == open {
             return;
@@ -1282,7 +1390,10 @@ impl Header {
         let has_actions = active && height > 2 && width > 2 * button;
         let preview = has_actions && self.preview_available.get();
         let edit = preview && self.preview_open.get() && width > 3 * button;
-        let action_width = (i32::from(preview) + i32::from(edit)) * button;
+        // The lock keeps its place at the right end; a narrow pane gives its room to the others.
+        let protection = active && height > 2 && width > 4 * button;
+        let browser = has_actions && !preview && self.browser_available.get();
+        let action_width = (i32::from(protection) + i32::from(preview || browser) + i32::from(edit)) * button;
         let inset = if action_width == 0 {
             gap
         } else {
@@ -1306,12 +1417,31 @@ impl Header {
         if active {
             let right = bounds.right - gap;
             children.position(
+                self.protection,
+                right - button,
+                bounds.top + 1,
+                button,
+                (height - 2).max(0),
+                protection,
+                true,
+            );
+            let right = right - i32::from(protection) * button;
+            children.position(
                 self.preview,
                 right - button,
                 bounds.top + 1,
                 button,
                 (height - 2).max(0),
                 preview,
+                true,
+            );
+            children.position(
+                self.browser,
+                right - button,
+                bounds.top + 1,
+                button,
+                (height - 2).max(0),
+                browser,
                 true,
             );
             children.position(
@@ -1393,6 +1523,7 @@ fn draw_button_kind(item: &DRAWITEMSTRUCT, kind: ButtonKind, palette: Palette, h
         ButtonKind::ToggleTabs => "lucide-panel-left",
         ButtonKind::MenuOverflow => "lucide-ellipsis",
         ButtonKind::MenuHeading => unreachable!(),
+        ButtonKind::Surface("lock") | ButtonKind::Rail("lock") if unsafe { GetPropW(window, ACTIVE) }.is_null() => "lock-open",
         ButtonKind::Surface(icon) => icon,
         ButtonKind::Choice => "chevron-down",
         ButtonKind::PreviewExpand => unreachable!(),

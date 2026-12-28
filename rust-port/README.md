@@ -80,7 +80,8 @@ NoteX targets 64-bit Windows. Local builds and tests use x64. ARM64 remains
 in the release matrix pending native validation.
 
 The left activity bar opens the Explorer, Find, Folder as Workspace,
-Function List, Compare Files, Macros, and Manage. Find opens one dialog
+Function List, Compare Files, Macros, and Manage. **Settings → Preferences →
+Icon bar** chooses its icons; Password Protection is off at first. Find opens one dialog
 whose tabs are Find, Replace, Find in Files and Mark; choosing Find in Files
 or going back opens the other dialog in the same place with the same search
 text. The
@@ -300,6 +301,9 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   salt), and the file is AES-256-GCM in 1 MiB blocks, so a changed, cut or
   reordered file does not open. A forgotten password cannot be recovered.
   Protected documents show a lock in the document list and the file header.
+  The lock at the right end of the file path is a shortcut, and **Preferences →
+  Icon bar** adds the same lock to the left activity bar: it sets a
+  password, or changes and removes the one the document has.
   **Remove Password** saves the file plainly again. An untitled document can
   be protected too. Unsaved changes of protected documents are kept for
   session recovery only as encrypted copies in the profile's
@@ -360,6 +364,12 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
   click, the same shortcut or `Escape` brings the source back with the previous
   width, and dragging the button brings it back with the width of the drag. Find, Replace, Go To and any command that edits the text do so too. A
   document that is not Markdown always shows its source.
+- For `.html` and `.htm` files, the globe button in the same place or **View →
+  Document Tools → View Current File in Browser → Default Browser** opens the file
+  in the browser that Windows uses for web addresses. The browser reads the saved
+  file, so NoteX asks first whether to save unsaved changes; reload the page there
+  after a later save. Files with a password have no button, because a browser cannot
+  read them.
 - The pencil button beside the preview button, **View → Edit in the Preview**
   or `Ctrl+Alt+E` lets you write in the rendered document, beside its source or
   without it. Text, headings, lists, task boxes, quotes, table cells and code can
@@ -512,7 +522,7 @@ python rust-port/tests/native_language_preferences_smoke.py rust-port/target/rel
 - **Settings → Menu Language** selects Korean or English and applies the choice
   after restart. A new profile starts in Korean on a Korean Windows, otherwise in English.
 - **Settings → Preferences** groups editing, pairing, recovery and backup
-  options on three tabs (**Editing**, **Documents**, **Session and tabs**);
+  options on four tabs (**Editing**, **Documents**, **Session and tabs**, **Icon bar**);
   **OK** applies all tabs. **All categories** opens every
   setting, such as the notification area for minimize and close behavior. It also controls caret shape and blink period,
   scrolling past the last line, virtual space, wrapped line indentation and
